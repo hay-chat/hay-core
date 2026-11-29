@@ -260,7 +260,9 @@ export const documentsRouter = t.router({
 
       // Process file if provided
       if (input.fileBuffer && input.mimeType) {
-        const fileName = input.fileName ? cleanFilename(input.fileName, input.mimeType) : "document";
+        const fileName = input.fileName
+          ? cleanFilename(input.fileName, input.mimeType)
+          : "document";
         const buffer = Buffer.from(input.fileBuffer, "base64");
         if (buffer.length > config.storage.limits.maxFileSize) {
           throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "File too large" });
