@@ -1090,6 +1090,7 @@ export const organizationsRouter = t.router({
    * Requires: organization_members:manage scope (typically admin/owner only)
    */
   removeMember: scopedProcedure(RESOURCES.ORGANIZATION_MEMBERS, ACTIONS.MANAGE)
+    .use(requireMfaStepUp)
     .input(z.object({ userId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       if (!ctx.organizationId) {
@@ -1246,7 +1247,7 @@ export const organizationsRouter = t.router({
    * Delete the current organization and all associated data
    * Requires: owner role only
    */
-  delete: authenticatedProcedure.mutation(async ({ ctx }) => {
+  delete: authenticatedProcedure.use(requireMfaStepUp).mutation(async ({ ctx }) => {
     if (!ctx.organizationId) {
       throw new TRPCError({
         code: "BAD_REQUEST",

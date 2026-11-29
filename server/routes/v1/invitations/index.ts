@@ -11,6 +11,7 @@ import { Organization } from "@server/entities/organization.entity";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { AuthUser } from "@server/lib/auth/AuthUser";
 import { assertCanGrantMembership } from "@server/lib/auth/membership-grants";
+import { mfaService } from "@server/services/mfa.service";
 import { emailService, getOrganizationLocale } from "@server/services/email.service";
 import { getDashboardUrl } from "@server/config/env";
 import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
@@ -166,6 +167,10 @@ export const invitationsRouter = t.router({
       }
 
       assertCanGrantMembership(ctx.user, { role: input.role, permissions: input.permissions });
+      // Inviting someone with admin rights is as sensitive as granting them by role change.
+      if (input.role === "owner" || input.role === "admin" || input.permissions?.length) {
+        await mfaService.assertStepUp(ctx.user!);
+      }
 
       const email = input.email.trim().toLowerCase();
 
