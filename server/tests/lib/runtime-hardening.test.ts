@@ -99,6 +99,18 @@ describe("httpIpRateLimit", () => {
     expect(checkKeyRateLimit.mock.calls[0][0]).toBe("http:public-conversations:ip:203.0.113.7");
   });
 
+  it("counts token-link procedures and OAuth callbacks per client IP", async () => {
+    checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
+    await run("/v1/invitations.getInvitationByToken", "GET");
+    await run("/v1/teamQuestions.answerByToken");
+    await run("/oauth/callback/some-plugin", "GET");
+    expect(checkKeyRateLimit.mock.calls.map((call) => call[0])).toEqual([
+      "http:link-tokens:ip:203.0.113.7",
+      "http:link-tokens:ip:203.0.113.7",
+      "http:oauth-callback:ip:203.0.113.7",
+    ]);
+  });
+
   it("answers 429 with Retry-After once the IP is over the limit", async () => {
     checkKeyRateLimit.mockResolvedValue({
       limited: true,
