@@ -63,6 +63,8 @@ async function deliver(
         "x-hay-signature": signOperatorEvent(body, target.secret),
       },
       body,
+      // A redirect is a misconfigured receiver; never re-send the signed event elsewhere.
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     return response.ok ? null : `HTTP ${response.status}`;
