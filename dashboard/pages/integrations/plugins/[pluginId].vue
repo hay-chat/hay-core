@@ -412,9 +412,9 @@
               </Card>
 
               <Button
-                v-else-if="step.kind === 'external' && step.url"
+                v-else-if="step.kind === 'external' && safeHttpUrl(step.url)"
                 variant="outline"
-                :href="step.url"
+                :href="safeHttpUrl(step.url)"
                 target="_blank"
               >
                 <ExternalLink class="h-4 w-4 mr-2" aria-hidden="true" />
@@ -640,6 +640,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
 import { useAppStore } from "@/stores/app";
 import { useToast } from "@/composables/useToast";
+import { safeHttpUrl } from "@/utils/sanitize";
 import { usePluginConnect } from "@/composables/usePluginConnect";
 import { useDomain } from "@/composables/useDomain";
 import { classifyTool } from "@/utils/toolClassification";

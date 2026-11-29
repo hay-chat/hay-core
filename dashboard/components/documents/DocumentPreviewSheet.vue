@@ -53,10 +53,10 @@
         </div>
 
         <!-- Source URL -->
-        <div v-if="document.sourceUrl" class="text-sm">
+        <div v-if="safeHttpUrl(document.sourceUrl)" class="text-sm">
           <span class="text-neutral-muted">Source:</span>
           <a
-            :href="document.sourceUrl"
+            :href="safeHttpUrl(document.sourceUrl)"
             target="_blank"
             rel="noopener noreferrer"
             class="ml-1 text-primary hover:underline"
@@ -85,7 +85,7 @@
 import { ref, computed, watch } from "vue";
 import { HayApi } from "@/utils/api";
 import { markdownToHtml } from "@/utils/markdownToHtml";
-import { sanitizeHtml } from "@/utils/sanitize";
+import { safeHttpUrl, sanitizeHtml } from "@/utils/sanitize";
 import { FileText, FileCode, FileJson, File, AlertCircle, Globe } from "lucide-vue-next";
 
 interface DocumentPreview {
