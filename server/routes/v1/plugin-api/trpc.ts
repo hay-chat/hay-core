@@ -21,6 +21,7 @@ import {
   storageService,
   UploadRejectedError,
 } from "@server/services/storage.service";
+import { cleanFilename } from "@server/services/webchat/widget-attachments";
 import { transcriptionService } from "@server/services/transcription.service";
 import { oauthService } from "@server/services/oauth.service";
 import { randomUUID } from "crypto";
@@ -672,11 +673,12 @@ export const pluginApiTrpcRouter = router({
       }
 
       const organizationId = ctx.pluginAuth.organizationId;
+      const filename = cleanFilename(input.filename, input.mimeType);
       let stored: Awaited<ReturnType<typeof storageService.upload>>;
       try {
         stored = await storageService.upload({
           buffer,
-          originalName: input.filename,
+          originalName: filename,
           mimeType: input.mimeType,
           folder: CONVERSATION_MEDIA_FOLDER,
           organizationId,
@@ -693,7 +695,7 @@ export const pluginApiTrpcRouter = router({
       // and images are re-encoded, so both may differ from the plugin's input.
       const attachment = {
         id: stored.upload.id,
-        name: input.filename,
+        name: filename,
         url: stored.url,
         type: stored.upload.mimeType,
         size: Number(stored.upload.size),
@@ -706,7 +708,7 @@ export const pluginApiTrpcRouter = router({
       const transcript = await transcriptionService.transcribe({
         buffer,
         mimeType: attachment.type,
-        filename: input.filename,
+        filename,
         organizationId,
       });
       return transcript ? { ...attachment, transcript } : attachment;
