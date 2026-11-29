@@ -927,6 +927,8 @@ export const authRouter = t.router({
       // Hash new password and invalidate all existing tokens
       user.password = await hashPassword(input.newPassword);
       user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+      // A reset link sent before the change must not work after it.
+      user.clearPasswordReset();
       await userRepository.save(user);
 
       // Log password change
