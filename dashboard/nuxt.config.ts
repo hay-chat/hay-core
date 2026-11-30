@@ -69,6 +69,10 @@ export default defineNuxtConfig({
     tsConfig: {
       compilerOptions: {
         module: "esnext",
+        // Nuxt 4 turns this on by default; keep the Nuxt 3 behaviour (the server code that the
+        // dashboard type-checks through `@server/*` imports isn't written for it).
+        // TODO: enable once dashboard and server handle unchecked index access.
+        noUncheckedIndexedAccess: false,
         experimentalDecorators: true,
         emitDecoratorMetadata: true,
         paths: {
