@@ -18,16 +18,18 @@ jest.mock("@server/lib/auth/utils/encryption", () => ({ decryptConfig: (c: unkno
 
 import { RemoteMCPClient } from "@server/services/remote-mcp-client.service";
 
-const realFetch = global.fetch;
+// safeFetch sends through undici's own fetch.
 const fetchMock = jest.fn<(url: string | URL, init?: RequestInit) => Promise<Response>>();
+jest.mock("undici", () => ({
+  ...jest.requireActual<object>("undici"),
+  fetch: (url: string | URL, init?: RequestInit) => fetchMock(url, init),
+}));
 
 beforeEach(() => {
   fetchMock.mockReset();
-  global.fetch = fetchMock as unknown as typeof fetch;
 });
 
 afterEach(() => {
-  global.fetch = realFetch;
   jest.restoreAllMocks();
 });
 
