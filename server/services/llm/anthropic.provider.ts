@@ -196,7 +196,7 @@ export class AnthropicChatProvider implements ChatProvider {
       signal: req.signal,
     });
 
-    let content = "";
+    let content: string;
     if (req.structured) {
       const toolUse = message.content.find((b) => b.type === "tool_use");
       content = toolUse ? JSON.stringify((toolUse as Anthropic.ToolUseBlock).input) : "";

@@ -447,7 +447,6 @@ Score from 0-100 based on how well the documentation covers the product's featur
 
   async analyzeContentQuality(documents: Document[]): Promise<DimensionResult> {
     const findings: Finding[] = [];
-    let totalScore = 0;
 
     // Per-document heuristic analysis
     const docStats = documents.map((doc) => {
@@ -492,7 +491,7 @@ Score from 0-100 based on how well the documentation covers the product's featur
       Math.min(docStats.reduce((sum, d) => sum + d.linkCount, 0) / documents.length / 3, 1) * 25,
     );
 
-    totalScore = Math.round(structureScore + richnessScore + depthScore + linkScore);
+    const totalScore = Math.round(structureScore + richnessScore + depthScore + linkScore);
 
     // Generate findings
     if (headingRatio >= 0.7) {

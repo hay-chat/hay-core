@@ -178,7 +178,7 @@ export class LLMService {
     const startedAt = Date.now();
 
     let result: ChatResult;
-    let repaired = false;
+    let repaired: boolean;
     try {
       const first = await this.chatWithRetry(bundle.chat, request);
       result = await this.coerceStructured(bundle.chat, request, first);

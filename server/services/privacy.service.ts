@@ -1626,7 +1626,7 @@ ${totalAttachments !== downloadedAttachments ? `- ${totalAttachments - downloade
         : "";
 
     // Build data sections based on what's included
-    let dataIncludedSections = "";
+    let dataIncludedSections: string;
 
     if (isCustomerExport) {
       dataIncludedSections = `### Profile Information
