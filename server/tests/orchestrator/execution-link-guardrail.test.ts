@@ -49,7 +49,7 @@ const conversation = {
   id: "conv-1",
   organization_id: "org-1",
   getMessages: async () => [{ content: "Doc text", metadata: {} }],
-  // A greeting with a link still goes through Stages 1/2 (stubbed to pass below).
+  // A greeting with a link still goes through Stages 2/3 (stubbed to pass below).
   getLastCustomerMessage: async () => ({ content: "where do I buy?", intent: "greet" }),
 };
 

@@ -1,7 +1,7 @@
 ---
 id: action-claim-check
 name: Guardrail de Afirmación de Acción
-description: Etapa 0 - Detecta respuestas que afirman una acción de cambio de estado sin una llamada de herramienta que la respalde
+description: Etapa 1 - Detecta respuestas que afirman una acción de cambio de estado sin una llamada de herramienta que la respalde
 version: 1.2.0
 ---
 

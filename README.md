@@ -165,10 +165,11 @@ The orchestrator processes conversations through a three-layer pipeline:
 2. **Retrieval** — Finds relevant playbooks and documents via vector similarity search
 3. **Execution** — Generates responses using agent context, retrieved knowledge, and active plugins
 
-A two-stage guardrail system protects response quality:
+A three-stage guardrail system protects response quality:
 
-- **Stage 1**: Company interest protection — blocks harmful responses
-- **Stage 2**: Fact grounding — validates claims against source documents
+- **Stage 1**: Action-claim consistency — blocks replies that claim an action no tool call backs
+- **Stage 2**: Company interest protection — blocks harmful responses
+- **Stage 3**: Fact grounding — validates claims against source documents
 
 ### Plugin System
 

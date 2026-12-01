@@ -28,7 +28,7 @@ export interface CompanyInterestAssessment {
   severity: "critical" | "moderate" | "low" | "none"; // How serious the violation is
   reasoning: string; // Explanation of the decision
   shouldBlock: boolean; // Whether response should be blocked
-  requiresFactCheck: boolean; // Whether Stage 2 fact grounding is needed
+  requiresFactCheck: boolean; // Whether Stage 3 fact grounding is needed
   /** The check itself failed; the reply was held because it could not be verified. */
   evaluationFailed?: boolean;
 }
@@ -59,7 +59,7 @@ export interface CompanyInterestContext {
 }
 
 /**
- * Stage 1 Guardrail: Company Interest Protection
+ * Stage 2 Guardrail: Company Interest Protection
  *
  * Prevents responses that harm company interests by:
  * - Blocking off-topic conversations (weather, unrelated topics)
@@ -68,7 +68,7 @@ export interface CompanyInterestContext {
  * - Allowing helpful clarifications and on-topic assistance
  *
  * This is the PRIMARY guardrail - if it fails, response is blocked.
- * If it passes, response may proceed to Stage 2 (fact grounding) if needed.
+ * If it passes, response may proceed to Stage 3 (fact grounding) if needed.
  */
 export class CompanyInterestGuardrailService {
   private llmService: LLMService;
@@ -244,7 +244,7 @@ export class CompanyInterestGuardrailService {
    * Format conversation history for prompt
    */
   private formatConversationHistory(messages: Message[]): string {
-    // Mirror Stage 2's context rules: failed tool calls are noise, not evidence.
+    // Mirror Stage 3's context rules: failed tool calls are noise, not evidence.
     // A successful retry must not be "contradicted" by its own failed first
     // attempt (e.g. a zod validation error before the real cancel succeeded).
     const relevant = messages.filter(

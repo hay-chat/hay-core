@@ -185,7 +185,7 @@ export class ConfidenceGuardrailService {
   /**
    * Grounding-only check (one LLM call): are the company claims in the
    * response backed by the retrieved documents / tool results? Used to
-   * fact-check every reply cheaply, including the ones Stage 1 did not flag.
+   * fact-check every reply cheaply, including the ones Stage 2 did not flag.
    * A claim-free reply scores high even when nothing was retrieved.
    */
   async assessGrounding(context: ConfidenceContext): Promise<number> {

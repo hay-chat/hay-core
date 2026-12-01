@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * Stage 0 action-claim guardrail flow inside ExecutionLayer.
+ * Stage 1 action-claim guardrail flow inside ExecutionLayer.
  *
  * When a RESPOND claims a state-changing action with no backing tool call this
  * turn, the planner gets one corrective retry (with feedback injected into the
@@ -76,7 +76,7 @@ const conversation = {
   getLastCustomerMessage: async () => ({ content: "sure" }),
 };
 
-describe("ExecutionLayer action-claim guardrail (Stage 0)", () => {
+describe("ExecutionLayer action-claim guardrail (Stage 1)", () => {
   let layer: ExecutionLayer;
   let assessActionClaim: jest.Mock<(...args: unknown[]) => Promise<ActionClaimAssessment>>;
   let executeSpy: jest.Mock<(...args: unknown[]) => Promise<ExecutionResult | null>>;

@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * Stage 0 guardrail: detects RESPOND messages claiming a state-changing action
+ * Stage 1 guardrail: detects RESPOND messages claiming a state-changing action
  * ("I've initiated the cancellation") with no backing tool call this turn.
  */
 

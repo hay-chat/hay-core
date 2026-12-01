@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * Stage 1 conversation-history assembly inside CompanyInterestGuardrailService.
+ * Stage 2 conversation-history assembly inside CompanyInterestGuardrailService.
  *
  * The checker verifies the drafted response against recent conversation
  * context. Failed tool calls must be excluded (a successful retry must not be

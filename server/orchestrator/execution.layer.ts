@@ -71,7 +71,7 @@ function describeBadDate(date: BadDate): string {
 const MAX_PLANNER_CALLS_PER_TURN = 20;
 const MAX_RECHECK_DEPTH = 1;
 
-/** Customer intents whose replies skip guardrail Stages 1 and 2 (no factual specifics). */
+/** Customer intents whose replies skip guardrail Stages 2 and 3 (no factual specifics). */
 const EXEMPT_GUARDRAIL_INTENTS: MessageIntent[] = [
   MessageIntent.GREET,
   MessageIntent.CLOSE_SATISFIED,
@@ -84,7 +84,7 @@ interface GroundingCheck {
   grounding: number;
 }
 
-/** Stage 1 and Stage 2 checks started early, in parallel, for one reply. */
+/** Stage 2 and Stage 3 checks started early, in parallel, for one reply. */
 interface LateStageChecks {
   companyInterest: Promise<CompanyInterestAssessment>;
   grounding: Promise<GroundingCheck>;
@@ -171,14 +171,14 @@ export interface ExecutionResult {
    */
   playbookFits?: boolean | null;
   // Guardrail fields
-  actionClaim?: ActionClaimAssessment; // Stage 0: Action-claim vs tool-call consistency
+  actionClaim?: ActionClaimAssessment; // Stage 1: Action-claim vs tool-call consistency
   actionClaimRetryAttempted?: boolean;
   badLinks?: BadLink[]; // Link check: links in the reply that are dead or not on the site
   linkRetryAttempted?: boolean;
   badDates?: BadDate[]; // Date check: impossible, wrong-weekday or unsourced dates in the reply
-  companyInterest?: CompanyInterestAssessment; // Stage 1: Company interest protection
+  companyInterest?: CompanyInterestAssessment; // Stage 2: Company interest protection
   companyInterestRetryAttempted?: boolean;
-  confidence?: ConfidenceAssessment; // Stage 2: Fact grounding
+  confidence?: ConfidenceAssessment; // Stage 3: Fact grounding
   recheckAttempted?: boolean;
   recheckCount?: number;
   originalMessage?: string; // Original message before fallback replacement
@@ -674,8 +674,8 @@ export class ExecutionLayer {
 
   /**
    * Apply two-stage guardrails to execution result
-   * Stage 1: Company Interest Protection (blocks harmful responses)
-   * Stage 2: Fact Grounding (every reply; full assessment when Stage 1 flags
+   * Stage 2: Company Interest Protection (blocks harmful responses)
+   * Stage 3: Fact Grounding (every reply; full assessment when Stage 2 flags
    *          company claims, grounding-only otherwise)
    */
   private async applyConfidenceGuardrails(
@@ -690,7 +690,7 @@ export class ExecutionLayer {
     });
     log.debug("Applying two-stage guardrails to RESPOND step");
 
-    // Greetings and goodbyes skip Stages 1 and 2, unless the reply states
+    // Greetings and goodbyes skip Stages 2 and 3, unless the reply states
     // numbers, amounts or links: those get checked whatever the intent.
     const lastCustomerMessage = await conversation.getLastCustomerMessage();
     const isConversationalReply = (message: string): boolean =>
@@ -698,8 +698,8 @@ export class ExecutionLayer {
       !hasFactualSpecifics(message) &&
       EXEMPT_GUARDRAIL_INTENTS.includes(lastCustomerMessage.intent as MessageIntent);
 
-    // Stages 1 and 2 are slow LLM calls that only judge the drafted reply, so
-    // start them now, alongside Stage 0 and the link/date checks. Decisions are
+    // Stages 2 and 3 are slow LLM calls that only judge the drafted reply, so
+    // start them now, alongside Stage 1 and the link/date checks. Decisions are
     // still taken in the original order below; if an earlier stage stops or
     // rewrites the reply, these results are dropped or recomputed.
     const draftedMessage = result.userMessage!;
@@ -707,7 +707,7 @@ export class ExecutionLayer {
       ? null
       : this.startLateStageChecks(conversation, draftedMessage);
 
-    // STAGE 0: Action-claim consistency. Runs BEFORE the intent exemption below
+    // STAGE 1: Action-claim consistency. Runs BEFORE the intent exemption below
     // so a false "I've cancelled it, glad I could help!" on a closing intent is
     // still caught. May return a re-planned result (retry) or a HANDOFF.
     const stageZeroResult = await this.applyActionClaimGuardrail(
@@ -756,8 +756,8 @@ export class ExecutionLayer {
       lateChecks = this.startLateStageChecks(conversation, reply);
     }
 
-    // STAGE 1: Company Interest Protection
-    log.debug("Stage 1: Assessing company interest");
+    // STAGE 2: Company Interest Protection
+    log.debug("Stage 2: Assessing company interest");
     const companyInterestAssessment = await lateChecks.companyInterest;
 
     result.companyInterest = companyInterestAssessment;
@@ -773,20 +773,20 @@ export class ExecutionLayer {
       "Company interest assessment complete",
     );
 
-    // If Stage 1 blocks response, escalate immediately
+    // If Stage 2 blocks response, escalate immediately
     if (companyInterestAssessment.shouldBlock) {
       log.debug(
         {
           violationType: companyInterestAssessment.violationType,
           reasoning: companyInterestAssessment.reasoning,
         },
-        "Stage 1 BLOCKED: Response violates company interests",
+        "Stage 2 BLOCKED: Response violates company interests",
       );
 
       // The reviewer's reasoning usually names exactly what was wrong (e.g.
       // "the playbook says unfulfilled orders are cancellations, not refunds"),
       // so give the planner one corrective re-plan with that reasoning before
-      // escalating — same philosophy as the Stage 0 action-claim retry.
+      // escalating — same philosophy as the Stage 1 action-claim retry.
       const ciConfig = await this.getCompanyInterestConfig(conversation);
       const ciRetriesUsed = options.turnGuardrailState?.companyInterestRetries ?? 0;
       if (
@@ -806,7 +806,7 @@ export class ExecutionLayer {
 
         log.debug(
           { retriesUsed: ciRetriesUsed + 1, maxRetries: ciConfig.maxRetries },
-          "Stage 1: Re-planning with reviewer feedback",
+          "Stage 2: Re-planning with reviewer feedback",
         );
 
         const retryResult = await this.execute(conversation, customerLanguage, {
@@ -852,7 +852,7 @@ export class ExecutionLayer {
       };
     }
 
-    // STAGE 2: Fact Grounding — runs on EVERY reply. Stage 1's
+    // STAGE 3: Fact Grounding — runs on EVERY reply. Stage 2's
     // requiresFactCheck is a classifier and sometimes misses a fabricated
     // claim ("We absolutely do ship to Portugal" with zero documents), so it
     // only picks how heavy the check is:
@@ -868,8 +868,8 @@ export class ExecutionLayer {
 
     if (confidenceAssessment) {
       log.debug(
-        { flaggedByStage1: companyInterestAssessment.requiresFactCheck },
-        "Stage 2: Fact grounding needs full handling",
+        { flaggedByStage2: companyInterestAssessment.requiresFactCheck },
+        "Stage 3: Fact grounding needs full handling",
       );
 
       result.confidence = confidenceAssessment;
@@ -918,7 +918,7 @@ export class ExecutionLayer {
         result.confidence?.shouldEscalate ||
         (result.recheckAttempted && result.confidence!.tier === "low")
       ) {
-        log.debug("Stage 2: Low confidence detected, applying fallback/escalation");
+        log.debug("Stage 3: Low confidence detected, applying fallback/escalation");
 
         const config = await this.getConfidenceConfig(conversation);
         const fallbackMessage = await this.composeContextualFallbackMessage(
@@ -969,14 +969,14 @@ export class ExecutionLayer {
   }
 
   /**
-   * Stage 0: Block RESPOND messages that claim a state-changing action without
+   * Stage 1: Block RESPOND messages that claim a state-changing action without
    * a backing tool call this turn. On the first violation the planner gets one
    * corrective retry (call the tool or rephrase); if the retry still can't back
    * its claim, escalate to HANDOFF (or swap in the fallback message when
    * escalation is disabled).
    *
    * Returns null when the response passes — the caller continues with the
-   * existing Stage 1/2 flow. Returns an ExecutionResult to short-circuit.
+   * existing Stage 2/3 flow. Returns an ExecutionResult to short-circuit.
    */
   private async applyActionClaimGuardrail(
     result: ExecutionResult,
@@ -1020,7 +1020,7 @@ export class ExecutionLayer {
         toolsCalledThisTurn: options.toolsCalledThisTurn ?? [],
         reasoning: assessment.reasoning,
       },
-      "Stage 0: Response claims action without backing tool call",
+      "Stage 1: Response claims action without backing tool call",
     );
 
     // Give the planner a corrective retry while the turn's budget allows. The
@@ -1046,7 +1046,7 @@ export class ExecutionLayer {
 
       log.debug(
         { retriesUsed: retriesUsed + 1, maxRetries: config.maxRetries },
-        "Stage 0: Re-planning with corrective feedback",
+        "Stage 1: Re-planning with corrective feedback",
       );
 
       const retryResult = await this.execute(conversation, customerLanguage, {
@@ -1071,7 +1071,7 @@ export class ExecutionLayer {
     if ((options.toolsCalledThisTurn ?? []).some((call) => call.pending)) {
       log.warn(
         { claimedActions: assessment.claimedActions },
-        "Stage 0: Retries exhausted after an approval request, sending the fixed requested line",
+        "Stage 1: Retries exhausted after an approval request, sending the fixed requested line",
       );
       result.originalMessage = result.userMessage || undefined;
       result.userMessage = handoffCopy(
@@ -1094,7 +1094,7 @@ export class ExecutionLayer {
     if (config.escalateOnFailure) {
       log.warn(
         { claimedActions: assessment.claimedActions },
-        "Stage 0: Retries exhausted, escalating to human handoff",
+        "Stage 1: Retries exhausted, escalating to human handoff",
       );
       return {
         step: "HANDOFF",
@@ -1119,7 +1119,7 @@ export class ExecutionLayer {
     // The canned fallback needs no further guardrail stages.
     log.warn(
       { claimedActions: assessment.claimedActions },
-      "Stage 0: Retries exhausted, replacing message with fallback (escalation disabled)",
+      "Stage 1: Retries exhausted, replacing message with fallback (escalation disabled)",
     );
     result.originalMessage = originalMessage || undefined;
     result.userMessage = fallbackMessage;
@@ -1348,7 +1348,7 @@ export class ExecutionLayer {
   }
 
   /**
-   * Stage 1: Assess if response serves company interests
+   * Stage 2: Assess if response serves company interests
    */
   private async assessCompanyInterest(
     conversation: Conversation,
@@ -1392,7 +1392,7 @@ export class ExecutionLayer {
   }
 
   /**
-   * Stage 2: Assess confidence in a response (fact grounding)
+   * Stage 3: Assess confidence in a response (fact grounding)
    */
   private async assessResponseConfidence(
     conversation: Conversation,
@@ -1410,7 +1410,7 @@ export class ExecutionLayer {
   }
 
   /**
-   * Start the Stage 1 company-interest check and the Stage 2 grounding check
+   * Start the Stage 2 company-interest check and the Stage 3 grounding check
    * for a reply, in parallel. Both only judge the reply, so they can run before
    * the earlier stages have decided. Callers that drop the result (an earlier
    * stage stopped the reply) must not cause unhandled rejections, hence the
@@ -1424,7 +1424,7 @@ export class ExecutionLayer {
     return { companyInterest, grounding };
   }
 
-  /** Stage 2 grounding-only LLM call for a reply, with the context it was judged against. */
+  /** Stage 3 grounding-only LLM call for a reply, with the context it was judged against. */
   private async checkGrounding(
     conversation: Conversation,
     response: string,
@@ -1434,7 +1434,7 @@ export class ExecutionLayer {
   }
 
   /**
-   * Stage 2 for replies Stage 1 did not flag: one grounding-only LLM call.
+   * Stage 3 for replies Stage 2 did not flag: one grounding-only LLM call.
    * Returns null when the reply is grounded (or makes no company claims), so
    * it passes as-is. When grounding falls in the low tier (below
    * mediumThreshold), returns the full assessment — reusing the grounding
@@ -1455,7 +1455,7 @@ export class ExecutionLayer {
         threshold: config.mediumThreshold,
         documentCount: context.retrievedDocuments.length,
       },
-      "Stage 2: Grounding-only check (not flagged by Stage 1)",
+      "Stage 3: Grounding-only check (not flagged by Stage 2)",
     );
 
     if (grounding >= config.mediumThreshold) {

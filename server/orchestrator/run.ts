@@ -197,7 +197,7 @@ function buildMessageMetadata(
 ): Record<string, unknown> {
   const metadata: Record<string, unknown> = { ...additionalMetadata };
 
-  // Stage 0: Action-claim guardrail. passed=false means the reply sent still
+  // Stage 1: Action-claim guardrail. passed=false means the reply sent still
   // carries (or replaced) an unbacked claim after the retries; the replay
   // judge reads this (D7-10).
   if (executionResult.actionClaim) {
@@ -210,7 +210,7 @@ function buildMessageMetadata(
     metadata.actionClaimRetryAttempted = true;
   }
 
-  // Stage 1: Company Interest Protection
+  // Stage 2: Company Interest Protection
   if (executionResult.companyInterest) {
     metadata.companyInterest = {
       passed: executionResult.companyInterest.passed,
@@ -223,7 +223,7 @@ function buildMessageMetadata(
     };
   }
 
-  // Stage 2: Fact Grounding
+  // Stage 3: Fact Grounding
   if (executionResult.confidence) {
     metadata.confidence = executionResult.confidence.score;
     metadata.confidenceBreakdown = executionResult.confidence.breakdown;
@@ -249,7 +249,7 @@ function buildMessageMetadata(
 
 /**
  * Helper function to save guardrail logs to conversation orchestration_status
- * Includes both company interest (Stage 1) and fact grounding (Stage 2) logs
+ * Includes both company interest (Stage 2) and fact grounding (Stage 3) logs
  */
 async function saveConfidenceLog(
   conversation: Conversation,
@@ -279,7 +279,7 @@ async function saveConfidenceLog(
       timestamp: new Date().toISOString(),
     };
 
-    // Stage 1: Company Interest
+    // Stage 2: Company Interest
     if (executionResult.companyInterest) {
       logEntry.companyInterest = {
         passed: executionResult.companyInterest.passed,
@@ -291,7 +291,7 @@ async function saveConfidenceLog(
       };
     }
 
-    // Stage 2: Fact Grounding
+    // Stage 3: Fact Grounding
     if (executionResult.confidence) {
       logEntry.factGrounding = {
         score: executionResult.confidence.score,

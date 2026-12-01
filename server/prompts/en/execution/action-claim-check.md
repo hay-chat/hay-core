@@ -1,7 +1,7 @@
 ---
 id: action-claim-check
 name: Action Claim Guardrail
-description: Stage 0 - Detects responses claiming a state-changing action without a backing tool call
+description: Stage 1 - Detects responses claiming a state-changing action without a backing tool call
 version: 1.3.0
 ---
 

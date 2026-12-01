@@ -1,10 +1,10 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * Stage 2 grounding score. With no retrieved documents the LLM is still asked
+ * Stage 3 grounding score. With no retrieved documents the LLM is still asked
  * (with an explicit "nothing was retrieved" placeholder) instead of the score
  * being short-circuited to 0 — otherwise every greeting in an org with no
- * documents would escalate once Stage 2 runs on every reply.
+ * documents would escalate once Stage 3 runs on every reply.
  */
 
 const invoke = jest.fn<(args: unknown) => Promise<string>>();
