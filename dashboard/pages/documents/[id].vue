@@ -162,10 +162,10 @@
       </div>
 
       <!-- Source URL -->
-      <div v-if="document.sourceUrl" class="text-sm">
+      <div v-if="safeHttpUrl(document.sourceUrl)" class="text-sm">
         <span class="text-neutral-muted">{{ $t("documents.detail.source") }}</span>
         <a
-          :href="document.sourceUrl"
+          :href="safeHttpUrl(document.sourceUrl)"
           target="_blank"
           rel="noopener noreferrer"
           class="ml-1 text-primary hover:underline"
@@ -240,7 +240,7 @@ import { ref, computed, onMounted, nextTick } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { HayApi } from "@/utils/api";
 import { markdownToHtml } from "@/utils/markdownToHtml";
-import { sanitizeHtml } from "@/utils/sanitize";
+import { safeHttpUrl, sanitizeHtml } from "@/utils/sanitize";
 import { useToast } from "@/composables/useToast";
 import { useUserStore } from "@/stores/user";
 import type { RouterInputs } from "@/types/trpc";

@@ -608,8 +608,7 @@ export class OAuthService {
     );
 
     if (error) {
-      logger.warn({ error }, "OAuth provider returned error");
-      logger.error(`OAuth callback error: ${error}`);
+      logger.warn({ error: String(error).slice(0, 200) }, "OAuth provider returned error");
       // Consume the state anyway so the page that started the connect (e.g. the
       // Shopify app) gets the merchant back with the reason.
       const cancelled = state
@@ -623,8 +622,10 @@ export class OAuthService {
     const oauthState = await oauthStateService.retrieveState(state);
 
     if (!oauthState) {
-      logger.warn("OAuth state not found in Redis or expired");
-      logger.error(`Invalid or expired OAuth state: ${state}`);
+      logger.warn(
+        { statePrefix: String(state).slice(0, 8) },
+        "OAuth state not found in Redis or expired",
+      );
       return { success: false, error: "Invalid or expired state" };
     }
 

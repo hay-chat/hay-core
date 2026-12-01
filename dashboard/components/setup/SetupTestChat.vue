@@ -28,8 +28,8 @@
           <template v-for="(source, index) in sourcesFor(entry)" :key="source.documentId">
             <span v-if="index > 0">, </span>
             <a
-              v-if="source.url"
-              :href="source.url"
+              v-if="safeHttpUrl(source.url)"
+              :href="safeHttpUrl(source.url)"
               target="_blank"
               rel="noopener noreferrer"
               class="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -88,6 +88,7 @@ import ChatMessage from "@/components/ChatMessage.vue";
 import { useSetupTestChat } from "@/composables/useSetupTestChat";
 import type { SetupRow } from "@/stores/setup";
 import { pageTitle } from "@/utils/format";
+import { safeHttpUrl } from "@/utils/sanitize";
 
 type SetupSource = SetupRow["sources"][number];
 

@@ -60,6 +60,7 @@ describe("operator events (D15-11)", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://ops.example/events");
     expect(init?.body).toBe(JSON.stringify(event));
+    expect(init?.redirect).toBe("manual");
     expect((init?.headers as Record<string, string>)["x-hay-signature"]).toMatch(
       /^t=\d+,v1=[0-9a-f]{64}$/,
     );

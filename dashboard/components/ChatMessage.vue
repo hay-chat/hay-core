@@ -133,7 +133,7 @@
           <div
             ref="systemMessageRef"
             class="chat-message__system-content chat-message__text"
-            v-html="markdownToHtml(message.content)"
+            v-html="markdownToHtml(message.content, { allowImages: false })"
           />
         </div>
         <div v-else>
@@ -154,7 +154,7 @@
                 <div class="confidence-fallback-section__label">Original AI Response</div>
                 <div
                   class="confidence-fallback-section__text"
-                  v-html="markdownToHtml(message.metadata.originalMessage)"
+                  v-html="markdownToHtml(message.metadata.originalMessage, { allowImages: false })"
                 />
               </div>
               <div class="confidence-fallback-section">
@@ -163,7 +163,7 @@
                 </div>
                 <div
                   class="confidence-fallback-section__text confidence-fallback-section__text--sent"
-                  v-html="markdownToHtml(message.content)"
+                  v-html="markdownToHtml(message.content, { allowImages: false })"
                 />
               </div>
             </div>

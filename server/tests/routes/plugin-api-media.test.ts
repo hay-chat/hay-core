@@ -156,6 +156,19 @@ describe("pluginApi.media.upload", () => {
     expect(result).toMatchObject({ id: "upload-2", type: "image/png", size: 42 });
   });
 
+  it("stores and returns the filename without path or control characters", async () => {
+    storeAs("http://localhost/uploads/org/conversation-media/x.pdf");
+
+    const result = await caller()["media.upload"]({
+      data: Buffer.from("%PDF-1.4").toString("base64"),
+      mimeType: "application/pdf",
+      filename: "../../etc/invoice\n\u0007.pdf",
+    });
+
+    expect(mockUpload.mock.calls[0][0]).toMatchObject({ originalName: "invoice.pdf" });
+    expect(result).toMatchObject({ name: "invoice.pdf" });
+  });
+
   it("rejects invalid base64 with BAD_REQUEST", async () => {
     await expect(
       caller()["media.upload"]({

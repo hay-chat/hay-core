@@ -59,6 +59,7 @@ import { withMfaStepUp } from "../../middleware/auth";
 import { mfaService } from "../../services/mfa.service";
 import { authRouter } from "../../routes/v1/auth";
 import { organizationsRouter } from "../../routes/v1/organizations";
+import { invitationsRouter } from "../../routes/v1/invitations";
 import type { Context } from "../../trpc/context";
 
 const DOMAIN = "mfa.test";
@@ -364,6 +365,41 @@ describe("two-factor authentication", () => {
         { stepUpExpiresAt: new Date(1000) },
       );
       await expect(changeRole()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+
+    it("guards deleting the organization", async () => {
+      await enrol(owner);
+      await expect(
+        organizationsRouter.createCaller(await jwtCtx(owner.id)).delete(),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        cause: expect.objectContaining({ type: "MFA_STEP_UP_REQUIRED" }),
+      });
+      expect(await AppDataSource.getRepository(Organization).existsBy({ id: ORG_ID })).toBe(true);
+    });
+
+    it("guards removing a member", async () => {
+      await enrol(owner);
+      await expect(
+        organizationsRouter
+          .createCaller(await jwtCtx(owner.id))
+          .removeMember({ userId: member.id }),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        cause: expect.objectContaining({ type: "MFA_STEP_UP_REQUIRED" }),
+      });
+    });
+
+    it("guards inviting an admin", async () => {
+      await enrol(owner);
+      await expect(
+        invitationsRouter
+          .createCaller(await jwtCtx(owner.id))
+          .sendInvitation({ email: `new-admin@${DOMAIN}`, role: "admin" }),
+      ).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        cause: expect.objectContaining({ type: "MFA_STEP_UP_REQUIRED" }),
+      });
     });
 
     it("does not apply to API tokens", async () => {

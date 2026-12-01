@@ -21,6 +21,7 @@ import { documentListInputSchema } from "@server/types/entity-list-inputs";
 import { createListProcedure } from "@server/trpc/procedures/list";
 import { documentRetryService } from "@server/services/document-retry.service";
 import { storageService } from "@server/services/storage.service";
+import { cleanFilename } from "@server/services/webchat/widget-attachments";
 import { deleteDocumentAttachments } from "@server/services/storage-purge.service";
 import { MediaRejectedError } from "@server/services/media-sanitizer.service";
 import {
@@ -234,7 +235,7 @@ export const documentsRouter = t.router({
         contentHtml: z.string().optional(),
         fileBuffer: z.string().optional(), // Base64 encoded file
         mimeType: z.string().optional(),
-        fileName: z.string().optional(),
+        fileName: z.string().max(255).optional(),
         type: z.nativeEnum(DocumentationType).optional(),
         status: z.nativeEnum(DocumentationStatus).optional(),
         visibility: z.nativeEnum(DocumentVisibility).optional(),
@@ -259,6 +260,9 @@ export const documentsRouter = t.router({
 
       // Process file if provided
       if (input.fileBuffer && input.mimeType) {
+        const fileName = input.fileName
+          ? cleanFilename(input.fileName, input.mimeType)
+          : "document";
         const buffer = Buffer.from(input.fileBuffer, "base64");
         if (buffer.length > config.storage.limits.maxFileSize) {
           throw new TRPCError({ code: "PAYLOAD_TOO_LARGE", message: "File too large" });
@@ -266,7 +270,7 @@ export const documentsRouter = t.router({
         const processor = new DocumentProcessorFactory();
         let processed: Awaited<ReturnType<DocumentProcessorFactory["processDocument"]>>;
         try {
-          processed = await processor.processDocument(buffer, input.mimeType, input.fileName);
+          processed = await processor.processDocument(buffer, input.mimeType, fileName);
         } catch (error) {
           if (error instanceof DocumentRejectedError) {
             throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
@@ -280,7 +284,7 @@ export const documentsRouter = t.router({
         try {
           const uploadResult = await storageService.upload({
             buffer,
-            originalName: input.fileName || "document",
+            originalName: fileName,
             mimeType: processed.mimeType,
             folder: `documents/${ctx.organizationId}`,
             organizationId: ctx.organizationId,
@@ -291,7 +295,7 @@ export const documentsRouter = t.router({
             {
               type: uploadResult.upload.mimeType,
               url: uploadResult.url,
-              name: input.fileName || "document",
+              name: fileName,
               size: buffer.length,
             },
           ];

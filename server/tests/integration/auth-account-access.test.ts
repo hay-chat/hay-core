@@ -318,6 +318,26 @@ describe("account access", () => {
       mockRedisClient.value = null;
     });
 
+    it("drops a pending reset link when the password is changed", async () => {
+      const user = await createMember("pw-change-reset", "member");
+      const users = AppDataSource.getRepository(User);
+      await users.update(user.id, {
+        passwordResetTokenHash: "pending-reset-hash",
+        passwordResetExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+      const allow = async () => 0;
+      mockRedisClient.value = { zremrangebyscore: allow, zcard: allow, zadd: allow, expire: allow };
+
+      await authRouter
+        .createCaller(await memberCtx(user.id))
+        .changePassword({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+      mockRedisClient.value = null;
+
+      const stored = await users.findOneOrFail({ where: { id: user.id } });
+      expect(stored.passwordResetTokenHash).toBeNull();
+      expect(stored.passwordResetExpiresAt).toBeNull();
+    });
+
     it("moves a bcrypt hash to argon2 on sign-in", async () => {
       const user = await createMember("pw-bcrypt", "member");
       const users = AppDataSource.getRepository(User);
