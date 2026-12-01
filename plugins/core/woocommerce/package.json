@@ -13,7 +13,8 @@
     "marketplaceCategory": "commerce",
     "capabilities": [
       "mcp",
-      "products"
+      "products",
+      "credentials"
     ],
     "setup": {
       "businessTypes": [
@@ -33,7 +34,39 @@
           "fromConfig": "siteUrl"
         }
       ]
-    }
+    },
+    "credentials": [
+      {
+        "name": "consumerKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "siteUrl"
+          }
+        ]
+      },
+      {
+        "name": "consumerSecret",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "siteUrl"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "siteUrl"
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "npm run build:ui && tsc",
@@ -47,10 +80,10 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.0.11",
     "typescript": "^5.3.3",
-    "vite": "^6.4.1",
-    "vitest": "^5.1.0",
-    "vue": "^3.5.45"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1",
+    "vue": "^3.5.46"
   }
 }

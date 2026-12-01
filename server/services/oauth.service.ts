@@ -3,7 +3,7 @@ import { pluginRegistryRepository } from "../repositories/plugin-registry.reposi
 import { pluginWebhookRouteRepository } from "../repositories/plugin-webhook-route.repository";
 import { pluginManagerService } from "./plugin-manager.service";
 import { oauthStateService } from "./oauth-state.service";
-import { resolveConfigWithEnv, stripServerOnlyFields } from "../lib/config-resolver";
+import { resolveConfigWithEnv, resolveConfigForWorker } from "../lib/config-resolver";
 import { configEnvAllowList } from "../lib/plugin-env";
 import {
   assertOAuthEndpoint,
@@ -23,6 +23,7 @@ import { createLogger } from "@server/lib/logger";
 import { safeFetch } from "@server/utils/ssrf";
 import { TRPCError } from "@trpc/server";
 import { workerFetch } from "@server/lib/worker-client";
+import { runExclusive } from "@server/lib/keyed-mutex";
 
 const logger = createLogger("oauth");
 
@@ -119,10 +120,16 @@ export function tokenResponseExtras(data: unknown): Record<string, string> | und
 
 export class OAuthService {
   /**
-   * Get OAuth redirect URI
+   * The redirect URI sent to the provider. Plugins whose provider can start
+   * the install itself (manifest `oauthProviderInstall`) register a URL that
+   * names the plugin, and providers that check `redirect_uri` want exactly
+   * that one.
    */
-  getRedirectUri(): string {
-    return process.env.OAUTH_REDIRECT_URI || `${getApiUrl()}/oauth/callback`;
+  getRedirectUri(plugin: { pluginId: string; manifest?: unknown }): string {
+    const base = process.env.OAUTH_REDIRECT_URI || `${getApiUrl()}/oauth/callback`;
+    return (plugin.manifest as HayPluginManifest | undefined)?.oauthProviderInstall
+      ? `${base}/${encodeURIComponent(plugin.pluginId)}`
+      : base;
   }
 
   /**
@@ -383,8 +390,27 @@ export class OAuthService {
     await this.storeTokens(organizationId, pluginId, tokens, oauth2Method.scopes);
     logger.info({ pluginId, organizationId }, "OAuth code exchange completed, tokens stored");
 
+    await this.stopWorkerForNewCredentials(organizationId, pluginId);
     const onConnected = await this.runOnConnected(organizationId, pluginId, extras);
     return { success: true, onConnected };
+  }
+
+  /**
+   * A running worker was started without these credentials (its onStart saw
+   * "not connected"), and workers only read their auth state when they start.
+   * Stop it so the next start (onConnected) runs onStart with the new token:
+   * e.g. the Shopify plugin writes the App Store app's metafields and starts
+   * its MCP server there.
+   */
+  private async stopWorkerForNewCredentials(
+    organizationId: string,
+    pluginId: string,
+  ): Promise<void> {
+    try {
+      await pluginManagerService.stopPluginWorker(organizationId, pluginId);
+    } catch (err) {
+      logger.warn({ err, organizationId, pluginId }, "Failed to restart worker after OAuth");
+    }
   }
 
   /**
@@ -398,7 +424,7 @@ export class OAuthService {
   ): Promise<{ authorizationUrl: string; state: string }> {
     logger.info({ pluginId, organizationId, userId }, "OAuth initiate started");
 
-    const { oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
+    const { plugin, oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
       await this.resolveOAuthContext(organizationId, pluginId);
 
     // Client-flow plugins obtain the code in their own UI (completeWithCode).
@@ -467,7 +493,7 @@ export class OAuthService {
     assertOAuthEndpoint(oauthConfig.authorizationUrl, endpointPolicy);
 
     // Build authorization URL
-    const redirectUri = this.getRedirectUri();
+    const redirectUri = this.getRedirectUri(plugin);
     const params = new URLSearchParams({
       client_id: validCredentials.clientId,
       redirect_uri: redirectUri,
@@ -535,6 +561,34 @@ export class OAuthService {
   }
 
   /**
+   * Where to send a merchant who installed the app from the provider's side
+   * (an app store's Install button), so the callback carries a code but no
+   * state of ours.
+   *
+   * That code is never exchanged: without our state nothing ties it to the
+   * person in this browser, so accepting it would let anyone attach a store of
+   * their choosing to whoever follows the link. Instead the merchant goes to
+   * the dashboard's connect link, signs in or signs up there, and the normal
+   * flow (with state) runs against the provider, which has the app approved
+   * already.
+   *
+   * Returns the dashboard path, or null when the plugin did not declare
+   * `oauthProviderInstall` in its manifest (read from package.json at startup,
+   * so it is known before any worker of the plugin has run).
+   */
+  async providerInstallPath(pluginId: string): Promise<string | null> {
+    const plugin = await pluginRegistryRepository.findByPluginId(pluginId);
+    const oauth2Method = plugin?.metadata?.authMethods?.find(
+      (method: AuthMethodDescriptor) => method.type === "oauth2",
+    );
+    const optedIn = (plugin?.manifest as HayPluginManifest | undefined)?.oauthProviderInstall;
+    if (!optedIn || !oauth2Method || oauth2Method.connectFlow === "client") {
+      return null;
+    }
+    return `/integrations/plugins/${encodeURIComponent(pluginId)}?connect=1`;
+  }
+
+  /**
    * Handle OAuth callback and exchange code for tokens
    */
   async handleCallback(
@@ -588,7 +642,7 @@ export class OAuthService {
 
     try {
       logger.debug({ pluginId }, "Loading plugin for OAuth callback");
-      const { oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
+      const { plugin, oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
         await this.resolveOAuthContext(organizationId, pluginId);
 
       // Validate required OAuth fields
@@ -625,6 +679,7 @@ export class OAuthService {
         code,
         oauthConfig,
         validCredentials,
+        this.getRedirectUri(plugin),
         codeVerifier,
       );
       logger.info(
@@ -649,6 +704,7 @@ export class OAuthService {
           exchanged = await this.performTokenOp(
             oauthConfig.tokenExchange,
             tokens.access_token,
+            validCredentials.clientId,
             validCredentials.clientSecret,
             endpointPolicy,
           );
@@ -687,16 +743,7 @@ export class OAuthService {
       await this.storeTokens(organizationId, pluginId, tokens, allScopes);
       logger.info("Tokens stored successfully");
 
-      // A running worker was started without these credentials (its onStart saw
-      // "not connected"), and workers only read config when they start. Stop it
-      // so the next start (onConnected below) runs onStart with the new token:
-      // e.g. the Shopify plugin writes the App Store app's metafields and starts
-      // its MCP server there.
-      try {
-        await pluginManagerService.stopPluginWorker(organizationId, pluginId);
-      } catch (err) {
-        logger.warn({ err, organizationId, pluginId }, "Failed to restart worker after OAuth");
-      }
+      await this.stopWorkerForNewCredentials(organizationId, pluginId);
 
       // Run the plugin's optional onConnected lifecycle hook. The plugin (not
       // core) performs any provider call it needs with the fresh credentials and
@@ -744,8 +791,15 @@ export class OAuthService {
    * ig_refresh_token, which don't fit the OAuth2 refresh_token grant.
    */
   private async performTokenOp(
-    op: { url: string; grantType: string; tokenParam: string; includeClientSecret?: boolean },
+    op: {
+      url: string;
+      grantType: string;
+      tokenParam: string;
+      includeClientSecret?: boolean;
+      includeClientId?: boolean;
+    },
     accessToken: string,
+    clientId: string | null,
     clientSecret: string | null,
     endpointPolicy: OAuthEndpointPolicy,
   ): Promise<{ access_token: string; expires_in?: number; token_type?: string }> {
@@ -753,6 +807,9 @@ export class OAuthService {
     const url = new URL(op.url);
     url.searchParams.set("grant_type", op.grantType);
     url.searchParams.set(op.tokenParam, accessToken);
+    if (op.includeClientId && clientId) {
+      url.searchParams.set("client_id", clientId);
+    }
     if (op.includeClientSecret && clientSecret) {
       url.searchParams.set("client_secret", clientSecret);
     }
@@ -781,10 +838,9 @@ export class OAuthService {
     code: string,
     oauthConfig: OAuthManifestConfig,
     credentials: { clientId: string; clientSecret: string | null },
+    redirectUri: string,
     codeVerifier?: string,
   ): Promise<OAuthTokenData> {
-    const redirectUri = this.getRedirectUri();
-
     const fields: Record<string, string> = {
       grant_type: "authorization_code",
       code,
@@ -973,18 +1029,18 @@ export class OAuthService {
         string,
         ConfigFieldDescriptor
       >;
-      const config = stripServerOnlyFields(instance.config ?? {}, configSchema);
+      const config = resolveConfigForWorker(
+        instance.config,
+        configSchema,
+        configEnvAllowList(plugin),
+      );
 
       const worker = await pluginManagerService.startPluginWorker(organizationId, pluginId);
 
       const response = await workerFetch(worker.port, "/on-connected", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          config,
-          authState: instance.authState,
-          extras,
-        }),
+        body: JSON.stringify({ config, extras }),
         signal: AbortSignal.timeout(WORKER_HOOK_TIMEOUT_MS),
       });
 
@@ -1170,9 +1226,40 @@ export class OAuthService {
   /**
    * Refresh OAuth access token
    */
-  async refreshToken(organizationId: string, pluginId: string): Promise<OAuthTokenData | null> {
+  async refreshToken(
+    organizationId: string,
+    pluginId: string,
+    options: { onlyIfExpiringWithinSeconds?: number } = {},
+  ): Promise<OAuthTokenData | null> {
+    // One refresh at a time per account: providers that rotate refresh tokens
+    // reject a second use of the same token.
+    return runExclusive(`${organizationId}:${pluginId}`, () =>
+      this.refreshTokenExclusive(organizationId, pluginId, options),
+    );
+  }
+
+  /**
+   * Runs with the account's refresh lock held, so the instance read here is the
+   * one a refresh that just finished has written. Returns null, without calling
+   * the provider, when the caller asked for a refresh only if the access token
+   * is about to expire and it no longer is.
+   */
+  private async refreshTokenExclusive(
+    organizationId: string,
+    pluginId: string,
+    options: { onlyIfExpiringWithinSeconds?: number },
+  ): Promise<OAuthTokenData | null> {
     const { instance, oauth2Method, clientId, clientSecret, endpointPolicy } =
       await this.resolveOAuthContext(organizationId, pluginId);
+
+    const storedExpiresAt = instance.authState?.credentials?.expiresAt;
+    if (
+      options.onlyIfExpiringWithinSeconds !== undefined &&
+      typeof storedExpiresAt === "number" &&
+      storedExpiresAt - Math.floor(Date.now() / 1000) >= options.onlyIfExpiringWithinSeconds
+    ) {
+      return null;
+    }
 
     // A plugin may declare a custom refresh strategy (e.g. Instagram's
     // ig_refresh_token) for providers that don't issue a standard refresh_token.
@@ -1206,6 +1293,7 @@ export class OAuthService {
       const result = await this.performTokenOp(
         customRefresh,
         currentAccessToken,
+        validCredentials.clientId,
         validCredentials.clientSecret,
         endpointPolicy,
       );

@@ -1,6 +1,7 @@
 import type { ChannelRendering } from "@server/lib/channel-rendering";
 import type { EgressEntry } from "../plugin-host/egress-policy";
 import type { InactivityTiming } from "@server/lib/inactivity-timing";
+import type { CredentialDeclaration } from "@server/lib/plugin-credentials";
 import type { PluginSetupHints } from "@server/types/setup.types";
 
 export interface PluginNetwork {
@@ -65,8 +66,18 @@ export interface HayPluginManifest {
   trpcRouter?: string;
   /** Hosts a server-managed OAuth client secret may be sent to (exact or `*.suffix`). */
   oauthHosts?: string[];
+  /**
+   * The provider's app store can start the install itself. Such an install calls
+   * the redirect URL with a code and no state, so the URL registered with the
+   * provider must name the plugin: `<API_URL>/oauth/callback/<pluginId>`. Core
+   * sends that URL as `redirect_uri` and hands a state-less callback to the
+   * dashboard's connect page without exchanging its code.
+   */
+  oauthProviderInstall?: boolean;
   /** Outbound destinations the plugin's worker may reach (package.json hay-plugin.network). */
   network?: PluginNetwork;
+  /** Secrets the worker pulls from core, each bound to a capability (package.json hay-plugin.credentials). */
+  credentials?: CredentialDeclaration[];
   services?: Array<{
     name: string;
     path: string;

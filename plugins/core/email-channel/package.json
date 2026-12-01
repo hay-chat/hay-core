@@ -21,19 +21,16 @@
     },
     "capabilities": [
       "messages",
-      "customers",
       "email",
       "mcp"
     ],
     "env": [
-      "RESEND_API_KEY",
       "EMAIL_INBOUND_DOMAIN",
       "SMTP_FROM_EMAIL",
       "RESEND_WEBHOOK_SECRET"
     ],
     "network": {
       "egress": [
-        "api.resend.com",
         "inbound-cdn.resend.com"
       ]
     }
@@ -52,10 +49,10 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.0.11",
     "typescript": "^5.3.3",
-    "vite": "^6.4.5",
-    "vitest": "^5.1.0",
-    "vue": "^3.5.45"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1",
+    "vue": "^3.5.46"
   }
 }

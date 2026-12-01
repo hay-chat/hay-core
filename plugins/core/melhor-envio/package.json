@@ -13,7 +13,8 @@
     "marketplaceCategory": "payments",
     "capabilities": [
       "mcp",
-      "auth"
+      "auth",
+      "credentials"
     ],
     "setup": {
       "businessTypes": [
@@ -33,6 +34,24 @@
     },
     "oauthHosts": [
       "melhorenvio.com.br"
+    ],
+    "credentials": [
+      {
+        "name": "accessToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "melhorenvio.com.br"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "melhorenvio.com.br"
+        ]
+      }
     ]
   },
   "scripts": {
@@ -47,6 +66,6 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^5.3.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   }
 }

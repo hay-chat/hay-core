@@ -22,7 +22,7 @@
     },
     "capabilities": [
       "messages",
-      "customers"
+      "credentials"
     ],
     "env": [
       "META_APP_ID",
@@ -41,6 +41,16 @@
       "www.instagram.com",
       "api.instagram.com",
       "graph.instagram.com"
+    ],
+    "credentials": [
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "messages",
+        "hosts": [
+          "graph.instagram.com"
+        ]
+      }
     ]
   },
   "scripts": {
@@ -56,10 +66,10 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.0.11",
     "typescript": "^5.3.3",
-    "vite": "^6.4.5",
-    "vitest": "^5.1.0",
-    "vue": "^3.5.45"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1",
+    "vue": "^3.5.46"
   }
 }

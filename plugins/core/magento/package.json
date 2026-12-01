@@ -12,7 +12,8 @@
     "category": "integration",
     "marketplaceCategory": "commerce",
     "capabilities": [
-      "mcp"
+      "mcp",
+      "credentials"
     ],
     "setup": {
       "businessTypes": [
@@ -32,7 +33,29 @@
           "fromConfig": "baseUrl"
         }
       ]
-    }
+    },
+    "credentials": [
+      {
+        "name": "apiToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "baseUrl"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "baseUrl"
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "tsc",
@@ -46,6 +69,6 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^5.3.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   }
 }

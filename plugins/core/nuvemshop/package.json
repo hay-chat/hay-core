@@ -15,7 +15,8 @@
       "mcp",
       "auth",
       "products",
-      "privacy"
+      "privacy",
+      "credentials"
     ],
     "setup": {
       "businessTypes": [
@@ -36,9 +37,28 @@
         "api.nuvemshop.com.br"
       ]
     },
+    "oauthProviderInstall": true,
     "oauthHosts": [
       "www.nuvemshop.com.br",
       "www.tiendanube.com"
+    ],
+    "credentials": [
+      {
+        "name": "accessToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.nuvemshop.com.br"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.nuvemshop.com.br"
+        ]
+      }
     ]
   },
   "scripts": {
@@ -53,6 +73,6 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "typescript": "^5.3.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   }
 }

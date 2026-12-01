@@ -13,7 +13,8 @@
     "marketplaceCategory": "commerce",
     "capabilities": [
       "mcp",
-      "auth"
+      "auth",
+      "credentials"
     ],
     "network": {
       "egress": [
@@ -30,7 +31,25 @@
         "refunds",
         "order_changes"
       ]
-    }
+    },
+    "credentials": [
+      {
+        "name": "apiKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "www.wixapis.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "www.wixapis.com"
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "tsc",
@@ -43,6 +62,6 @@
   "devDependencies": {
     "typescript": "^5.3.3",
     "@types/node": "^26.6.6",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   }
 }

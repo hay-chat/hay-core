@@ -13,7 +13,8 @@
     "marketplaceCategory": "crm",
     "capabilities": [
       "mcp",
-      "tickets"
+      "tickets",
+      "credentials"
     ],
     "setup": {
       "businessTypes": [
@@ -36,7 +37,31 @@
           "suffix": ".zendesk.com"
         }
       ]
-    }
+    },
+    "credentials": [
+      {
+        "name": "apiToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "subdomain",
+            "suffix": ".zendesk.com"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "subdomain",
+            "suffix": ".zendesk.com"
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "npm run build:ui && npm run build:mcp",
@@ -50,13 +75,13 @@
   "dependencies": {
     "@hay/plugin-sdk": "file:../../../packages/plugin-sdk",
     "@modelcontextprotocol/sdk": "^1.25.2",
-    "dotenv": "^18.0.9"
+    "dotenv": "^18.0.10"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.0.11",
     "typescript": "^5.3.3",
-    "vite": "^6.4.5",
-    "vue": "^3.5.45"
+    "vite": "^8.3.8",
+    "vue": "^3.5.46"
   }
 }

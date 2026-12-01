@@ -14,7 +14,7 @@
     "channel": "chatwoot",
     "capabilities": [
       "messages",
-      "customers"
+      "credentials"
     ],
     "env": [],
     "network": {
@@ -23,7 +23,39 @@
           "fromConfig": "baseUrl"
         }
       ]
-    }
+    },
+    "credentials": [
+      {
+        "name": "botAccessToken",
+        "source": "config",
+        "capability": "messages",
+        "hosts": [
+          {
+            "fromConfig": "baseUrl"
+          }
+        ]
+      },
+      {
+        "name": "webhookSecret",
+        "source": "config",
+        "capability": "messages",
+        "hosts": [
+          {
+            "fromConfig": "baseUrl"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "messages",
+        "hosts": [
+          {
+            "fromConfig": "baseUrl"
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "npm run build:ui && tsc",
@@ -37,9 +69,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@vitejs/plugin-vue": "^6.0.11",
     "typescript": "^5.3.3",
-    "vite": "^6.4.5",
-    "vue": "^3.5.45"
+    "vite": "^8.3.8",
+    "vue": "^3.5.46"
   }
 }
