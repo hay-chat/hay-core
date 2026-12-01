@@ -8,6 +8,16 @@ import dnsPromises from "dns/promises";
 import type { LookupAddress } from "dns";
 import http from "http";
 import type { AddressInfo } from "net";
+import * as undici from "undici";
+
+// undici's exports are read-only, so wrap `fetch` in a pass-through mock that
+// individual tests can stub; the real dispatcher still runs everywhere else.
+jest.mock("undici", () => {
+  const actual = jest.requireActual<typeof import("undici")>("undici");
+  return { ...actual, fetch: jest.fn(actual.fetch) };
+});
+const undiciFetch = jest.mocked(undici.fetch);
+const okResponse = () => new undici.Response("ok") as Awaited<ReturnType<typeof undici.fetch>>;
 import {
   isBlockedAddress,
   validateUrlForSSRF,
@@ -33,6 +43,7 @@ function mockLookup(...answers: Array<LookupAddress[] | Error>) {
 
 afterEach(() => {
   jest.restoreAllMocks();
+  undiciFetch.mockClear();
 });
 
 describe("isBlockedAddress", () => {
@@ -232,14 +243,8 @@ describe("safeFetch", () => {
   });
 
   it("never follows redirects and always sets a timeout", async () => {
-    const realFetch = global.fetch;
-    const fetchMock = jest.fn(async (_url: string | URL, _init?: RequestInit) => new Response());
-    global.fetch = fetchMock as unknown as typeof fetch;
-    try {
-      await safeFetch(`https://${PUBLIC_V4}/x`, { method: "POST", timeoutMs: 1000 });
-    } finally {
-      global.fetch = realFetch;
-    }
+    const fetchMock = undiciFetch.mockResolvedValueOnce(okResponse());
+    await safeFetch(`https://${PUBLIC_V4}/x`, { method: "POST", timeoutMs: 1000 });
     const init = fetchMock.mock.calls[0][1] as RequestInit & { dispatcher?: unknown };
     expect(init).toMatchObject({ method: "POST", redirect: "manual" });
     expect(init.signal).toBeInstanceOf(AbortSignal);
@@ -249,18 +254,27 @@ describe("safeFetch", () => {
 
 describe("ssrfPinnedFetch", () => {
   it("refuses a private address before connecting", async () => {
-    const spy = jest.spyOn(globalThis, "fetch");
+    const spy = undiciFetch;
     await expect(ssrfPinnedFetch("https://10.0.0.5/v1/chat")).rejects.toThrow(SsrfBlockedError);
     expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
   });
 
   it("pins the connection and does not follow redirects", async () => {
-    const spy = jest.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok"));
+    const spy = undiciFetch.mockResolvedValueOnce(okResponse());
     await ssrfPinnedFetch(`https://${PUBLIC_V4}/v1/chat`, { method: "POST" });
     const init = spy.mock.calls[0][1] as RequestInit & { dispatcher?: unknown };
     expect(init).toMatchObject({ method: "POST", redirect: "manual" });
     expect(init.dispatcher).toBeDefined();
-    spy.mockRestore();
+  });
+
+  it("unpacks a Request into undici's fetch", async () => {
+    const spy = undiciFetch.mockResolvedValueOnce(okResponse());
+    const url = `https://${PUBLIC_V4}/v1/chat`;
+    await ssrfPinnedFetch(new Request(url, { method: "POST", headers: { "x-a": "1" } }));
+    const [calledUrl, init] = spy.mock.calls[0] as [string, RequestInit & { dispatcher?: unknown }];
+    expect(calledUrl).toBe(url);
+    expect(init).toMatchObject({ method: "POST", redirect: "manual" });
+    expect(new Headers(init.headers).get("x-a")).toBe("1");
+    expect(init.dispatcher).toBeDefined();
   });
 });
