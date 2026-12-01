@@ -216,7 +216,6 @@ export class MessageRepository {
     if (endDate) {
       query += ` AND c.created_at <= $${paramIndex}`;
       params.push(endDate);
-      paramIndex++;
     }
 
     query += `

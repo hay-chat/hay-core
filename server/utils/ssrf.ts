@@ -3,7 +3,7 @@ import type { LookupAddress } from "dns";
 import http from "http";
 import https from "https";
 import net, { type LookupFunction } from "net";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 
 /**
  * Outbound requests to URLs supplied by tenants, plugins or remote servers
@@ -156,17 +156,38 @@ export const ssrfSafeHttpsAgent = new https.Agent({ lookup: ssrfSafeLookup });
 const ssrfSafeDispatcher = new Agent({ connect: { lookup: ssrfSafeLookup } });
 
 /**
+ * Sends a request through `ssrfSafeDispatcher`, never following redirects.
+ * Uses undici's own fetch: Node's built-in fetch rejects a dispatcher from the
+ * undici package once their handler APIs diverge (undici 8 vs Node 22).
+ */
+function pinnedFetch(url: string | URL, init: RequestInit): Promise<Response> {
+  return undiciFetch(url, {
+    ...(init as Parameters<typeof undiciFetch>[1]),
+    redirect: "manual",
+    dispatcher: ssrfSafeDispatcher,
+  }) as unknown as Promise<Response>;
+}
+
+/**
  * `fetch` drop-in for SDK clients whose base URL comes from a tenant. Same
  * guarantees as `safeFetch` (checked on every request, pinned connection, no
  * redirects); the SDK owns the timeout.
  */
 export const ssrfPinnedFetch: typeof fetch = async (input, init) => {
-  await validateUrlForSSRF(input instanceof Request ? input.url : input);
-  return fetch(input, {
-    ...init,
-    redirect: "manual",
-    ...({ dispatcher: ssrfSafeDispatcher } as RequestInit),
-  });
+  if (input instanceof Request) {
+    const { url, method, headers, body, signal } = input;
+    await validateUrlForSSRF(url);
+    return pinnedFetch(url, {
+      method,
+      headers,
+      body,
+      signal,
+      duplex: "half",
+      ...init,
+    } as RequestInit);
+  }
+  await validateUrlForSSRF(input);
+  return pinnedFetch(input, init ?? {});
 };
 
 export type SafeFetchInit = RequestInit & { timeoutMs: number };
@@ -180,11 +201,8 @@ export async function safeFetch(url: string | URL, init: SafeFetchInit): Promise
   const { timeoutMs, signal, ...rest } = init;
   await validateUrlForSSRF(url);
   const timeout = AbortSignal.timeout(timeoutMs);
-  return fetch(url, {
+  return pinnedFetch(url, {
     ...rest,
-    redirect: "manual",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    // Node's fetch accepts an undici dispatcher; the DOM RequestInit type does not declare it.
-    ...({ dispatcher: ssrfSafeDispatcher } as RequestInit),
   });
 }

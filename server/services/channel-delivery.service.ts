@@ -723,7 +723,7 @@ export class ChannelDeliveryService {
       return { kind: "failed", retryable: refused, error: "worker_unreachable" };
     }
 
-    let result: PluginDeliverResponse = {};
+    let result: PluginDeliverResponse;
     try {
       result = ((await response.json()) ?? {}) as PluginDeliverResponse;
     } catch {

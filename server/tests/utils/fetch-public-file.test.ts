@@ -3,20 +3,23 @@
  * SSRF-checked, without redirects, and within a size cap.
  */
 import { describe, it, expect, afterEach, jest } from "@jest/globals";
+import { fetch as undiciFetch } from "undici";
 import { fetchPublicFile } from "../../utils/fetch-public-file";
+
+// safeFetch sends through undici's own fetch.
+jest.mock("undici", () => ({ ...jest.requireActual<object>("undici"), fetch: jest.fn() }));
+const fetchMock = jest.mocked(undiciFetch);
 
 const PUBLIC_URL = "https://93.184.216.34/photo.jpg";
 const options = { maxBytes: 8, timeoutMs: 1000 };
-const realFetch = global.fetch;
 
 function mockFetch(response: Response) {
-  const fetchMock = jest.fn(async (_url: string, _init?: RequestInit) => response);
-  global.fetch = fetchMock as unknown as typeof fetch;
+  fetchMock.mockResolvedValue(response as unknown as Awaited<ReturnType<typeof undiciFetch>>);
   return fetchMock;
 }
 
 afterEach(() => {
-  global.fetch = realFetch;
+  fetchMock.mockReset();
 });
 
 describe("fetchPublicFile", () => {

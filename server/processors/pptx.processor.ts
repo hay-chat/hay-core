@@ -64,7 +64,6 @@ export class PptxProcessor extends BaseProcessor {
     const zip = await JSZip.loadAsync(buffer);
     const slideTexts: string[] = [];
     const notesTexts: string[] = [];
-    let slideCount = 0;
 
     const slideFiles = Object.keys(zip.files)
       .filter((name) => name.startsWith("ppt/slides/slide") && name.endsWith(".xml"))
@@ -74,7 +73,7 @@ export class PptxProcessor extends BaseProcessor {
         return numA - numB;
       });
 
-    slideCount = slideFiles.length;
+    const slideCount = slideFiles.length;
 
     for (const slideName of slideFiles) {
       const slideContent = await zip.files[slideName].async("string");

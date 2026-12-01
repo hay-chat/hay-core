@@ -63,8 +63,8 @@ export function hostFromConfigValue(
   if (typeof value !== "string" || !value.trim()) return null;
   const raw = value.trim().toLowerCase();
   let host: string;
-  let port: number | null = null;
-  let scheme = "https";
+  let port: number | null;
+  let scheme: string;
   try {
     const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(raw) ? raw : `https://${raw}`);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
