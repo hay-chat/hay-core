@@ -321,7 +321,17 @@
       "approvalFailedTitle": "Antwoord niet verstuurd",
       "approvalFailedMessage": "We konden je bewerking niet vertalen, dus het antwoord wacht nog op goedkeuring. Keur het originele antwoord goed of bewerk het zonder vertaling.",
       "approvalApproveOriginal": "Origineel goedkeuren",
-      "approvalEditUntranslated": "Bewerken zonder vertaling"
+      "approvalEditUntranslated": "Bewerken zonder vertaling",
+      "offerTitle": "Dit gesprek is in het {language}.",
+      "offerAction": "Vertalen naar het {language}",
+      "offerDismiss": "Sluiten",
+      "automaticTitle": "Automatisch vertalen?",
+      "automaticDescription": "Vertaal elk gesprek dat niet in jouw taal is. Je antwoorden worden terugvertaald voor de klant. Je kunt dit wijzigen in je profiel.",
+      "automaticLanguage": "Vertalen naar",
+      "automaticEnable": "Aanzetten",
+      "automaticNotNow": "Niet nu",
+      "automaticSaved": "Automatisch vertalen staat aan",
+      "automaticSaveFailed": "Automatisch vertalen kon niet worden aangezet. Probeer het opnieuw via je profiel."
     },
     "draftApproval": {
       "queued": "Wacht op goedkeuring",

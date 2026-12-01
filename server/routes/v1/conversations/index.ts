@@ -200,6 +200,11 @@ const sendMessageSchema = z
     translate: z.boolean().optional(),
     /** Language to translate the reply into, instead of the customer's. */
     targetLanguage: z.enum(LANGUAGE_CODES).optional(),
+    /**
+     * Language the reply was typed in, when the person translates only this
+     * conversation (no translation language in their profile).
+     */
+    sourceLanguage: z.enum(LANGUAGE_CODES).optional(),
   })
   .refine((input) => input.content.trim() !== "" || (input.attachmentIds?.length ?? 0) > 0, {
     message: "A message needs text or a file",
@@ -948,9 +953,9 @@ export const conversationsRouter = t.router({
         const sender = await userRepository.findById(ctx.user!.id);
         senderFirstName = agentFirstName(sender);
         senderAvatarUrl = agentAvatarUrl(sender);
-        if (isLanguageCode(sender?.translationLanguage)) {
-          senderLanguage = sender.translationLanguage;
-        }
+        senderLanguage =
+          input.sourceLanguage ??
+          (isLanguageCode(sender?.translationLanguage) ? sender.translationLanguage : null);
       }
 
       // Multilingual inbox: the customer gets the reply in their language. The

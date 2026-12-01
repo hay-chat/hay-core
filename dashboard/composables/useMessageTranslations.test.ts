@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { effectScope, nextTick, reactive, ref } from "vue";
+import { effectScope, nextTick, reactive, ref, type Ref } from "vue";
 import type { TranslatableMessage } from "@/composables/useMessageTranslations";
+import type { LanguageCode } from "@/utils/languages";
 
 const translateMessages = vi.fn();
 vi.mock("@/utils/api", () => ({
@@ -41,12 +42,18 @@ function deferred<T>() {
 const answer = (...ids: string[]) =>
   ids.map((id) => ({ messageId: id, text: `vertaald ${id}`, sourceLanguage: "pt" }));
 
-function setup(initial: TranslatableMessage[], conversationId = "c1") {
+function setup(
+  initial: TranslatableMessage[],
+  conversationId = "c1",
+  language?: Ref<LanguageCode | null>,
+) {
   const messages = ref<TranslatableMessage[]>(initial);
   const id = ref<string | null>(conversationId);
   const scope = effectScope();
   scopes.push(scope);
-  const api = scope.run(() => useMessageTranslations(id, messages, { debounceMs: DEBOUNCE }))!;
+  const api = scope.run(() =>
+    useMessageTranslations(id, messages, { debounceMs: DEBOUNCE, language }),
+  )!;
   return { messages, id, scope, api };
 }
 
@@ -67,6 +74,19 @@ describe("useMessageTranslations", () => {
   afterEach(() => {
     for (const scope of scopes.splice(0)) scope.stop();
     vi.useRealTimers();
+  });
+
+  it("translates into a language given for this conversation only", async () => {
+    store.user = { translationLanguage: null };
+    translateMessages.mockResolvedValue([]);
+    const language = ref<LanguageCode | null>(null);
+    setup([message("a")], "c1", language);
+    await settle();
+    expect(translateMessages).not.toHaveBeenCalled();
+
+    language.value = "en";
+    await settle();
+    expect(translateMessages).toHaveBeenCalledWith({ conversationId: "c1", language: "en" });
   });
 
   it("does nothing when the team member has no translation language", async () => {
