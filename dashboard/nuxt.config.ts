@@ -71,6 +71,9 @@ export default defineNuxtConfig({
         module: "esnext",
         experimentalDecorators: true,
         emitDecoratorMetadata: true,
+        // Nuxt 4 enables this by default; keep Nuxt 3 behaviour until the codebase is migrated.
+        // TODO: enable and fix the resulting index-access errors.
+        noUncheckedIndexedAccess: false,
         paths: {
           "@server/*": ["../server/*"],
           "@/*": ["./*"],
