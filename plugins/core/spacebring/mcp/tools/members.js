@@ -6,10 +6,10 @@
 
 const { z } = require("zod");
 const { sbListAll } = require("../lib/client");
-const { handle, cleanEmail, formatLocal } = require("../lib/format");
+const { handle, formatLocal } = require("../lib/format");
+const { memberEmailFor, findMemberFor } = require("../lib/identity");
 const {
   resolveLocation,
-  findMember,
   listSpaces,
   upcomingBookings,
   shapeBooking,
@@ -17,26 +17,34 @@ const {
 const { shapeVisit, visitHost, visitDate } = require("./guests");
 const { shapeTicket, ticketRequester, OPEN_TICKET } = require("./support");
 
+const MEMBER_EMAIL = z
+  .string()
+  .optional()
+  .describe(
+    "Leave out: the member is the verified person in this conversation. If given, it must be " +
+      "their verified email; any other is refused.",
+  );
+
 function registerMemberTools(server) {
   server.tool(
     "spacebring_get_member",
-    "Look up a member by email (READ): their name, plan, membership status, credit and day-pass " +
-      "balances, upcoming bookings, upcoming guest visits and open support tickets. One call " +
-      "answers 'what have I booked?', 'how many credits do I have?' and 'is my ticket fixed?'. " +
-      "The booking and visit ids it returns are what the cancel/move tools take.",
+    "Look up the member in this conversation (READ): their name, plan, membership status, " +
+      "credit and day-pass balances, upcoming bookings, upcoming guest visits and open support " +
+      "tickets. One call answers 'what have I booked?', 'how many credits do I have?' and 'is my " +
+      "ticket fixed?'. Runs only for the member whose email is verified for this conversation; " +
+      "an email typed in the chat is not enough. The booking and visit ids it returns are what " +
+      "the cancel/move tools take.",
     {
-      member_email: z
-        .string()
-        .describe("Email the member uses to sign in to Spacebring, e.g. ana@example.com."),
+      member_email: MEMBER_EMAIL,
       location: z
         .string()
         .optional()
         .describe("Location name or id. Omit to use the space's default location."),
     },
-    handle(async (args) => {
-      const email = cleanEmail(args.member_email);
+    handle(async (args, extra) => {
+      const who = memberEmailFor(extra, args.member_email);
       const location = await resolveLocation(args.location);
-      const member = await findMember(email, location);
+      const member = await findMemberFor(who, location);
       const now = new Date();
 
       const [bookings, spaces, visits, tickets] = await Promise.all([

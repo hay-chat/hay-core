@@ -24,4 +24,9 @@ module.exports = {
     spacebring_cancel_guest_visit: "other_write",
     spacebring_report_issue: "note",
   },
+  // A member's bookings, credits, guests and tickets: core runs it only for a
+  // verified customer, and the tool returns only that member (lib/identity.js).
+  // The write tools get the same check in the tool itself: core's customerData
+  // gate covers reads only.
+  customerData: ["spacebring_get_member"],
 };

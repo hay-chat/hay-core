@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch } = require("./harness");
+const { createFakeServer, mockFetch, AS_STAFF } = require("./harness");
 const { spacebringRoutes } = require("./fixtures");
 const { registerBookingTools } = require("../tools/bookings");
 const { resetCaches } = require("../lib/spacebring");
@@ -113,13 +113,13 @@ describe("spacebring_book_space", () => {
     expect(writes(calls)).toEqual([]);
   });
 
-  it("tells the agent what to ask when the email is not a member", async () => {
+  it("tells staff what to ask when the email is not a member", async () => {
     mockFetch(spacebringRoutes());
-    const res = await server.call("spacebring_book_space", {
-      ...SLOT,
-      member_email: "nobody@example.com",
-      space: "blue",
-    });
+    const res = await server.call(
+      "spacebring_book_space",
+      { ...SLOT, member_email: "nobody@example.com", space: "blue" },
+      AS_STAFF,
+    );
     const err = JSON.parse(res.text);
     expect(err.code).toBe("NOT_FOUND");
     expect(err.message).toContain("email they use to sign in to Spacebring");

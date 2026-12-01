@@ -6,6 +6,27 @@
  */
 
 const { z } = require("zod");
+const { CUSTOMER_META_KEY } = require("@hay/plugin-sdk/identity");
+
+/** The MCP `extra` core sends for a conversation verified as this email. */
+const asVerified = (email, more = {}) => ({
+  _meta: {
+    [CUSTOMER_META_KEY]: {
+      trust: "verified",
+      source: "webchat_signature",
+      externalId: "ext-1",
+      email,
+      phone: null,
+      ...more,
+    },
+  },
+});
+/** The dashboard playground / a simulation: the org's own team is typing. */
+const AS_STAFF = { _meta: { [CUSTOMER_META_KEY]: { trust: "staff" } } };
+/** An anonymous visitor: core sends trust "none". */
+const ANONYMOUS = { _meta: { [CUSTOMER_META_KEY]: { trust: "none" } } };
+/** Tests act as the fixture member, Ana, unless they say otherwise. */
+const AS_ANA = asVerified("ana@example.com");
 
 function createFakeServer() {
   const tools = new Map();
@@ -15,11 +36,11 @@ function createFakeServer() {
       if (tools.has(name)) throw new Error(`duplicate tool ${name}`);
       tools.set(name, { description, shape, handler });
     },
-    async call(name, args = {}) {
+    async call(name, args = {}, extra = AS_ANA) {
       const t = tools.get(name);
       if (!t) throw new Error(`no tool ${name}`);
       const parsed = z.object(t.shape).parse(args);
-      const res = await t.handler(parsed);
+      const res = await t.handler(parsed, extra);
       const text = res.content[0].text;
       return {
         isError: Boolean(res.isError),
@@ -73,4 +94,4 @@ function response(status, body) {
   };
 }
 
-module.exports = { createFakeServer, mockFetch };
+module.exports = { createFakeServer, mockFetch, asVerified, AS_STAFF, AS_ANA, ANONYMOUS };

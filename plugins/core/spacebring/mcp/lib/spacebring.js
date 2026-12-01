@@ -222,7 +222,7 @@ async function upcomingBookings(member, location, now = new Date()) {
     order: "startDate:asc",
   });
   return items
-    .filter((b) => bookingOwner(b) === member.membershipId)
+    .filter((b) => member.membershipId && bookingOwner(b) === member.membershipId)
     .filter((b) => new Date(bookingEnd(b)) > now)
     .sort((a, b) => new Date(bookingStart(a)) - new Date(bookingStart(b)));
 }
@@ -241,7 +241,8 @@ async function pickMemberBooking(member, location, { bookingId, date, space }, n
       await sbApi("GET", `/resources/bookings/v1/${encodeURIComponent(bookingId)}`),
       "booking",
     );
-    if (bookingOwner(booking) !== member.membershipId) {
+    // A missing id on either side never counts as a match (null === null).
+    if (!member.membershipId || bookingOwner(booking) !== member.membershipId) {
       throw toolError(
         "PRECONDITION",
         `Booking ${bookingId} is not one of ${member.email}'s bookings. Only the member who made a ` +

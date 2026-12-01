@@ -14,17 +14,10 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { sbApi, itemOf } = require("../lib/client");
-const {
-  handle,
-  cleanEmail,
-  resolveWindow,
-  formatRange,
-  formatClock,
-  parseDay,
-} = require("../lib/format");
+const { handle, resolveWindow, formatRange, formatClock, parseDay } = require("../lib/format");
+const { memberEmailFor, findMemberFor } = require("../lib/identity");
 const {
   resolveLocation,
-  findMember,
   parseSpaceType,
   listSpaces,
   resolveSpace,
@@ -42,7 +35,11 @@ const LOCATION = z
   .describe("Location name or id. Omit to use the space's default location.");
 const MEMBER_EMAIL = z
   .string()
-  .describe("Email the member uses to sign in to Spacebring, e.g. ana@example.com.");
+  .optional()
+  .describe(
+    "Leave out: the member is the verified person in this conversation. If given, it must be " +
+      "their verified email; any other is refused.",
+  );
 const DATE = z
   .string()
   .describe('Day of the booking: YYYY-MM-DD, "today" or "tomorrow". Local to the space.');
@@ -168,8 +165,8 @@ function registerBookingTools(server) {
 
   server.tool(
     "spacebring_book_space",
-    "Book a room, desk or other space for a member (WRITE). Pass the member's email, the space " +
-      "name and the time as they said it; the tool finds the member and the space, checks the " +
+    "Book a room, desk or other space for the verified member in this conversation (WRITE). " +
+      "Pass the space name and the time as they said it; the tool finds the member and the space, checks the " +
       "slot is free and books it. Confirm the details with the member first. If the slot is " +
       "taken it returns the conflicting times and free alternatives instead of booking.",
     {
@@ -183,13 +180,13 @@ function registerBookingTools(server) {
       note: z.string().optional().describe("Optional note for the space team."),
       location: LOCATION,
     },
-    handle(async (args) => {
-      const email = cleanEmail(args.member_email);
+    handle(async (args, extra) => {
+      const who = memberEmailFor(extra, args.member_email);
       const location = await resolveLocation(args.location);
       const { start, end } = resolveWindow(args, location.timeZone);
       assertFuture(start);
       const [member, space] = await Promise.all([
-        findMember(email, location),
+        findMemberFor(who, location),
         resolveSpace(location, args.space),
       ]);
 
@@ -266,10 +263,10 @@ function registerBookingTools(server) {
       new_space: z.string().optional().describe("New space name. Default: the same space."),
       location: LOCATION,
     },
-    handle(async (args) => {
-      const email = cleanEmail(args.member_email);
+    handle(async (args, extra) => {
+      const who = memberEmailFor(extra, args.member_email);
       const location = await resolveLocation(args.location);
-      const member = await findMember(email, location);
+      const member = await findMemberFor(who, location);
       const { booking, spacesById } = await pickMemberBooking(member, location, {
         bookingId: args.booking_id,
         date: args.current_date,
@@ -385,10 +382,10 @@ function registerBookingTools(server) {
       space: z.string().optional().describe("Space name of the booking, to pick it without an id."),
       location: LOCATION,
     },
-    handle(async (args) => {
-      const email = cleanEmail(args.member_email);
+    handle(async (args, extra) => {
+      const who = memberEmailFor(extra, args.member_email);
       const location = await resolveLocation(args.location);
-      const member = await findMember(email, location);
+      const member = await findMemberFor(who, location);
       const { booking, spacesById } = await pickMemberBooking(member, location, {
         bookingId: args.booking_id,
         date: args.date,

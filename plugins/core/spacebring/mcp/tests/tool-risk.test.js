@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 const require = createRequire(import.meta.url);
 const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
 const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js");
-const { CATEGORY_META_KEY } = require("@hay/plugin-sdk/tool-risk");
+const { CATEGORY_META_KEY, CUSTOMER_DATA_META_KEY } = require("@hay/plugin-sdk/tool-risk");
 const { createServer } = require("../index.js");
 const toolRisk = require("../tool-risk");
 
@@ -46,5 +46,10 @@ describe("tool risk classification", () => {
         expect(tool._meta[CATEGORY_META_KEY]).toBe(toolRisk.write[tool.name]);
       }
     }
+  });
+
+  it("marks the member lookup as customer data, so core runs it only for a verified member", () => {
+    const flagged = tools.filter((t) => t._meta?.[CUSTOMER_DATA_META_KEY] === true);
+    expect(flagged.map((t) => t.name)).toEqual(["spacebring_get_member"]);
   });
 });

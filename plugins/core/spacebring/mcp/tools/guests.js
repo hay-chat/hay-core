@@ -18,7 +18,16 @@ const {
   formatLocal,
   localDayKey,
 } = require("../lib/format");
-const { resolveLocation, findMember } = require("../lib/spacebring");
+const { resolveLocation } = require("../lib/spacebring");
+const { memberEmailFor, findMemberFor } = require("../lib/identity");
+
+const MEMBER_EMAIL = z
+  .string()
+  .optional()
+  .describe(
+    "Leave out: the host is the verified member in this conversation. If given, it must be " +
+      "their verified email; any other is refused.",
+  );
 
 const DEFAULT_ARRIVAL = "09:00";
 
@@ -50,11 +59,11 @@ function splitName(full) {
 function registerGuestTools(server) {
   server.tool(
     "spacebring_invite_guest",
-    "Register a guest visit for a member (WRITE). Spacebring emails the guest their invite and " +
-      "access details. Pass the host member's email, the guest's full name and email, and the " +
-      "day (arrival time optional, default 09:00 local).",
+    "Register a guest visit hosted by the verified member in this conversation (WRITE). " +
+      "Spacebring emails the guest their invite and access details. Pass the guest's full name " +
+      "and email and the day (arrival time optional, default 09:00 local).",
     {
-      member_email: z.string().describe("Email of the member hosting the guest."),
+      member_email: MEMBER_EMAIL,
       guest_name: z.string().describe('Guest\'s full name, e.g. "Ana Silva".'),
       guest_email: z.string().describe("Guest's email; Spacebring sends the invite there."),
       date: z.string().describe('Day of the visit: YYYY-MM-DD, "today" or "tomorrow".'),
@@ -66,8 +75,8 @@ function registerGuestTools(server) {
       note: z.string().optional().describe("Note for reception, e.g. the meeting's purpose."),
       location: z.string().optional().describe("Location name or id. Omit for the default."),
     },
-    handle(async (args) => {
-      const hostEmail = cleanEmail(args.member_email);
+    handle(async (args, extra) => {
+      const who = memberEmailFor(extra, args.member_email);
       const guestEmail = cleanEmail(args.guest_email, "guest_email");
       const { name, surname } = splitName(args.guest_name);
       if (!name) {
@@ -94,7 +103,7 @@ function registerGuestTools(server) {
           },
         );
       }
-      const host = await findMember(hostEmail, location);
+      const host = await findMemberFor(who, location);
 
       const res = await sbApi("POST", "/visitors/visits/v1", {
         body: {
@@ -133,22 +142,32 @@ function registerGuestTools(server) {
 
   server.tool(
     "spacebring_cancel_guest_visit",
-    "Cancel a guest visit the member registered (WRITE). Identify it by visit_id, or by the " +
-      "guest's name and/or the day; if several match, the tool lists them so you can ask.",
+    "Cancel a guest visit the verified member in this conversation registered (WRITE). " +
+      "Identify it by visit_id, or by the guest's name and/or the day; if several match, the " +
+      "tool lists them so you can ask.",
     {
-      member_email: z.string().describe("Email of the member who invited the guest."),
+      member_email: MEMBER_EMAIL,
       visit_id: z.string().optional().describe("Visit id (from spacebring_get_member)."),
       guest_name: z.string().optional().describe("Guest's name, to pick the visit without an id."),
       date: z.string().optional().describe("Day of the visit, to pick it without an id."),
       location: z.string().optional().describe("Location name or id. Omit for the default."),
     },
-    handle(async (args) => {
-      const email = cleanEmail(args.member_email);
+    handle(async (args, extra) => {
+      const who = memberEmailFor(extra, args.member_email);
+      const { email } = who;
       const location = await resolveLocation(args.location);
-      const host = await findMember(email, location);
+      const host = await findMemberFor(who, location);
+      if (!host.userId) {
+        // Without the member's user id no visit can be shown to be theirs.
+        throw toolError(
+          "NOT_FOUND",
+          "Spacebring did not return this member's user id, so their guest visits cannot be " +
+            "matched. Hand the conversation to the team.",
+        );
+      }
       const { items } = await sbListAll("/visitors/visits/v1", "visits", {
         locationRef: location.id,
-        userRefHost: host.userId ?? undefined,
+        userRefHost: host.userId,
       });
       const now = new Date();
       const mine = items.filter((v) => visitHost(v) === host.userId);
