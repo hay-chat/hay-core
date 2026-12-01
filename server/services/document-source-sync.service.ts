@@ -221,7 +221,7 @@ export class DocumentSourceSyncService {
     let stats: SyncStats = emptyStats();
     let cursor: string | null = null;
     let isFullSweep = false;
-    let initiallyDoingFullSweep = false;
+    let initiallyDoingFullSweep: boolean;
 
     if (!vectorStoreService.initialized) {
       await vectorStoreService.initialize();

@@ -525,7 +525,7 @@ export class SsoService {
     if (row.verifiedAt) return row;
 
     const challenge = domainChallenge(row);
-    let records: string[][] = [];
+    let records: string[][];
     try {
       records = await dns.resolveTxt(challenge.name);
     } catch {
@@ -1029,7 +1029,7 @@ export class SsoService {
         throw new SsoLoginError("account_disabled", "Account is deactivated", organizationId);
       }
 
-      let membership: UserOrganization | null = null;
+      let membership: UserOrganization | null;
       if (account) {
         membership = await memberships.findOne({ where: { userId: account.id, organizationId } });
         if (!membership?.isActive) {
