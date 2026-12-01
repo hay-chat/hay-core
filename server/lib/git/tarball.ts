@@ -1,6 +1,5 @@
 import { createGunzip } from "zlib";
-import { Readable, Transform } from "stream";
-import { pipeline } from "stream/promises";
+import { Readable, Transform, pipeline } from "stream";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
@@ -24,11 +23,12 @@ interface TarEntry {
 
 interface TarModule {
   extract: (opts: {
+    input: AsyncIterable<Uint8Array>;
     cwd: string;
     strip: number;
     preserveOwner: boolean;
     filter: (entryPath: string, entry: TarEntry) => boolean;
-  }) => NodeJS.WritableStream;
+  }) => Promise<void>;
 }
 
 function isUnsafeEntryPath(entryPath: string): boolean {
@@ -65,7 +65,7 @@ function byteLimit(maxBytes: number): Transform {
  * the extraction and removes `destDir`.
  */
 async function extractRawTarball(buffer: Buffer, destDir: string): Promise<void> {
-  // Dynamic import — tar is available as a transitive dependency
+  // Loaded lazily so the tar module is only required when a tarball is extracted
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const tar = require("tar") as TarModule;
 
@@ -95,13 +95,16 @@ async function extractRawTarball(buffer: Buffer, destDir: string): Promise<void>
   try {
     // Extract, stripping the first directory component
     // GitHub tarballs always have a single root dir like "owner-repo-commitsha/"
-    await pipeline(
+    // The callback form of pipeline returns the last stream; an error in any
+    // stage destroys it, so the error reaches tar through `input`.
+    const input = pipeline(
       Readable.from(buffer),
       createGunzip(),
       // Tar headers and padding add overhead on top of file contents.
       byteLimit(MAX_TARBALL_UNPACKED_BYTES + 64 * 1024 * 1024),
-      tar.extract({ cwd: destDir, strip: 1, preserveOwner: false, filter }),
+      () => {},
     );
+    await tar.extract({ input, cwd: destDir, strip: 1, preserveOwner: false, filter });
     if (violation) {
       throw new Error(violation);
     }
