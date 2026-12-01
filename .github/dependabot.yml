@@ -9,6 +9,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # TODO: TypeScript 7 (native compiler) needs a tsconfig migration and
+      # vue-tsc / ts-jest support first. Remove this once that lands.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       security:
         applies-to: security-updates
