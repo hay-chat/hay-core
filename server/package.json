@@ -89,7 +89,7 @@
     "reflect-metadata": "^0.2.2",
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.5",
-    "tar": "^7.5.23",
+    "tar": "^8.0.5",
     "tsconfig-paths": "^4.2.0",
     "turndown": "^7.2.5",
     "typeorm": "^1.1.3",
