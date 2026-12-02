@@ -7,8 +7,10 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { sbApi, itemOf } = require("../lib/client");
-const { handle, cleanEmail, norm, formatLocal } = require("../lib/format");
-const { resolveLocation, findMember } = require("../lib/spacebring");
+const { handle, norm, formatLocal } = require("../lib/format");
+const { callerIdentity } = require("@hay/plugin-sdk/identity");
+const { resolveLocation } = require("../lib/spacebring");
+const { memberEmailFor, findMemberFor } = require("../lib/identity");
 
 /** Spacebring ticket types, with the words members use for each. Order matters: first hit wins. */
 const TICKET_TYPES = [
@@ -95,13 +97,20 @@ function shapeTicket(t, location) {
   };
 }
 
+/** A reporter with no membership still gets their fault filed, just without a name. */
+function notAMember(err) {
+  if (err && err.code === "NOT_FOUND") return null;
+  throw err;
+}
+
 function registerSupportTools(server) {
   server.tool(
     "spacebring_report_issue",
     "Report a problem in the space to the team (WRITE): broken equipment, Wi-Fi down, too hot, " +
       "door access, cleaning, noise, printer, mail. Describe it in the member's words; the " +
-      "category is worked out from the description when you do not pass one. Pass the member's " +
-      "email so the team can follow up with them.",
+      "category is worked out from the description when you do not pass one. The report is " +
+      "filed under the verified member in this conversation so the team can follow up; when " +
+      "nobody is verified it is filed without a member's name.",
     {
       description: z
         .string()
@@ -114,10 +123,16 @@ function registerSupportTools(server) {
         .describe(
           `Optional hint: wifi, printer, AC, access, cleaning, noise, mail, repair… (or one of ${TICKET_TYPE_NAMES.join(", ")}).`,
         ),
-      member_email: z.string().optional().describe("Reporting member's email (recommended)."),
+      member_email: z
+        .string()
+        .optional()
+        .describe(
+          "Leave out: the reporter is the verified member in this conversation. If given, it " +
+            "must be their verified email; any other is refused.",
+        ),
       location: z.string().optional().describe("Location name or id. Omit for the default."),
     },
-    handle(async (args) => {
+    handle(async (args, extra) => {
       const text = String(args.description ?? "").trim();
       if (text.length < 3) {
         throw toolError(
@@ -128,10 +143,17 @@ function registerSupportTools(server) {
           },
         );
       }
+      // Anyone in the space may report a fault, but a ticket filed in a member's
+      // name shows up as theirs: only the verified member's (or one staff name).
+      // A member_email naming someone else is refused by memberEmailFor.
+      const identity = callerIdentity(extra);
+      const who =
+        (identity.trust === "verified" && (identity.email || args.member_email)) ||
+        (identity.trust === "staff" && args.member_email)
+          ? memberEmailFor(extra, args.member_email)
+          : null;
       const location = await resolveLocation(args.location);
-      const member = args.member_email
-        ? await findMember(cleanEmail(args.member_email), location)
-        : null;
+      const member = who ? await findMemberFor(who, location).catch(notAMember) : null;
       const type = ticketTypeFor(args.category, text);
 
       const res = await sbApi("POST", "/support/tickets/v1", {
@@ -150,8 +172,15 @@ function registerSupportTools(server) {
         ticket,
         summary:
           `Reported to the ${location.name} team as "${type}"` +
-          (member ? ` on behalf of ${member.name || member.email}` : "") +
-          ". The member can follow it with spacebring_get_member.",
+          (member
+            ? ` on behalf of ${member.name || member.email}. The member can follow it with ` +
+              "spacebring_get_member."
+            : ", without a member's name" +
+              (identity.trust === "verified"
+                ? " (no membership found for the verified person)."
+                : identity.trust === "none"
+                  ? ": the person in this conversation is not verified as a member."
+                  : ".")),
       };
     }),
   );

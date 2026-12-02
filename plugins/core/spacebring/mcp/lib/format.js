@@ -19,10 +19,13 @@ function ok(payload) {
  */
 const fail = toolErrorResult;
 
-/** Wrap a handler so every throw becomes a coded MCP error result. */
-const handle = (fn) => async (args) => {
+/**
+ * Wrap a handler so every throw becomes a coded MCP error result. The MCP
+ * `extra` (with core's `_meta`, see lib/identity.js) is passed through.
+ */
+const handle = (fn) => async (args, extra) => {
   try {
-    return ok(await fn(args));
+    return ok(await fn(args, extra));
   } catch (err) {
     return fail(err);
   }
