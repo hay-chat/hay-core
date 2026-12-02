@@ -2,6 +2,7 @@ import { createGunzip } from "zlib";
 import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import fs from "fs/promises";
+import { extract } from "tar";
 import os from "os";
 import path from "path";
 import { createLogger } from "@server/lib/logger";
@@ -16,20 +17,6 @@ export const MAX_TARBALL_ENTRIES = 10_000;
 
 /** Only regular files and directories are extracted; links and devices are rejected. */
 const ALLOWED_ENTRY_TYPES = new Set(["File", "OldFile", "ContiguousFile", "Directory"]);
-
-interface TarEntry {
-  type: string;
-  size?: number;
-}
-
-interface TarModule {
-  extract: (opts: {
-    cwd: string;
-    strip: number;
-    preserveOwner: boolean;
-    filter: (entryPath: string, entry: TarEntry) => boolean;
-  }) => NodeJS.WritableStream;
-}
 
 function isUnsafeEntryPath(entryPath: string): boolean {
   if (entryPath.includes("\\") || entryPath.includes("\0") || path.isAbsolute(entryPath)) {
@@ -65,10 +52,6 @@ function byteLimit(maxBytes: number): Transform {
  * the extraction and removes `destDir`.
  */
 async function extractRawTarball(buffer: Buffer, destDir: string): Promise<void> {
-  // Dynamic import — tar is available as a transitive dependency
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const tar = require("tar") as TarModule;
-
   // Ensure destination exists
   await fs.mkdir(destDir, { recursive: true });
 
@@ -76,7 +59,7 @@ async function extractRawTarball(buffer: Buffer, destDir: string): Promise<void>
   let declaredBytes = 0;
   let violation: string | null = null;
 
-  const filter = (entryPath: string, entry: TarEntry): boolean => {
+  const filter = (entryPath: string, entry: { type: string; size?: number }): boolean => {
     if (violation) return false;
     entries += 1;
     declaredBytes += entry.size ?? 0;
@@ -100,7 +83,15 @@ async function extractRawTarball(buffer: Buffer, destDir: string): Promise<void>
       createGunzip(),
       // Tar headers and padding add overhead on top of file contents.
       byteLimit(MAX_TARBALL_UNPACKED_BYTES + 64 * 1024 * 1024),
-      tar.extract({ cwd: destDir, strip: 1, preserveOwner: false, filter }),
+      async (archive: AsyncIterable<Uint8Array>) => {
+        // tar stops reading at the end-of-archive marker and closes its input,
+        // which would abort the pipeline. Hand it an iterator it cannot close,
+        // then drain the trailing padding ourselves.
+        const chunks = archive[Symbol.asyncIterator]();
+        const input = { [Symbol.asyncIterator]: () => ({ next: () => chunks.next() }) };
+        await extract({ input, cwd: destDir, strip: 1, preserveOwner: false, filter });
+        while (!(await chunks.next()).done);
+      },
     );
     if (violation) {
       throw new Error(violation);
