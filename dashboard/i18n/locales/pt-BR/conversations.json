@@ -321,7 +321,17 @@
       "approvalFailedTitle": "Resposta não enviada",
       "approvalFailedMessage": "Não conseguimos traduzir sua edição, então a resposta continua aguardando aprovação. Aprove a resposta original ou edite-a sem tradução.",
       "approvalApproveOriginal": "Aprovar original",
-      "approvalEditUntranslated": "Editar sem tradução"
+      "approvalEditUntranslated": "Editar sem tradução",
+      "offerTitle": "Esta conversa está em {language}.",
+      "offerAction": "Traduzir para {language}",
+      "offerDismiss": "Dispensar",
+      "automaticTitle": "Traduzir automaticamente?",
+      "automaticDescription": "Traduza toda conversa que não estiver no seu idioma. Suas respostas são traduzidas de volta para o cliente. Você pode mudar isso no seu perfil.",
+      "automaticLanguage": "Traduzir para",
+      "automaticEnable": "Ativar",
+      "automaticNotNow": "Agora não",
+      "automaticSaved": "Tradução automática ativada",
+      "automaticSaveFailed": "Não foi possível ativar a tradução automática. Tente de novo no seu perfil."
     },
     "draftApproval": {
       "queued": "Aguardando aprovação",

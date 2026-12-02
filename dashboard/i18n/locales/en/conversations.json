@@ -321,7 +321,17 @@
       "approvalFailedTitle": "Reply not sent",
       "approvalFailedMessage": "We couldn't translate your edit, so the reply is still waiting for approval. Approve the original reply, or edit it without translation.",
       "approvalApproveOriginal": "Approve original",
-      "approvalEditUntranslated": "Edit without translation"
+      "approvalEditUntranslated": "Edit without translation",
+      "offerTitle": "This conversation is in {language}.",
+      "offerAction": "Translate into {language}",
+      "offerDismiss": "Dismiss",
+      "automaticTitle": "Translate automatically?",
+      "automaticDescription": "Translate every conversation that isn't in your language. Your replies are translated back for the customer. You can change this in your profile.",
+      "automaticLanguage": "Translate into",
+      "automaticEnable": "Turn on",
+      "automaticNotNow": "Not now",
+      "automaticSaved": "Automatic translation is on",
+      "automaticSaveFailed": "Couldn't turn on automatic translation. Try again from your profile."
     },
     "draftApproval": {
       "queued": "Waiting for approval",

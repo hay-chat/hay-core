@@ -48,15 +48,20 @@ const isTranslatable = (message: TranslatableMessage): boolean =>
  * short debounce. An id is never requested twice at once, and an id the server
  * left untranslated (or that failed) is not retried automatically.
  *
- * Does nothing when the team member has no translation language.
+ * Does nothing when the team member has no translation language. `options.language`
+ * replaces the profile's language, e.g. to translate only the conversation on screen.
  */
 export function useMessageTranslations(
   conversationId: MaybeRefOrGetter<string | null | undefined>,
   messages: MaybeRefOrGetter<readonly TranslatableMessage[] | null | undefined>,
-  options: { debounceMs?: number } = {},
+  options: { debounceMs?: number; language?: MaybeRefOrGetter<LanguageCode | null> } = {},
 ) {
   const userStore = useUserStore();
-  const language = computed<LanguageCode | null>(() => userStore.user?.translationLanguage ?? null);
+  const language = computed<LanguageCode | null>(() =>
+    options.language === undefined
+      ? (userStore.user?.translationLanguage ?? null)
+      : toValue(options.language),
+  );
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
 
   /** messageId → translation fetched in this session. */

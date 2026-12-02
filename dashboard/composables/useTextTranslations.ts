@@ -119,9 +119,14 @@ function useBatchedTranslations<T extends { id: string }, F extends string>(
   items: MaybeRefOrGetter<readonly T[] | null | undefined>,
   fields: readonly F[],
   sourceOf: (item: T, field: F) => string | null | undefined,
+  readerLanguage?: MaybeRefOrGetter<LanguageCode | null>,
 ) {
   const userStore = useUserStore();
-  const language = computed<LanguageCode | null>(() => userStore.user?.translationLanguage ?? null);
+  const language = computed<LanguageCode | null>(() =>
+    readerLanguage === undefined
+      ? (userStore.user?.translationLanguage ?? null)
+      : toValue(readerLanguage),
+  );
 
   // Re-runs when the language, the items or their texts change; `request`
   // skips what was already asked for.
@@ -177,16 +182,21 @@ export const conversationTextBatcher = createTranslationBatcher<ConversationText
     ),
 );
 
-/** Titles and/or summaries of the conversations on screen, in the reader's language. */
+/**
+ * Titles and/or summaries of the conversations on screen, in the reader's language
+ * (`language` replaces the profile's translation language when given).
+ */
 export function useConversationTextTranslations<T extends TranslatableConversation>(
   conversations: MaybeRefOrGetter<readonly T[] | null | undefined>,
   fields: readonly ConversationTextField[],
+  language?: MaybeRefOrGetter<LanguageCode | null>,
 ) {
   return useBatchedTranslations(
     conversationTextBatcher,
     conversations,
     fields,
     (conversation, field) => conversation[field],
+    language,
   );
 }
 

@@ -258,6 +258,15 @@ describe("conversations.sendMessage translation", () => {
     expect(stored().translations).toBeUndefined();
   });
 
+  it("translates from the conversation-only language of a person without one", async () => {
+    sender.translationLanguage = null;
+    conversation.messages = [message(1, "Customer", "Where is it?", { detectedLanguage: "en" })];
+    llmAnswers("nl");
+    await send({ sourceLanguage: "nl" });
+    expect(stored().content).toBe("[en] Uw pakket komt morgen");
+    expect(stored().translations).toEqual({ nl: "Uw pakket komt morgen" });
+  });
+
   it("saves and sends nothing when the translation fails", async () => {
     mockInvoke.mockRejectedValue(new Error("provider down"));
     await expect(send()).rejects.toMatchObject({

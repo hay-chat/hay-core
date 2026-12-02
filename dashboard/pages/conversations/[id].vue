@@ -324,6 +324,15 @@
           :metadata="conversationMetadata"
           @cleared="fetchConversation"
         />
+        <TranslationOfferBanner
+          v-if="translationOfferStep && conversationLanguage && interfaceLanguage"
+          :step="translationOfferStep"
+          :conversation-language="conversationLanguage"
+          :reader-language="interfaceLanguage"
+          @translate="conversationOnlyLanguage = interfaceLanguage"
+          @dismiss="dismissTranslationOffer"
+          @enabled="conversationOnlyLanguage = null"
+        />
         <!-- Messages Container -->
         <div ref="messagesContainer" class="flex-1 overflow-y-auto p-3 md:p-6 space-y-4 bg-white">
           <!-- Playground Loading State -->
@@ -1457,16 +1466,23 @@ const humanAvatarUrl = computed<string | null>(() => assignedUser.value?.avatarU
 
 // Multilingual inbox: messages are shown in the team member's translation language,
 // and their replies are translated into the customer's language before sending.
+// Off by default: without a profile language, a conversation in another language
+// offers to translate just this conversation, then to always translate.
+const conversationOnlyLanguage = ref<LanguageCode | null>(null);
+const translationLanguage = computed<LanguageCode | null>(
+  () => userStore.user?.translationLanguage ?? conversationOnlyLanguage.value,
+);
 const { translationFor, isTranslating } = useMessageTranslations(
   () => (isPlaygroundMode.value ? null : conversation.value?.id),
   () => (isPlaygroundMode.value ? null : conversation.value?.messages),
+  { language: translationLanguage },
 );
-const translationLanguage = computed(() => userStore.user?.translationLanguage ?? null);
 
 // The title, and the hand-off summary while it is shown, in the reader's language too.
 const { textFor: conversationTextFor } = useConversationTextTranslations(
   () => (isPlaygroundMode.value || !conversation.value ? [] : [conversation.value]),
   ["title"],
+  translationLanguage,
 );
 useConversationTextTranslations(
   () =>
@@ -1474,6 +1490,7 @@ useConversationTextTranslations(
       ? [conversation.value]
       : [],
   ["summary"],
+  translationLanguage,
 );
 const conversationTitle = computed(() =>
   conversation.value ? conversationTextFor(conversation.value, "title") : null,
@@ -1497,6 +1514,41 @@ const customerLanguage = computed<string | null>(() => {
   }
   return conversation.value?.language ?? conversation.value?.organization?.defaultLanguage ?? null;
 });
+
+/** The language the customer writes in (detected or set), not the organization's default. */
+const conversationLanguage = computed<LanguageCode | null>(() => {
+  if (isPlaygroundMode.value) return null;
+  const list = conversation.value?.messages ?? [];
+  let code: string | null | undefined = null;
+  for (let index = list.length - 1; index >= 0 && !code; index--) {
+    const message = list[index];
+    if (message?.type === MessageType.CUSTOMER) code = message.detectedLanguage;
+  }
+  const base = (code ?? conversation.value?.language ?? "").split("-")[0];
+  return isLanguageCode(base) ? base : null;
+});
+/** The dashboard's interface language, as a translation language. */
+const interfaceLanguage = computed<LanguageCode | null>(() => {
+  const base = String(locale.value).split("-")[0];
+  return isLanguageCode(base) ? base : null;
+});
+const translationOfferDismissed = ref(false);
+// "Not now" on always translating holds for the session, not just this conversation.
+const automaticTranslationDeclined = useState("automatic-translation-declined", () => false);
+const translationOfferStep = computed<"offer" | "automatic" | null>(() => {
+  if (userStore.user?.translationLanguage || translationOfferDismissed.value) return null;
+  if (conversationOnlyLanguage.value) {
+    return automaticTranslationDeclined.value ? null : "automatic";
+  }
+  const language = conversationLanguage.value;
+  return language && interfaceLanguage.value && language !== interfaceLanguage.value
+    ? "offer"
+    : null;
+});
+const dismissTranslationOffer = () => {
+  if (translationOfferStep.value === "automatic") automaticTranslationDeclined.value = true;
+  translationOfferDismissed.value = true;
+};
 
 /** A language the team member picked for their replies in this conversation. */
 const replyTargetOverride = ref<LanguageCode | null>(null);
@@ -1912,11 +1964,16 @@ const isTranslationFailure = (error: unknown): boolean =>
 const replyTranslationInput = (
   role: "user" | "assistant",
   translate: boolean,
-): { translate?: boolean; targetLanguage?: LanguageCode } => {
-  if (role !== "assistant" || !translationLanguage.value) return {};
-  if (!translate) return { translate: false };
+): { translate?: boolean; targetLanguage?: LanguageCode; sourceLanguage?: LanguageCode } => {
+  const source = translationLanguage.value;
+  if (role !== "assistant" || !source) return {};
+  // The server knows the profile's language, but not one picked for this conversation only.
+  const from = userStore.user?.translationLanguage ? {} : { sourceLanguage: source };
+  if (!translate) return { ...from, translate: false };
   const target = replyTargetLanguage.value;
-  return showsReplyTranslation.value && isLanguageCode(target) ? { targetLanguage: target } : {};
+  return showsReplyTranslation.value && isLanguageCode(target)
+    ? { ...from, targetLanguage: target }
+    : from;
 };
 
 const sendMessage = async (options: { translate?: boolean } = {}) => {
