@@ -29,7 +29,8 @@ export function SupportScreen({ navigation }) {
 }
 ```
 
-`organizationId` and `baseUrl` are the two values in the snippet under Settings > Webchat > Install.
+`organizationId` and `baseUrl` are the two values in the snippet under Channels > Webchat > Install
+in the dashboard.
 `origin` is one of the websites that page allows (your own site, if you listed none): the chat runs
 as if it were on that site, so the same allowed-websites setting covers your app.
 
@@ -42,8 +43,8 @@ keyboard handling you give your other screens.
 <HayChat ... customer={{ externalId: user.id, signature: user.haySignature }} />
 ```
 
-`signature` is the hex HMAC-SHA256 of `externalId`, keyed with the identity secret from Settings >
-Webchat > Install. Compute it on your server and send it to the app with the rest of the user's
+`signature` is the hex HMAC-SHA256 of `externalId`, keyed with the identity secret from Channels >
+Webchat > Install > Signed-in customers. Compute it on your server and send it to the app with the rest of the user's
 profile. Never put the secret in the app: anything shipped in an app can be read out of it.
 Without a signature the visitor is anonymous.
 
@@ -81,11 +82,65 @@ Changing `customer`, `context`, `locale` or the appearance props reloads the cha
 - Page tools (`window.HayChat.registerTool`), which let the assistant act on a web page.
 - Native iOS (Swift) and Android (Kotlin) packages.
 
-## Publishing (maintainers)
+## Releasing (maintainers)
 
-1. First release, by hand: `npm login`, then `npm publish --access public` in this folder. The
-   `@hay-chat` organization must exist on npmjs.com and your account must be a member.
-2. On npmjs.com, open the package's settings and add a trusted publisher: repository
-   `hay-chat/hay-core`, workflow `publish-react-native.yml`.
-3. Later releases: bump `version` in `package.json`, merge, then push a tag named
-   `react-native-v<version>`. The workflow publishes it.
+Releases are published by `.github/workflows/publish-react-native.yml` when a tag named
+`react-native-v<version>` is pushed. It uses npm trusted publishing (OIDC): there is no npm token,
+and you do not need `npm login`.
+
+1. **Bump the version** on a branch, from this folder:
+
+   ```bash
+   npm version patch --no-git-tag-version   # or minor / major
+   ```
+
+   This updates `package.json` and `package-lock.json`. Commit both.
+
+2. **Check it locally** (the same checks `prepublishOnly` runs in CI):
+
+   ```bash
+   npm run typecheck && npm test && npm run build
+   ```
+
+3. **Open a PR and merge it** into `master`.
+
+4. **Tag the merge commit on `master`** and push the tag. The tag must be `react-native-v` plus
+   the exact version in `package.json`:
+
+   ```bash
+   git checkout master && git pull
+   git tag react-native-v0.1.2
+   git push origin react-native-v0.1.2
+   ```
+
+   Tag `master`, not your branch: the workflow publishes the code the tag points to.
+
+5. **Watch the workflow**, then confirm npm has the new version:
+
+   ```bash
+   gh run watch "$(gh run list --workflow publish-react-native.yml --limit 1 --json databaseId -q '.[0].databaseId')"
+   npm view @hay-chat/react-native version
+   ```
+
+6. **Update the docs** if the release changes props or behaviour: the
+   [React Native SDK page](https://github.com/hay-chat/hay-docs/blob/main/technical/react-native-sdk.md)
+   in `hay-docs`, which also lists the current version.
+
+### When something goes wrong
+
+- **Tag and version do not match**: the job fails before publishing. Delete the tag
+  (`git push origin :refs/tags/react-native-v<version>` and `git tag -d react-native-v<version>`),
+  fix the version or the tag, and push again.
+- **Typecheck, tests or build fail**: `prepublishOnly` stops the publish. Fix it on a new PR, then
+  delete and re-push the tag on the new `master` commit.
+- **A bad version was published**: npm never accepts the same version twice. Bump again and
+  release the fix; use `npm deprecate @hay-chat/react-native@<version> "<reason>"` for the bad one.
+- **Trusted publishing is refused** (`404` or `ENEEDAUTH` in the Publish step): check the package's
+  settings on npmjs.com still list repository `hay-chat/hay-core` and workflow
+  `publish-react-native.yml`.
+
+### First release (already done)
+
+The package had to exist before a trusted publisher could be added, so 0.1.0 was published by hand
+(`npm login`, then `npm publish --access public` here, as a member of the `@hay-chat` npm
+organization), and the trusted publisher was added on npmjs.com afterwards.
