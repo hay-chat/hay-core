@@ -1,11 +1,11 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * Stage 1 corrective-retry flow inside ExecutionLayer.
+ * Stage 2 corrective-retry flow inside ExecutionLayer.
  *
  * When the company-interest check blocks a RESPOND, the planner gets one
  * corrective re-plan with the reviewer's reasoning injected as feedback —
- * same philosophy as the Stage 0 action-claim retry. If the retry budget is
+ * same philosophy as the Stage 1 action-claim retry. If the retry budget is
  * exhausted, the turn escalates to HANDOFF as before.
  */
 
@@ -69,7 +69,7 @@ const conversation = {
   getLastCustomerMessage: async () => ({ content: "i want a refund" }),
 };
 
-describe("ExecutionLayer company-interest retry (Stage 1)", () => {
+describe("ExecutionLayer company-interest retry (Stage 2)", () => {
   let layer: ExecutionLayer;
   let executeSpy: jest.Mock<(...args: unknown[]) => Promise<ExecutionResult | null>>;
 

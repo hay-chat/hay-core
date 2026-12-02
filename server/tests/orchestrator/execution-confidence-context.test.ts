@@ -1,7 +1,7 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * Stage 2 grounding-context assembly inside ExecutionLayer.
+ * Stage 3 grounding-context assembly inside ExecutionLayer.
  *
  * assessResponseConfidence builds the document set the fact-checker verifies
  * the response against. The active playbook must be included as an

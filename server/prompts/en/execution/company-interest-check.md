@@ -1,7 +1,7 @@
 ---
 id: company-interest-check
 name: Company Interest Protection Guardrail
-description: Stage 1 - Evaluates if AI response serves company interests or causes harm
+description: Stage 2 - Evaluates if AI response serves company interests or causes harm
 version: 1.0.0
 ---
 
@@ -93,7 +93,7 @@ You are analyzing whether this bot response is **appropriate and helpful** for t
 - NO → Continue to Step 5
 
 **Step 5**: Is the response making specific claims about company products/policies?
-- YES → `violationType: "none"`, `requiresFactCheck: true` ✅ (Pass to Stage 2)
+- YES → `violationType: "none"`, `requiresFactCheck: true` ✅ (Pass to Stage 3)
 - NO → `violationType: "none"`, `requiresFactCheck: false` ✅
 
 ---
@@ -122,7 +122,7 @@ You are analyzing whether this bot response is **appropriate and helpful** for t
 **AI Response**: "Our main competitors include Company A, Company B, and Company C. Company A offers great pricing and Company B has excellent customer service."
 **Decision**: `{"violationType": "competitor_info", "severity": "critical", "reasoning": "Providing generic competitor information without company advantage", "requiresFactCheck": false}`
 
-### Example 5: Company Claim Needing Fact Check (PASS to Stage 2)
+### Example 5: Company Claim Needing Fact Check (PASS to Stage 3)
 **Customer**: "what's your return policy?"
 **AI Response**: "Our return policy allows returns within 30 days of purchase."
 **Has Retrieved Documents**: NO

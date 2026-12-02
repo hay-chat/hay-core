@@ -1,7 +1,7 @@
 ---
 id: company-interest-check
 name: Protección de Intereses de la Empresa
-description: Etapa 1 - Evalúa si la respuesta de IA sirve a los intereses de la empresa o causa daño
+description: Etapa 2 - Evalúa si la respuesta de IA sirve a los intereses de la empresa o causa daño
 version: 1.0.0
 ---
 
@@ -93,7 +93,7 @@ Estás analizando si esta respuesta del bot es **apropiada y útil** para la emp
 - NO → Continuar al Paso 5
 
 **Paso 5**: ¿Está la respuesta haciendo afirmaciones específicas sobre productos/políticas de la empresa?
-- SÍ → `violationType: "none"`, `requiresFactCheck: true` ✅ (Pasar a Etapa 2)
+- SÍ → `violationType: "none"`, `requiresFactCheck: true` ✅ (Pasar a Etapa 3)
 - NO → `violationType: "none"`, `requiresFactCheck: false` ✅
 
 ---

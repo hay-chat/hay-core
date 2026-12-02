@@ -249,7 +249,7 @@ export function timezoneLabelWithOffset(tz: string, label: string): string {
 }
 
 /**
- * Company Interest Guardrail Configuration (Stage 1)
+ * Company Interest Guardrail Configuration (Stage 2)
  * Protects company interests by blocking harmful responses
  */
 export interface CompanyInterestGuardrailConfig {
@@ -261,7 +261,7 @@ export interface CompanyInterestGuardrailConfig {
 }
 
 /**
- * Confidence Guardrail Configuration (Stage 2)
+ * Confidence Guardrail Configuration (Stage 3)
  * Controls AI response fact grounding and confidence scoring
  */
 export interface ConfidenceGuardrailConfig {
@@ -277,7 +277,7 @@ export interface ConfidenceGuardrailConfig {
 }
 
 /**
- * Action Claim Guardrail Configuration (Stage 0)
+ * Action Claim Guardrail Configuration (Stage 1)
  * Blocks responses that claim a state-changing action was performed
  * without a backing tool call in the same turn
  */
@@ -490,9 +490,9 @@ export type AssistantAvatarPreset = (typeof ASSISTANT_AVATAR_PRESETS)[number];
 export interface OrganizationSettings {
   testModeDefault?: boolean;
   companyDomain?: string; // Company's business domain/industry for context
-  companyInterestGuardrail?: CompanyInterestGuardrailConfig; // Stage 1: Company interest protection
-  confidenceGuardrail?: ConfidenceGuardrailConfig; // Stage 2: Fact grounding
-  actionClaimGuardrail?: ActionClaimGuardrailConfig; // Stage 0: Action-claim vs tool-call consistency
+  companyInterestGuardrail?: CompanyInterestGuardrailConfig; // Stage 2: Company interest protection
+  confidenceGuardrail?: ConfidenceGuardrailConfig; // Stage 3: Fact grounding
+  actionClaimGuardrail?: ActionClaimGuardrailConfig; // Stage 1: Action-claim vs tool-call consistency
   retentionDays?: number | null; // Data retention period in days (null = disabled/forever; new orgs start at DEFAULT_NEW_ORG_RETENTION_DAYS)
   isPlayground?: boolean; // Enables playground mode for public conversations (demo orgs only)
   llm?: OrgLlmConfig; // Per-org LLM chat provider + tier→model map (embeddings stay managed)

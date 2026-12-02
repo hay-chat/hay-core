@@ -1,7 +1,7 @@
 ---
 id: action-claim-check
 name: Guardrail de Alegação de Ação
-description: Estágio 0 - Detecta respostas que alegam uma ação de mudança de estado sem uma chamada de ferramenta correspondente
+description: Estágio 1 - Detecta respostas que alegam uma ação de mudança de estado sem uma chamada de ferramenta correspondente
 version: 1.2.0
 ---
 

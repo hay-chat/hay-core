@@ -51,7 +51,7 @@ export interface ActionClaimContext {
 }
 
 /**
- * Stage 0 Guardrail: Action-Claim vs Tool-Call Consistency
+ * Stage 1 Guardrail: Action-Claim vs Tool-Call Consistency
  *
  * Prevents the orchestrator from sending responses that claim a state-changing
  * action was performed ("I've initiated the cancellation...") when no tool call

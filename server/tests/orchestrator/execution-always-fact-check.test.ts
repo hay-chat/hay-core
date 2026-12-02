@@ -1,10 +1,10 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * Stage 2 (fact grounding) runs on EVERY reply, not only when the Stage 1
+ * Stage 3 (fact grounding) runs on EVERY reply, not only when the Stage 2
  * classifier sets requiresFactCheck. Incident: an org with zero documents,
- * the AI said "We absolutely do ship to Portugal", Stage 1 reported no
- * specific claims, Stage 2 was skipped and the reply went out.
+ * the AI said "We absolutely do ship to Portugal", Stage 2 reported no
+ * specific claims, Stage 3 was skipped and the reply went out.
  *
  * Unflagged replies get a grounding-only check: a high score passes them
  * untouched (low retrieval quality alone never escalates a claim-free reply);
@@ -74,7 +74,7 @@ const conversation = {
   getLastCustomerMessage: async () => ({ content: "do you ship to Portugal?" }),
 };
 
-describe("ExecutionLayer Stage 2 runs on every reply", () => {
+describe("ExecutionLayer Stage 3 runs on every reply", () => {
   let layer: ExecutionLayer;
   let assessGrounding: jest.Mock<(ctx: ConfidenceContext) => Promise<number>>;
   let assessConfidence: jest.Mock<(...args: unknown[]) => Promise<unknown>>;
@@ -122,7 +122,7 @@ describe("ExecutionLayer Stage 2 runs on every reply", () => {
     expect(outcome.handoff?.reason).toMatch(/Low confidence/);
   });
 
-  it("hands off when Stage 1 saw no claims but grounding is low", async () => {
+  it("hands off when Stage 2 saw no claims but grounding is low", async () => {
     assessGrounding.mockResolvedValue(0.1);
 
     const outcome = await invoke("We absolutely do ship to Portugal!");
@@ -188,13 +188,13 @@ describe("ExecutionLayer Stage 2 runs on every reply", () => {
     expect(outcome.userMessage).toBe("Hi! How can I help you today?");
   });
 
-  it("keeps the full assessment for replies Stage 1 flags, reusing the early grounding", async () => {
+  it("keeps the full assessment for replies Stage 2 flags, reusing the early grounding", async () => {
     anyLayer.assessCompanyInterest = jest.fn(async () => stageOne(true));
     assessGrounding.mockResolvedValue(0.4);
 
     const outcome = await invoke("Our return window is 90 days.");
 
-    // Grounding starts alongside Stage 1 and is asked once, not again inside
+    // Grounding starts alongside Stage 2 and is asked once, not again inside
     // the full assessment.
     expect(assessGrounding).toHaveBeenCalledTimes(1);
     expect(assessConfidence).toHaveBeenCalledTimes(1);
@@ -202,18 +202,18 @@ describe("ExecutionLayer Stage 2 runs on every reply", () => {
     expect(outcome.step).toBe("HANDOFF");
   });
 
-  it("starts Stage 1 and grounding before Stage 0 has finished", async () => {
+  it("starts Stage 2 and grounding before Stage 1 has finished", async () => {
     const order: string[] = [];
     let releaseStageZero!: () => void;
     anyLayer.getActionClaimConfig = jest.fn(async () => ({ enabled: true }));
     anyLayer.applyActionClaimGuardrail = jest.fn(async () => {
-      order.push("stage0:start");
+      order.push("stage1:start");
       await new Promise<void>((resolve) => (releaseStageZero = resolve));
-      order.push("stage0:end");
+      order.push("stage1:end");
       return null;
     });
     anyLayer.assessCompanyInterest = jest.fn(async () => {
-      order.push("stage1:start");
+      order.push("stage2:start");
       return stageOne(false);
     });
     assessGrounding.mockImplementation(async () => {
@@ -224,16 +224,16 @@ describe("ExecutionLayer Stage 2 runs on every reply", () => {
     const pending = invoke("Our return window is 30 days.");
     await new Promise((resolve) => setImmediate(resolve));
     expect(order).toEqual(
-      expect.arrayContaining(["stage0:start", "stage1:start", "grounding:start"]),
+      expect.arrayContaining(["stage1:start", "stage2:start", "grounding:start"]),
     );
-    expect(order).not.toContain("stage0:end");
+    expect(order).not.toContain("stage1:end");
 
     releaseStageZero();
     const outcome = await pending;
     expect(outcome.step).toBe("RESPOND");
   });
 
-  it("re-runs Stage 1 and grounding on the reply the link check rewrote", async () => {
+  it("re-runs Stage 2 and grounding on the reply the link check rewrote", async () => {
     const companyInterest = jest.fn(async () => stageOne(false));
     anyLayer.assessCompanyInterest = companyInterest;
     anyLayer.applyLinkGuardrail = jest.fn(async (result: { userMessage?: string }) => {
@@ -250,7 +250,7 @@ describe("ExecutionLayer Stage 2 runs on every reply", () => {
     expect(assessGrounding).toHaveBeenCalledTimes(2);
   });
 
-  it("drops the early checks when Stage 0 replaces the reply", async () => {
+  it("drops the early checks when Stage 1 replaces the reply", async () => {
     const replanned = { step: "HANDOFF", userMessage: "A teammate will help." };
     anyLayer.applyActionClaimGuardrail = jest.fn(async () => replanned);
 

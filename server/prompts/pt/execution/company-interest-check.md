@@ -1,7 +1,7 @@
 ---
 id: company-interest-check
 name: Proteção de Interesses da Empresa
-description: Estágio 1 - Avalia se a resposta da IA serve aos interesses da empresa ou causa danos
+description: Estágio 2 - Avalia se a resposta da IA serve aos interesses da empresa ou causa danos
 version: 1.0.0
 ---
 
@@ -93,7 +93,7 @@ Você está analisando se esta resposta do bot é **apropriada e útil** para a 
 - NÃO → Continue para o Passo 5
 
 **Passo 5**: A resposta está fazendo afirmações específicas sobre produtos/políticas da empresa?
-- SIM → `violationType: "none"`, `requiresFactCheck: true` ✅ (Passar para Estágio 2)
+- SIM → `violationType: "none"`, `requiresFactCheck: true` ✅ (Passar para Estágio 3)
 - NÃO → `violationType: "none"`, `requiresFactCheck: false` ✅
 
 ---
