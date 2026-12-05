@@ -7,6 +7,7 @@ import { createLogger } from "@server/lib/logger";
 import { AuditLog } from "@server/entities/audit-log.entity";
 import { queueOrganizationUploadsForPurge } from "./storage-purge.service";
 import { recordErasure } from "./erasure-ledger";
+import { withLongStatementTimeout } from "@server/database/session-limits";
 
 const logger = createLogger("organization-service");
 
@@ -101,6 +102,18 @@ class OrganizationService {
    * The `organization.delete` audit row is written in the same transaction;
    * the organization FK on audit_logs is SET NULL, so it (and the rest of the
    * org's audit trail) survives, attributable via `originalOrganizationId`.
+   *
+   * Large organizations: embeddings are the bulk of one (tens of thousands of
+   * vector rows). Deleting them in one statement inside the transaction ran
+   * past the connection's statement timeout and the whole deletion was
+   * cancelled. They are deleted first, in short batches, each its own
+   * statement; the transaction then only removes what was added meanwhile.
+   * Embeddings are derived data (from the org's documents, messages and
+   * products), so the one cost of a transaction that still fails afterwards is
+   * an organization left without its search index until the delete is retried.
+   * The transaction itself runs with the long-job statement limit, because the
+   * cascade from `organizations` still reaches every conversation, message and
+   * document the organization has.
    */
   async deleteWithData(
     organization: Organization,
@@ -108,8 +121,17 @@ class OrganizationService {
   ): Promise<void> {
     const orgId = organization.id;
 
+    const { productVectorStoreService } =
+      await import("@server/services/product-vector-store.service");
+    const embeddings = await vectorStoreService.deleteByOrganizationIdInBatches(orgId);
+    const productEmbeddings =
+      await productVectorStoreService.deleteByOrganizationIdInBatches(orgId);
+    if (embeddings + productEmbeddings > 0) {
+      logger.info({ orgId, embeddings, productEmbeddings }, "Deleted organization embeddings");
+    }
+
     // Use transaction to ensure all related data is deleted
-    await AppDataSource.transaction(async (manager) => {
+    await withLongStatementTimeout(async (manager) => {
       await manager.getRepository(AuditLog).save(
         AuditLog.createLog({
           userId: actor.userId,
@@ -146,14 +168,12 @@ class OrganizationService {
         }
       }
 
-      // Delete embeddings from vector store within the transaction
+      // Embeddings written since the batched delete above, within the transaction.
       await vectorStoreService.deleteByOrganizationId(orgId, manager);
 
       // Product embeddings live in a separate table (product_embeddings) and
       // are NOT FK-cascaded onto organizations through the entity layer, so
       // delete them explicitly here in the same transaction.
-      const { productVectorStoreService } =
-        await import("@server/services/product-vector-store.service");
       await productVectorStoreService.deleteByOrganizationId(orgId, manager);
 
       // Delete organization - CASCADE will handle most related entities:

@@ -36,6 +36,9 @@ export interface ProductSearchResult {
   similarity: number;
 }
 
+/** Rows per statement when an organization's vectors are deleted in batches. */
+const ORG_DELETE_BATCH_SIZE = 2000;
+
 export class ProductVectorStoreService {
   private readonly model: string;
   private readonly dimensions: number;
@@ -182,6 +185,32 @@ export class ProductVectorStoreService {
     logger.debug({ organizationId, count: chunks.length }, "Upserted product embeddings");
 
     return ids;
+  }
+
+  /**
+   * Delete every product_embeddings row of an organization in batches, each its own short
+   * statement outside any transaction, so a large organization never needs
+   * one statement longer than the connection's statement timeout.
+   * Returns the number of rows deleted.
+   */
+  async deleteByOrganizationIdInBatches(
+    organizationId: string,
+    batchSize = ORG_DELETE_BATCH_SIZE,
+  ): Promise<number> {
+    const { validateUuid } = await import("../lib/validation/uuid");
+    validateUuid(organizationId, "organizationId");
+    let total = 0;
+    for (;;) {
+      const result: [unknown[], number] = await AppDataSource.query(
+        `DELETE FROM product_embeddings WHERE id IN (
+           SELECT id FROM product_embeddings WHERE "organization_id" = $1 LIMIT $2
+         )`,
+        [organizationId, batchSize],
+      );
+      const deleted = result[1] || 0;
+      total += deleted;
+      if (deleted === 0) return total;
+    }
   }
 
   /**
