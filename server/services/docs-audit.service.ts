@@ -19,6 +19,14 @@ import { LLMService } from "@server/services/core/llm.service";
 import { documentSummaryService } from "@server/services/document-summary.service";
 import { AppDataSource } from "@server/database/data-source";
 import { createLogger } from "@server/lib/logger";
+import {
+  docsAuditCopy,
+  type AuditLanguage,
+  type DimensionKey,
+  type DocsAuditCopy,
+} from "@server/services/docs-audit.copy";
+
+export { AUDIT_LANGUAGES, type AuditLanguage } from "@server/services/docs-audit.copy";
 
 const logger = createLogger("docs-audit");
 
@@ -33,6 +41,8 @@ export interface Finding {
 }
 
 export interface DimensionResult {
+  /** Stable identifier; `dimension` is the display name and follows the audit language. */
+  key?: DimensionKey;
   dimension: string;
   score: number;
   weight: number;
@@ -47,6 +57,8 @@ export interface AuditResult {
   documentCount: number;
   companyContext?: CompanyContext;
   auditedAt: string;
+  /** Language of every human-readable string in this result. */
+  language?: AuditLanguage;
 }
 
 // ─── Dimension Weights ───────────────────────────────────────────────────────
@@ -129,8 +141,17 @@ class DocsAuditService {
   /**
    * Run a full audit for an organization's documents.
    * Updates the job with progress and final results.
+   *
+   * `language` sets the language of all human-readable text in the result (findings,
+   * recommendations, summary, company context, dimension names). Scores, keys and enum
+   * values are the same in every language.
    */
-  async runAudit(organizationId: string, jobId: string): Promise<AuditResult> {
+  async runAudit(
+    organizationId: string,
+    jobId: string,
+    language: AuditLanguage = "en",
+  ): Promise<AuditResult> {
+    const copy = docsAuditCopy(language);
     try {
       // Fetch organization for context
       const orgRepo = AppDataSource.getRepository(Organization);
@@ -143,9 +164,10 @@ class DocsAuditService {
         const emptyResult: AuditResult = {
           overallScore: 0,
           dimensions: [],
-          summary: "No documents found to analyze.",
+          summary: copy.emptySummary,
           documentCount: 0,
           auditedAt: new Date().toISOString(),
+          language,
         };
         await jobRepository.update(jobId, organizationId, {
           status: JobStatus.COMPLETED,
@@ -156,7 +178,7 @@ class DocsAuditService {
 
       // Step 1: Ensure all documents have summaries
       await jobRepository.update(jobId, organizationId, {
-        data: { stage: "summarizing", documentCount: documents.length },
+        data: { stage: "summarizing", documentCount: documents.length, language },
       });
 
       await documentSummaryService.summarizeAllForOrg(organizationId);
@@ -166,7 +188,7 @@ class DocsAuditService {
 
       // Update job: analyzing
       await jobRepository.update(jobId, organizationId, {
-        data: { stage: "analyzing", documentCount: documents.length },
+        data: { stage: "analyzing", documentCount: documents.length, language },
       });
 
       // Step 2: Extract company context from summaries
@@ -174,13 +196,14 @@ class DocsAuditService {
         organizationId,
         documents,
         organization || undefined,
+        copy,
       );
 
       // Step 3: Run dimensions — coverage uses context, others run in parallel
       const [coverage, contentQuality, infoArch] = await Promise.all([
-        this.analyzeCoverage(organizationId, documents, companyContext),
-        this.analyzeContentQuality(documents),
-        this.analyzeInformationArchitecture(documents),
+        this.analyzeCoverage(organizationId, documents, companyContext, copy),
+        this.analyzeContentQuality(documents, copy),
+        this.analyzeInformationArchitecture(documents, copy),
       ]);
 
       const dimensions = [coverage, contentQuality, infoArch];
@@ -194,10 +217,11 @@ class DocsAuditService {
       const result: AuditResult = {
         overallScore,
         dimensions,
-        summary: this.generateSummary(overallScore, dimensions),
+        summary: this.generateSummary(overallScore, dimensions, copy),
         documentCount: documents.length,
         companyContext,
         auditedAt: new Date().toISOString(),
+        language,
       };
 
       // Update job with results
@@ -215,7 +239,7 @@ class DocsAuditService {
       logger.error({ organizationId, jobId, error }, "Audit failed");
       await jobRepository.update(jobId, organizationId, {
         status: JobStatus.FAILED,
-        data: { error: error instanceof Error ? error.message : "Unknown error" },
+        data: { error: error instanceof Error ? error.message : "Unknown error", language },
       });
       throw error;
     }
@@ -227,6 +251,7 @@ class DocsAuditService {
     organizationId: string,
     documents: Document[],
     organization?: Organization,
+    copy: DocsAuditCopy = docsAuditCopy(),
   ): Promise<CompanyContext> {
     const summaryList = documents
       .map((d) => `- "${d.title || "Untitled"}" — ${d.description || "(no summary)"}`)
@@ -247,7 +272,7 @@ ${orgInfo}
 Document summaries (${documents.length} total):
 ${summaryList}
 
-Verticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER`;
+Verticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER${copy.llmInstruction(["productDescription", "capabilities"], ["vertical"])}`;
 
     const schema = {
       type: "object" as const,
@@ -299,7 +324,7 @@ Verticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERV
     } catch (error) {
       logger.error({ error }, "Company context extraction failed, using defaults");
       return {
-        productDescription: organization?.about || organization?.name || "Unknown product",
+        productDescription: organization?.about || organization?.name || copy.unknownProduct,
         vertical: "OTHER",
         capabilities: [],
       };
@@ -312,6 +337,7 @@ Verticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERV
     organizationId: string,
     documents: Document[],
     companyContext: CompanyContext,
+    copy: DocsAuditCopy = docsAuditCopy(),
   ): Promise<DimensionResult> {
     // Build required topics from vertical rules + universal rules
     const verticalTopics = VERTICAL_REQUIRED_TOPICS[companyContext.vertical] || [];
@@ -341,7 +367,15 @@ For each product capability, determine if there is adequate documentation coveri
 For each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.
 Also identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.
 
-Score from 0-100 based on how well the documentation covers the product's features and expected topics.`;
+Score from 0-100 based on how well the documentation covers the product's features and expected topics.${copy.llmInstruction(
+      [
+        "coveredTopics[].topic",
+        "missingTopics[].topic",
+        "missingTopics[].reason",
+        "recommendations",
+      ],
+      ["adequacy", "importance"],
+    )}`;
 
     const schema = {
       type: "object" as const,
@@ -412,11 +446,14 @@ Score from 0-100 based on how well the documentation covers the product's featur
           (t: { topic: string; coveredBy: string[]; adequacy: string }) => ({
             type: (t.adequacy === "well_covered" ? "positive" : "suggestion") as
               "positive" | "suggestion",
-            title: t.adequacy === "well_covered" ? `${t.topic}` : `${t.topic} (partial)`,
+            title:
+              t.adequacy === "well_covered"
+                ? copy.coverage.wellCoveredTitle(t.topic)
+                : copy.coverage.partialTitle(t.topic),
             detail:
               t.adequacy === "well_covered"
-                ? `Well documented across ${t.coveredBy.length} page(s).`
-                : `Partially covered. Consider expanding coverage.`,
+                ? copy.coverage.wellCoveredDetail(t.coveredBy.length)
+                : copy.coverage.partialDetail,
             affectedDocs: t.coveredBy,
           }),
         ),
@@ -424,14 +461,15 @@ Score from 0-100 based on how well the documentation covers the product's featur
         ...response.missingTopics.map(
           (t: { topic: string; importance: string; reason: string }) => ({
             type: "negative" as const,
-            title: `Missing: ${t.topic}`,
-            detail: `${t.reason} (${t.importance})`,
+            title: copy.coverage.missingTitle(t.topic),
+            detail: copy.coverage.missingDetail(t.reason, t.importance),
           }),
         ),
       ];
 
       return {
-        dimension: "Coverage & Gaps",
+        key: "coverage",
+        dimension: copy.dimensions.coverage,
         score: Math.max(0, Math.min(100, response.score)),
         weight: DIMENSION_WEIGHTS.coverage,
         findings,
@@ -439,13 +477,16 @@ Score from 0-100 based on how well the documentation covers the product's featur
       };
     } catch (error) {
       logger.error({ error }, "Coverage analysis failed");
-      return this.fallbackDimensionResult("Coverage & Gaps", DIMENSION_WEIGHTS.coverage);
+      return this.fallbackDimensionResult("coverage", DIMENSION_WEIGHTS.coverage, copy);
     }
   }
 
   // ─── Content Quality ─────────────────────────────────────────────────────
 
-  async analyzeContentQuality(documents: Document[]): Promise<DimensionResult> {
+  async analyzeContentQuality(
+    documents: Document[],
+    copy: DocsAuditCopy = docsAuditCopy(),
+  ): Promise<DimensionResult> {
     const findings: Finding[] = [];
 
     // Per-document heuristic analysis
@@ -459,7 +500,7 @@ Score from 0-100 based on how well the documentation covers the product's featur
       const linkCount = (content.match(/\[.*?\]\(.*?\)/g) || []).length;
 
       return {
-        title: doc.title || "Untitled",
+        title: doc.title || copy.untitled,
         url: doc.sourceUrl || "",
         wordCount,
         hasImages,
@@ -497,62 +538,62 @@ Score from 0-100 based on how well the documentation covers the product's featur
     if (headingRatio >= 0.7) {
       findings.push({
         type: "positive",
-        title: "Well-structured content",
-        detail: `${Math.round(headingRatio * 100)}% of pages use proper headings for organization.`,
+        title: copy.content.structured.title,
+        detail: copy.content.structured.detail(Math.round(headingRatio * 100)),
       });
     } else {
       findings.push({
         type: "negative",
-        title: "Lacking structure",
-        detail: `Only ${Math.round(headingRatio * 100)}% of pages use proper headings. Well-structured content is easier to scan.`,
+        title: copy.content.unstructured.title,
+        detail: copy.content.unstructured.detail(Math.round(headingRatio * 100)),
       });
     }
 
     if (imageRatio >= 0.3) {
       findings.push({
         type: "positive",
-        title: "Visual content present",
-        detail: `${Math.round(imageRatio * 100)}% of pages include images or diagrams.`,
+        title: copy.content.visual.title,
+        detail: copy.content.visual.detail(Math.round(imageRatio * 100)),
       });
     } else {
       findings.push({
         type: "negative",
-        title: "Few visual aids",
-        detail: `Only ${Math.round(imageRatio * 100)}% of pages include images. Visual aids significantly improve comprehension.`,
+        title: copy.content.fewVisual.title,
+        detail: copy.content.fewVisual.detail(Math.round(imageRatio * 100)),
       });
     }
 
     if (codeRatio >= 0.3) {
       findings.push({
         type: "positive",
-        title: "Code examples included",
-        detail: `${Math.round(codeRatio * 100)}% of pages include code examples.`,
+        title: copy.content.code.title,
+        detail: copy.content.code.detail(Math.round(codeRatio * 100)),
       });
     } else if (codeRatio > 0) {
       findings.push({
         type: "suggestion",
-        title: "Limited code examples",
-        detail: `Only ${Math.round(codeRatio * 100)}% of pages include code examples. Consider adding more practical examples.`,
+        title: copy.content.limitedCode.title,
+        detail: copy.content.limitedCode.detail(Math.round(codeRatio * 100)),
       });
     }
 
     if (avgWordCount < 150) {
       findings.push({
         type: "negative",
-        title: "Thin content",
-        detail: `Average page length is ${Math.round(avgWordCount)} words. Pages under 150 words may lack sufficient detail.`,
+        title: copy.content.thin.title,
+        detail: copy.content.thin.detail(Math.round(avgWordCount)),
       });
     } else if (avgWordCount > 2000) {
       findings.push({
         type: "suggestion",
-        title: "Lengthy pages",
-        detail: `Average page length is ${Math.round(avgWordCount)} words. Consider breaking long pages into smaller, focused topics.`,
+        title: copy.content.lengthy.title,
+        detail: copy.content.lengthy.detail(Math.round(avgWordCount)),
       });
     } else {
       findings.push({
         type: "positive",
-        title: "Good content depth",
-        detail: `Average page length is ${Math.round(avgWordCount)} words.`,
+        title: copy.content.goodDepth.title,
+        detail: copy.content.goodDepth.detail(Math.round(avgWordCount)),
       });
     }
 
@@ -561,30 +602,22 @@ Score from 0-100 based on how well the documentation covers the product's featur
     if (thinDocs.length > 0) {
       findings.push({
         type: "negative",
-        title: `${thinDocs.length} pages under 100 words`,
-        detail: "Very short pages may be stubs or placeholders that need expansion.",
+        title: copy.content.stubs.title(thinDocs.length),
+        detail: copy.content.stubs.detail,
         affectedDocs: thinDocs.map((d) => d.title),
       });
     }
 
     const recommendations: string[] = [];
-    if (imageRatio < 0.3)
-      recommendations.push(
-        "Add screenshots, diagrams, or illustrations to at least 30% of your documentation pages.",
-      );
-    if (headingRatio < 0.7)
-      recommendations.push("Use H2 and H3 headings to break content into scannable sections.");
-    if (listRatio < 0.3)
-      recommendations.push(
-        "Use bullet points and numbered lists for step-by-step instructions and feature lists.",
-      );
-    if (codeRatio < 0.2)
-      recommendations.push("Include code examples and snippets to illustrate key concepts.");
-    if (thinDocs.length > 0)
-      recommendations.push(`Expand the ${thinDocs.length} pages that have fewer than 100 words.`);
+    if (imageRatio < 0.3) recommendations.push(copy.content.recImages);
+    if (headingRatio < 0.7) recommendations.push(copy.content.recHeadings);
+    if (listRatio < 0.3) recommendations.push(copy.content.recLists);
+    if (codeRatio < 0.2) recommendations.push(copy.content.recCode);
+    if (thinDocs.length > 0) recommendations.push(copy.content.recStubs(thinDocs.length));
 
     return {
-      dimension: "Content Quality",
+      key: "contentQuality",
+      dimension: copy.dimensions.contentQuality,
       score: totalScore,
       weight: DIMENSION_WEIGHTS.contentQuality,
       findings,
@@ -594,21 +627,24 @@ Score from 0-100 based on how well the documentation covers the product's featur
 
   // ─── Information Architecture ────────────────────────────────────────────
 
-  analyzeInformationArchitecture(documents: Document[]): DimensionResult {
+  analyzeInformationArchitecture(
+    documents: Document[],
+    copy: DocsAuditCopy = docsAuditCopy(),
+  ): DimensionResult {
     const findings: Finding[] = [];
     const docsWithUrls = documents.filter((d) => d.sourceUrl);
 
     if (docsWithUrls.length === 0) {
       return {
-        dimension: "Information Architecture",
+        key: "informationArchitecture",
+        dimension: copy.dimensions.informationArchitecture,
         score: 50,
         weight: DIMENSION_WEIGHTS.informationArchitecture,
         findings: [
           {
             type: "suggestion",
-            title: "No URL structure available",
-            detail:
-              "Could not analyze URL structure. Documents were uploaded rather than crawled from a website.",
+            title: copy.architecture.noUrls.title,
+            detail: copy.architecture.noUrls.detail,
           },
         ],
         recommendations: [],
@@ -628,7 +664,7 @@ Score from 0-100 based on how well the documentation covers the product's featur
       docsWithUrls.map((d) => {
         const url = new URL(d.sourceUrl!);
         const segments = url.pathname.split("/").filter(Boolean);
-        return segments[0] || "root";
+        return segments[0] || copy.rootSection;
       }),
     );
 
@@ -672,22 +708,22 @@ Score from 0-100 based on how well the documentation covers the product's featur
       score += 25;
       findings.push({
         type: "positive",
-        title: "Good URL depth",
-        detail: `Average URL depth is ${avgDepth.toFixed(1)} levels. URLs are neither too flat nor too deeply nested.`,
+        title: copy.architecture.goodDepth.title,
+        detail: copy.architecture.goodDepth.detail(avgDepth),
       });
     } else if (avgDepth > 3.5) {
       score += 10;
       findings.push({
         type: "negative",
-        title: "Deep URL nesting",
-        detail: `Average URL depth is ${avgDepth.toFixed(1)} levels. Deeply nested pages can be hard to find and navigate.`,
+        title: copy.architecture.deep.title,
+        detail: copy.architecture.deep.detail(avgDepth),
       });
     } else {
       score += 15;
       findings.push({
         type: "suggestion",
-        title: "Flat URL structure",
-        detail: `Average URL depth is ${avgDepth.toFixed(1)} levels. Some categorization could improve discoverability.`,
+        title: copy.architecture.flat.title,
+        detail: copy.architecture.flat.detail(avgDepth),
       });
     }
 
@@ -696,22 +732,25 @@ Score from 0-100 based on how well the documentation covers the product's featur
       score += 25;
       findings.push({
         type: "positive",
-        title: "Well-organized sections",
-        detail: `Content is organized into ${topLevelPaths.size} top-level sections: ${Array.from(topLevelPaths).join(", ")}.`,
+        title: copy.architecture.sections.title,
+        detail: copy.architecture.sections.detail(
+          topLevelPaths.size,
+          Array.from(topLevelPaths).join(", "),
+        ),
       });
     } else if (topLevelPaths.size < 3) {
       score += 10;
       findings.push({
         type: "suggestion",
-        title: "Few content sections",
-        detail: `Only ${topLevelPaths.size} top-level sections found. Consider grouping content into more categories.`,
+        title: copy.architecture.fewSections.title,
+        detail: copy.architecture.fewSections.detail(topLevelPaths.size),
       });
     } else {
       score += 15;
       findings.push({
         type: "suggestion",
-        title: "Many top-level sections",
-        detail: `${topLevelPaths.size} top-level sections may be overwhelming. Consider consolidating into 5-8 main categories.`,
+        title: copy.architecture.manySections.title,
+        detail: copy.architecture.manySections.detail(topLevelPaths.size),
       });
     }
 
@@ -720,22 +759,22 @@ Score from 0-100 based on how well the documentation covers the product's featur
       score += 25;
       findings.push({
         type: "positive",
-        title: "Good cross-linking",
-        detail: `Pages reference each other frequently (${crossLinkRatio.toFixed(1)} cross-links per page on average).`,
+        title: copy.architecture.goodLinks.title,
+        detail: copy.architecture.goodLinks.detail(crossLinkRatio),
       });
     } else if (crossLinkRatio >= 0.5) {
       score += 15;
       findings.push({
         type: "suggestion",
-        title: "Moderate cross-linking",
-        detail: `${crossLinkRatio.toFixed(1)} cross-links per page. Adding more internal links helps users discover related content.`,
+        title: copy.architecture.moderateLinks.title,
+        detail: copy.architecture.moderateLinks.detail(crossLinkRatio),
       });
     } else {
       score += 5;
       findings.push({
         type: "negative",
-        title: "Low cross-linking",
-        detail: `Only ${crossLinkRatio.toFixed(1)} cross-links per page. Pages appear isolated — link related topics to each other.`,
+        title: copy.architecture.lowLinks.title,
+        detail: copy.architecture.lowLinks.detail(crossLinkRatio),
       });
     }
 
@@ -744,40 +783,28 @@ Score from 0-100 based on how well the documentation covers the product's featur
       score += 25;
       findings.push({
         type: "positive",
-        title: "Consistent URL naming",
-        detail: "URLs use a consistent naming convention.",
+        title: copy.architecture.consistentNaming.title,
+        detail: copy.architecture.consistentNaming.detail,
       });
     } else {
       score += 10;
       findings.push({
         type: "negative",
-        title: "Inconsistent URL naming",
-        detail: `URLs mix dashes (${usesDashes} pages) and underscores (${usesUnderscores} pages). Pick one convention.`,
+        title: copy.architecture.inconsistentNaming.title,
+        detail: copy.architecture.inconsistentNaming.detail(usesDashes, usesUnderscores),
       });
     }
 
     const recommendations: string[] = [];
-    if (avgDepth > 3.5)
-      recommendations.push("Flatten your URL structure to 2-3 levels deep for better navigation.");
-    if (crossLinkRatio < 0.5)
-      recommendations.push(
-        "Add internal links between related documentation pages to improve discoverability.",
-      );
-    if (!namingConsistent)
-      recommendations.push(
-        "Standardize URL naming to use either dashes or underscores consistently.",
-      );
-    if (topLevelPaths.size < 3)
-      recommendations.push(
-        "Organize content into logical sections (e.g., Getting Started, Guides, API Reference, FAQ).",
-      );
-    if (maxDepth > 5)
-      recommendations.push(
-        `Some pages are ${maxDepth} levels deep. Consider restructuring to reduce maximum nesting.`,
-      );
+    if (avgDepth > 3.5) recommendations.push(copy.architecture.recFlatten);
+    if (crossLinkRatio < 0.5) recommendations.push(copy.architecture.recLinks);
+    if (!namingConsistent) recommendations.push(copy.architecture.recNaming);
+    if (topLevelPaths.size < 3) recommendations.push(copy.architecture.recSections);
+    if (maxDepth > 5) recommendations.push(copy.architecture.recMaxDepth(maxDepth));
 
     return {
-      dimension: "Information Architecture",
+      key: "informationArchitecture",
+      dimension: copy.dimensions.informationArchitecture,
       score: Math.min(100, score),
       weight: DIMENSION_WEIGHTS.informationArchitecture,
       findings,
@@ -787,33 +814,37 @@ Score from 0-100 based on how well the documentation covers the product's featur
 
   // ─── Helpers ─────────────────────────────────────────────────────────────
 
-  private generateSummary(overallScore: number, dimensions: DimensionResult[]): string {
-    const grade =
-      overallScore >= 80
-        ? "excellent"
-        : overallScore >= 60
-          ? "good"
-          : overallScore >= 40
-            ? "needs improvement"
-            : "poor";
-
+  private generateSummary(
+    overallScore: number,
+    dimensions: DimensionResult[],
+    copy: DocsAuditCopy,
+  ): string {
     const best = dimensions.reduce((a, b) => (a.score > b.score ? a : b));
     const worst = dimensions.reduce((a, b) => (a.score < b.score ? a : b));
 
-    return `Your documentation scores ${overallScore}/100 (${grade}). Strongest area: ${best.dimension} (${best.score}/100). Most room for improvement: ${worst.dimension} (${worst.score}/100).`;
+    return copy.summary(
+      overallScore,
+      copy.grade(overallScore),
+      { name: best.dimension, score: best.score },
+      { name: worst.dimension, score: worst.score },
+    );
   }
 
-  private fallbackDimensionResult(dimension: string, weight: number): DimensionResult {
+  private fallbackDimensionResult(
+    key: DimensionKey,
+    weight: number,
+    copy: DocsAuditCopy,
+  ): DimensionResult {
     return {
-      dimension,
+      key,
+      dimension: copy.dimensions[key],
       score: 50,
       weight,
       findings: [
         {
           type: "suggestion",
-          title: "Analysis incomplete",
-          detail:
-            "Could not fully analyze this dimension. Score is estimated based on available data.",
+          title: copy.fallback.title,
+          detail: copy.fallback.detail,
         },
       ],
       recommendations: [],
