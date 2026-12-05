@@ -1072,5 +1072,20 @@
       "copyFailed": "Could not copy. Select the token and copy it by hand.",
       "rules": "Only addresses on your verified domains can be provisioned. Owners are never changed or removed through SCIM. Removing someone ends their sessions here, closes their open connections and revokes their API tokens for this organization; if this was their only organization their account is deactivated. Group names map to roles through the group mapping above, never to owner."
     }
+  },
+  "conversationClose": {
+    "title": "Closing quiet conversations",
+    "description": "How long a conversation stays open after the customer stops replying. When it closes, the AI sends a short sign-off. Web Chat checks in first if the customer has been quiet for 15 minutes. The longest is 3 days.",
+    "closeAfter": "close after",
+    "webChat": "Web Chat",
+    "default": "Default",
+    "defaultWith": "Default ({duration})",
+    "minutes": "{n} minute | {n} minutes",
+    "hours": "{n} hour | {n} hours",
+    "days": "{n} day | {n} days",
+    "save": "Save",
+    "saveSuccess": "Close times saved",
+    "saveFailed": "Failed to save the close times",
+    "loadFailed": "Failed to load the close times"
   }
 }

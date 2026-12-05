@@ -73,6 +73,14 @@ import {
   confidenceGuardrailLoosening,
 } from "@server/services/core/confidence-guardrail.service";
 import { escapeLike } from "@server/lib/sql-like";
+import { config } from "@server/config/env";
+import {
+  INACTIVITY_MINUTES_LIMITS,
+  MAX_CLOSE_MINUTES,
+  WEB_INACTIVITY,
+  orgCloseMinutes,
+  resolveInactivityThresholds,
+} from "@server/lib/inactivity-timing";
 
 const logger = createLogger("organizations");
 
@@ -631,6 +639,66 @@ export const organizationsRouter = t.router({
           : organization.settings?.channelAiModes;
       await organizationService.update(ctx.organizationId!, {
         settings: { ...(organization.settings || {}), aiDisclosure, channelAiModes },
+      });
+      return { success: true };
+    }),
+
+  // How long a silent conversation stays open, per channel (max 3 days).
+  // defaults: each channel's own close time (Web Chat plus enabled channel
+  // plugins); closeMinutes: the channels this organization changed.
+  getConversationCloseTimes: scopedProcedure(RESOURCES.ORGANIZATION_SETTINGS, ACTIONS.READ).query(
+    async ({ ctx }) => {
+      const organization = await organizationService.findOne(ctx.organizationId!);
+      if (!organization) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
+      }
+      const { pluginInstanceRepository } =
+        await import("@server/repositories/plugin-instance.repository");
+      const { pluginManagerService } = await import("@server/services/plugin-manager.service");
+      const defaults: Record<string, number> = { web: WEB_INACTIVITY.closeMinutes };
+      for (const instance of await pluginInstanceRepository.findEnabledByOrganization(
+        ctx.organizationId!,
+      )) {
+        const pluginId = instance.plugin?.pluginId;
+        const channel = instance.plugin?.manifest?.channel;
+        if (!pluginId || !channel || defaults[channel] !== undefined) continue;
+        defaults[channel] =
+          resolveInactivityThresholds(
+            pluginManagerService.getChannelInactivity(pluginId),
+            config.conversation.inactivityInterval,
+          ).closeMs / 60_000;
+      }
+      const closeMinutes = Object.fromEntries(
+        Object.keys(organization.settings?.conversationCloseMinutes ?? {})
+          .map((channel) => [channel, orgCloseMinutes(organization.settings, channel)] as const)
+          .filter((entry): entry is readonly [string, number] => entry[1] !== undefined),
+      );
+      return { defaults, closeMinutes, maxMinutes: MAX_CLOSE_MINUTES };
+    },
+  ),
+
+  // Replaces the whole map; a channel left out goes back to its default.
+  updateConversationCloseTimes: scopedProcedure(RESOURCES.ORGANIZATION_SETTINGS, ACTIONS.UPDATE)
+    .input(
+      z.object({
+        closeMinutes: z
+          .record(
+            channelIdSchema,
+            z.number().int().min(INACTIVITY_MINUTES_LIMITS.min).max(MAX_CLOSE_MINUTES),
+          )
+          .refine((map) => Object.keys(map).length <= 50, "Too many channels"),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const organization = await organizationService.findOne(ctx.organizationId!);
+      if (!organization) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
+      }
+      await organizationService.update(ctx.organizationId!, {
+        settings: {
+          ...(organization.settings || {}),
+          conversationCloseMinutes: input.closeMinutes,
+        },
       });
       return { success: true };
     }),

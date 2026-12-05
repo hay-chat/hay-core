@@ -315,6 +315,8 @@
       </CardContent>
     </Card>
 
+    <ConversationCloseCard />
+
     <!-- Notification Preferences -->
     <!-- <Card>
       <CardHeader>
@@ -509,6 +511,7 @@
 <script setup lang="ts">
 import { Save, RotateCcw, Trash2 } from "lucide-vue-next";
 import OrganizationMfaCard from "@/components/auth/OrganizationMfaCard.vue";
+import ConversationCloseCard from "@/components/settings/ConversationCloseCard.vue";
 import { Hay } from "@/utils/api";
 import { useToast } from "@/composables/useToast";
 import { useFileUpload } from "@/composables/useFileUpload";

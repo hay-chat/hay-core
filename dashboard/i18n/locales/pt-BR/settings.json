@@ -1072,5 +1072,20 @@
       "copyFailed": "Não foi possível copiar. Selecione o token e copie manualmente.",
       "rules": "Só endereços dos seus domínios verificados podem ser provisionados. Proprietários nunca são alterados nem removidos pelo SCIM. Remover alguém encerra as sessões dele aqui, fecha suas conexões abertas e revoga seus tokens de API nesta organização; se era a única organização, a conta é desativada. Os nomes dos grupos viram funções pelo mapeamento de grupos acima, nunca proprietário."
     }
+  },
+  "conversationClose": {
+    "title": "Encerrar conversas paradas",
+    "description": "Quanto tempo uma conversa fica aberta depois que o cliente para de responder. Ao encerrar, a IA envia uma breve despedida. No Web Chat, a IA pergunta antes se o cliente ainda está lá após 15 minutos sem resposta. O máximo é 3 dias.",
+    "closeAfter": "encerrar após",
+    "webChat": "Web Chat",
+    "default": "Padrão",
+    "defaultWith": "Padrão ({duration})",
+    "minutes": "{n} minuto | {n} minutos",
+    "hours": "{n} hora | {n} horas",
+    "days": "{n} dia | {n} dias",
+    "save": "Salvar",
+    "saveSuccess": "Tempos de encerramento salvos",
+    "saveFailed": "Falha ao salvar os tempos de encerramento",
+    "loadFailed": "Falha ao carregar os tempos de encerramento"
   }
 }
