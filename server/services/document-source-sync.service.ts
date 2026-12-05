@@ -333,8 +333,14 @@ export class DocumentSourceSyncService {
       throw new Error(`DocumentSource ${source.id} has no externalRootId; cannot discover`);
     }
 
+    // The first batch always runs to the end, even past the budget. Otherwise a source whose
+    // enumeration alone outlasts the budget (a slow crawl) ends every run with nothing
+    // imported and the cursor where it started, and is re-dispatched forever.
+    let firstBatch = true;
+    const overBudget = () => !firstBatch && this.elapsed(startedAt) > BUDGET_MS;
+
     while (true) {
-      if (this.elapsed(startedAt) > BUDGET_MS) {
+      if (overBudget()) {
         return { complete: false, cursor: cursor ?? null, stats, liveExternalIds };
       }
 
@@ -362,13 +368,14 @@ export class DocumentSourceSyncService {
           const outcome = await this.safeUpsert(source, importer, item, stats);
           stats = this.bumpStats(stats, outcome);
         },
-        () => this.elapsed(startedAt) > BUDGET_MS,
+        overBudget,
       );
       // The cursor only moves past a batch that fully ran; a cut-short batch
       // is redone next run (its finished pages are then skipped as current).
       if (!allStarted) {
         return { complete: false, cursor: cursor ?? null, stats, liveExternalIds };
       }
+      firstBatch = false;
 
       cursor = page.nextCursor;
       if (!cursor) {
@@ -404,9 +411,12 @@ export class DocumentSourceSyncService {
     let stats = emptyStats();
     let cursor: string | undefined = source.lastSyncCursor ?? undefined;
     let discovered = 0;
+    // As in fullDiscovery: the first batch always completes, so every run makes progress.
+    let firstBatch = true;
+    const overBudget = () => !firstBatch && this.elapsed(startedAt) > BUDGET_MS;
 
     while (true) {
-      if (this.elapsed(startedAt) > BUDGET_MS) {
+      if (overBudget()) {
         return { complete: false, cursor: cursor ?? null, stats };
       }
 
@@ -445,11 +455,12 @@ export class DocumentSourceSyncService {
             );
           }
         },
-        () => this.elapsed(startedAt) > BUDGET_MS,
+        overBudget,
       );
       if (!allStarted) {
         return { complete: false, cursor: cursor ?? null, stats };
       }
+      firstBatch = false;
 
       cursor = page.nextCursor;
       if (!cursor) {

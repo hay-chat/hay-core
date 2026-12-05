@@ -77,13 +77,16 @@ export function pageTitle($: cheerio.CheerioAPI): string {
   return $("head > title").first().text().trim() || $("h1").first().text().trim() || "Untitled";
 }
 
+/** Most pages one discovery pass collects. */
+const MAX_DISCOVERY_PAGES = 1500;
+
 export class WebScraperService extends EventEmitter {
   private visitedUrls = new Set<string>();
   private urlQueue: string[] = [];
   private scrapedPages: ScrapedPage[] = [];
   private discoveredPages: DiscoveredPage[] = [];
   private baseUrl!: URL;
-  private maxPages = 1500; // Safety limit
+  private maxPages = MAX_DISCOVERY_PAGES; // Safety limit; discoverUrls can lower it per call
   private totalUrlsDiscovered = 0; // Track total URLs found (sitemap + crawled)
   private hasSitemap = false; // Track if we found a sitemap
 
@@ -91,9 +94,13 @@ export class WebScraperService extends EventEmitter {
     super();
   }
 
-  async discoverUrls(url: string): Promise<DiscoveredPage[]> {
+  async discoverUrls(url: string, opts: { maxPages?: number } = {}): Promise<DiscoveredPage[]> {
     // Validate the base URL against SSRF before proceeding
     await validateUrlForSSRF(url);
+    this.maxPages =
+      opts.maxPages && opts.maxPages > 0
+        ? Math.min(opts.maxPages, MAX_DISCOVERY_PAGES)
+        : MAX_DISCOVERY_PAGES;
 
     this.baseUrl = new URL(url);
     this.visitedUrls.clear();

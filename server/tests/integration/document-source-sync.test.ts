@@ -562,8 +562,23 @@ describe("DocumentSourceSyncService", () => {
       pages.set(`b${i}`, makePage(`b${i}`));
     }
 
-    // Re-register importer with the larger map.
+    // Re-register importer with the larger map, discovered 2 pages per batch: the first batch
+    // always runs to the end, so the budget can only stop a later one.
     fakeImporter = buildFakeImporter(pages);
+    fakeImporter.discover.mockImplementation(async ({ cursor }) => {
+      const all = Array.from(pages.values()).map((p) => ({
+        externalId: p.externalId,
+        title: p.title,
+        externalUpdatedAt: p.externalUpdatedAt,
+        externalUrl: p.externalUrl,
+      }));
+      const offset = cursor ? parseInt(cursor, 10) : 0;
+      const next = offset + 2;
+      return {
+        pages: all.slice(offset, next),
+        nextCursor: next < all.length ? String(next) : undefined,
+      };
+    });
     registerFakeImporter(fakeImporter);
 
     // Injectable clock: returns increasing values; jumps past BUDGET_MS after

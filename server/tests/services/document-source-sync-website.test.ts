@@ -140,9 +140,13 @@ describe("website source sync", () => {
     );
   });
 
-  it("asks to continue now when the budget runs out after some progress", async () => {
-    mockDiscover.mockResolvedValue({ pages: pages(20), nextCursor: "20", total: 40 });
-    // Each fetched page costs 20 s of budget: the run stops after the first wave.
+  it("finishes the first batch, then stops the run when the budget runs out", async () => {
+    mockDiscover.mockImplementation(async ({ cursor }: { cursor?: string }) =>
+      cursor
+        ? { pages: pages(20), total: 40 } // second batch
+        : { pages: pages(20), nextCursor: "20", total: 40 },
+    );
+    // Each fetched page costs 20 s of budget, so the budget is gone during the first batch.
     const fetchPage = mockFetchPage.getMockImplementation()!;
     mockFetchPage.mockImplementation(async (input: { externalId: string }) => {
       const result = await fetchPage(input);
@@ -152,28 +156,31 @@ describe("website source sync", () => {
 
     const outcome = await service().processSyncJob(job);
 
-    expect(mockFetchPage.mock.calls.length).toBeLessThan(20);
+    // The first batch always runs to the end; nothing after it starts.
+    expect(mockFetchPage).toHaveBeenCalledTimes(20);
+    expect(mockDiscover).toHaveBeenCalledTimes(1);
     expect(mockRecordSyncResult).toHaveBeenCalledWith(
       "src-1",
-      // The batch was cut short, so the cursor stays at its start for the next run.
-      expect.objectContaining({ status: "partial", cursor: null }),
+      expect.objectContaining({ status: "partial", cursor: "20" }),
     );
     expect(outcome).toEqual({ continueNow: true });
   });
 
-  it("does not ask to continue when a partial run made no progress", async () => {
+  it("still imports the first batch when enumerating used up the whole budget", async () => {
+    // A slow crawl: the budget is gone before discover() returns. Before, such a run imported
+    // nothing, kept its cursor at the start and was re-dispatched forever.
     mockDiscover.mockImplementation(async () => {
-      ms = 60_000; // budget gone before any page is handled
+      ms = 600_000;
       return { pages: pages(5), nextCursor: "5" };
     });
 
     const outcome = await service().processSyncJob(job);
 
-    expect(mockFetchPage).not.toHaveBeenCalled();
+    expect(mockFetchPage).toHaveBeenCalledTimes(5);
     expect(mockRecordSyncResult).toHaveBeenCalledWith(
       "src-1",
-      expect.objectContaining({ status: "partial" }),
+      expect.objectContaining({ status: "partial", cursor: "5" }),
     );
-    expect(outcome).toEqual({ continueNow: false });
+    expect(outcome).toEqual({ continueNow: true });
   });
 });
