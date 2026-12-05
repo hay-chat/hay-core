@@ -28,7 +28,11 @@
 
 import { URL } from "url";
 import { WebScraperService } from "@server/services/web-scraper.service";
-import { isBotChallenge, isUnderPathPrefix } from "@server/utils/web-page-checks";
+import {
+  WEBSITE_MAX_MARKDOWN_CHARS,
+  isBotChallenge,
+  isUnderPathPrefix,
+} from "@server/utils/web-page-checks";
 import { HtmlProcessor } from "@server/processors/html.processor";
 import { headlessBrowserService } from "@server/services/headless-browser.service";
 import { isExtractionPoor } from "@server/utils/extraction-quality";
@@ -93,12 +97,8 @@ export function toPathPrefix(pathname: string): string | undefined {
 
 export { isUnderPathPrefix };
 
-/**
- * Most markdown one page contributes. A real help-center article is a few KB; anything past this
- * is a dump (a rendered spreadsheet, a changelog of every release) that would cost hundreds of
- * embeddings and minutes of the single sync worker.
- */
-export const MAX_PAGE_MARKDOWN_CHARS = 200_000;
+/** Most markdown one page contributes (see WEBSITE_MAX_MARKDOWN_CHARS). */
+export const MAX_PAGE_MARKDOWN_CHARS = WEBSITE_MAX_MARKDOWN_CHARS;
 
 export class WebsiteImporter implements DocumentImporterContract {
   private readonly scraper = new WebScraperService();
@@ -169,6 +169,19 @@ export class WebsiteImporter implements DocumentImporterContract {
       throw new Error(`Failed to fetch page: ${url}`);
     }
 
+    const markdown = page.format === "text" ? page.content : await this.extract(url, page);
+
+    return {
+      externalId: url,
+      title: page.title,
+      markdown: this.capMarkdown(url, markdown),
+      externalUpdatedAt: this.toIso(page.lastModified) ?? new Date().toISOString(),
+      externalUrl: url,
+    };
+  }
+
+  /** An HTML page's markdown, re-rendered headless when static extraction is poor. */
+  private async extract(url: string, page: { html: string; title: string }): Promise<string> {
     let processed = await this.htmlProcessor.process(Buffer.from(page.html), page.title);
 
     // Quality fallback: re-render with a headless browser when static HTML
@@ -193,22 +206,16 @@ export class WebsiteImporter implements DocumentImporterContract {
       }
     }
 
-    let markdown = processed.content;
-    if (markdown.length > MAX_PAGE_MARKDOWN_CHARS) {
-      logger.warn(
-        { url, chars: markdown.length, kept: MAX_PAGE_MARKDOWN_CHARS },
-        "Page markdown over the size cap, truncated",
-      );
-      markdown = markdown.slice(0, MAX_PAGE_MARKDOWN_CHARS);
-    }
+    return processed.content;
+  }
 
-    return {
-      externalId: url,
-      title: page.title,
-      markdown,
-      externalUpdatedAt: this.toIso(page.lastModified) ?? new Date().toISOString(),
-      externalUrl: url,
-    };
+  private capMarkdown(url: string, markdown: string): string {
+    if (markdown.length <= MAX_PAGE_MARKDOWN_CHARS) return markdown;
+    logger.warn(
+      { url, chars: markdown.length, kept: MAX_PAGE_MARKDOWN_CHARS },
+      "Page markdown over the size cap, truncated",
+    );
+    return markdown.slice(0, MAX_PAGE_MARKDOWN_CHARS);
   }
 
   async listChanges(input: { since: string; cursor?: string }): Promise<{

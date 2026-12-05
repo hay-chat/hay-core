@@ -239,6 +239,22 @@ describe("WebsiteImporter.fetchPage", () => {
 });
 
 describe("WebsiteImporter.fetchPage limits", () => {
+  it("imports a text document as it is, without HTML extraction", async () => {
+    mockFetchPageContent.mockResolvedValue({
+      url: "u",
+      title: "Acme docs",
+      content: "# Acme docs\n\nReset a password from Settings.",
+      html: "",
+      format: "text",
+    });
+
+    const fetched = await new WebsiteImporter(makeSource()).fetchPage({
+      externalId: "https://docs.example.com/llms.txt",
+    });
+    expect(fetched.markdown).toBe("# Acme docs\n\nReset a password from Settings.");
+    expect(mockProcess).not.toHaveBeenCalled();
+  });
+
   it("truncates a page's markdown at MAX_PAGE_MARKDOWN_CHARS", async () => {
     mockFetchPageContent.mockResolvedValue({ url: "u", title: "Big", html: "<p>x</p>" });
     mockProcess.mockResolvedValue({

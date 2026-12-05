@@ -23,6 +23,7 @@ import {
   WebScraperService,
   isSamePageRedirect,
   isCrawlableUrl,
+  isImportableUrl,
 } from "@server/services/web-scraper.service";
 import { ssrfSafeHttpAgent, ssrfSafeHttpsAgent } from "@server/utils/ssrf";
 
@@ -216,6 +217,23 @@ describe("WebScraperService only imports HTML pages", () => {
     expect(await new WebScraperService().fetchPageContent("https://help.example/b")).toBeNull();
   });
 
+  it("accepts plain-text and markdown documents as they are", async () => {
+    serve({
+      "https://help.example/llms.txt": reply(200, "# Acme docs\n\nHow to reset a password.", {
+        "content-type": "text/plain; charset=utf-8",
+      }),
+      "https://help.example/guide": reply(200, "Intro\n\n## Setup\nSteps.", {
+        "content-type": "text/markdown",
+      }),
+    });
+
+    const llms = await new WebScraperService().fetchPageContent("https://help.example/llms.txt");
+    expect(llms).toMatchObject({ format: "text", title: "Acme docs" });
+    expect(llms?.content).toContain("How to reset a password.");
+    const guide = await new WebScraperService().fetchPageContent("https://help.example/guide");
+    expect(guide).toMatchObject({ format: "text", title: "Setup" });
+  });
+
   it("accepts text/html and application/xhtml+xml", async () => {
     serve({
       "https://help.example/a": reply(200, PAGE_HTML, HTML),
@@ -239,7 +257,16 @@ describe("WebScraperService treats a bot challenge as a failed fetch", () => {
     expect(await new WebScraperService().fetchPageContent("https://help.example/a")).toBeNull();
   });
 
-  it("rejects a challenge page recognised by its text", async () => {
+  it("does not mistake an article about captchas for a challenge", async () => {
+    const article =
+      "<html><head><title>Why we ask you to verify you are human</title></head><body>" +
+      "<p>Performing security verification protects your account. Enable JavaScript and " +
+      "cookies to continue if you see the check.</p></body></html>";
+    serve({ "https://help.example/a": reply(200, article, HTML) });
+    expect(await new WebScraperService().fetchPageContent("https://help.example/a")).not.toBeNull();
+  });
+
+  it("rejects a challenge page recognised by its title", async () => {
     serve({ "https://help.example/a": reply(200, CHALLENGE, HTML) });
     expect(await new WebScraperService().fetchPageContent("https://help.example/a")).toBeNull();
   });
@@ -280,7 +307,7 @@ describe("WebScraperService sitemap discovery", () => {
     expect(entries).toHaveLength(2);
   });
 
-  it("tries <pathPrefix>/sitemap.xml first, and follows a sitemap index", async () => {
+  it("reads <pathPrefix>/sitemap.xml when the root sitemap has nothing in scope, following an index", async () => {
     serve({
       "https://site.example/docs/sitemap.xml": reply(
         200,
@@ -293,7 +320,72 @@ describe("WebScraperService sitemap discovery", () => {
       pathPrefix: "/docs",
     });
     expect(entries.map((e) => e.url)).toEqual(["https://site.example/docs/a"]);
-    expect(mockAxiosGet.mock.calls[0][0]).toBe("https://site.example/docs/sitemap.xml");
+    // The root paths are still tried first, as before.
+    expect(mockAxiosGet.mock.calls[0][0]).toBe("https://site.example/sitemap.xml");
+  });
+
+  it("prefers the root sitemap over a partial one declared in robots.txt", async () => {
+    serve({
+      "https://site.example/robots.txt": reply(
+        200,
+        "Sitemap: https://site.example/blog-sitemap.xml",
+      ),
+      "https://site.example/blog-sitemap.xml": reply(200, urlset(["https://site.example/blog/1"])),
+      "https://site.example/sitemap.xml": reply(
+        200,
+        urlset([
+          "https://site.example/blog/1",
+          "https://site.example/help/a",
+          "https://site.example/help/b",
+        ]),
+      ),
+    });
+
+    const entries = await new WebScraperService().getSitemapEntries("https://site.example/");
+    expect(entries).toHaveLength(3);
+    expect(mockAxiosGet.mock.calls.map(([url]) => url)).not.toContain(
+      "https://site.example/robots.txt",
+    );
+  });
+
+  it("merges robots.txt sitemaps with the help-center paths instead of stopping at the first", async () => {
+    serve({
+      "https://site.example/robots.txt": reply(
+        200,
+        "Sitemap: https://site.example/blog-sitemap.xml",
+      ),
+      "https://site.example/blog-sitemap.xml": reply(200, urlset(["https://site.example/blog/1"])),
+      "https://site.example/hc/sitemap.xml": reply(
+        200,
+        urlset([
+          "https://site.example/hc/en-us/articles/1",
+          "https://site.example/hc/en-us/articles/2",
+        ]),
+      ),
+    });
+
+    const entries = await new WebScraperService().getSitemapEntries("https://site.example/");
+    expect(entries.map((e) => e.url).sort()).toEqual([
+      "https://site.example/blog/1",
+      "https://site.example/hc/en-us/articles/1",
+      "https://site.example/hc/en-us/articles/2",
+    ]);
+  });
+
+  it("keeps a listing page out of the sitemap set but keeps a ?page= route", async () => {
+    serve({
+      "https://site.example/sitemap.xml": reply(
+        200,
+        urlset([
+          "https://site.example/index.php?page=faq",
+          "https://site.example/blog?page=2",
+          "https://site.example/blog?sort_by=date",
+        ]),
+      ),
+    });
+
+    const entries = await new WebScraperService().getSitemapEntries("https://site.example/");
+    expect(entries.map((e) => e.url)).toEqual(["https://site.example/index.php?page=faq"]);
   });
 
   it("scopes before capping: 2 in-scope pages survive a 6000-URL sitemap", async () => {
@@ -397,8 +489,45 @@ describe("WebScraperService scoped crawl", () => {
     const requested = mockAxiosGet.mock.calls.map(([url]) => url);
     expect(requested.some((u) => /sitemap|robots/.test(u))).toBe(false);
     expect(requested.some((u) => u.includes("/hc/de/") || u.includes("/pricing"))).toBe(false);
-    expect(requested.some((u) => u.includes("?"))).toBe(false);
+    expect(requested.some((u) => u.includes("sort_by"))).toBe(false);
     expect(requested.some((u) => u.includes("article_attachments"))).toBe(false);
+  });
+
+  it("follows ?page=2 listings to find articles, without importing the listing itself", async () => {
+    serve({
+      "https://help.example/hc/en-us": page(["/hc/en-us/articles/1", "/hc/en-us/sections?page=2"]),
+      "https://help.example/hc/en-us/articles/1": page([]),
+      "https://help.example/hc/en-us/sections?page=2": page(["/hc/en-us/articles/2"]),
+      "https://help.example/hc/en-us/articles/2": page([]),
+    });
+
+    const pages = await new WebScraperService().discoverUrls("https://help.example/hc/en-us", {
+      pathPrefix: "/hc/en-us",
+      skipSitemap: true,
+    });
+
+    expect(pages.map((p) => p.url)).toEqual([
+      "https://help.example/hc/en-us",
+      "https://help.example/hc/en-us/articles/1",
+      "https://help.example/hc/en-us/articles/2",
+    ]);
+  });
+
+  it("imports a ?page= route like index.php?page=faq", async () => {
+    serve({
+      "https://php.example/": page(["/index.php?page=faq", "/index.php?page=contact"]),
+      "https://php.example/index.php?page=faq": page([]),
+      "https://php.example/index.php?page=contact": page([]),
+    });
+
+    const pages = await new WebScraperService().discoverUrls("https://php.example/", {
+      skipSitemap: true,
+    });
+    expect(pages.map((p) => p.url)).toEqual([
+      "https://php.example/",
+      "https://php.example/index.php?page=faq",
+      "https://php.example/index.php?page=contact",
+    ]);
   });
 
   it("does not list a non-HTML response as a discovered page", async () => {
@@ -426,6 +555,9 @@ describe("isCrawlableUrl", () => {
     expect(isCrawlableUrl("https://h.example/files/report.XLSX")).toBe(false);
     expect(isCrawlableUrl("https://h.example/hc/en-us/sections/1?sort_by=created_at")).toBe(false);
     expect(isCrawlableUrl("https://h.example/hc/en-us/search?filter_by=article")).toBe(false);
-    expect(isCrawlableUrl("https://h.example/hc/en-us/sections/1?page=3")).toBe(false);
+    // Pagination is followed (crawlable) but never imported.
+    expect(isCrawlableUrl("https://h.example/hc/en-us/sections/1?page=3")).toBe(true);
+    expect(isImportableUrl("https://h.example/hc/en-us/sections/1?page=3")).toBe(false);
+    expect(isImportableUrl("https://h.example/index.php?page=faq")).toBe(true);
   });
 });
