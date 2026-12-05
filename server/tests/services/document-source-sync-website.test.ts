@@ -13,6 +13,8 @@ const mockUpdateDocument = jest.fn();
 const mockFindExternalIds = jest.fn();
 const mockDiscover = jest.fn();
 const mockFetchPage = jest.fn();
+const mockListChanges = jest.fn();
+const mockIsWebsite = jest.fn(() => true);
 
 jest.mock("@server/repositories/document-source.repository", () => ({
   documentSourceRepository: {
@@ -49,17 +51,19 @@ jest.mock("@server/services/importers/website-importer", () => ({
   WebsiteImporter: jest.fn().mockImplementation(() => ({
     discover: (...args: unknown[]) => mockDiscover(...args),
     fetchPage: (...args: unknown[]) => mockFetchPage(...args),
+    listChanges: (...args: unknown[]) => mockListChanges(...args),
   })),
-  isWebsiteSource: () => true,
+  isWebsiteSource: () => mockIsWebsite(),
 }));
 
 import type { Job } from "@server/entities/job.entity";
 import {
   DocumentSourceSyncService,
-  MAX_CHUNKS_PER_PAGE,
-  decodeResumeCursor,
-  encodeResumeCursor,
+  decodeResumeState,
+  encodeResumeState,
 } from "@server/services/document-source-sync.service";
+import { WEBSITE_MAX_CHUNKS_PER_PAGE } from "@server/utils/web-page-checks";
+import { DocumentationStatus } from "@server/entities/document.entity";
 
 const pages = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -167,8 +171,10 @@ describe("website source sync", () => {
     expect(mockDiscover).toHaveBeenCalledTimes(1);
     expect(mockRecordSyncResult).toHaveBeenCalledWith(
       "src-1",
-      expect.objectContaining({ status: "partial", cursor: "hay-batch:6:" }),
+      expect.objectContaining({ status: "partial" }),
     );
+    const stored = mockRecordSyncResult.mock.calls[0][1] as { cursor: string };
+    expect(decodeResumeState(stored.cursor)).toEqual({ mode: "full", cursor: undefined, skip: 6 });
     expect(outcome).toEqual({ continueNow: true });
 
     // Next run: same batch (no importer cursor yet), pages 0-5 are skipped, not refetched.
@@ -180,7 +186,7 @@ describe("website source sync", () => {
       pluginId: "core:website",
       enabled: true,
       externalRootId: "https://docs.test",
-      lastSyncCursor: "hay-batch:6:",
+      lastSyncCursor: stored.cursor,
     });
     mockFetchPage.mockImplementation(async ({ externalId }: { externalId: string }) => ({
       externalId,
@@ -216,8 +222,10 @@ describe("website source sync", () => {
     expect(mockFetchPage).toHaveBeenCalledTimes(4);
     expect(mockRecordSyncResult).toHaveBeenCalledWith(
       "src-1",
-      expect.objectContaining({ status: "partial", cursor: "hay-batch:4:" }),
+      expect.objectContaining({ status: "partial" }),
     );
+    const { cursor } = mockRecordSyncResult.mock.calls[0][1] as { cursor: string };
+    expect(decodeResumeState(cursor)).toMatchObject({ mode: "full", skip: 4 });
     expect(outcome).toEqual({ continueNow: true });
   });
 
@@ -257,7 +265,7 @@ describe("website source sync", () => {
     expect(mockCreateDocument).not.toHaveBeenCalled();
   });
 
-  it("embeds at most MAX_CHUNKS_PER_PAGE chunks of one page", async () => {
+  it("embeds at most WEBSITE_MAX_CHUNKS_PER_PAGE chunks of one website page", async () => {
     mockDiscover.mockResolvedValue({ pages: pages(1), total: 1 });
     // ~1 MB of text: about 1300 chunks before the cap.
     const huge = Array.from(
@@ -272,27 +280,178 @@ describe("website source sync", () => {
       vectorStoreService: { addChunks: jest.Mock };
     };
     const chunks = vectorStoreService.addChunks.mock.calls[0][2] as unknown[];
-    expect(chunks).toHaveLength(MAX_CHUNKS_PER_PAGE);
+    expect(chunks).toHaveLength(WEBSITE_MAX_CHUNKS_PER_PAGE);
+  });
+
+  it("does not cap the chunks of a plugin source's page", async () => {
+    mockIsWebsite.mockReturnValue(false);
+    try {
+      mockDiscover.mockResolvedValue({ pages: pages(1), total: 1 });
+      const huge = Array.from({ length: 20_000 }, (_, i) => `Sentence ${i} of a long doc.`).join(
+        " ",
+      );
+      mockFetchPage.mockResolvedValue({ externalId: "x", title: "x", markdown: huge });
+
+      // Plugin sources resolve through the plugin registry; reuse the website importer mock.
+      const s = service() as unknown as { resolveImporter: () => Promise<unknown> };
+      const { WebsiteImporter } = jest.requireMock(
+        "@server/services/importers/website-importer",
+      ) as {
+        WebsiteImporter: new () => unknown;
+      };
+      s.resolveImporter = async () => new WebsiteImporter();
+      await (s as unknown as DocumentSourceSyncService).processSyncJob(job);
+
+      const { vectorStoreService } = jest.requireMock("@server/services/vector-store.service") as {
+        vectorStoreService: { addChunks: jest.Mock };
+      };
+      const chunks = vectorStoreService.addChunks.mock.calls[0][2] as unknown[];
+      expect(chunks.length).toBeGreaterThan(WEBSITE_MAX_CHUNKS_PER_PAGE);
+    } finally {
+      mockIsWebsite.mockReturnValue(true);
+    }
+  });
+
+  it("re-fetches a page whose stored copy never got published, even if it looks current", async () => {
+    // A row left PROCESSING by an earlier failed or crashed run, with the same timestamp.
+    mockDiscover.mockResolvedValue({ pages: pages(2), total: 2 });
+    mockFindByExternalId.mockImplementation(async (_src: string, externalId: string) => ({
+      id: externalId,
+      title: externalId,
+      externalUpdatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      status: externalId.endsWith("p0")
+        ? DocumentationStatus.PROCESSING
+        : DocumentationStatus.PUBLISHED,
+    }));
+
+    await service().processSyncJob(job);
+
+    const fetched = mockFetchPage.mock.calls.map(
+      ([input]) => (input as { externalId: string }).externalId,
+    );
+    expect(fetched).toEqual(["https://docs.test/p0"]); // p1 is published and current: skipped
+    expect(mockUpdateDocument).toHaveBeenCalledWith(
+      "https://docs.test/p0",
+      "org-1",
+      expect.objectContaining({ status: DocumentationStatus.PUBLISHED }),
+    );
   });
 });
 
-describe("resume cursor encoding", () => {
-  it("round-trips the importer cursor and the done count", () => {
-    expect(encodeResumeCursor("40", 0)).toBe("40");
-    expect(encodeResumeCursor(undefined, 0)).toBeNull();
-    expect(decodeResumeCursor(encodeResumeCursor("40", 3))).toEqual({ cursor: "40", skip: 3 });
-    expect(decodeResumeCursor(encodeResumeCursor(undefined, 3))).toEqual({
-      cursor: undefined,
-      skip: 3,
+describe("resuming an unfinished pass", () => {
+  const sourceWith = (extra: Record<string, unknown>) =>
+    mockFindById.mockResolvedValue({
+      id: "src-1",
+      organizationId: "org-1",
+      pluginId: "core:website",
+      enabled: true,
+      externalRootId: "https://docs.test",
+      lastSyncCursor: null,
+      ...extra,
     });
-    // A plugin cursor that happens to contain colons survives.
-    expect(decodeResumeCursor(encodeResumeCursor("a:b:c", 2))).toEqual({
+  const incrementalJob = {
+    id: "job-2",
+    data: { documentSourceId: "src-1" },
+  } as unknown as Job;
+
+  it("keeps an incremental pass's change window across runs cut by the budget", async () => {
+    const lastSyncedAt = new Date("2026-03-01T00:00:00.000Z");
+    sourceWith({ lastSyncedAt, lastFullSweepAt: new Date() });
+    mockListChanges.mockResolvedValue({
+      changes: pages(8).map((p) => ({ externalId: p.externalId, op: "upsert" })),
+    });
+    const fetchPage = mockFetchPage.getMockImplementation()!;
+    mockFetchPage.mockImplementation(async (input: { externalId: string }) => {
+      const result = await fetchPage(input);
+      ms += 30_000;
+      return result;
+    });
+
+    await service().processSyncJob(incrementalJob);
+    const first = mockRecordSyncResult.mock.calls[0][1] as { status: string; cursor: string };
+    expect(first.status).toBe("partial");
+    const state = decodeResumeState(first.cursor);
+    expect(state).toMatchObject({ mode: "incremental", since: lastSyncedAt.toISOString() });
+    expect(state.skip).toBeGreaterThan(0);
+
+    // The repository moved lastSyncedAt on the partial run; the window must not move with it.
+    jest.clearAllMocks();
+    ms = 0;
+    sourceWith({
+      lastSyncedAt: new Date("2026-03-01T00:05:00.000Z"),
+      lastFullSweepAt: new Date(),
+      lastSyncCursor: first.cursor,
+    });
+    mockFetchPage.mockImplementation(async ({ externalId }: { externalId: string }) => ({
+      externalId,
+      title: externalId,
+      markdown: "x",
+    }));
+    await service().processSyncJob(incrementalJob);
+
+    expect(mockListChanges.mock.calls[0][0]).toMatchObject({ since: lastSyncedAt.toISOString() });
+    expect(mockFetchPage).toHaveBeenCalledTimes(8 - state.skip);
+    expect(mockRecordSyncResult).toHaveBeenCalledWith(
+      "src-1",
+      expect.objectContaining({ status: "success", cursor: null }),
+    );
+  });
+
+  it("continues an unfinished full sweep even when the schedule would run an incremental sync", async () => {
+    sourceWith({
+      lastSyncedAt: new Date(),
+      lastFullSweepAt: new Date(),
+      lastSyncCursor: encodeResumeState({ mode: "full", cursor: "20", skip: 0 }),
+    });
+    mockDiscover.mockResolvedValue({ pages: pages(2), total: 22 });
+
+    await service().processSyncJob(incrementalJob);
+
+    expect(mockListChanges).not.toHaveBeenCalled();
+    expect(mockDiscover.mock.calls[0][0]).toMatchObject({ cursor: "20" });
+  });
+
+  it("starts a forced full sweep from scratch over an unfinished incremental pass", async () => {
+    sourceWith({
+      lastSyncedAt: new Date(),
+      lastFullSweepAt: new Date(),
+      lastSyncCursor: encodeResumeState({ mode: "incremental", cursor: "40", skip: 3 }),
+    });
+    mockDiscover.mockResolvedValue({ pages: pages(2), total: 2 });
+
+    await service().processSyncJob(job); // forceFullSweep: true
+
+    expect(mockDiscover.mock.calls[0][0]).toMatchObject({ cursor: undefined });
+    expect(mockFetchPage).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("resume state encoding", () => {
+  it("round-trips mode, cursor, skip and since", () => {
+    const state = {
+      mode: "incremental" as const,
       cursor: "a:b:c",
-      skip: 2,
+      skip: 3,
+      since: "2026-01-01T00:00:00.000Z",
+    };
+    expect(decodeResumeState(encodeResumeState(state))).toEqual(state);
+    expect(decodeResumeState(encodeResumeState({ mode: "full", skip: 0 }))).toEqual({
+      mode: "full",
+      cursor: undefined,
+      skip: 0,
+      since: undefined,
     });
-    expect(decodeResumeCursor("opaque-plugin-cursor")).toEqual({
+  });
+
+  it("reads a plain cursor written by older code as a bare importer cursor", () => {
+    expect(decodeResumeState("opaque-plugin-cursor")).toEqual({
       cursor: "opaque-plugin-cursor",
       skip: 0,
     });
+    expect(decodeResumeState(null)).toEqual({ skip: 0 });
+  });
+
+  it("starts over instead of failing on an unreadable state", () => {
+    expect(decodeResumeState("hay-resume:{not json")).toEqual({ skip: 0 });
   });
 });
