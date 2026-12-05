@@ -58,11 +58,14 @@ describe("VectorStoreService embedding via provider", () => {
 
   it("embeds chunks via the provider, inserts, and meters usage", async () => {
     mockEmbed.mockResolvedValue(embeddingResult(1536));
-    mockQuery.mockResolvedValue([{ id: "emb-1" }]);
+    mockQuery.mockResolvedValue([]);
 
     const ids = await store.addChunks("org-1", "doc-1", [{ content: "hello world" }]);
 
-    expect(ids).toEqual(["emb-1"]);
+    // Ids are generated client-side and inserted, so they map to the chunks by position.
+    expect(ids).toHaveLength(1);
+    expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(mockQuery.mock.calls[0][1]).toEqual(expect.arrayContaining([ids[0], "hello world"]));
     expect(mockEmbed).toHaveBeenCalledWith(
       expect.objectContaining({ input: ["hello world"], dimensions: 1536 }),
     );
