@@ -3,6 +3,7 @@
   "advisories": [
     { "id": "GHSA-5v7r-6r5c-r473", "package": "file-type", "reason": "Fix needs a major upgrade.", "expires": "2027-02-01" },
     { "id": "GHSA-3g3m-2fjr-6pw4", "package": "glob", "reason": "Comes through typeorm; the fix needs typeorm 1.x.", "expires": "2027-02-01" },
+    { "id": "GHSA-c6wh-w8c3-cv3g", "package": "glob", "reason": "Absolute ignore pattern bypassed when root/cwd contains braces; same mjml-cli, nitropack and jest paths as GHSA-qxr8-q827-836c, which only glob our own paths.", "expires": "2027-02-01" },
     { "id": "GHSA-qxr8-q827-836c", "package": "glob", "reason": "Comes through mjml-cli, nitropack and jest, which only glob our own paths; no 13.x fix.", "expires": "2027-02-01" },
     { "id": "GHSA-g3hv-75wg-m249", "package": "minimatch", "reason": "Comes through typeorm; the fix needs typeorm 1.x.", "expires": "2027-02-01" },
     { "id": "GHSA-c859-jr93-m5j4", "package": "minimatch", "reason": "Only escape() is affected, which none of our code or dependencies call; comes through jest, mjml-cli, nodemon and archiver, and only 11.0.8 is fixed.", "expires": "2027-02-01" },
