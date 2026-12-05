@@ -28,6 +28,7 @@
 
 import { URL } from "url";
 import { WebScraperService } from "@server/services/web-scraper.service";
+import { isBotChallenge, isUnderPathPrefix } from "@server/utils/web-page-checks";
 import { HtmlProcessor } from "@server/processors/html.processor";
 import { headlessBrowserService } from "@server/services/headless-browser.service";
 import { isExtractionPoor } from "@server/utils/extraction-quality";
@@ -90,17 +91,14 @@ export function toPathPrefix(pathname: string): string | undefined {
   return trimmed === "" ? undefined : trimmed;
 }
 
-/** True when `url` is the prefix path itself or below it ("/docs" matches "/docs/a", not "/docsx"). */
-export function isUnderPathPrefix(url: string, pathPrefix: string | undefined): boolean {
-  if (!pathPrefix) return true;
-  let pathname: string;
-  try {
-    pathname = new URL(url).pathname.replace(/\/+$/, "");
-  } catch {
-    return false;
-  }
-  return pathname === pathPrefix || pathname.startsWith(pathPrefix + "/");
-}
+export { isUnderPathPrefix };
+
+/**
+ * Most markdown one page contributes. A real help-center article is a few KB; anything past this
+ * is a dump (a rendered spreadsheet, a changelog of every release) that would cost hundreds of
+ * embeddings and minutes of the single sync worker.
+ */
+export const MAX_PAGE_MARKDOWN_CHARS = 200_000;
 
 export class WebsiteImporter implements DocumentImporterContract {
   private readonly scraper = new WebScraperService();
@@ -179,6 +177,10 @@ export class WebsiteImporter implements DocumentImporterContract {
     if (isExtractionPoor(processed.content, page.html)) {
       try {
         const rendered = await headlessBrowserService.renderPage(url);
+        // A browser that lands on a bot-protection challenge renders the challenge, not the page.
+        if (isBotChallenge(rendered)) {
+          throw new Error("headless render returned a bot-protection challenge");
+        }
         const reprocessed = await this.htmlProcessor.process(Buffer.from(rendered), page.title);
         if (
           !isExtractionPoor(reprocessed.content, rendered) ||
@@ -191,10 +193,19 @@ export class WebsiteImporter implements DocumentImporterContract {
       }
     }
 
+    let markdown = processed.content;
+    if (markdown.length > MAX_PAGE_MARKDOWN_CHARS) {
+      logger.warn(
+        { url, chars: markdown.length, kept: MAX_PAGE_MARKDOWN_CHARS },
+        "Page markdown over the size cap, truncated",
+      );
+      markdown = markdown.slice(0, MAX_PAGE_MARKDOWN_CHARS);
+    }
+
     return {
       externalId: url,
       title: page.title,
-      markdown: processed.content,
+      markdown,
       externalUpdatedAt: this.toIso(page.lastModified) ?? new Date().toISOString(),
       externalUrl: url,
     };
@@ -240,7 +251,9 @@ export class WebsiteImporter implements DocumentImporterContract {
     const base = this.baseUrl();
     const { pathPrefix, maxPages } = this.scope();
     const cacheKey = JSON.stringify([base, pathPrefix ?? null, maxPages ?? null]);
-    if (resuming) {
+    // A run resumes when it was handed a cursor, or when the source still holds one from the run
+    // before (a batch cut short by the budget restarts at its first page with a skip count).
+    if (resuming || !!this.source.lastSyncCursor) {
       const cached = resumeCache.get(this.source.id);
       if (cached && cached.key === cacheKey && Date.now() - cached.at < RESUME_CACHE_TTL_MS) {
         this.enumeration = cached.pages;
@@ -249,8 +262,11 @@ export class WebsiteImporter implements DocumentImporterContract {
     }
     const inScope = (page: EnumeratedPage) => isUnderPathPrefix(page.url, pathPrefix);
 
-    // The sitemap comes back ordered by priority (scoreUrl), so capping keeps the best pages.
-    let pages: EnumeratedPage[] = (await this.scraper.getSitemapEntries(base))
+    // The scraper scopes the sitemap to pathPrefix BEFORE it prioritizes and caps, so a big
+    // site's sitemap still yields every in-scope page; it comes back best-first.
+    let pages: EnumeratedPage[] = (
+      await this.scraper.getSitemapEntries(base, { pathPrefix, maxPages })
+    )
       .map((e) => ({ url: e.url, lastmod: e.lastmod }))
       .filter(inScope);
     let from = "sitemap";
@@ -259,11 +275,14 @@ export class WebsiteImporter implements DocumentImporterContract {
       // No sitemap (or nothing in it under the prefix): bounded single-pass crawl
       // from the scoped path. No per-page lastmod, so every sync refetches these.
       const start = pathPrefix ? new URL(pathPrefix, base).href : base;
-      // Stop the crawl once it has the pages the source keeps: crawling past maxPages only
-      // burns minutes of the single sync worker on pages that are then thrown away.
-      const crawled = maxPages
-        ? await this.scraper.discoverUrls(start, { maxPages })
-        : await this.scraper.discoverUrls(start);
+      // skipSitemap: the sitemap was just read and had nothing in scope; reading it again would
+      // queue the whole site. The crawl only queues and counts in-scope URLs, and stops at
+      // maxPages: crawling past it only burns minutes of the single sync worker.
+      const crawled = await this.scraper.discoverUrls(start, {
+        maxPages,
+        pathPrefix,
+        skipSitemap: true,
+      });
       pages = crawled.map((p) => ({ url: p.url, title: p.title })).filter(inScope);
       from = "crawl";
     }

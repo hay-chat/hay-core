@@ -54,7 +54,12 @@ jest.mock("@server/services/importers/website-importer", () => ({
 }));
 
 import type { Job } from "@server/entities/job.entity";
-import { DocumentSourceSyncService } from "@server/services/document-source-sync.service";
+import {
+  DocumentSourceSyncService,
+  MAX_CHUNKS_PER_PAGE,
+  decodeResumeCursor,
+  encodeResumeCursor,
+} from "@server/services/document-source-sync.service";
 
 const pages = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -140,13 +145,14 @@ describe("website source sync", () => {
     );
   });
 
-  it("finishes the first batch, then stops the run when the budget runs out", async () => {
+  it("stops mid-batch when the budget runs out, and the next run resumes at the first unstarted page", async () => {
     mockDiscover.mockImplementation(async ({ cursor }: { cursor?: string }) =>
       cursor
-        ? { pages: pages(20), total: 40 } // second batch
-        : { pages: pages(20), nextCursor: "20", total: 40 },
+        ? { pages: pages(20).slice(10), total: 30 } // second batch
+        : { pages: pages(20), nextCursor: "20", total: 30 },
     );
-    // Each fetched page costs 20 s of budget, so the budget is gone during the first batch.
+    // Each fetched page costs 20 s of budget: two pages finish inside the 50 s budget (their
+    // runners start pages 4 and 5), the third crosses it and no further page starts.
     const fetchPage = mockFetchPage.getMockImplementation()!;
     mockFetchPage.mockImplementation(async (input: { externalId: string }) => {
       const result = await fetchPage(input);
@@ -156,19 +162,50 @@ describe("website source sync", () => {
 
     const outcome = await service().processSyncJob(job);
 
-    // The first batch always runs to the end; nothing after it starts.
-    expect(mockFetchPage).toHaveBeenCalledTimes(20);
+    // The budget bounds the first batch too: 6 of its 20 pages ran, nothing after them.
+    expect(mockFetchPage).toHaveBeenCalledTimes(6);
     expect(mockDiscover).toHaveBeenCalledTimes(1);
     expect(mockRecordSyncResult).toHaveBeenCalledWith(
       "src-1",
-      expect.objectContaining({ status: "partial", cursor: "20" }),
+      expect.objectContaining({ status: "partial", cursor: "hay-batch:6:" }),
     );
     expect(outcome).toEqual({ continueNow: true });
+
+    // Next run: same batch (no importer cursor yet), pages 0-5 are skipped, not refetched.
+    jest.clearAllMocks();
+    ms = 0;
+    mockFindById.mockResolvedValue({
+      id: "src-1",
+      organizationId: "org-1",
+      pluginId: "core:website",
+      enabled: true,
+      externalRootId: "https://docs.test",
+      lastSyncCursor: "hay-batch:6:",
+    });
+    mockFetchPage.mockImplementation(async ({ externalId }: { externalId: string }) => ({
+      externalId,
+      title: externalId,
+      markdown: "hello",
+    }));
+    await service().processSyncJob(job);
+
+    expect(mockDiscover.mock.calls[0][0]).toMatchObject({ cursor: undefined });
+    const fetched = mockFetchPage.mock.calls.map(
+      ([input]) => (input as { externalId: string }).externalId,
+    );
+    expect(fetched).not.toContain("https://docs.test/p0");
+    expect(fetched).not.toContain("https://docs.test/p5");
+    expect(fetched).toContain("https://docs.test/p6");
+    expect(fetched).toHaveLength(14 + 10);
+    expect(mockRecordSyncResult).toHaveBeenCalledWith(
+      "src-1",
+      expect.objectContaining({ status: "success" }),
+    );
   });
 
-  it("still imports the first batch when enumerating used up the whole budget", async () => {
-    // A slow crawl: the budget is gone before discover() returns. Before, such a run imported
-    // nothing, kept its cursor at the start and was re-dispatched forever.
+  it("still imports one wave of pages when enumerating used up the whole budget", async () => {
+    // A slow crawl: the budget is gone before discover() returns. Such a run must still make
+    // progress, or it keeps its cursor at the start and is re-dispatched forever.
     mockDiscover.mockImplementation(async () => {
       ms = 600_000;
       return { pages: pages(5), nextCursor: "5" };
@@ -176,11 +213,86 @@ describe("website source sync", () => {
 
     const outcome = await service().processSyncJob(job);
 
-    expect(mockFetchPage).toHaveBeenCalledTimes(5);
+    expect(mockFetchPage).toHaveBeenCalledTimes(4);
     expect(mockRecordSyncResult).toHaveBeenCalledWith(
       "src-1",
-      expect.objectContaining({ status: "partial", cursor: "5" }),
+      expect.objectContaining({ status: "partial", cursor: "hay-batch:4:" }),
     );
     expect(outcome).toEqual({ continueNow: true });
+  });
+
+  it("gives up on a page that hangs instead of holding the worker", async () => {
+    jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate"] });
+    try {
+      mockDiscover.mockResolvedValue({ pages: pages(2), total: 2 });
+      mockFetchPage.mockImplementation(({ externalId }: { externalId: string }) =>
+        externalId.endsWith("p0")
+          ? new Promise(() => undefined) // never settles
+          : Promise.resolve({ externalId, title: externalId, markdown: "ok" }),
+      );
+
+      const done = service().processSyncJob(job);
+      await jest.advanceTimersByTimeAsync(46_000);
+      await done;
+
+      expect(mockRecordSyncResult).toHaveBeenCalledWith(
+        "src-1",
+        expect.objectContaining({
+          status: "success",
+          stats: expect.objectContaining({ created: 1, failed: 1 }),
+        }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("does not create a document for a page that fails to fetch", async () => {
+    mockDiscover.mockResolvedValue({ pages: pages(1), total: 1 });
+    mockFetchPage.mockRejectedValue(new Error("Failed to fetch page: not HTML"));
+
+    await service().processSyncJob(job);
+
+    // No PROCESSING placeholder left behind for the retry job to re-scrape.
+    expect(mockCreateDocument).not.toHaveBeenCalled();
+  });
+
+  it("embeds at most MAX_CHUNKS_PER_PAGE chunks of one page", async () => {
+    mockDiscover.mockResolvedValue({ pages: pages(1), total: 1 });
+    // ~1 MB of text: about 1300 chunks before the cap.
+    const huge = Array.from(
+      { length: 20_000 },
+      (_, i) => `Sentence number ${i} of a data dump.`,
+    ).join(" ");
+    mockFetchPage.mockResolvedValue({ externalId: "x", title: "x", markdown: huge });
+
+    await service().processSyncJob(job);
+
+    const { vectorStoreService } = jest.requireMock("@server/services/vector-store.service") as {
+      vectorStoreService: { addChunks: jest.Mock };
+    };
+    const chunks = vectorStoreService.addChunks.mock.calls[0][2] as unknown[];
+    expect(chunks).toHaveLength(MAX_CHUNKS_PER_PAGE);
+  });
+});
+
+describe("resume cursor encoding", () => {
+  it("round-trips the importer cursor and the done count", () => {
+    expect(encodeResumeCursor("40", 0)).toBe("40");
+    expect(encodeResumeCursor(undefined, 0)).toBeNull();
+    expect(decodeResumeCursor(encodeResumeCursor("40", 3))).toEqual({ cursor: "40", skip: 3 });
+    expect(decodeResumeCursor(encodeResumeCursor(undefined, 3))).toEqual({
+      cursor: undefined,
+      skip: 3,
+    });
+    // A plugin cursor that happens to contain colons survives.
+    expect(decodeResumeCursor(encodeResumeCursor("a:b:c", 2))).toEqual({
+      cursor: "a:b:c",
+      skip: 2,
+    });
+    expect(decodeResumeCursor("opaque-plugin-cursor")).toEqual({
+      cursor: "opaque-plugin-cursor",
+      skip: 0,
+    });
   });
 });

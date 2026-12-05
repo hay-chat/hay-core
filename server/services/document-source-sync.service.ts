@@ -8,7 +8,13 @@
  *
  * Wall-clock budget per invocation: 50 seconds. When exceeded, the sync
  * returns 'partial' with a resume cursor so the next scheduled tick can
- * continue. Persisted timestamps still use real wall-clock dates; only
+ * continue. The budget bounds every batch, the first one included: once it is
+ * spent no new page starts, and a page in flight is itself bounded by
+ * PAGE_FETCH_TIMEOUT_MS and MAX_CHUNKS_PER_PAGE. A run always starts at least
+ * one wave of pages, so it makes progress even when enumerating ate the budget.
+ * Because the core has a single queue worker and a continuation is queued
+ * behind every job already waiting, bounded runs are what let other sources
+ * (and audits) take turns. Persisted timestamps still use real wall-clock dates; only
  * elapsed-time comparisons go through this.now() so tests can inject a clock.
  */
 
@@ -46,6 +52,55 @@ const PROGRESS_THROTTLE_MS = 750;
  * upstream APIs (Notion, Confluence, ...) have their own rate limits.
  */
 const WEBSITE_PAGE_CONCURRENCY = 4;
+/**
+ * Most time one page's fetch (download + extraction + headless fallback) may take. Without it one
+ * slow page holds the single sync worker, and every other source and audit queued behind it.
+ */
+const PAGE_FETCH_TIMEOUT_MS = 45_000;
+/**
+ * Most chunks (embeddings) one page contributes. 200 chunks of 1000 characters is a ~160 KB
+ * article; a page past that is a data dump, and embedding all of it once took 16,000 embeddings
+ * and half an hour for a single PDF.
+ */
+export const MAX_CHUNKS_PER_PAGE = 200;
+
+/**
+ * A stored cursor for a batch the budget cut short: the importer cursor that produced the batch,
+ * plus how many of its pages are already done. The next run asks for the same batch and skips
+ * those. Plain importer cursors are stored as-is.
+ */
+const PARTIAL_BATCH_PREFIX = "hay-batch:";
+
+export function encodeResumeCursor(cursor: string | undefined, done: number): string | null {
+  if (done <= 0) return cursor ?? null;
+  return `${PARTIAL_BATCH_PREFIX}${done}:${cursor ?? ""}`;
+}
+
+export function decodeResumeCursor(stored: string | null | undefined): {
+  cursor: string | undefined;
+  skip: number;
+} {
+  if (!stored) return { cursor: undefined, skip: 0 };
+  if (!stored.startsWith(PARTIAL_BATCH_PREFIX)) return { cursor: stored, skip: 0 };
+  const rest = stored.slice(PARTIAL_BATCH_PREFIX.length);
+  const colon = rest.indexOf(":");
+  const skip = parseInt(rest.slice(0, colon), 10);
+  const cursor = rest.slice(colon + 1);
+  return {
+    cursor: cursor === "" ? undefined : cursor,
+    skip: colon > 0 && Number.isFinite(skip) && skip > 0 ? skip : 0,
+  };
+}
+
+/** Reject with a timeout error when `promise` takes longer than `ms`. */
+function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms);
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 /** What processSyncJob tells its caller about the run. */
 export type SyncRunOutcome = {
@@ -327,20 +382,18 @@ export class DocumentSourceSyncService {
   ): Promise<DiscoveryResult> {
     const liveExternalIds = new Set<string>();
     let stats = emptyStats();
-    let cursor: string | undefined = source.lastSyncCursor ?? undefined;
+    const resume = decodeResumeCursor(source.lastSyncCursor);
+    let cursor: string | undefined = resume.cursor;
+    let skip = resume.skip;
     let total: number | undefined;
     if (!source.externalRootId) {
       throw new Error(`DocumentSource ${source.id} has no externalRootId; cannot discover`);
     }
 
-    // The first batch always runs to the end, even past the budget. Otherwise a source whose
-    // enumeration alone outlasts the budget (a slow crawl) ends every run with nothing
-    // imported and the cursor where it started, and is re-dispatched forever.
-    let firstBatch = true;
-    const overBudget = () => !firstBatch && this.elapsed(startedAt) > BUDGET_MS;
+    const run = this.budgetGate(source, startedAt);
 
     while (true) {
-      if (overBudget()) {
+      if (run.overBudget()) {
         return { complete: false, cursor: cursor ?? null, stats, liveExternalIds };
       }
 
@@ -351,10 +404,15 @@ export class DocumentSourceSyncService {
       });
       if (typeof page.total === "number") total = page.total;
 
+      // Pages of this batch an earlier, cut-short run already handled.
+      const todo = page.pages.slice(skip);
+      let started = 0;
       const allStarted = await forEachConcurrently(
-        page.pages,
+        todo,
         this.pageConcurrency(source),
         async (item) => {
+          started += 1;
+          run.pageStarted();
           liveExternalIds.add(item.externalId);
           await report({
             phase: "importing",
@@ -368,14 +426,19 @@ export class DocumentSourceSyncService {
           const outcome = await this.safeUpsert(source, importer, item, stats);
           stats = this.bumpStats(stats, outcome);
         },
-        overBudget,
+        run.shouldStop,
       );
-      // The cursor only moves past a batch that fully ran; a cut-short batch
-      // is redone next run (its finished pages are then skipped as current).
+      // A cut-short batch is resumed at its first unstarted page: every started page has
+      // finished (forEachConcurrently awaits them), so the done pages are a prefix.
       if (!allStarted) {
-        return { complete: false, cursor: cursor ?? null, stats, liveExternalIds };
+        return {
+          complete: false,
+          cursor: encodeResumeCursor(cursor, skip + started),
+          stats,
+          liveExternalIds,
+        };
       }
-      firstBatch = false;
+      skip = 0;
 
       cursor = page.nextCursor;
       if (!cursor) {
@@ -409,14 +472,14 @@ export class DocumentSourceSyncService {
     }
     const since = (source.lastSyncedAt ?? new Date(0)).toISOString();
     let stats = emptyStats();
-    let cursor: string | undefined = source.lastSyncCursor ?? undefined;
+    const resume = decodeResumeCursor(source.lastSyncCursor);
+    let cursor: string | undefined = resume.cursor;
+    let skip = resume.skip;
     let discovered = 0;
-    // As in fullDiscovery: the first batch always completes, so every run makes progress.
-    let firstBatch = true;
-    const overBudget = () => !firstBatch && this.elapsed(startedAt) > BUDGET_MS;
+    const run = this.budgetGate(source, startedAt);
 
     while (true) {
-      if (overBudget()) {
+      if (run.overBudget()) {
         return { complete: false, cursor: cursor ?? null, stats };
       }
 
@@ -427,10 +490,14 @@ export class DocumentSourceSyncService {
         cursor,
       });
 
+      const todo = page.changes.slice(skip);
+      let started = 0;
       const allStarted = await forEachConcurrently(
-        page.changes,
+        todo,
         this.pageConcurrency(source),
         async (change) => {
+          started += 1;
+          run.pageStarted();
           discovered += 1;
           await report({
             phase: "importing",
@@ -455,18 +522,36 @@ export class DocumentSourceSyncService {
             );
           }
         },
-        overBudget,
+        run.shouldStop,
       );
       if (!allStarted) {
-        return { complete: false, cursor: cursor ?? null, stats };
+        return { complete: false, cursor: encodeResumeCursor(cursor, skip + started), stats };
       }
-      firstBatch = false;
+      skip = 0;
 
       cursor = page.nextCursor;
       if (!cursor) {
         return { complete: true, cursor: null, stats };
       }
     }
+  }
+
+  /**
+   * The run's time budget. Once it is spent no new batch and no new page starts, except that
+   * every run starts at least one wave of pages (one per concurrency slot): a run whose
+   * enumeration alone outlasted the budget still makes progress instead of looping forever.
+   */
+  private budgetGate(source: DocumentSource, startedAt: number) {
+    const minPages = this.pageConcurrency(source);
+    let pagesStarted = 0;
+    const overBudget = () => this.elapsed(startedAt) > BUDGET_MS && pagesStarted >= minPages;
+    return {
+      overBudget,
+      shouldStop: overBudget,
+      pageStarted: () => {
+        pagesStarted += 1;
+      },
+    };
   }
 
   /**
@@ -493,6 +578,17 @@ export class DocumentSourceSyncService {
       return "skipped";
     }
 
+    // Fetch before creating the row: a page that fails (not HTML, a bot challenge, a timeout)
+    // must not leave a PROCESSING placeholder behind for the retry job to re-scrape.
+    const fetched = await withTimeout(
+      importer.fetchPage({
+        instanceId: source.pluginInstanceId ?? "",
+        externalId: page.externalId,
+      }),
+      PAGE_FETCH_TIMEOUT_MS,
+      `Fetching ${page.externalId}`,
+    );
+
     let document: Document;
     let wasNew = false;
     if (!existing) {
@@ -511,11 +607,6 @@ export class DocumentSourceSyncService {
     } else {
       document = existing;
     }
-
-    const fetched = await importer.fetchPage({
-      instanceId: source.pluginInstanceId ?? "",
-      externalId: page.externalId,
-    });
 
     const fetchedUpdatedAt = fetched.externalUpdatedAt
       ? new Date(fetched.externalUpdatedAt)
@@ -537,10 +628,22 @@ export class DocumentSourceSyncService {
     await vectorStoreService.deleteByDocumentId(source.organizationId, finalDoc.id);
 
     if (fetched.markdown && fetched.markdown.trim().length > 0) {
-      const chunks = splitTextIntoChunks(fetched.markdown, {
+      let chunks = splitTextIntoChunks(fetched.markdown, {
         chunkSize: 1000,
         chunkOverlap: 200,
       });
+      if (chunks.length > MAX_CHUNKS_PER_PAGE) {
+        logger.warn(
+          {
+            documentSourceId: source.id,
+            externalId: page.externalId,
+            chunks: chunks.length,
+            kept: MAX_CHUNKS_PER_PAGE,
+          },
+          "Page over the chunk cap; only its first chunks are embedded",
+        );
+        chunks = chunks.slice(0, MAX_CHUNKS_PER_PAGE);
+      }
       if (chunks.length > 0) {
         const vectorChunks = chunks.map((content, index) => ({
           content,

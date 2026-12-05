@@ -55,6 +55,7 @@ jest.mock("@server/lib/logger", () => ({
 
 import {
   WebsiteImporter,
+  MAX_PAGE_MARKDOWN_CHARS,
   clearWebsiteEnumerationCache,
 } from "@server/services/importers/website-importer";
 import type { DocumentSource } from "@server/entities/document-source.entity";
@@ -113,7 +114,11 @@ describe("WebsiteImporter.discover", () => {
     const importer = new WebsiteImporter(makeSource());
     const result = await importer.discover({ cursor: undefined });
 
-    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://docs.example.com");
+    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://docs.example.com", {
+      maxPages: undefined,
+      pathPrefix: undefined,
+      skipSitemap: true,
+    });
     expect(result.pages).toHaveLength(2);
     expect(result.pages[0]).toMatchObject({ externalId: "https://docs.example.com/a", title: "A" });
     // No lastmod available from a crawl, so externalUpdatedAt is a valid ISO timestamp.
@@ -139,6 +144,11 @@ describe("WebsiteImporter scope", () => {
 
     const result = await scoped({ pathPrefix: "/docs" }).discover({});
 
+    // The scraper is asked to scope before it caps.
+    expect(mockGetSitemapEntries).toHaveBeenCalledWith("https://example.com", {
+      pathPrefix: "/docs",
+      maxPages: undefined,
+    });
     expect(result.pages.map((p) => p.externalId)).toEqual([
       "https://example.com/docs",
       "https://example.com/docs/setup",
@@ -155,7 +165,12 @@ describe("WebsiteImporter scope", () => {
 
     const result = await scoped({ pathPrefix: "/docs" }).discover({});
 
-    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://example.com/docs");
+    // Scoped crawl, and it must not re-read the sitemap that just came back empty in scope.
+    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://example.com/docs", {
+      maxPages: undefined,
+      pathPrefix: "/docs",
+      skipSitemap: true,
+    });
     expect(result.pages.map((p) => p.externalId)).toEqual(["https://example.com/docs/a"]);
   });
 
@@ -220,6 +235,36 @@ describe("WebsiteImporter.fetchPage", () => {
 
     expect(mockRenderPage).toHaveBeenCalledWith("https://docs.example.com/spa");
     expect(fetched.markdown).toBe("# Rendered");
+  });
+});
+
+describe("WebsiteImporter.fetchPage limits", () => {
+  it("truncates a page's markdown at MAX_PAGE_MARKDOWN_CHARS", async () => {
+    mockFetchPageContent.mockResolvedValue({ url: "u", title: "Big", html: "<p>x</p>" });
+    mockProcess.mockResolvedValue({
+      content: "x".repeat(MAX_PAGE_MARKDOWN_CHARS * 3),
+      metadata: {},
+    });
+
+    const fetched = await new WebsiteImporter(makeSource()).fetchPage({
+      externalId: "https://docs.example.com/big",
+    });
+    expect(fetched.markdown).toHaveLength(MAX_PAGE_MARKDOWN_CHARS);
+  });
+
+  it("keeps the static extraction when the headless render is a bot challenge", async () => {
+    mockFetchPageContent.mockResolvedValue({ url: "u", title: "T", html: "<p>short</p>" });
+    mockIsExtractionPoor.mockReturnValue(true);
+    mockProcess.mockResolvedValue({ content: "short", metadata: {} });
+    mockRenderPage.mockResolvedValue(
+      "<html><head><title>Just a moment...</title></head><body>Performing security verification</body></html>",
+    );
+
+    const fetched = await new WebsiteImporter(makeSource()).fetchPage({
+      externalId: "https://docs.example.com/p",
+    });
+    expect(fetched.markdown).toBe("short");
+    expect(mockProcess).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -294,6 +339,10 @@ describe("WebsiteImporter enumeration across runs", () => {
     } as unknown as DocumentSource;
 
     await new WebsiteImporter(capped).discover({ cursor: undefined });
-    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://docs.example.com", { maxPages: 5 });
+    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://docs.example.com", {
+      maxPages: 5,
+      pathPrefix: undefined,
+      skipSitemap: true,
+    });
   });
 });

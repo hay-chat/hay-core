@@ -20,6 +20,8 @@ import type { AiRegion } from "@server/services/llm/ai-region";
 const logger = createLogger("vector-store");
 
 const EMBEDDING_BATCH_SIZE = 100;
+/** Rows per multi-row INSERT in addChunks (5 parameters each, far below Postgres's 65535). */
+const INSERT_BATCH_SIZE = 100;
 // OpenAI allows max 300K tokens per embedding request.
 // Conservative estimate: ~3 chars per token → 900K char budget per batch.
 const MAX_CHARS_PER_BATCH = 900_000;
@@ -192,30 +194,37 @@ export class VectorStoreService {
     const texts = chunks.map((chunk) => chunk.content);
     const vectors = await this.embedTexts(organizationId, texts);
 
-    const insertQuery = `
-      INSERT INTO embeddings (
-        "organization_id",
-        "document_id",
-        "page_content",
-        metadata,
-        embedding
-      )
-      VALUES ($1, $2, $3, $4, $5::vector)
-      RETURNING id
-    `;
-
+    // One multi-row INSERT per batch instead of one round trip per chunk: a large document
+    // used to cost thousands of sequential INSERTs. Row order (and so the returned ids) follows
+    // `chunks`; Postgres returns INSERT ... VALUES rows in VALUES order.
     const ids: string[] = [];
-
-    for (let i = 0; i < chunks.length; i++) {
-      const result = await AppDataSource.query(insertQuery, [
-        organizationId,
-        docId,
-        chunks[i].content,
-        chunks[i].metadata || {},
-        `[${vectors[i].join(",")}]`,
-      ]);
-
-      ids.push(result[0].id);
+    for (let start = 0; start < chunks.length; start += INSERT_BATCH_SIZE) {
+      const batch = chunks.slice(start, start + INSERT_BATCH_SIZE);
+      const params: unknown[] = [];
+      const rows = batch.map((chunk, i) => {
+        const p = params.length;
+        params.push(
+          organizationId,
+          docId,
+          chunk.content,
+          chunk.metadata || {},
+          `[${vectors[start + i].join(",")}]`,
+        );
+        return `($${p + 1}, $${p + 2}, $${p + 3}, $${p + 4}, $${p + 5}::vector)`;
+      });
+      const result: Array<{ id: string }> = await AppDataSource.query(
+        `INSERT INTO embeddings (
+          "organization_id",
+          "document_id",
+          "page_content",
+          metadata,
+          embedding
+        )
+        VALUES ${rows.join(", ")}
+        RETURNING id`,
+        params,
+      );
+      ids.push(...result.map((row) => row.id));
     }
 
     return ids;
