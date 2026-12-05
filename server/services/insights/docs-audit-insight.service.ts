@@ -42,7 +42,10 @@ export function findingsFromAudit(audit: AuditResult): DocsAuditFinding[] {
   const findings: DocsAuditFinding[] = [];
   for (const dimension of audit.dimensions) {
     if (dimension.score >= DOCS_AUDIT_SCORE_THRESHOLD) continue;
-    const isCoverage = /coverage|gap/i.test(dimension.dimension);
+    // `key` is stable across languages; older stored results only have the English name.
+    const isCoverage = dimension.key
+      ? dimension.key === "coverage"
+      : /coverage|gap/i.test(dimension.dimension);
     for (const finding of dimension.findings) {
       if (finding.type !== "negative" || !finding.title?.trim()) continue;
       const affected = finding.affectedDocs?.length
