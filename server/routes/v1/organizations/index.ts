@@ -63,6 +63,7 @@ import {
 import { auditLogService } from "@server/services/audit-log.service";
 import { organizationRequiresMfa } from "@server/services/mfa.service";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
+import { apiKeyIdFromUserId } from "@server/lib/auth/api-token-actor";
 import { handleUpload } from "@server/lib/upload-helper";
 import { StorageService } from "@server/services/storage.service";
 import { createLogger } from "@server/lib/logger";
@@ -1252,6 +1253,17 @@ export const organizationsRouter = t.router({
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: "Organization ID required",
+      });
+    }
+
+    // Only a signed-in owner may delete a workspace. An API token acts through a synthetic user
+    // id ("api-token-<key id>") that is not a users.id, skips MFA step-up, and used to reach the
+    // owner lookup below, where Postgres rejected the id with a 500. Operators delete through
+    // internal.organizations.delete instead.
+    if (apiKeyIdFromUserId(ctx.user!.id)) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "API tokens cannot delete an organization. Sign in as an owner to delete it.",
       });
     }
 
