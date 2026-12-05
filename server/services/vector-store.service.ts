@@ -8,6 +8,7 @@
  * @module services/vector-store
  */
 
+import { randomUUID } from "crypto";
 import { AppDataSource } from "../database/data-source";
 import { config } from "../config/env";
 import type { EntityManager } from "typeorm";
@@ -195,36 +196,36 @@ export class VectorStoreService {
     const vectors = await this.embedTexts(organizationId, texts);
 
     // One multi-row INSERT per batch instead of one round trip per chunk: a large document
-    // used to cost thousands of sequential INSERTs. Row order (and so the returned ids) follows
-    // `chunks`; Postgres returns INSERT ... VALUES rows in VALUES order.
-    const ids: string[] = [];
+    // used to cost thousands of sequential INSERTs. Ids are generated here, so the returned ids
+    // match `chunks` by position without relying on the order RETURNING reports rows in.
+    const ids = chunks.map(() => randomUUID());
     for (let start = 0; start < chunks.length; start += INSERT_BATCH_SIZE) {
       const batch = chunks.slice(start, start + INSERT_BATCH_SIZE);
       const params: unknown[] = [];
       const rows = batch.map((chunk, i) => {
         const p = params.length;
         params.push(
+          ids[start + i],
           organizationId,
           docId,
           chunk.content,
           chunk.metadata || {},
           `[${vectors[start + i].join(",")}]`,
         );
-        return `($${p + 1}, $${p + 2}, $${p + 3}, $${p + 4}, $${p + 5}::vector)`;
+        return `($${p + 1}::uuid, $${p + 2}, $${p + 3}, $${p + 4}, $${p + 5}, $${p + 6}::vector)`;
       });
-      const result: Array<{ id: string }> = await AppDataSource.query(
+      await AppDataSource.query(
         `INSERT INTO embeddings (
+          id,
           "organization_id",
           "document_id",
           "page_content",
           metadata,
           embedding
         )
-        VALUES ${rows.join(", ")}
-        RETURNING id`,
+        VALUES ${rows.join(", ")}`,
         params,
       );
-      ids.push(...result.map((row) => row.id));
     }
 
     return ids;
