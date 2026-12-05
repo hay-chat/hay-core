@@ -53,7 +53,10 @@ jest.mock("@server/lib/logger", () => ({
   }),
 }));
 
-import { WebsiteImporter } from "@server/services/importers/website-importer";
+import {
+  WebsiteImporter,
+  clearWebsiteEnumerationCache,
+} from "@server/services/importers/website-importer";
 import type { DocumentSource } from "@server/entities/document-source.entity";
 
 function makeSource(url = "https://docs.example.com"): DocumentSource {
@@ -67,6 +70,7 @@ function makeSource(url = "https://docs.example.com"): DocumentSource {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  clearWebsiteEnumerationCache();
   mockValidateUrlForSSRF.mockResolvedValue(undefined);
   mockIsExtractionPoor.mockReturnValue(false);
 });
@@ -237,5 +241,59 @@ describe("WebsiteImporter.listChanges", () => {
     expect(ids).toContain("https://docs.example.com/unknown");
     expect(ids).not.toContain("https://docs.example.com/old");
     expect(result.changes.every((c) => c.op === "upsert")).toBe(true);
+  });
+});
+
+describe("WebsiteImporter enumeration across runs", () => {
+  const crawled = Array.from({ length: 30 }, (_, i) => ({
+    url: `https://docs.example.com/p${i}`,
+    title: `P${i}`,
+  }));
+
+  it("a run resuming from a cursor reuses the previous run's crawl", async () => {
+    mockGetSitemapEntries.mockResolvedValue([]);
+    mockDiscoverUrls.mockResolvedValue(crawled);
+
+    const first = await new WebsiteImporter(makeSource()).discover({ cursor: undefined });
+    expect(first.nextCursor).toBe("20");
+
+    // A new run (new importer) resumes from the cursor: no second crawl, same list.
+    const second = await new WebsiteImporter(makeSource()).discover({ cursor: first.nextCursor });
+    expect(second.pages.map((p) => p.externalId)).toEqual(crawled.slice(20).map((p) => p.url));
+    expect(mockDiscoverUrls).toHaveBeenCalledTimes(1);
+  });
+
+  it("a run starting from the beginning enumerates afresh", async () => {
+    mockGetSitemapEntries.mockResolvedValue([]);
+    mockDiscoverUrls.mockResolvedValue(crawled);
+
+    await new WebsiteImporter(makeSource()).discover({ cursor: undefined });
+    await new WebsiteImporter(makeSource()).discover({ cursor: undefined });
+    expect(mockDiscoverUrls).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not reuse an enumeration made under a different scope", async () => {
+    mockGetSitemapEntries.mockResolvedValue([]);
+    mockDiscoverUrls.mockResolvedValue(crawled);
+
+    await new WebsiteImporter(makeSource()).discover({ cursor: undefined });
+    const rescoped = {
+      ...makeSource(),
+      config: { url: "https://docs.example.com", maxPages: 10 },
+    } as unknown as DocumentSource;
+    await new WebsiteImporter(rescoped).discover({ cursor: "20" });
+    expect(mockDiscoverUrls).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops the crawl at the source's maxPages", async () => {
+    mockGetSitemapEntries.mockResolvedValue([]);
+    mockDiscoverUrls.mockResolvedValue(crawled.slice(0, 5));
+    const capped = {
+      ...makeSource(),
+      config: { url: "https://docs.example.com", maxPages: 5 },
+    } as unknown as DocumentSource;
+
+    await new WebsiteImporter(capped).discover({ cursor: undefined });
+    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://docs.example.com", { maxPages: 5 });
   });
 });

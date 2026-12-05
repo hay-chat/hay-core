@@ -20,8 +20,10 @@
  * Statelessness: the contract is called many times per run (cursor pagination)
  * but a fresh importer is constructed per sync run. We enumerate once and cache
  * for the lifetime of the instance; the cursor is a numeric offset into the
- * deterministically-ordered enumeration so a partial run resumes cleanly for
- * sitemap-backed sites. (Crawl-fallback ordering is best-effort across runs.)
+ * enumeration. A run that resumes from a cursor reuses the previous run's
+ * enumeration (process-wide cache below), so the offset points into the same
+ * list and a slow crawl is not repeated on every run. A run that starts from
+ * the beginning always enumerates afresh.
  */
 
 import { URL } from "url";
@@ -60,6 +62,21 @@ export function isWebsiteSource(source: Pick<DocumentSource, "pluginId">): boole
 const PAGE_SIZE = 20;
 
 type EnumeratedPage = { url: string; lastmod?: string; title?: string };
+
+/**
+ * Enumerations kept between sync runs of the same source, for runs that resume from a cursor.
+ * Without it every run of a no-sitemap site re-crawls the whole site (minutes), spends its
+ * budget there and imports nothing — the run never advances its cursor and loops forever.
+ * In-process only: after a restart a resumed run enumerates again, as before.
+ */
+const RESUME_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const RESUME_CACHE_MAX_ENTRIES = 200;
+const resumeCache = new Map<string, { key: string; at: number; pages: EnumeratedPage[] }>();
+
+/** Test seam: forget cached enumerations. */
+export function clearWebsiteEnumerationCache(): void {
+  resumeCache.clear();
+}
 
 /** Optional crawl scope stored on a website source's config. */
 export type WebsiteScope = { pathPrefix?: string; maxPages?: number };
@@ -125,7 +142,7 @@ export class WebsiteImporter implements DocumentImporterContract {
     nextCursor?: string;
     total?: number;
   }> {
-    const all = await this.enumerate();
+    const all = await this.enumerate(!!input.cursor);
     const offset = this.parseCursor(input.cursor);
     const slice = all.slice(offset, offset + PAGE_SIZE);
 
@@ -187,7 +204,7 @@ export class WebsiteImporter implements DocumentImporterContract {
     changes: DocumentImporterPageChange[];
     nextCursor?: string;
   }> {
-    const all = await this.enumerate();
+    const all = await this.enumerate(!!input.cursor);
     const sinceMs = new Date(input.since).getTime();
 
     // A page is "changed" when its lastmod is newer than `since`. Pages without
@@ -218,10 +235,18 @@ export class WebsiteImporter implements DocumentImporterContract {
    * Sitemap-first (carries lastmod); bounded crawl fallback otherwise. Then
    * scoped to pathPrefix, deduplicated, and capped at maxPages.
    */
-  private async enumerate(): Promise<EnumeratedPage[]> {
+  private async enumerate(resuming = false): Promise<EnumeratedPage[]> {
     if (this.enumeration) return this.enumeration;
     const base = this.baseUrl();
     const { pathPrefix, maxPages } = this.scope();
+    const cacheKey = JSON.stringify([base, pathPrefix ?? null, maxPages ?? null]);
+    if (resuming) {
+      const cached = resumeCache.get(this.source.id);
+      if (cached && cached.key === cacheKey && Date.now() - cached.at < RESUME_CACHE_TTL_MS) {
+        this.enumeration = cached.pages;
+        return this.enumeration;
+      }
+    }
     const inScope = (page: EnumeratedPage) => isUnderPathPrefix(page.url, pathPrefix);
 
     // The sitemap comes back ordered by priority (scoreUrl), so capping keeps the best pages.
@@ -234,7 +259,11 @@ export class WebsiteImporter implements DocumentImporterContract {
       // No sitemap (or nothing in it under the prefix): bounded single-pass crawl
       // from the scoped path. No per-page lastmod, so every sync refetches these.
       const start = pathPrefix ? new URL(pathPrefix, base).href : base;
-      const crawled = await this.scraper.discoverUrls(start);
+      // Stop the crawl once it has the pages the source keeps: crawling past maxPages only
+      // burns minutes of the single sync worker on pages that are then thrown away.
+      const crawled = maxPages
+        ? await this.scraper.discoverUrls(start, { maxPages })
+        : await this.scraper.discoverUrls(start);
       pages = crawled.map((p) => ({ url: p.url, title: p.title })).filter(inScope);
       from = "crawl";
     }
@@ -245,6 +274,13 @@ export class WebsiteImporter implements DocumentImporterContract {
     if (maxPages) pages = pages.slice(0, maxPages);
 
     this.enumeration = pages;
+    resumeCache.delete(this.source.id);
+    resumeCache.set(this.source.id, { key: cacheKey, at: Date.now(), pages });
+    while (resumeCache.size > RESUME_CACHE_MAX_ENTRIES) {
+      const oldest = resumeCache.keys().next().value;
+      if (oldest === undefined) break;
+      resumeCache.delete(oldest);
+    }
     logger.info(
       { sourceId: this.source.id, from, found, kept: pages.length, pathPrefix, maxPages },
       "Enumerated website pages",
