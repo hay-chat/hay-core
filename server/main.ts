@@ -471,11 +471,11 @@ async function startServer() {
 
   // GitHub App installation callback
   // GitHub redirects here after app installation with installation_id and setup_action.
-  // The state parameter may or may not be present depending on how the user reached the install page.
+  // code and state are forwarded; the dashboard call refuses installs that lack them.
   // We redirect to the dashboard which will complete the connection via tRPC (authenticated).
   server.get("/github/callback", async (req, res) => {
     const { getDashboardUrl: getDashUrl } = await import("@server/config/env");
-    const { installation_id, setup_action } = req.query;
+    const { installation_id, setup_action, code, state } = req.query;
 
     if (!installation_id) {
       return res.status(400).send(`
@@ -497,6 +497,8 @@ async function startServer() {
       installation_id: installation_id as string,
       setup_action: (setup_action as string) || "install",
     });
+    if (typeof code === "string") params.set("code", code);
+    if (typeof state === "string") params.set("state", state);
     return res.redirect(`${dashboardUrl}/settings/git-connections?${params.toString()}`);
   });
 

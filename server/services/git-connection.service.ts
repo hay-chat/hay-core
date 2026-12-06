@@ -130,9 +130,35 @@ export class GitConnectionService {
    */
   async handleInstallation(
     installationId: string,
+    code: string | undefined,
+    state: string | undefined,
     organizationId: string,
     userId: string,
   ): Promise<GitConnection> {
+    if (!state || !code) {
+      throw new Error(
+        "This installation was not started from Hay. Start it again from Hay settings (Git connections).",
+      );
+    }
+
+    // The state is single-use and must belong to this user and organization
+    const stored = await oauthStateService.retrieveState(state);
+    if (
+      !stored ||
+      stored.pluginId !== "github-app-install" ||
+      stored.organizationId !== organizationId ||
+      stored.userId !== userId
+    ) {
+      throw new Error("Installation request expired or invalid. Start again from Hay settings.");
+    }
+
+    // The GitHub user who authorised must have access to this installation
+    const githubProvider = this.getProvider("github") as GitHubProvider;
+    const allowed = await githubProvider.userCanAccessInstallation(code, installationId);
+    if (!allowed) {
+      throw new Error("Your GitHub account does not have access to this installation.");
+    }
+
     // Check if this installation is already connected
     const existing = await gitConnectionRepository.findByInstallationId("github", installationId);
     if (existing) {
@@ -144,7 +170,6 @@ export class GitConnectionService {
     }
 
     // Fetch installation details from GitHub
-    const githubProvider = this.getProvider("github") as GitHubProvider;
     const installationDetails = await githubProvider.getInstallation(installationId);
 
     // Create the connection

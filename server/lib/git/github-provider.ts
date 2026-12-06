@@ -134,6 +134,59 @@ export class GitHubProvider implements GitProvider {
     };
   }
 
+  /**
+   * Exchange the OAuth `code` GitHub returned after the install for a user token and
+   * check that the GitHub user can access the given installation.
+   */
+  async userCanAccessInstallation(code: string, installationId: string): Promise<boolean> {
+    const { clientId, clientSecret } = config.github;
+    if (!clientId || !clientSecret) {
+      throw new Error(
+        "GitHub App not configured: GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET are required",
+      );
+    }
+
+    const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code }),
+    });
+    if (!tokenResponse.ok) {
+      throw new Error(`GitHub authorization failed: ${tokenResponse.status}`);
+    }
+    const tokenData = (await tokenResponse.json()) as { access_token?: string };
+    if (!tokenData.access_token) {
+      throw new Error("GitHub authorization failed or expired");
+    }
+
+    const perPage = 100;
+    for (let page = 1; ; page++) {
+      const response = await fetch(
+        `${GITHUB_API_BASE}/user/installations?per_page=${perPage}&page=${page}`,
+        {
+          signal: AbortSignal.timeout(API_TIMEOUT_MS),
+          headers: {
+            Authorization: `Bearer ${tokenData.access_token}`,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`Failed to list user installations: ${response.status}`);
+      }
+      const data = (await response.json()) as { installations?: { id: number | string }[] };
+      const installations = data.installations ?? [];
+      if (installations.some((i) => String(i.id) === installationId)) {
+        return true;
+      }
+      if (installations.length < perPage) {
+        return false;
+      }
+    }
+  }
+
   async listRepositories(installationId: string): Promise<GitRepoInfo[]> {
     const token = await this.getAccessToken(installationId);
     const repos: GitRepoInfo[] = [];

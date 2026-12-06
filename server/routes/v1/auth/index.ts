@@ -1737,11 +1737,7 @@ export const authRouter = t.router({
         .update(AuthCode)
         .set({ used: true })
         .where(
-          `code_hash = :codeHash AND used = false AND expires_at > now()${
-            redirectOrigin
-              ? " AND (redirect_origin IS NULL OR redirect_origin = :redirectOrigin)"
-              : ""
-          }`,
+          "code_hash = :codeHash AND used = false AND expires_at > now() AND (redirect_origin IS NULL OR redirect_origin = :redirectOrigin)",
           { codeHash, redirectOrigin },
         )
         .returning("user_id")
@@ -1756,10 +1752,7 @@ export const authRouter = t.router({
           ?.getdel(scopedAuthCodeKey(input.code))
           .catch(() => null);
         const scoped = raw ? (JSON.parse(raw) as ScopedAuthCode) : null;
-        if (
-          scoped &&
-          (!redirectOrigin || !scoped.redirectOrigin || scoped.redirectOrigin === redirectOrigin)
-        ) {
+        if (scoped && (!scoped.redirectOrigin || scoped.redirectOrigin === redirectOrigin)) {
           const member = await AppDataSource.getRepository(UserOrganization).findOne({
             where: { userId: scoped.userId, organizationId: scoped.organizationId, isActive: true },
           });

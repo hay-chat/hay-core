@@ -237,6 +237,8 @@ Limits to know about:
 
 ## Custom plugins
 
+Custom plugins are off unless `ALLOW_CUSTOM_PLUGINS=true`. In production the server refuses to start with them on and `PLUGIN_ISOLATION` unset, because the plugin code would then run with the server's own access. Turn on [plugin isolation](#plugin-isolation), or, on a single-tenant install where you trust everyone who can upload a plugin, set `ALLOW_UNISOLATED_CUSTOM_PLUGINS=true` to accept that.
+
 Hay never installs a plugin's dependencies. An uploaded (or git-installed) plugin arrives as a **pack**: a plugin built with `tools/hay-cli/bin/hay plugin pack`, which bundles the entry file (and the `main` of `mcp/package.json`) together with every dependency it uses. `@hay/plugin-sdk` stays external because Hay provides it. The pack lists every file with its sha256 in `hay-pack.json`.
 
 ```bash
@@ -251,6 +253,14 @@ A plugin's `hay-plugin.capabilities` is also its permission list: the plugin's A
 Git-installed plugins follow the same rule: the repository must contain `hay-pack.json` and the files it lists (commit the output of `hay plugin pack`); other files in the repository are ignored.
 
 Plugins uploaded before packs existed no longer start. Hay keeps their record, reports "no hay-pack.json" on the plugin, and does not run them until the author uploads a pack built with `hay plugin pack`.
+
+### GitHub App for git installs
+
+Connecting a GitHub account needs your own GitHub App. Set `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_NAME`, `GITHUB_APP_WEBHOOK_SECRET`, `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`. In the App's settings:
+
+- Set the **Callback URL** and **Setup URL** to `https://<HAY_DOMAIN>/github/callback`.
+- Enable **Request user authorization (OAuth) during installation**. Hay uses it to confirm the GitHub user who installed the App can access that installation.
+- Always start the connection from Hay (Settings, Git connections). Installs started on GitHub directly are refused.
 
 ## Upgrading
 

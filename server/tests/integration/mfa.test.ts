@@ -434,7 +434,9 @@ describe("two-factor authentication", () => {
       const { code } = await authRouter
         .createCaller(await jwtCtx(owner.id))
         .generateAuthCode({ redirectUri: "https://billing.example.com/portal" });
-      const result = await authRouter.createCaller(publicCtx()).exchangeAuthCode({ code });
+      const result = await authRouter
+        .createCaller(publicCtx())
+        .exchangeAuthCode({ code, redirectUri: "https://billing.example.com/back" });
       expect(result).toHaveProperty("accessToken");
     });
 
