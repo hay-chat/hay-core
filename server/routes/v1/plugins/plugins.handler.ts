@@ -338,11 +338,11 @@ export const getPlugin = scopedProcedure(RESOURCES.PLUGINS, ACTIONS.READ)
 
           if (clientIdFieldName && clientSecretFieldName) {
             const hasClientId = !!(
-              resolved.metadata[clientIdFieldName]?.value ||
+              resolved.metadata[clientIdFieldName]?.hasValue ||
               instance.authState?.credentials?.[clientIdFieldName]
             );
             const hasClientSecret = !!(
-              resolved.metadata[clientSecretFieldName]?.value ||
+              resolved.metadata[clientSecretFieldName]?.hasValue ||
               instance.authState?.credentials?.[clientSecretFieldName]
             );
 

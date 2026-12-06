@@ -85,3 +85,40 @@ describe("config resolver: managed values (D20)", () => {
     });
   });
 });
+
+describe("config resolver: display mode carries no secret values", () => {
+  afterEach(() => {
+    delete process.env.D20_TEST_CLIENT_ID;
+    delete process.env.D20_TEST_CLIENT_SECRET;
+  });
+
+  it("leaves managed values and stored secrets out of values and metadata", () => {
+    process.env.D20_TEST_CLIENT_ID = "hay-app";
+    process.env.D20_TEST_CLIENT_SECRET = "managed-secret-value";
+    const managed = resolveConfigWithEnv({ shopDomain: "shop.example" }, schema, {
+      maskSecrets: true,
+      allowedEnv,
+    });
+    const stored = resolveConfigWithEnv({ clientSecret: "own-secret-value" }, schema, {
+      maskSecrets: true,
+      allowManagedOverride: true,
+      allowedEnv,
+    });
+
+    expect(JSON.stringify(managed)).not.toContain("managed-secret-value");
+    expect(JSON.stringify(managed)).not.toContain("hay-app");
+    expect(JSON.stringify(stored)).not.toContain("own-secret-value");
+    expect(managed.metadata.clientSecret).toMatchObject({ source: "env", hasValue: true });
+    expect(stored.metadata.clientSecret).toMatchObject({ source: "database", hasValue: true });
+    // Plain settings are still shown.
+    expect(managed.metadata.shopDomain).toMatchObject({ value: "shop.example", hasValue: true });
+    expect(managed.metadata.apiVersion).toMatchObject({ value: "2026-04", source: "default" });
+  });
+
+  it("still resolves the real values for server-side use", () => {
+    process.env.D20_TEST_CLIENT_SECRET = "managed-secret-value";
+    const { metadata, values } = resolveConfigWithEnv({}, schema, { allowedEnv });
+    expect(values.clientSecret).toBe("managed-secret-value");
+    expect(metadata.clientSecret.value).toBe("managed-secret-value");
+  });
+});

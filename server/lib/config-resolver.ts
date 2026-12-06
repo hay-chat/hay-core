@@ -6,7 +6,10 @@ import { isSecretField } from "@server/lib/plugin-credentials";
 const logger = createLogger("config-resolver");
 
 export interface ResolvedConfigField {
+  /** Left out in masked (display) mode for secret fields and server-managed values. */
   value: unknown;
+  /** A non-empty value resolves for this field, whether or not `value` is shown. */
+  hasValue: boolean;
   source: "env" | "database" | "default";
   isEncrypted: boolean;
   /** The merchant may set their own value (false for a managed value when the policy forbids it). */
@@ -66,6 +69,9 @@ function envValueOf(
     ? process.env[envVarName]
     : undefined;
 }
+
+const hasContent = (value: unknown): boolean =>
+  value !== undefined && value !== null && value !== "";
 
 /** Fields whose value the server manages right now (their env var is set). */
 export function managedFieldKeys(
@@ -149,7 +155,8 @@ export function resolveConfigWithEnv(
       // User has explicitly set this value (or cleared it)
       resolved.values[key] = maskSecrets && fieldDef.encrypted ? "********" : dbValue;
       resolved.metadata[key] = {
-        value: dbValue,
+        value: maskSecrets && (isSecretField(fieldDef) || fieldDef.serverOnly) ? undefined : dbValue,
+        hasValue: hasContent(dbValue),
         source: "database",
         isEncrypted: !!fieldDef.encrypted,
         canOverride: false, // Already overridden
@@ -161,7 +168,8 @@ export function resolveConfigWithEnv(
       // For masked mode (frontend), don't expose any value - just indicate source via metadata
       resolved.values[key] = maskSecrets ? undefined : envValue;
       resolved.metadata[key] = {
-        value: envValue,
+        value: maskSecrets ? undefined : envValue,
+        hasValue: true,
         source: "env",
         isEncrypted: !!fieldDef.encrypted,
         canOverride: allowManagedOverride, // Org-specific value only when the policy allows it
@@ -173,6 +181,7 @@ export function resolveConfigWithEnv(
       resolved.values[key] = fieldDef.default;
       resolved.metadata[key] = {
         value: fieldDef.default,
+        hasValue: hasContent(fieldDef.default),
         source: "default",
         isEncrypted: false,
         canOverride: true,
@@ -183,6 +192,7 @@ export function resolveConfigWithEnv(
       resolved.values[key] = undefined;
       resolved.metadata[key] = {
         value: undefined,
+        hasValue: false,
         source: "database",
         isEncrypted: false,
         canOverride: true,
