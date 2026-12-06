@@ -7,6 +7,7 @@ import { generateApiKey, hashApiKey } from "@server/lib/auth/utils/hashing";
 import { ApiTokenScope } from "@server/types/api-token-scopes";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { auditLogService } from "@server/services/audit-log.service";
+import type { AuthUser } from "@server/lib/auth/AuthUser";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
 
 // Schema for creating an API token
@@ -28,7 +29,7 @@ const tokenIdSchema = z.object({
   id: z.string().uuid(),
 });
 
-const DEFAULT_TOKEN_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
+const DEFAULT_TOKEN_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 const TOKEN_PREFIX_LENGTH = 8;
 
 /** The token's real first characters; tokens from before prefixes were kept show none. */
@@ -41,6 +42,35 @@ function selectTokens() {
   return AppDataSource.getRepository(ApiKey).createQueryBuilder("key").addSelect("key.keyPrefix");
 }
 
+/**
+ * The user scopes a token scope stands for: "write" covers create and update
+ * (as AuthUser.hasScope does for token callers); every other action is itself.
+ */
+function userScopesFor(scope: ApiTokenScope): Array<[string, string]> {
+  const [resource, action] = scope.split(":");
+  if (action === "write") {
+    return [
+      [resource, ACTIONS.CREATE],
+      [resource, ACTIONS.UPDATE],
+    ];
+  }
+  return [[resource, action ?? ACTIONS.ALL]];
+}
+
+/** A token may carry only scopes its creator holds, so `*:*` needs a caller who holds `*:*`. */
+function assertCallerHoldsScopes(user: AuthUser | undefined, scopes: ApiTokenScope[]): void {
+  const missing = scopes.filter(
+    (scope) =>
+      !user || !userScopesFor(scope).every(([resource, action]) => user.hasScope(resource, action)),
+  );
+  if (missing.length > 0) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: `You cannot grant scopes you do not hold: ${missing.join(", ")}`,
+    });
+  }
+}
+
 export const apiTokensRouter = t.router({
   /**
    * Create a new API token
@@ -50,6 +80,7 @@ export const apiTokensRouter = t.router({
     .use(requireMfaStepUp)
     .input(createApiTokenSchema)
     .mutation(async ({ input, ctx }) => {
+      assertCallerHoldsScopes(ctx.user, input.scopes);
       if (!ctx.organizationId) {
         throw new TRPCError({
           code: "BAD_REQUEST",
@@ -148,8 +179,10 @@ export const apiTokensRouter = t.router({
    * Update an API token (name and scopes only)
    */
   update: scopedProcedure(RESOURCES.API_KEYS, ACTIONS.UPDATE)
+    .use(requireMfaStepUp)
     .input(updateApiTokenSchema)
     .mutation(async ({ input, ctx }) => {
+      if (input.scopes) assertCallerHoldsScopes(ctx.user, input.scopes);
       if (!ctx.organizationId) {
         throw new TRPCError({
           code: "BAD_REQUEST",

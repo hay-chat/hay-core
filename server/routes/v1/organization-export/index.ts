@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { t, scopedProcedure } from "@server/trpc";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { organizationExportService } from "@server/services/organization-export.service";
+import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
 
 /**
@@ -20,6 +21,7 @@ export const organizationExportRouter = t.router({
     .mutation(({ ctx }) => organizationExportService.request(ctx.organizationId!, ctx.user?.id)),
 
   downloadLink: scopedProcedure(RESOURCES.ORGANIZATIONS, ACTIONS.EXPORT)
+    .use(requireSignedInUser)
     .use(requireMfaStepUp)
     .mutation(async ({ ctx }) => {
       const link = await organizationExportService.downloadLink(ctx.organizationId!, ctx.user?.id);

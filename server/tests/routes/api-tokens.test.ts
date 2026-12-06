@@ -55,14 +55,14 @@ describe("apiTokens", () => {
     await AppDataSource.getRepository(User).delete({ id: userId });
   });
 
-  it("expires in a year by default and shows the token's real prefix", async () => {
+  it("expires in 90 days by default and shows the token's real prefix", async () => {
     const created = await caller.create({
       name: "default",
       scopes: [ApiTokenScope.CUSTOMERS_READ],
     });
 
-    const yearFromNow = Date.now() + 365 * 24 * 60 * 60 * 1000;
-    expect(Math.abs(created.expiresAt!.getTime() - yearFromNow)).toBeLessThan(60_000);
+    const defaultExpiry = Date.now() + 90 * 24 * 60 * 60 * 1000;
+    expect(Math.abs(created.expiresAt!.getTime() - defaultExpiry)).toBeLessThan(60_000);
 
     const listed = (await caller.list()).find((token) => token.id === created.id);
     expect(listed?.maskedKey).toBe(`${created.token.slice(0, 8)}****`);
@@ -94,5 +94,46 @@ describe("apiTokens", () => {
     expect(authUser?.apiKeyId).toBe(created.id);
     const row = await AppDataSource.getRepository(ApiKey).findOneByOrFail({ id: created.id });
     expect(row.lastUsedAt).toBeTruthy();
+  });
+
+  it("refuses scopes the caller does not hold, including *:*, on create and update", async () => {
+    const delegate = await AppDataSource.getRepository(User).save(
+      AppDataSource.getRepository(User).create({
+        id: "d1900000-0000-4000-8000-000000000003",
+        email: "token-delegate@example.com",
+        password: "x",
+        isActive: true,
+        emailVerified: true,
+      }),
+    );
+    const userOrganization = Object.assign(new UserOrganization(), {
+      role: "member",
+      isActive: true,
+      permissions: ["api_keys:create", "api_keys:update"],
+    });
+    const delegated = apiTokensRouter.createCaller({
+      user: new AuthUser(delegate, "jwt", { organizationId, userOrganization }),
+      organizationId,
+      req: { headers: {} },
+      res: {},
+      ipAddress: "203.0.113.9",
+      userAgent: "jest",
+    } as unknown as Context);
+
+    await expect(delegated.create({ name: "wide", scopes: [ApiTokenScope.ALL] })).rejects.toThrow(
+      /do not hold/,
+    );
+    await expect(
+      delegated.create({ name: "settings", scopes: [ApiTokenScope.SETTINGS_WRITE] }),
+    ).rejects.toThrow(/do not hold/);
+    const ok = await delegated.create({ name: "held", scopes: [ApiTokenScope.CUSTOMERS_READ] });
+    await expect(delegated.update({ id: ok.id, scopes: [ApiTokenScope.ALL] })).rejects.toThrow(
+      /do not hold/,
+    );
+    await delegated.update({ id: ok.id, scopes: [ApiTokenScope.DOCUMENTS_WRITE] });
+
+    // An owner holds *:* and may mint it.
+    const full = await caller.create({ name: "full", scopes: [ApiTokenScope.ALL] });
+    expect(full.scopes).toEqual([ApiTokenScope.ALL]);
   });
 });
