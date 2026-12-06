@@ -61,13 +61,11 @@ export class OAuthStateService {
         throw new Error("Redis client not available");
       }
 
-      const value = await client.get(key);
+      // Read and delete in one step, so a state can only ever be used once.
+      const value = await client.getdel(key);
       if (!value) {
         return null;
       }
-
-      // Delete immediately after retrieval (one-time use)
-      await client.del(key);
 
       const state = JSON.parse(value) as OAuthState;
       logger.debug(`Retrieved OAuth state for nonce: ${nonce.substring(0, 8)}...`);
