@@ -40,30 +40,52 @@ export function trpcRetryAfterMeta({
     : {};
 }
 
+/** Limited procedures one batched request may carry; each one counts against its bucket. */
+const MAX_LIMITED_PROCEDURES_PER_REQUEST = 20;
+
+type HttpIpLimit = (typeof HTTP_IP_LIMITS)[number];
+
+/**
+ * The limits a request counts against. A tRPC batch joins its procedures with
+ * commas in one path ("/v1/a.x,b.y"), so each procedure is matched on its own.
+ */
+export function limitsForPath(path: string): HttpIpLimit[] {
+  const paths = path.startsWith("/v1/")
+    ? path
+        .slice("/v1/".length)
+        .split(",")
+        .map((procedure) => `/v1/${procedure}`)
+    : [path];
+  return paths.flatMap((part) => HTTP_IP_LIMITS.find(({ prefix }) => part.startsWith(prefix)) ?? []);
+}
+
 export async function httpIpRateLimit(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const limit =
-    req.method === "OPTIONS"
-      ? undefined
-      : HTTP_IP_LIMITS.find(({ prefix }) => req.path.startsWith(prefix));
-  if (!limit) {
+  const limits = req.method === "OPTIONS" ? [] : limitsForPath(req.path);
+  if (limits.length === 0) {
     next();
     return;
   }
-
-  const result = await rateLimitService.checkKeyRateLimit(
-    `http:${limit.bucket}:ip:${req.ip ?? "unknown"}`,
-    limit.max,
-    WINDOW_SECONDS,
-  );
-  if (result.limited) {
-    const retryAfter = Math.max(1, Math.ceil((result.resetAt.getTime() - Date.now()) / 1000));
-    res.setHeader("Retry-After", String(retryAfter));
+  if (limits.length > MAX_LIMITED_PROCEDURES_PER_REQUEST) {
     res.status(429).json({ error: "Too many requests" });
     return;
+  }
+
+  for (const limit of limits) {
+    const result = await rateLimitService.checkKeyRateLimit(
+      `http:${limit.bucket}:ip:${req.ip ?? "unknown"}`,
+      limit.max,
+      WINDOW_SECONDS,
+    );
+    if (result.limited) {
+      const retryAfter = Math.max(1, Math.ceil((result.resetAt.getTime() - Date.now()) / 1000));
+      res.setHeader("Retry-After", String(retryAfter));
+      res.status(429).json({ error: "Too many requests" });
+      return;
+    }
   }
   next();
 }

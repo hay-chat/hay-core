@@ -9,7 +9,11 @@ jest.mock("@server/repositories/plugin-instance.repository", () => ({
 jest.mock("@server/services/plugin-runner.service", () => ({ getPluginRunnerService: jest.fn() }));
 
 import type { Request } from "express";
-import { buildWorkerForward, isWorkerInternalPath } from "../../routes/v1/plugins/proxy";
+import {
+  buildWorkerForward,
+  hasUnsafePathSegment,
+  isWorkerInternalPath,
+} from "../../routes/v1/plugins/proxy";
 
 type FakeRequest = {
   method?: string;
@@ -154,4 +158,20 @@ describe("isWorkerInternalPath", () => {
   it.each(["/webhook", "/messages", "/status", "", "/deliveries"])("allows %s", (path) => {
     expect(isWorkerInternalPath(path)).toBe(false);
   });
+});
+
+describe("hasUnsafePathSegment", () => {
+  it.each(["/hook/../deliver", "/hook/./x", "/..", "/hook/a?b", "/hook/a#b", "/hook/a\\b", "/a\nb"])(
+    "refuses %j",
+    (path) => {
+      expect(hasUnsafePathSegment(path)).toBe(true);
+    },
+  );
+
+  it.each(["/webhook", "/hook/a.b/c", "/oauth/callback", "/files/..hidden", ""])(
+    "allows %j",
+    (path) => {
+      expect(hasUnsafePathSegment(path)).toBe(false);
+    },
+  );
 });
