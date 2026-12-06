@@ -82,6 +82,32 @@ describe("VectorStore Integration Tests", () => {
   });
 
   describe("addChunks", () => {
+    it("inserts in multi-row batches and returns ids that match the chunks by position", async () => {
+      // 250 chunks: three INSERT batches (100 + 100 + 50).
+      const chunks: VectorChunk[] = Array.from({ length: 250 }, (_, i) => ({
+        content: `batched chunk number ${i}`,
+        metadata: { index: i },
+      }));
+
+      const ids = await vectorStoreService.addChunks(testorganizationId, testDocId, chunks);
+
+      expect(ids).toHaveLength(250);
+      expect(new Set(ids).size).toBe(250);
+      const rows: Array<{ id: string; page_content: string; metadata: { index: number } }> =
+        await AppDataSource.query(
+          `SELECT id, page_content, metadata FROM embeddings WHERE id = ANY($1::uuid[])`,
+          [ids],
+        );
+      expect(rows).toHaveLength(250);
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      ids.forEach((id, i) => {
+        expect(byId.get(id)?.page_content).toBe(`batched chunk number ${i}`);
+        expect(byId.get(id)?.metadata.index).toBe(i);
+      });
+
+      await vectorStoreService.deleteByDocumentId(testorganizationId, testDocId);
+    });
+
     it("should add text chunks with metadata", async () => {
       const chunks: VectorChunk[] = [
         {

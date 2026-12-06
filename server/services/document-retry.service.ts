@@ -51,6 +51,9 @@ export class DocumentRetryService {
       const query = repository
         .createQueryBuilder("document")
         .where("document.status = :status", { status: DocumentationStatus.PROCESSING })
+        // A document source's pages belong to its sync, which re-fetches them on its own
+        // schedule; re-scraping them here duplicated that work (once, a 30-minute PDF).
+        .andWhere("document.document_source_id IS NULL")
         .andWhere("COALESCE((document.processing_metadata->>'retryCount')::int, 0) < :maxRetries", {
           maxRetries: this.MAX_RETRY_COUNT,
         });

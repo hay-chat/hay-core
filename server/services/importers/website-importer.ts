@@ -20,12 +20,19 @@
  * Statelessness: the contract is called many times per run (cursor pagination)
  * but a fresh importer is constructed per sync run. We enumerate once and cache
  * for the lifetime of the instance; the cursor is a numeric offset into the
- * deterministically-ordered enumeration so a partial run resumes cleanly for
- * sitemap-backed sites. (Crawl-fallback ordering is best-effort across runs.)
+ * enumeration. A run that resumes from a cursor reuses the previous run's
+ * enumeration (process-wide cache below), so the offset points into the same
+ * list and a slow crawl is not repeated on every run. A run that starts from
+ * the beginning always enumerates afresh.
  */
 
 import { URL } from "url";
 import { WebScraperService } from "@server/services/web-scraper.service";
+import {
+  WEBSITE_MAX_MARKDOWN_CHARS,
+  isBotChallenge,
+  isUnderPathPrefix,
+} from "@server/utils/web-page-checks";
 import { HtmlProcessor } from "@server/processors/html.processor";
 import { headlessBrowserService } from "@server/services/headless-browser.service";
 import { isExtractionPoor } from "@server/utils/extraction-quality";
@@ -61,6 +68,21 @@ const PAGE_SIZE = 20;
 
 type EnumeratedPage = { url: string; lastmod?: string; title?: string };
 
+/**
+ * Enumerations kept between sync runs of the same source, for runs that resume from a cursor.
+ * Without it every run of a no-sitemap site re-crawls the whole site (minutes), spends its
+ * budget there and imports nothing — the run never advances its cursor and loops forever.
+ * In-process only: after a restart a resumed run enumerates again, as before.
+ */
+const RESUME_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const RESUME_CACHE_MAX_ENTRIES = 200;
+const resumeCache = new Map<string, { key: string; at: number; pages: EnumeratedPage[] }>();
+
+/** Test seam: forget cached enumerations. */
+export function clearWebsiteEnumerationCache(): void {
+  resumeCache.clear();
+}
+
 /** Optional crawl scope stored on a website source's config. */
 export type WebsiteScope = { pathPrefix?: string; maxPages?: number };
 
@@ -73,17 +95,10 @@ export function toPathPrefix(pathname: string): string | undefined {
   return trimmed === "" ? undefined : trimmed;
 }
 
-/** True when `url` is the prefix path itself or below it ("/docs" matches "/docs/a", not "/docsx"). */
-export function isUnderPathPrefix(url: string, pathPrefix: string | undefined): boolean {
-  if (!pathPrefix) return true;
-  let pathname: string;
-  try {
-    pathname = new URL(url).pathname.replace(/\/+$/, "");
-  } catch {
-    return false;
-  }
-  return pathname === pathPrefix || pathname.startsWith(pathPrefix + "/");
-}
+export { isUnderPathPrefix };
+
+/** Most markdown one page contributes (see WEBSITE_MAX_MARKDOWN_CHARS). */
+export const MAX_PAGE_MARKDOWN_CHARS = WEBSITE_MAX_MARKDOWN_CHARS;
 
 export class WebsiteImporter implements DocumentImporterContract {
   private readonly scraper = new WebScraperService();
@@ -125,7 +140,7 @@ export class WebsiteImporter implements DocumentImporterContract {
     nextCursor?: string;
     total?: number;
   }> {
-    const all = await this.enumerate();
+    const all = await this.enumerate(!!input.cursor);
     const offset = this.parseCursor(input.cursor);
     const slice = all.slice(offset, offset + PAGE_SIZE);
 
@@ -154,6 +169,19 @@ export class WebsiteImporter implements DocumentImporterContract {
       throw new Error(`Failed to fetch page: ${url}`);
     }
 
+    const markdown = page.format === "text" ? page.content : await this.extract(url, page);
+
+    return {
+      externalId: url,
+      title: page.title,
+      markdown: this.capMarkdown(url, markdown),
+      externalUpdatedAt: this.toIso(page.lastModified) ?? new Date().toISOString(),
+      externalUrl: url,
+    };
+  }
+
+  /** An HTML page's markdown, re-rendered headless when static extraction is poor. */
+  private async extract(url: string, page: { html: string; title: string }): Promise<string> {
     let processed = await this.htmlProcessor.process(Buffer.from(page.html), page.title);
 
     // Quality fallback: re-render with a headless browser when static HTML
@@ -162,6 +190,10 @@ export class WebsiteImporter implements DocumentImporterContract {
     if (isExtractionPoor(processed.content, page.html)) {
       try {
         const rendered = await headlessBrowserService.renderPage(url);
+        // A browser that lands on a bot-protection challenge renders the challenge, not the page.
+        if (isBotChallenge(rendered)) {
+          throw new Error("headless render returned a bot-protection challenge");
+        }
         const reprocessed = await this.htmlProcessor.process(Buffer.from(rendered), page.title);
         if (
           !isExtractionPoor(reprocessed.content, rendered) ||
@@ -174,20 +206,23 @@ export class WebsiteImporter implements DocumentImporterContract {
       }
     }
 
-    return {
-      externalId: url,
-      title: page.title,
-      markdown: processed.content,
-      externalUpdatedAt: this.toIso(page.lastModified) ?? new Date().toISOString(),
-      externalUrl: url,
-    };
+    return processed.content;
+  }
+
+  private capMarkdown(url: string, markdown: string): string {
+    if (markdown.length <= MAX_PAGE_MARKDOWN_CHARS) return markdown;
+    logger.warn(
+      { url, chars: markdown.length, kept: MAX_PAGE_MARKDOWN_CHARS },
+      "Page markdown over the size cap, truncated",
+    );
+    return markdown.slice(0, MAX_PAGE_MARKDOWN_CHARS);
   }
 
   async listChanges(input: { since: string; cursor?: string }): Promise<{
     changes: DocumentImporterPageChange[];
     nextCursor?: string;
   }> {
-    const all = await this.enumerate();
+    const all = await this.enumerate(!!input.cursor);
     const sinceMs = new Date(input.since).getTime();
 
     // A page is "changed" when its lastmod is newer than `since`. Pages without
@@ -218,14 +253,27 @@ export class WebsiteImporter implements DocumentImporterContract {
    * Sitemap-first (carries lastmod); bounded crawl fallback otherwise. Then
    * scoped to pathPrefix, deduplicated, and capped at maxPages.
    */
-  private async enumerate(): Promise<EnumeratedPage[]> {
+  private async enumerate(resuming = false): Promise<EnumeratedPage[]> {
     if (this.enumeration) return this.enumeration;
     const base = this.baseUrl();
     const { pathPrefix, maxPages } = this.scope();
+    const cacheKey = JSON.stringify([base, pathPrefix ?? null, maxPages ?? null]);
+    // A run resumes when it was handed a cursor, or when the source still holds one from the run
+    // before (a batch cut short by the budget restarts at its first page with a skip count).
+    if (resuming || !!this.source.lastSyncCursor) {
+      const cached = resumeCache.get(this.source.id);
+      if (cached && cached.key === cacheKey && Date.now() - cached.at < RESUME_CACHE_TTL_MS) {
+        this.enumeration = cached.pages;
+        return this.enumeration;
+      }
+    }
     const inScope = (page: EnumeratedPage) => isUnderPathPrefix(page.url, pathPrefix);
 
-    // The sitemap comes back ordered by priority (scoreUrl), so capping keeps the best pages.
-    let pages: EnumeratedPage[] = (await this.scraper.getSitemapEntries(base))
+    // The scraper scopes the sitemap to pathPrefix BEFORE it prioritizes and caps, so a big
+    // site's sitemap still yields every in-scope page; it comes back best-first.
+    let pages: EnumeratedPage[] = (
+      await this.scraper.getSitemapEntries(base, { pathPrefix, maxPages })
+    )
       .map((e) => ({ url: e.url, lastmod: e.lastmod }))
       .filter(inScope);
     let from = "sitemap";
@@ -234,7 +282,14 @@ export class WebsiteImporter implements DocumentImporterContract {
       // No sitemap (or nothing in it under the prefix): bounded single-pass crawl
       // from the scoped path. No per-page lastmod, so every sync refetches these.
       const start = pathPrefix ? new URL(pathPrefix, base).href : base;
-      const crawled = await this.scraper.discoverUrls(start);
+      // skipSitemap: the sitemap was just read and had nothing in scope; reading it again would
+      // queue the whole site. The crawl only queues and counts in-scope URLs, and stops at
+      // maxPages: crawling past it only burns minutes of the single sync worker.
+      const crawled = await this.scraper.discoverUrls(start, {
+        maxPages,
+        pathPrefix,
+        skipSitemap: true,
+      });
       pages = crawled.map((p) => ({ url: p.url, title: p.title })).filter(inScope);
       from = "crawl";
     }
@@ -245,6 +300,13 @@ export class WebsiteImporter implements DocumentImporterContract {
     if (maxPages) pages = pages.slice(0, maxPages);
 
     this.enumeration = pages;
+    resumeCache.delete(this.source.id);
+    resumeCache.set(this.source.id, { key: cacheKey, at: Date.now(), pages });
+    while (resumeCache.size > RESUME_CACHE_MAX_ENTRIES) {
+      const oldest = resumeCache.keys().next().value;
+      if (oldest === undefined) break;
+      resumeCache.delete(oldest);
+    }
     logger.info(
       { sourceId: this.source.id, from, found, kept: pages.length, pathPrefix, maxPages },
       "Enumerated website pages",

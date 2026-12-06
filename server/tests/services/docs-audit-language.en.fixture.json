@@ -1,0 +1,637 @@
+{
+  "good": {
+    "overallScore": 87,
+    "dimensions": [
+      {
+        "dimension": "Coverage & Gaps",
+        "score": 64,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Shipping information",
+            "detail": "Well documented across 2 page(s).",
+            "affectedDocs": ["Page 1", "Page 2"]
+          },
+          {
+            "type": "suggestion",
+            "title": "Payment methods (partial)",
+            "detail": "Partially covered. Consider expanding coverage.",
+            "affectedDocs": ["Page 3"]
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Return/refund policy",
+            "detail": "Customers ask about returns. (critical)"
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Order tracking",
+            "detail": "Saves tickets. (nice_to_have)"
+          }
+        ],
+        "recommendations": ["Write a returns page."]
+      },
+      {
+        "dimension": "Content Quality",
+        "score": 100,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Well-structured content",
+            "detail": "100% of pages use proper headings for organization."
+          },
+          {
+            "type": "positive",
+            "title": "Visual content present",
+            "detail": "100% of pages include images or diagrams."
+          },
+          {
+            "type": "positive",
+            "title": "Code examples included",
+            "detail": "100% of pages include code examples."
+          },
+          {
+            "type": "positive",
+            "title": "Good content depth",
+            "detail": "Average page length is 335 words."
+          }
+        ],
+        "recommendations": []
+      },
+      {
+        "dimension": "Information Architecture",
+        "score": 100,
+        "weight": 0.2,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Good URL depth",
+            "detail": "Average URL depth is 2.0 levels. URLs are neither too flat nor too deeply nested."
+          },
+          {
+            "type": "positive",
+            "title": "Well-organized sections",
+            "detail": "Content is organized into 3 top-level sections: getting-started, billing, api."
+          },
+          {
+            "type": "positive",
+            "title": "Good cross-linking",
+            "detail": "Pages reference each other frequently (2.0 cross-links per page on average)."
+          },
+          {
+            "type": "positive",
+            "title": "Consistent URL naming",
+            "detail": "URLs use a consistent naming convention."
+          }
+        ],
+        "recommendations": []
+      }
+    ],
+    "summary": "Your documentation scores 87/100 (excellent). Strongest area: Information Architecture (100/100). Most room for improvement: Coverage & Gaps (64/100).",
+    "documentCount": 6,
+    "companyContext": {
+      "productDescription": "Acme sells widgets online.",
+      "vertical": "E_COMMERCE",
+      "capabilities": ["Checkout", "Returns"]
+    }
+  },
+  "good:prompts": [
+    "Based on the document summaries below, determine what this company/product is, its business vertical, and its specific capabilities.\n\nOrganization: Acme\nAbout: Acme sells widgets\n\nDocument summaries (6 total):\n- \"Page 0\" — About page 0\n- \"Page 1\" — About page 1\n- \"Page 2\" — About page 2\n- \"Page 3\" — About page 3\n- \"Page 4\" — About page 4\n- \"Page 5\" — About page 5\n\nVerticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER",
+    "You are a documentation quality analyst. Given a product's capabilities and actual documentation, identify coverage gaps.\n\nProduct: Acme sells widgets online.\nVertical: E_COMMERCE\n\nProduct capabilities (inferred from documentation):\n- Checkout\n- Returns\n\nRequired topics for this type of product:\n- Return/refund policy\n- Shipping information\n- Order tracking\n- Payment methods\n- Product catalog or search help\n- Account management\n- FAQ or Troubleshooting\n- Contact / Support information\n\nExisting documentation (6 pages):\n- \"Page 0\" — About page 0\n- \"Page 1\" — About page 1\n- \"Page 2\" — About page 2\n- \"Page 3\" — About page 3\n- \"Page 4\" — About page 4\n- \"Page 5\" — About page 5\n\nFor each product capability, determine if there is adequate documentation covering it.\nFor each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.\nAlso identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.\n\nScore from 0-100 based on how well the documentation covers the product's features and expected topics."
+  ],
+  "poor": {
+    "overallScore": 40,
+    "dimensions": [
+      {
+        "dimension": "Coverage & Gaps",
+        "score": 64,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Shipping information",
+            "detail": "Well documented across 2 page(s).",
+            "affectedDocs": ["Page 1", "Page 2"]
+          },
+          {
+            "type": "suggestion",
+            "title": "Payment methods (partial)",
+            "detail": "Partially covered. Consider expanding coverage.",
+            "affectedDocs": ["Page 3"]
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Return/refund policy",
+            "detail": "Customers ask about returns. (critical)"
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Order tracking",
+            "detail": "Saves tickets. (nice_to_have)"
+          }
+        ],
+        "recommendations": ["Write a returns page."]
+      },
+      {
+        "dimension": "Content Quality",
+        "score": 3,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "negative",
+            "title": "Lacking structure",
+            "detail": "Only 0% of pages use proper headings. Well-structured content is easier to scan."
+          },
+          {
+            "type": "negative",
+            "title": "Few visual aids",
+            "detail": "Only 0% of pages include images. Visual aids significantly improve comprehension."
+          },
+          {
+            "type": "negative",
+            "title": "Thin content",
+            "detail": "Average page length is 40 words. Pages under 150 words may lack sufficient detail."
+          },
+          {
+            "type": "negative",
+            "title": "10 pages under 100 words",
+            "detail": "Very short pages may be stubs or placeholders that need expansion.",
+            "affectedDocs": [
+              "Untitled",
+              "Thin 1",
+              "Thin 2",
+              "Thin 3",
+              "Thin 4",
+              "Thin 5",
+              "Thin 6",
+              "Thin 7",
+              "Thin 8",
+              "Thin 9"
+            ]
+          }
+        ],
+        "recommendations": [
+          "Add screenshots, diagrams, or illustrations to at least 30% of your documentation pages.",
+          "Use H2 and H3 headings to break content into scannable sections.",
+          "Use bullet points and numbered lists for step-by-step instructions and feature lists.",
+          "Include code examples and snippets to illustrate key concepts.",
+          "Expand the 10 pages that have fewer than 100 words."
+        ]
+      },
+      {
+        "dimension": "Information Architecture",
+        "score": 55,
+        "weight": 0.2,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Good URL depth",
+            "detail": "Average URL depth is 2.1 levels. URLs are neither too flat nor too deeply nested."
+          },
+          {
+            "type": "suggestion",
+            "title": "Many top-level sections",
+            "detail": "10 top-level sections may be overwhelming. Consider consolidating into 5-8 main categories."
+          },
+          {
+            "type": "negative",
+            "title": "Low cross-linking",
+            "detail": "Only 0.0 cross-links per page. Pages appear isolated — link related topics to each other."
+          },
+          {
+            "type": "negative",
+            "title": "Inconsistent URL naming",
+            "detail": "URLs mix dashes (1 pages) and underscores (1 pages). Pick one convention."
+          }
+        ],
+        "recommendations": [
+          "Add internal links between related documentation pages to improve discoverability.",
+          "Standardize URL naming to use either dashes or underscores consistently.",
+          "Some pages are 7 levels deep. Consider restructuring to reduce maximum nesting."
+        ]
+      }
+    ],
+    "summary": "Your documentation scores 40/100 (needs improvement). Strongest area: Coverage & Gaps (64/100). Most room for improvement: Content Quality (3/100).",
+    "documentCount": 10,
+    "companyContext": {
+      "productDescription": "Acme sells widgets online.",
+      "vertical": "E_COMMERCE",
+      "capabilities": ["Checkout", "Returns"]
+    }
+  },
+  "poor:prompts": [
+    "Based on the document summaries below, determine what this company/product is, its business vertical, and its specific capabilities.\n\nOrganization: Acme\nAbout: Acme sells widgets\n\nDocument summaries (10 total):\n- \"Untitled\" — (no summary)\n- \"Thin 1\" — (no summary)\n- \"Thin 2\" — (no summary)\n- \"Thin 3\" — (no summary)\n- \"Thin 4\" — (no summary)\n- \"Thin 5\" — (no summary)\n- \"Thin 6\" — (no summary)\n- \"Thin 7\" — (no summary)\n- \"Thin 8\" — (no summary)\n- \"Thin 9\" — (no summary)\n\nVerticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER",
+    "You are a documentation quality analyst. Given a product's capabilities and actual documentation, identify coverage gaps.\n\nProduct: Acme sells widgets online.\nVertical: E_COMMERCE\n\nProduct capabilities (inferred from documentation):\n- Checkout\n- Returns\n\nRequired topics for this type of product:\n- Return/refund policy\n- Shipping information\n- Order tracking\n- Payment methods\n- Product catalog or search help\n- Account management\n- FAQ or Troubleshooting\n- Contact / Support information\n\nExisting documentation (10 pages):\n- \"Untitled\" — (no summary)\n- \"Thin 1\" — (no summary)\n- \"Thin 2\" — (no summary)\n- \"Thin 3\" — (no summary)\n- \"Thin 4\" — (no summary)\n- \"Thin 5\" — (no summary)\n- \"Thin 6\" — (no summary)\n- \"Thin 7\" — (no summary)\n- \"Thin 8\" — (no summary)\n- \"Thin 9\" — (no summary)\n\nFor each product capability, determine if there is adequate documentation covering it.\nFor each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.\nAlso identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.\n\nScore from 0-100 based on how well the documentation covers the product's features and expected topics."
+  ],
+  "deep": {
+    "overallScore": 59,
+    "dimensions": [
+      {
+        "dimension": "Coverage & Gaps",
+        "score": 64,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Shipping information",
+            "detail": "Well documented across 2 page(s).",
+            "affectedDocs": ["Page 1", "Page 2"]
+          },
+          {
+            "type": "suggestion",
+            "title": "Payment methods (partial)",
+            "detail": "Partially covered. Consider expanding coverage.",
+            "affectedDocs": ["Page 3"]
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Return/refund policy",
+            "detail": "Customers ask about returns. (critical)"
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Order tracking",
+            "detail": "Saves tickets. (nice_to_have)"
+          }
+        ],
+        "recommendations": ["Write a returns page."]
+      },
+      {
+        "dimension": "Content Quality",
+        "score": 53,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Well-structured content",
+            "detail": "100% of pages use proper headings for organization."
+          },
+          {
+            "type": "negative",
+            "title": "Few visual aids",
+            "detail": "Only 0% of pages include images. Visual aids significantly improve comprehension."
+          },
+          {
+            "type": "suggestion",
+            "title": "Limited code examples",
+            "detail": "Only 25% of pages include code examples. Consider adding more practical examples."
+          },
+          {
+            "type": "positive",
+            "title": "Good content depth",
+            "detail": "Average page length is 206 words."
+          }
+        ],
+        "recommendations": [
+          "Add screenshots, diagrams, or illustrations to at least 30% of your documentation pages.",
+          "Use bullet points and numbered lists for step-by-step instructions and feature lists."
+        ]
+      },
+      {
+        "dimension": "Information Architecture",
+        "score": 60,
+        "weight": 0.2,
+        "findings": [
+          {
+            "type": "negative",
+            "title": "Deep URL nesting",
+            "detail": "Average URL depth is 5.0 levels. Deeply nested pages can be hard to find and navigate."
+          },
+          {
+            "type": "suggestion",
+            "title": "Few content sections",
+            "detail": "Only 1 top-level sections found. Consider grouping content into more categories."
+          },
+          {
+            "type": "suggestion",
+            "title": "Moderate cross-linking",
+            "detail": "1.0 cross-links per page. Adding more internal links helps users discover related content."
+          },
+          {
+            "type": "positive",
+            "title": "Consistent URL naming",
+            "detail": "URLs use a consistent naming convention."
+          }
+        ],
+        "recommendations": [
+          "Flatten your URL structure to 2-3 levels deep for better navigation.",
+          "Organize content into logical sections (e.g., Getting Started, Guides, API Reference, FAQ)."
+        ]
+      }
+    ],
+    "summary": "Your documentation scores 59/100 (needs improvement). Strongest area: Coverage & Gaps (64/100). Most room for improvement: Content Quality (53/100).",
+    "documentCount": 4,
+    "companyContext": {
+      "productDescription": "Acme sells widgets online.",
+      "vertical": "E_COMMERCE",
+      "capabilities": ["Checkout", "Returns"]
+    }
+  },
+  "deep:prompts": [
+    "Based on the document summaries below, determine what this company/product is, its business vertical, and its specific capabilities.\n\nOrganization: Acme\nAbout: Acme sells widgets\n\nDocument summaries (4 total):\n- \"Deep 0\" — d\n- \"Deep 1\" — d\n- \"Deep 2\" — d\n- \"Deep 3\" — d\n\nVerticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER",
+    "You are a documentation quality analyst. Given a product's capabilities and actual documentation, identify coverage gaps.\n\nProduct: Acme sells widgets online.\nVertical: E_COMMERCE\n\nProduct capabilities (inferred from documentation):\n- Checkout\n- Returns\n\nRequired topics for this type of product:\n- Return/refund policy\n- Shipping information\n- Order tracking\n- Payment methods\n- Product catalog or search help\n- Account management\n- FAQ or Troubleshooting\n- Contact / Support information\n\nExisting documentation (4 pages):\n- \"Deep 0\" — d\n- \"Deep 1\" — d\n- \"Deep 2\" — d\n- \"Deep 3\" — d\n\nFor each product capability, determine if there is adequate documentation covering it.\nFor each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.\nAlso identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.\n\nScore from 0-100 based on how well the documentation covers the product's features and expected topics."
+  ],
+  "flat": {
+    "overallScore": 65,
+    "dimensions": [
+      {
+        "dimension": "Coverage & Gaps",
+        "score": 64,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Shipping information",
+            "detail": "Well documented across 2 page(s).",
+            "affectedDocs": ["Page 1", "Page 2"]
+          },
+          {
+            "type": "suggestion",
+            "title": "Payment methods (partial)",
+            "detail": "Partially covered. Consider expanding coverage.",
+            "affectedDocs": ["Page 3"]
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Return/refund policy",
+            "detail": "Customers ask about returns. (critical)"
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Order tracking",
+            "detail": "Saves tickets. (nice_to_have)"
+          }
+        ],
+        "recommendations": ["Write a returns page."]
+      },
+      {
+        "dimension": "Content Quality",
+        "score": 73,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Well-structured content",
+            "detail": "100% of pages use proper headings for organization."
+          },
+          {
+            "type": "positive",
+            "title": "Visual content present",
+            "detail": "100% of pages include images or diagrams."
+          },
+          {
+            "type": "positive",
+            "title": "Good content depth",
+            "detail": "Average page length is 507 words."
+          }
+        ],
+        "recommendations": ["Include code examples and snippets to illustrate key concepts."]
+      },
+      {
+        "dimension": "Information Architecture",
+        "score": 55,
+        "weight": 0.2,
+        "findings": [
+          {
+            "type": "suggestion",
+            "title": "Flat URL structure",
+            "detail": "Average URL depth is 1.0 levels. Some categorization could improve discoverability."
+          },
+          {
+            "type": "suggestion",
+            "title": "Few content sections",
+            "detail": "Only 2 top-level sections found. Consider grouping content into more categories."
+          },
+          {
+            "type": "negative",
+            "title": "Low cross-linking",
+            "detail": "Only 0.0 cross-links per page. Pages appear isolated — link related topics to each other."
+          },
+          {
+            "type": "positive",
+            "title": "Consistent URL naming",
+            "detail": "URLs use a consistent naming convention."
+          }
+        ],
+        "recommendations": [
+          "Add internal links between related documentation pages to improve discoverability.",
+          "Organize content into logical sections (e.g., Getting Started, Guides, API Reference, FAQ)."
+        ]
+      }
+    ],
+    "summary": "Your documentation scores 65/100 (good). Strongest area: Content Quality (73/100). Most room for improvement: Information Architecture (55/100).",
+    "documentCount": 2,
+    "companyContext": {
+      "productDescription": "Acme sells widgets online.",
+      "vertical": "E_COMMERCE",
+      "capabilities": ["Checkout", "Returns"]
+    }
+  },
+  "flat:prompts": [
+    "Based on the document summaries below, determine what this company/product is, its business vertical, and its specific capabilities.\n\nOrganization: Acme\nAbout: Acme sells widgets\n\nDocument summaries (2 total):\n- \"alpha\" — f\n- \"beta\" — f\n\nVerticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER",
+    "You are a documentation quality analyst. Given a product's capabilities and actual documentation, identify coverage gaps.\n\nProduct: Acme sells widgets online.\nVertical: E_COMMERCE\n\nProduct capabilities (inferred from documentation):\n- Checkout\n- Returns\n\nRequired topics for this type of product:\n- Return/refund policy\n- Shipping information\n- Order tracking\n- Payment methods\n- Product catalog or search help\n- Account management\n- FAQ or Troubleshooting\n- Contact / Support information\n\nExisting documentation (2 pages):\n- \"alpha\" — f\n- \"beta\" — f\n\nFor each product capability, determine if there is adequate documentation covering it.\nFor each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.\nAlso identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.\n\nScore from 0-100 based on how well the documentation covers the product's features and expected topics."
+  ],
+  "uploaded": {
+    "overallScore": 46,
+    "dimensions": [
+      {
+        "dimension": "Coverage & Gaps",
+        "score": 64,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Shipping information",
+            "detail": "Well documented across 2 page(s).",
+            "affectedDocs": ["Page 1", "Page 2"]
+          },
+          {
+            "type": "suggestion",
+            "title": "Payment methods (partial)",
+            "detail": "Partially covered. Consider expanding coverage.",
+            "affectedDocs": ["Page 3"]
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Return/refund policy",
+            "detail": "Customers ask about returns. (critical)"
+          },
+          {
+            "type": "negative",
+            "title": "Missing: Order tracking",
+            "detail": "Saves tickets. (nice_to_have)"
+          }
+        ],
+        "recommendations": ["Write a returns page."]
+      },
+      {
+        "dimension": "Content Quality",
+        "score": 25,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "negative",
+            "title": "Lacking structure",
+            "detail": "Only 0% of pages use proper headings. Well-structured content is easier to scan."
+          },
+          {
+            "type": "negative",
+            "title": "Few visual aids",
+            "detail": "Only 0% of pages include images. Visual aids significantly improve comprehension."
+          },
+          {
+            "type": "suggestion",
+            "title": "Lengthy pages",
+            "detail": "Average page length is 2500 words. Consider breaking long pages into smaller, focused topics."
+          }
+        ],
+        "recommendations": [
+          "Add screenshots, diagrams, or illustrations to at least 30% of your documentation pages.",
+          "Use H2 and H3 headings to break content into scannable sections.",
+          "Use bullet points and numbered lists for step-by-step instructions and feature lists.",
+          "Include code examples and snippets to illustrate key concepts."
+        ]
+      },
+      {
+        "dimension": "Information Architecture",
+        "score": 50,
+        "weight": 0.2,
+        "findings": [
+          {
+            "type": "suggestion",
+            "title": "No URL structure available",
+            "detail": "Could not analyze URL structure. Documents were uploaded rather than crawled from a website."
+          }
+        ],
+        "recommendations": []
+      }
+    ],
+    "summary": "Your documentation scores 46/100 (needs improvement). Strongest area: Coverage & Gaps (64/100). Most room for improvement: Content Quality (25/100).",
+    "documentCount": 1,
+    "companyContext": {
+      "productDescription": "Acme sells widgets online.",
+      "vertical": "E_COMMERCE",
+      "capabilities": ["Checkout", "Returns"]
+    }
+  },
+  "uploaded:prompts": [
+    "Based on the document summaries below, determine what this company/product is, its business vertical, and its specific capabilities.\n\nOrganization: Acme\nAbout: Acme sells widgets\n\nDocument summaries (1 total):\n- \"Uploaded\" — x\n\nVerticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER",
+    "You are a documentation quality analyst. Given a product's capabilities and actual documentation, identify coverage gaps.\n\nProduct: Acme sells widgets online.\nVertical: E_COMMERCE\n\nProduct capabilities (inferred from documentation):\n- Checkout\n- Returns\n\nRequired topics for this type of product:\n- Return/refund policy\n- Shipping information\n- Order tracking\n- Payment methods\n- Product catalog or search help\n- Account management\n- FAQ or Troubleshooting\n- Contact / Support information\n\nExisting documentation (1 pages):\n- \"Uploaded\" — x\n\nFor each product capability, determine if there is adequate documentation covering it.\nFor each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.\nAlso identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.\n\nScore from 0-100 based on how well the documentation covers the product's features and expected topics."
+  ],
+  "llmFailure": {
+    "overallScore": 35,
+    "dimensions": [
+      {
+        "dimension": "Coverage & Gaps",
+        "score": 50,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "suggestion",
+            "title": "Analysis incomplete",
+            "detail": "Could not fully analyze this dimension. Score is estimated based on available data."
+          }
+        ],
+        "recommendations": []
+      },
+      {
+        "dimension": "Content Quality",
+        "score": 3,
+        "weight": 0.25,
+        "findings": [
+          {
+            "type": "negative",
+            "title": "Lacking structure",
+            "detail": "Only 0% of pages use proper headings. Well-structured content is easier to scan."
+          },
+          {
+            "type": "negative",
+            "title": "Few visual aids",
+            "detail": "Only 0% of pages include images. Visual aids significantly improve comprehension."
+          },
+          {
+            "type": "negative",
+            "title": "Thin content",
+            "detail": "Average page length is 40 words. Pages under 150 words may lack sufficient detail."
+          },
+          {
+            "type": "negative",
+            "title": "10 pages under 100 words",
+            "detail": "Very short pages may be stubs or placeholders that need expansion.",
+            "affectedDocs": [
+              "Untitled",
+              "Thin 1",
+              "Thin 2",
+              "Thin 3",
+              "Thin 4",
+              "Thin 5",
+              "Thin 6",
+              "Thin 7",
+              "Thin 8",
+              "Thin 9"
+            ]
+          }
+        ],
+        "recommendations": [
+          "Add screenshots, diagrams, or illustrations to at least 30% of your documentation pages.",
+          "Use H2 and H3 headings to break content into scannable sections.",
+          "Use bullet points and numbered lists for step-by-step instructions and feature lists.",
+          "Include code examples and snippets to illustrate key concepts.",
+          "Expand the 10 pages that have fewer than 100 words."
+        ]
+      },
+      {
+        "dimension": "Information Architecture",
+        "score": 55,
+        "weight": 0.2,
+        "findings": [
+          {
+            "type": "positive",
+            "title": "Good URL depth",
+            "detail": "Average URL depth is 2.1 levels. URLs are neither too flat nor too deeply nested."
+          },
+          {
+            "type": "suggestion",
+            "title": "Many top-level sections",
+            "detail": "10 top-level sections may be overwhelming. Consider consolidating into 5-8 main categories."
+          },
+          {
+            "type": "negative",
+            "title": "Low cross-linking",
+            "detail": "Only 0.0 cross-links per page. Pages appear isolated — link related topics to each other."
+          },
+          {
+            "type": "negative",
+            "title": "Inconsistent URL naming",
+            "detail": "URLs mix dashes (1 pages) and underscores (1 pages). Pick one convention."
+          }
+        ],
+        "recommendations": [
+          "Add internal links between related documentation pages to improve discoverability.",
+          "Standardize URL naming to use either dashes or underscores consistently.",
+          "Some pages are 7 levels deep. Consider restructuring to reduce maximum nesting."
+        ]
+      }
+    ],
+    "summary": "Your documentation scores 35/100 (poor). Strongest area: Information Architecture (55/100). Most room for improvement: Content Quality (3/100).",
+    "documentCount": 10,
+    "companyContext": {
+      "productDescription": "Acme sells widgets",
+      "vertical": "OTHER",
+      "capabilities": []
+    }
+  },
+  "llmFailure:prompts": [
+    "Based on the document summaries below, determine what this company/product is, its business vertical, and its specific capabilities.\n\nOrganization: Acme\nAbout: Acme sells widgets\n\nDocument summaries (10 total):\n- \"Untitled\" — (no summary)\n- \"Thin 1\" — (no summary)\n- \"Thin 2\" — (no summary)\n- \"Thin 3\" — (no summary)\n- \"Thin 4\" — (no summary)\n- \"Thin 5\" — (no summary)\n- \"Thin 6\" — (no summary)\n- \"Thin 7\" — (no summary)\n- \"Thin 8\" — (no summary)\n- \"Thin 9\" — (no summary)\n\nVerticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERVICES, AI_CUSTOMER_SUPPORT_OR_CHATBOTS, MEDIA, OTHER",
+    "You are a documentation quality analyst. Given a product's capabilities and actual documentation, identify coverage gaps.\n\nProduct: Acme sells widgets\nVertical: OTHER\n\nProduct capabilities (inferred from documentation):\n\n\nRequired topics for this type of product:\n- FAQ or Troubleshooting\n- Contact / Support information\n\nExisting documentation (10 pages):\n- \"Untitled\" — (no summary)\n- \"Thin 1\" — (no summary)\n- \"Thin 2\" — (no summary)\n- \"Thin 3\" — (no summary)\n- \"Thin 4\" — (no summary)\n- \"Thin 5\" — (no summary)\n- \"Thin 6\" — (no summary)\n- \"Thin 7\" — (no summary)\n- \"Thin 8\" — (no summary)\n- \"Thin 9\" — (no summary)\n\nFor each product capability, determine if there is adequate documentation covering it.\nFor each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.\nAlso identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.\n\nScore from 0-100 based on how well the documentation covers the product's features and expected topics."
+  ],
+  "empty": {
+    "overallScore": 0,
+    "dimensions": [],
+    "summary": "No documents found to analyze.",
+    "documentCount": 0
+  },
+  "empty:prompts": []
+}

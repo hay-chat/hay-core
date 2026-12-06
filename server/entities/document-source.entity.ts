@@ -3,6 +3,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from "typeorm";
 import { OrganizationScopedEntity } from "./base.entity";
 import { PluginInstance } from "./plugin-instance.entity";
+import { Organization } from "./organization.entity";
 
 export enum DocumentSourceSyncStatus {
   IDLE = "idle",
@@ -16,6 +17,12 @@ export enum DocumentSourceSyncStatus {
 @Index(["organizationId", "sourceType"])
 @Index(["enabled"], { where: "enabled = true" })
 export class DocumentSource extends OrganizationScopedEntity {
+  // Deleting an organization deletes its sources (migration 1795000400000). Without this the
+  // sync dispatcher kept re-queuing sources of deleted organizations.
+  @ManyToOne(() => Organization, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "organization_id" })
+  organization?: Organization;
+
   @Column({ type: "varchar", length: 100 })
   pluginId!: string;
 

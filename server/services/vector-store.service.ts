@@ -8,6 +8,7 @@
  * @module services/vector-store
  */
 
+import { randomUUID } from "crypto";
 import { AppDataSource } from "../database/data-source";
 import { config } from "../config/env";
 import type { EntityManager } from "typeorm";
@@ -20,6 +21,8 @@ import type { AiRegion } from "@server/services/llm/ai-region";
 const logger = createLogger("vector-store");
 
 const EMBEDDING_BATCH_SIZE = 100;
+/** Rows per multi-row INSERT in addChunks (5 parameters each, far below Postgres's 65535). */
+const INSERT_BATCH_SIZE = 100;
 // OpenAI allows max 300K tokens per embedding request.
 // Conservative estimate: ~3 chars per token → 900K char budget per batch.
 const MAX_CHARS_PER_BATCH = 900_000;
@@ -40,6 +43,9 @@ export interface SearchResult {
   metadata?: Record<string, unknown>;
   similarity?: number;
 }
+
+/** Rows per statement when an organization's vectors are deleted in batches. */
+const ORG_DELETE_BATCH_SIZE = 2000;
 
 export class VectorStoreService {
   private readonly model: string;
@@ -192,30 +198,37 @@ export class VectorStoreService {
     const texts = chunks.map((chunk) => chunk.content);
     const vectors = await this.embedTexts(organizationId, texts);
 
-    const insertQuery = `
-      INSERT INTO embeddings (
-        "organization_id",
-        "document_id",
-        "page_content",
-        metadata,
-        embedding
-      )
-      VALUES ($1, $2, $3, $4, $5::vector)
-      RETURNING id
-    `;
-
-    const ids: string[] = [];
-
-    for (let i = 0; i < chunks.length; i++) {
-      const result = await AppDataSource.query(insertQuery, [
-        organizationId,
-        docId,
-        chunks[i].content,
-        chunks[i].metadata || {},
-        `[${vectors[i].join(",")}]`,
-      ]);
-
-      ids.push(result[0].id);
+    // One multi-row INSERT per batch instead of one round trip per chunk: a large document
+    // used to cost thousands of sequential INSERTs. Ids are generated here, so the returned ids
+    // match `chunks` by position without relying on the order RETURNING reports rows in.
+    const ids = chunks.map(() => randomUUID());
+    for (let start = 0; start < chunks.length; start += INSERT_BATCH_SIZE) {
+      const batch = chunks.slice(start, start + INSERT_BATCH_SIZE);
+      const params: unknown[] = [];
+      const rows = batch.map((chunk, i) => {
+        const p = params.length;
+        params.push(
+          ids[start + i],
+          organizationId,
+          docId,
+          chunk.content,
+          chunk.metadata || {},
+          `[${vectors[start + i].join(",")}]`,
+        );
+        return `($${p + 1}::uuid, $${p + 2}, $${p + 3}, $${p + 4}, $${p + 5}, $${p + 6}::vector)`;
+      });
+      await AppDataSource.query(
+        `INSERT INTO embeddings (
+          id,
+          "organization_id",
+          "document_id",
+          "page_content",
+          metadata,
+          embedding
+        )
+        VALUES ${rows.join(", ")}`,
+        params,
+      );
     }
 
     return ids;
@@ -349,6 +362,32 @@ export class VectorStoreService {
     );
 
     return result[1]; // Returns affected row count
+  }
+
+  /**
+   * Delete every embeddings row of an organization in batches, each its own short
+   * statement outside any transaction, so a large organization never needs
+   * one statement longer than the connection's statement timeout.
+   * Returns the number of rows deleted.
+   */
+  async deleteByOrganizationIdInBatches(
+    organizationId: string,
+    batchSize = ORG_DELETE_BATCH_SIZE,
+  ): Promise<number> {
+    const { validateUuid } = await import("../lib/validation/uuid");
+    validateUuid(organizationId, "organizationId");
+    let total = 0;
+    for (;;) {
+      const result: [unknown[], number] = await AppDataSource.query(
+        `DELETE FROM embeddings WHERE id IN (
+           SELECT id FROM embeddings WHERE "organization_id" = $1 LIMIT $2
+         )`,
+        [organizationId, batchSize],
+      );
+      const deleted = result[1] || 0;
+      total += deleted;
+      if (deleted === 0) return total;
+    }
   }
 
   /**

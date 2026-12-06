@@ -6,6 +6,17 @@ import { EventEmitter } from "events";
 import { createLogger } from "@server/lib/logger";
 import { removeHiddenElements } from "@server/utils/strip-hidden-html";
 import { ssrfSafeHttpAgent, ssrfSafeHttpsAgent, validateUrlForSSRF } from "@server/utils/ssrf";
+import {
+  isBotChallenge,
+  isCrawlableUrl,
+  isHtmlResponse,
+  isImportableUrl,
+  isPaginationUrl,
+  isUnderPathPrefix,
+  responseKind,
+} from "@server/utils/web-page-checks";
+
+export { isBotChallenge, isCrawlableUrl, isHtmlResponse, isImportableUrl, isUnderPathPrefix };
 
 const logger = createLogger("web-scraper");
 
@@ -33,6 +44,11 @@ export interface ScrapedPage {
   crawledAt: Date;
   /** Value of the HTTP `Last-Modified` response header, if the server sent one. */
   lastModified?: string;
+  /**
+   * "text" for a plain-text or markdown document (llms.txt, a raw .md doc): `content` is the
+   * document as served and `html` is empty. Absent for HTML pages.
+   */
+  format?: "text";
 }
 
 /** A URL discovered via sitemap, carrying its `<lastmod>` when present. */
@@ -77,23 +93,81 @@ export function pageTitle($: cheerio.CheerioAPI): string {
   return $("head > title").first().text().trim() || $("h1").first().text().trim() || "Untitled";
 }
 
+/** A text document's title: its first markdown heading, else the last segment of its URL. */
+export function textTitle(text: string, url: string): string {
+  const heading = /^\s*#{1,6}\s+(.+)$/m.exec(text.slice(0, 5000));
+  if (heading) return heading[1].trim();
+  try {
+    const segments = new URL(url).pathname.split("/").filter(Boolean);
+    return segments[segments.length - 1] ?? url;
+  } catch {
+    return url;
+  }
+}
+
+/** Most pages one discovery pass collects. */
+const MAX_DISCOVERY_PAGES = 1500;
+
+/** Most sitemap documents (robots.txt candidates, indexes and sub-sitemaps) one discovery fetches. */
+const MAX_SITEMAP_FETCHES = 60;
+/** Sitemap indexes nest; deeper than this is a loop or a misconfiguration. */
+const MAX_SITEMAP_DEPTH = 3;
+
+/** Where to look for a sitemap, in order, before robots.txt adds its own. */
+const ROOT_SITEMAP_PATHS = [
+  "/sitemap.xml",
+  "/sitemap_index.xml",
+  "/sitemap.xml.gz",
+  "/sitemap",
+  "/sitemap.txt",
+];
+/** Help centers keep their sitemap below the site root (Zendesk `/hc`, Freshdesk `/support`). */
+const NESTED_SITEMAP_PATHS = ["/hc/sitemap.xml", "/support/sitemap.xml", "/docs/sitemap.xml"];
+
+/** One sitemap discovery: its scope, its cap, and the sitemap fetches it has left. */
+interface SitemapContext {
+  pathPrefix?: string;
+  limit: number;
+  fetches: number;
+}
+
+/** Scope for sitemap and crawl discovery. */
+export interface DiscoveryScope {
+  /** Keep only pages at or below this path ("/docs"). */
+  pathPrefix?: string;
+  /** Keep at most this many pages (capped at MAX_DISCOVERY_PAGES). */
+  maxPages?: number;
+}
+
 export class WebScraperService extends EventEmitter {
   private visitedUrls = new Set<string>();
   private urlQueue: string[] = [];
   private scrapedPages: ScrapedPage[] = [];
   private discoveredPages: DiscoveredPage[] = [];
   private baseUrl!: URL;
-  private maxPages = 1500; // Safety limit
+  private maxPages = MAX_DISCOVERY_PAGES; // Safety limit; discoverUrls can lower it per call
   private totalUrlsDiscovered = 0; // Track total URLs found (sitemap + crawled)
   private hasSitemap = false; // Track if we found a sitemap
+  private pathPrefix?: string; // Crawl scope: only URLs under this path are queued
 
   constructor() {
     super();
   }
 
-  async discoverUrls(url: string): Promise<DiscoveredPage[]> {
+  /**
+   * Discover a site's pages: sitemap first, then a crawl from `url`. With a
+   * `pathPrefix` only pages under it are queued, fetched and counted. Pass
+   * `skipSitemap` when the caller already read the sitemap and found nothing in
+   * scope; reading it again would queue the whole site.
+   */
+  async discoverUrls(
+    url: string,
+    opts: DiscoveryScope & { skipSitemap?: boolean } = {},
+  ): Promise<DiscoveredPage[]> {
     // Validate the base URL against SSRF before proceeding
     await validateUrlForSSRF(url);
+    this.maxPages = this.pageLimit(opts.maxPages);
+    this.pathPrefix = opts.pathPrefix;
 
     this.baseUrl = new URL(url);
     this.visitedUrls.clear();
@@ -105,7 +179,9 @@ export class WebScraperService extends EventEmitter {
     try {
       // Step 1: Try to find sitemap
       this.emitProgress("discovering", 0, 0);
-      const sitemapEntries = await this.discoverSitemap();
+      const sitemapEntries = opts.skipSitemap
+        ? []
+        : await this.discoverSitemap({ pathPrefix: opts.pathPrefix, maxPages: opts.maxPages });
       const sitemapUrls = sitemapEntries.map((e) => e.url);
 
       if (sitemapUrls.length > 0) {
@@ -195,55 +271,165 @@ export class WebScraperService extends EventEmitter {
     this.emit("progress", progress);
   }
 
-  private async discoverSitemap(): Promise<SitemapEntry[]> {
-    const possibleSitemapPaths = [
-      "/sitemap.xml",
-      "/sitemap_index.xml",
-      "/sitemap.xml.gz",
-      "/sitemap",
-      "/sitemap.txt",
-    ];
-
-    for (const path of possibleSitemapPaths) {
-      try {
-        const sitemapUrl = new URL(path, this.baseUrl).href;
-
-        const fetchConfig = {
-          timeout: 10000,
-          maxContentLength: 5 * 1024 * 1024, // 5MB limit
-          headers: { "User-Agent": HAY_USER_AGENT },
-        };
-
-        let response = await this.get(sitemapUrl, fetchConfig, followAnyRedirect);
-
-        // Retry with browser User-Agent on 403
-        if (response.status === 403) {
-          logger.debug({ sitemapUrl }, "Sitemap returned 403, retrying with browser User-Agent");
-          response = await this.get(
-            sitemapUrl,
-            { ...fetchConfig, headers: { "User-Agent": BROWSER_USER_AGENT } },
-            followAnyRedirect,
-          );
-        }
-
-        if (response.status === 200) {
-          const entries = await this.parseSitemap(response.data, sitemapUrl);
-          if (entries.length > 0) {
-            return entries;
-          }
-        }
-      } catch (error) {
-        // Continue trying other sitemap locations
-        continue;
-      }
-    }
-
-    return [];
+  private pageLimit(maxPages?: number): number {
+    return maxPages && maxPages > 0 ? Math.min(maxPages, MAX_DISCOVERY_PAGES) : MAX_DISCOVERY_PAGES;
   }
 
-  private async parseSitemap(content: string, sitemapUrl: string): Promise<SitemapEntry[]> {
-    const entries: SitemapEntry[] = [];
+  /** True when a crawl URL is on this site, inside the scope, and worth fetching (to import or to follow). */
+  private inScope(url: string, pathPrefix: string | undefined): boolean {
+    return this.isSameDomain(url) && isUnderPathPrefix(url, pathPrefix) && isCrawlableUrl(url);
+  }
+
+  /** True when a sitemap entry is a page to import: in scope, not a file or a listing page. */
+  private isImportableEntry(url: string, pathPrefix: string | undefined): boolean {
+    return this.isSameDomain(url) && isUnderPathPrefix(url, pathPrefix) && isImportableUrl(url);
+  }
+
+  /**
+   * Find the site's sitemap and return its in-scope pages, best first, capped.
+   *
+   * The root paths come first (`/sitemap.xml`, `/sitemap_index.xml`, ...), as they always did,
+   * and the first one with any page in scope wins: an existing source keeps reading the sitemap
+   * it read before. Only when none has a page in scope are the other candidates read, all
+   * together, their pages merged: `<pathPrefix>/sitemap.xml`, every `Sitemap:` line of
+   * robots.txt, and the help-center paths (`/hc/sitemap.xml`, ...). Merging means a partial
+   * robots.txt sitemap (blog only, images) cannot hide the one with the pages.
+   *
+   * Entries are scoped (pathPrefix, files, listing pages) while each sitemap is parsed, BEFORE
+   * the cap, so a 6000-URL sitemap with 2 pages under the prefix yields those 2 pages, not the
+   * 1500 shallowest pages of the site. Each sitemap document is capped on its own and an index
+   * caps the union again, as before, which also bounds memory.
+   */
+  private async discoverSitemap(scope: DiscoveryScope = {}): Promise<SitemapEntry[]> {
+    const ctx: SitemapContext = {
+      pathPrefix: scope.pathPrefix,
+      limit: this.pageLimit(scope.maxPages),
+      fetches: MAX_SITEMAP_FETCHES,
+    };
+    const tried = new Set<string>();
+    const resolve = (candidates: string[]): string[] => {
+      const urls: string[] = [];
+      for (const candidate of candidates) {
+        let href: string;
+        try {
+          href = new URL(candidate, this.baseUrl).href;
+        } catch {
+          continue;
+        }
+        if (!tried.has(href)) {
+          tried.add(href);
+          urls.push(href);
+        }
+      }
+      return urls;
+    };
+    const read = async (urls: string[]): Promise<SitemapEntry[] | null> => {
+      const lists: SitemapEntry[][] = [];
+      for (const url of urls) {
+        if (ctx.fetches <= 0) break;
+        lists.push(await this.readSitemap(url, ctx, 0));
+      }
+      const merged = this.mergeEntries(lists, ctx.limit);
+      if (merged.length === 0) return null;
+      logger.info(
+        { sitemaps: urls, inScope: merged.length, pathPrefix: ctx.pathPrefix },
+        "Using sitemap",
+      );
+      return merged;
+    };
+
+    for (const path of ROOT_SITEMAP_PATHS) {
+      const found = await read(resolve([path]));
+      if (found) return found;
+    }
+
+    const more: string[] = [];
+    if (ctx.pathPrefix) more.push(`${ctx.pathPrefix}/sitemap.xml`);
+    if (ctx.fetches > 0) more.push(...(await this.robotsSitemaps(ctx)));
+    more.push(...NESTED_SITEMAP_PATHS);
+    return (await read(resolve(more))) ?? [];
+  }
+
+  /** Union of sitemap entry lists, first occurrence of a URL kept, best first, capped. */
+  private mergeEntries(lists: SitemapEntry[][], limit: number): SitemapEntry[] {
+    const seen = new Set<string>();
+    const merged: SitemapEntry[] = [];
+    for (const list of lists) {
+      for (const entry of list) {
+        if (!seen.has(entry.url)) {
+          seen.add(entry.url);
+          merged.push(entry);
+        }
+      }
+    }
+    return this.prioritizeEntries(merged, limit);
+  }
+
+  /** The `Sitemap:` URLs a site's robots.txt declares. */
+  private async robotsSitemaps(ctx: SitemapContext): Promise<string[]> {
+    try {
+      ctx.fetches -= 1;
+      const response = await this.get(
+        new URL("/robots.txt", this.baseUrl).href,
+        { timeout: 10000, maxContentLength: 512 * 1024, headers: { "User-Agent": HAY_USER_AGENT } },
+        followAnyRedirect,
+      );
+      if (response.status !== 200 || typeof response.data !== "string") return [];
+      const urls: string[] = [];
+      for (const line of response.data.split(/\r?\n/)) {
+        const match = /^\s*sitemap\s*:\s*(\S+)/i.exec(line);
+        if (match) urls.push(match[1]);
+      }
+      return urls.slice(0, 20);
+    } catch {
+      return [];
+    }
+  }
+
+  /** Fetch one sitemap document (retrying a 403 with a browser User-Agent) and parse it. */
+  private async readSitemap(
+    sitemapUrl: string,
+    ctx: SitemapContext,
+    depth: number,
+  ): Promise<SitemapEntry[]> {
+    if (ctx.fetches <= 0 || depth > MAX_SITEMAP_DEPTH) return [];
+    ctx.fetches -= 1;
+    try {
+      const fetchConfig = {
+        timeout: 10000,
+        maxContentLength: 5 * 1024 * 1024, // 5MB limit
+        headers: { "User-Agent": HAY_USER_AGENT },
+      };
+      let response = await this.get(sitemapUrl, fetchConfig, followAnyRedirect);
+      if (response.status === 403) {
+        logger.debug({ sitemapUrl }, "Sitemap returned 403, retrying with browser User-Agent");
+        response = await this.get(
+          sitemapUrl,
+          { ...fetchConfig, headers: { "User-Agent": BROWSER_USER_AGENT } },
+          followAnyRedirect,
+        );
+      }
+      if (response.status !== 200 || typeof response.data !== "string") return [];
+      return await this.parseSitemap(response.data, sitemapUrl, ctx, depth);
+    } catch (error) {
+      logger.debug({ err: error, sitemapUrl }, "Failed to read sitemap");
+      return [];
+    }
+  }
+
+  /**
+   * Parse a sitemap, a sitemap index (recursing into its sub-sitemaps) or a
+   * text sitemap. Returns its in-scope, importable entries, best first, capped
+   * at the limit: scoped while parsing, so out-of-scope entries are never kept.
+   */
+  private async parseSitemap(
+    content: string,
+    sitemapUrl: string,
+    ctx: SitemapContext,
+    depth: number,
+  ): Promise<SitemapEntry[]> {
     const $ = cheerio.load(content, { xmlMode: true });
+    const keep = (url: string) => !!url && this.isImportableEntry(url, ctx.pathPrefix);
 
     // Check if this is a sitemap index file (contains <sitemap> elements)
     const sitemapElements = $("sitemap > loc");
@@ -253,7 +439,6 @@ export class WebScraperService extends EventEmitter {
         "Found sitemap index with sub-sitemaps",
       );
 
-      // This is a sitemap index, recursively fetch and parse sub-sitemaps
       const subSitemapUrls: string[] = [];
       sitemapElements.each((_: number, element: Element) => {
         const url = $(element).text().trim();
@@ -261,60 +446,36 @@ export class WebScraperService extends EventEmitter {
           subSitemapUrls.push(url);
         }
       });
+      // With a scope, read the sub-sitemaps that name it first ("/hc/en-us" → "en-us"),
+      // so a fetch budget spent on a big index goes to the ones that can hold pages in scope.
+      const hints = (ctx.pathPrefix ?? "").split("/").filter((s) => s.length > 1);
+      const relevance = (url: string) => (hints.some((h) => url.includes(h)) ? 0 : 1);
+      subSitemapUrls.sort((a, b) => relevance(a) - relevance(b));
 
       // Process sub-sitemaps in parallel (but limit concurrency)
+      const lists: SitemapEntry[][] = [];
       const concurrencyLimit = 5;
-      for (let i = 0; i < subSitemapUrls.length; i += concurrencyLimit) {
+      for (let i = 0; i < subSitemapUrls.length && ctx.fetches > 0; i += concurrencyLimit) {
         const batch = subSitemapUrls.slice(i, i + concurrencyLimit);
-        const batchPromises = batch.map(async (subSitemapUrl) => {
-          try {
-            logger.debug({ subSitemapUrl }, "Fetching sub-sitemap");
-            const response = await this.get(
-              subSitemapUrl,
-              {
-                timeout: 10000,
-                maxContentLength: 5 * 1024 * 1024,
-                headers: { "User-Agent": HAY_USER_AGENT },
-              },
-              followAnyRedirect,
-            );
-
-            if (response.status === 200) {
-              // Recursively parse the sub-sitemap
-              const subEntries = await this.parseSitemap(response.data, subSitemapUrl);
-              logger.debug(
-                { count: subEntries.length, subSitemapUrl },
-                "Found URLs in sub-sitemap",
-              );
-              return subEntries;
-            }
-          } catch (error) {
-            logger.error({ err: error, subSitemapUrl }, "Failed to fetch sub-sitemap");
-          }
-          return [] as SitemapEntry[];
-        });
-
-        const batchResults = await Promise.all(batchPromises);
-        for (const subEntries of batchResults) {
-          entries.push(...subEntries);
-        }
+        lists.push(
+          ...(await Promise.all(batch.map((sub) => this.readSitemap(sub, ctx, depth + 1)))),
+        );
       }
-
-      // If this was a sitemap index and we found URLs, return them prioritized
+      const entries = this.mergeEntries(lists, ctx.limit);
       if (entries.length > 0) {
         logger.info({ count: entries.length }, "Total URLs from sitemap index");
-        return this.prioritizeEntries(entries, this.maxPages);
+        return entries;
       }
     }
 
+    const entries: SitemapEntry[] = [];
     // Parse regular sitemap (contains <url> elements with optional <lastmod>)
     const urlElements = $("url");
     if (urlElements.length > 0) {
       logger.info({ count: urlElements.length, sitemapUrl }, "Found regular sitemap");
       urlElements.each((_: number, element: Element) => {
         const url = $(element).children("loc").first().text().trim();
-        // Always check if URL is from same domain
-        if (url && this.isSameDomain(url)) {
+        if (keep(url)) {
           const lastmod = $(element).children("lastmod").first().text().trim() || undefined;
           entries.push({ url, lastmod });
         }
@@ -322,18 +483,17 @@ export class WebScraperService extends EventEmitter {
     }
 
     // Parse text sitemap (one URL per line — no lastmod available)
-    if (entries.length === 0 && !content.includes("<")) {
-      const lines = content.split("\n");
-      for (const line of lines) {
+    if (urlElements.length === 0 && !content.includes("<")) {
+      for (const line of content.split("\n")) {
         const url = line.trim();
-        if (url && url.startsWith("http") && this.isSameDomain(url)) {
+        if (url.startsWith("http") && keep(url)) {
           entries.push({ url });
         }
       }
     }
 
     logger.debug({ count: entries.length, sitemapUrl }, "Returning URLs from sitemap");
-    return this.prioritizeEntries(entries, this.maxPages);
+    return this.prioritizeEntries(entries, ctx.limit);
   }
 
   /**
@@ -356,7 +516,40 @@ export class WebScraperService extends EventEmitter {
         return null;
       }
 
+      // Only HTML pages and text documents are documents. A PDF or spreadsheet behind an
+      // extension-less URL (Zendesk article_attachments) would otherwise be stored as megabytes
+      // of "markdown".
+      const kind = responseKind(response);
+      if (!kind) {
+        logger.debug(
+          { url, contentType: response.headers?.["content-type"] },
+          "Skipping scrape: not an HTML page or text document",
+        );
+        return null;
+      }
+
+      const lastModifiedHeader = response.headers["last-modified"];
+      const lastModified = typeof lastModifiedHeader === "string" ? lastModifiedHeader : undefined;
+
+      if (kind === "text") {
+        const text: string = response.data;
+        return {
+          url,
+          title: textTitle(text, url),
+          content: text,
+          html: "",
+          crawledAt: new Date(),
+          lastModified,
+          format: "text",
+        };
+      }
+
       const fullHtml = response.data;
+
+      if (isBotChallenge(fullHtml, response.headers)) {
+        logger.warn({ url }, "Skipping scrape: bot-protection challenge instead of the page");
+        return null;
+      }
 
       // Skip client-side redirects (meta refresh, "Redirecting..." pages)
       if (this.isClientSideRedirect(fullHtml)) {
@@ -377,15 +570,13 @@ export class WebScraperService extends EventEmitter {
       $("script, style").remove();
       const textContent = $.text().replace(/\s+/g, " ").trim();
 
-      const lastModifiedHeader = response.headers["last-modified"];
-
       return {
         url,
         title: title.trim(),
         content: textContent,
         html, // Full HTML minus hidden elements — Readability handles content extraction
         crawledAt: new Date(),
-        lastModified: typeof lastModifiedHeader === "string" ? lastModifiedHeader : undefined,
+        lastModified,
       };
     } catch (error) {
       logger.error({ err: error, url }, "Error scraping URL");
@@ -399,11 +590,14 @@ export class WebScraperService extends EventEmitter {
    * emit progress events — they fetch exactly what is asked for.
    */
 
-  /** Fetch and return the sitemap entries (with `<lastmod>`) for a site, or [] if none. */
-  async getSitemapEntries(siteUrl: string): Promise<SitemapEntry[]> {
+  /**
+   * Fetch the sitemap entries (with `<lastmod>`) for a site, or [] if none.
+   * Entries are scoped to `pathPrefix` before they are prioritized and capped.
+   */
+  async getSitemapEntries(siteUrl: string, scope: DiscoveryScope = {}): Promise<SitemapEntry[]> {
     await validateUrlForSSRF(siteUrl);
     this.baseUrl = new URL(siteUrl);
-    return this.discoverSitemap();
+    return this.discoverSitemap(scope);
   }
 
   /** Fetch a single page's HTML + title + Last-Modified header. Returns null on failure. */
@@ -524,7 +718,11 @@ export class WebScraperService extends EventEmitter {
    * runs — important for the document-source importer's resumable cursor.
    */
   private prioritizeEntries(entries: SitemapEntry[], limit: number): SitemapEntry[] {
-    const sorted = [...entries].sort((a, b) => this.scoreUrl(a.url) - this.scoreUrl(b.url));
+    // Score each URL once; scoring parses the URL.
+    const sorted = entries
+      .map((entry, index) => ({ entry, index, score: this.scoreUrl(entry.url) }))
+      .sort((a, b) => a.score - b.score || a.index - b.index)
+      .map(({ entry }) => entry);
     if (entries.length <= limit) {
       return sorted;
     }
@@ -546,12 +744,13 @@ export class WebScraperService extends EventEmitter {
         try {
           const absoluteUrl = new URL(href, baseUrl).href;
 
-          // Only include URLs from the same domain
-          if (this.isSameDomain(absoluteUrl)) {
-            // Skip anchors, files, and common non-content pages
+          // Only include URLs from the same domain, inside the crawl scope
+          if (this.inScope(absoluteUrl, this.pathPrefix)) {
+            // Skip anchors and common non-content pages (files, attachments and
+            // sort/filter variants are already dropped by inScope; listing pages
+            // like ?page=2 are kept so their links are followed)
             if (
               !absoluteUrl.includes("#") &&
-              !absoluteUrl.match(/\.(pdf|doc|docx|xls|xlsx|zip|png|jpg|jpeg|gif|svg)$/i) &&
               !absoluteUrl.includes("/login") &&
               !absoluteUrl.includes("/register") &&
               !absoluteUrl.includes("/signup") &&
@@ -609,6 +808,9 @@ export class WebScraperService extends EventEmitter {
   private async discoverPages(): Promise<void> {
     const initialQueueSize = this.urlQueue.length;
     let processedCount = 0;
+    // Listing pages (?page=2) are fetched only to follow their links and do not count as
+    // discovered pages; this bounds how many of them one crawl fetches.
+    let listingPagesLeft = this.maxPages;
 
     // Emit initial progress with total URLs found from sitemap or initial crawl
     this.emitProgress("discovering", initialQueueSize, 0, this.baseUrl.href);
@@ -630,6 +832,10 @@ export class WebScraperService extends EventEmitter {
       const url = this.urlQueue.shift()!;
 
       if (this.visitedUrls.has(url)) {
+        continue;
+      }
+      const listingOnly = isPaginationUrl(url);
+      if (listingOnly && listingPagesLeft-- <= 0) {
         continue;
       }
 
@@ -672,6 +878,26 @@ export class WebScraperService extends EventEmitter {
         // A redirect to a different page comes back as its 3xx and is skipped here.
         if (response.status === 200) {
           const html = response.data;
+          const kind = responseKind(response);
+
+          if (!kind || isBotChallenge(html, response.headers)) {
+            logger.debug({ url }, "Skipping URL: not an HTML page or text document");
+            continue;
+          }
+
+          // A text document (llms.txt, raw markdown) is a page, but has no links to follow.
+          if (kind === "text") {
+            if (!listingOnly) {
+              this.discoveredPages.push({
+                url,
+                title: textTitle(html, url),
+                description: "",
+                discoveredAt: new Date(),
+                selected: true,
+              });
+            }
+            continue;
+          }
 
           // Skip client-side redirects (meta refresh, "Redirecting..." pages)
           if (this.isClientSideRedirect(html)) {
@@ -688,13 +914,15 @@ export class WebScraperService extends EventEmitter {
             $('meta[property="og:description"]').attr("content") ||
             "";
 
-          this.discoveredPages.push({
-            url,
-            title: title.trim(),
-            description: description.trim(),
-            discoveredAt: new Date(),
-            selected: true, // Default to selected
-          });
+          if (!listingOnly) {
+            this.discoveredPages.push({
+              url,
+              title: title.trim(),
+              description: description.trim(),
+              discoveredAt: new Date(),
+              selected: true, // Default to selected
+            });
+          }
 
           // Extract and queue new URLs from the page
           const newUrls = this.extractUrls(html, url);

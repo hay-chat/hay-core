@@ -5,6 +5,7 @@ import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { jobRepository } from "@server/repositories/job.repository";
 import { JobStatus, JobPriority } from "@server/entities/job.entity";
 import { docsAuditService } from "@server/services/docs-audit.service";
+import { AUDIT_LANGUAGES } from "@server/services/docs-audit.copy";
 import { createLogger } from "@server/lib/logger";
 
 const logger = createLogger("docs-audit");
@@ -13,11 +14,22 @@ export const docsAuditRouter = t.router({
   /**
    * Start a documentation quality audit for the current organization.
    * Creates a job and runs the analysis in the background.
+   *
+   * `language` ("en" by default, or "pt" for Brazilian Portuguese) sets the language
+   * of the result's human-readable text; it is echoed as `result.language`.
    */
   analyze: scopedProcedure(RESOURCES.DOCUMENTS, ACTIONS.UPDATE)
     .use(rateLimitMiddleware(RateLimits.MODERATE))
-    .mutation(async ({ ctx }) => {
+    .input(
+      z
+        .object({
+          language: z.enum(AUDIT_LANGUAGES).default("en"),
+        })
+        .optional(),
+    )
+    .mutation(async ({ ctx, input }) => {
       const organizationId = ctx.organizationId!;
+      const language = input?.language ?? "en";
 
       // Create a job to track the audit
       const job = await jobRepository.create({
@@ -26,11 +38,11 @@ export const docsAuditRouter = t.router({
         status: JobStatus.PROCESSING,
         priority: JobPriority.NORMAL,
         organizationId,
-        data: { type: "docs_audit", stage: "starting" },
+        data: { type: "docs_audit", stage: "starting", language },
       });
 
       // Run audit in background
-      docsAuditService.runAudit(organizationId, job.id).catch((error) => {
+      docsAuditService.runAudit(organizationId, job.id, language).catch((error) => {
         logger.error({ jobId: job.id, organizationId, error }, "Background audit failed");
       });
 

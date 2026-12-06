@@ -8,7 +8,13 @@
  *
  * Wall-clock budget per invocation: 50 seconds. When exceeded, the sync
  * returns 'partial' with a resume cursor so the next scheduled tick can
- * continue. Persisted timestamps still use real wall-clock dates; only
+ * continue. The budget bounds every batch, the first one included: once it is
+ * spent no new page starts, and a page in flight is itself bounded by
+ * PAGE_FETCH_TIMEOUT_MS (and, for websites, by the page size caps). A run always starts at least
+ * one wave of pages, so it makes progress even when enumerating ate the budget.
+ * Because the core has a single queue worker and a continuation is queued
+ * behind every job already waiting, bounded runs are what let other sources
+ * (and audits) take turns. Persisted timestamps still use real wall-clock dates; only
  * elapsed-time comparisons go through this.now() so tests can inject a clock.
  */
 
@@ -25,6 +31,11 @@ import { vectorStoreService } from "./vector-store.service";
 import { splitTextIntoChunks, createChunkMetadata } from "@server/utils/text-chunking";
 import { createLogger } from "@server/lib/logger";
 import { forEachConcurrently } from "@server/utils/for-each-concurrently";
+import {
+  PAGE_CHUNK_OVERLAP,
+  PAGE_CHUNK_SIZE,
+  WEBSITE_MAX_CHUNKS_PER_PAGE,
+} from "@server/utils/web-page-checks";
 import type {
   DocumentImporterContract,
   DocumentImporterExternalPage,
@@ -46,6 +57,66 @@ const PROGRESS_THROTTLE_MS = 750;
  * upstream APIs (Notion, Confluence, ...) have their own rate limits.
  */
 const WEBSITE_PAGE_CONCURRENCY = 4;
+/**
+ * Most time one page's fetch (download + extraction + headless fallback) may take. Without it one
+ * slow page holds the single sync worker, and every other source and audit queued behind it.
+ */
+const PAGE_FETCH_TIMEOUT_MS = 45_000;
+/**
+ * Where an unfinished sync pass resumes. Stored in `lastSyncCursor`:
+ *   - `mode`: which kind of pass is in progress, so a continuation finishes the same pass
+ *     (a full sweep is not continued as an incremental sync with the sweep's cursor, or the
+ *     reverse);
+ *   - `cursor`: the importer cursor of the batch to run next;
+ *   - `skip`: how many pages of that batch a run cut short by the budget already handled;
+ *   - `since`: for an incremental pass, the change window it started with. `lastSyncedAt`
+ *     moves on every run, partial ones included, so recomputing the window each run changes
+ *     the list of changes under the cursor and loses some of them.
+ * A plain string (written before this format) is a bare importer cursor.
+ */
+export type ResumeState = {
+  mode?: "full" | "incremental";
+  cursor?: string;
+  skip: number;
+  since?: string;
+};
+
+const RESUME_PREFIX = "hay-resume:";
+
+export function encodeResumeState(state: ResumeState): string {
+  return (
+    RESUME_PREFIX +
+    JSON.stringify({ m: state.mode, c: state.cursor, s: state.skip || undefined, t: state.since })
+  );
+}
+
+export function decodeResumeState(stored: string | null | undefined): ResumeState {
+  if (!stored) return { skip: 0 };
+  if (!stored.startsWith(RESUME_PREFIX)) return { cursor: stored, skip: 0 };
+  try {
+    const raw = JSON.parse(stored.slice(RESUME_PREFIX.length)) as Record<string, unknown>;
+    const skip = typeof raw.s === "number" && raw.s > 0 ? Math.floor(raw.s) : 0;
+    return {
+      mode: raw.m === "full" || raw.m === "incremental" ? raw.m : undefined,
+      cursor: typeof raw.c === "string" ? raw.c : undefined,
+      skip,
+      since: typeof raw.t === "string" ? raw.t : undefined,
+    };
+  } catch {
+    // Unreadable: start the pass over rather than fail every run.
+    return { skip: 0 };
+  }
+}
+
+/** Reject with a timeout error when `promise` takes longer than `ms`. */
+function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms);
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 /** What processSyncJob tells its caller about the run. */
 export type SyncRunOutcome = {
@@ -232,7 +303,18 @@ export class DocumentSourceSyncService {
     try {
       const importer = await this.resolveImporter(source);
 
-      initiallyDoingFullSweep = this.shouldDoFullSweep(source, data.forceFullSweep ?? false);
+      const forced = data.forceFullSweep ?? false;
+      // An unfinished pass is continued as the same kind of pass. A forced full sweep replaces
+      // an unfinished incremental pass; everything else follows the schedule.
+      let resume = decodeResumeState(source.lastSyncCursor);
+      if (resume.mode === "full") {
+        initiallyDoingFullSweep = true;
+      } else if (resume.mode === "incremental" && !forced) {
+        initiallyDoingFullSweep = false;
+      } else {
+        initiallyDoingFullSweep = this.shouldDoFullSweep(source, forced);
+        if (initiallyDoingFullSweep && resume.mode === "incremental") resume = { skip: 0 };
+      }
 
       // Seed a "discovering" state immediately so the UI shows life while the
       // importer enumerates (fetching a sitemap / first page can take a moment).
@@ -240,8 +322,8 @@ export class DocumentSourceSyncService {
 
       if (initiallyDoingFullSweep) {
         isFullSweep = true;
-        const resumed = !!source.lastSyncCursor;
-        const result = await this.fullDiscovery(source, importer, startedAt, report);
+        const resumed = resume.cursor !== undefined || resume.skip > 0;
+        const result = await this.fullDiscovery(source, importer, resume, startedAt, report);
         stats = mergeStats(stats, result.stats);
         cursor = result.cursor;
 
@@ -272,7 +354,7 @@ export class DocumentSourceSyncService {
           status = "partial";
         }
       } else {
-        const result = await this.incrementalSync(source, importer, startedAt, report);
+        const result = await this.incrementalSync(source, importer, resume, startedAt, report);
         stats = mergeStats(stats, result.stats);
         cursor = result.cursor;
         status = result.complete ? "success" : "partial";
@@ -322,20 +404,26 @@ export class DocumentSourceSyncService {
   private async fullDiscovery(
     source: DocumentSource,
     importer: DocumentImporterContract,
+    resume: ResumeState,
     startedAt: number,
     report: ProgressReporter,
   ): Promise<DiscoveryResult> {
     const liveExternalIds = new Set<string>();
     let stats = emptyStats();
-    let cursor: string | undefined = source.lastSyncCursor ?? undefined;
+    let cursor: string | undefined = resume.cursor;
+    let skip = resume.skip;
     let total: number | undefined;
     if (!source.externalRootId) {
       throw new Error(`DocumentSource ${source.id} has no externalRootId; cannot discover`);
     }
 
+    const run = this.budgetGate(source, startedAt);
+    const partial = (done: number): string =>
+      encodeResumeState({ mode: "full", cursor, skip: done });
+
     while (true) {
-      if (this.elapsed(startedAt) > BUDGET_MS) {
-        return { complete: false, cursor: cursor ?? null, stats, liveExternalIds };
+      if (run.overBudget()) {
+        return { complete: false, cursor: partial(skip), stats, liveExternalIds };
       }
 
       const page = await importer.discover({
@@ -345,10 +433,15 @@ export class DocumentSourceSyncService {
       });
       if (typeof page.total === "number") total = page.total;
 
+      // Pages of this batch an earlier, cut-short run already handled.
+      const todo = page.pages.slice(skip);
+      let started = 0;
       const allStarted = await forEachConcurrently(
-        page.pages,
+        todo,
         this.pageConcurrency(source),
         async (item) => {
+          started += 1;
+          run.pageStarted();
           liveExternalIds.add(item.externalId);
           await report({
             phase: "importing",
@@ -362,13 +455,14 @@ export class DocumentSourceSyncService {
           const outcome = await this.safeUpsert(source, importer, item, stats);
           stats = this.bumpStats(stats, outcome);
         },
-        () => this.elapsed(startedAt) > BUDGET_MS,
+        run.shouldStop,
       );
-      // The cursor only moves past a batch that fully ran; a cut-short batch
-      // is redone next run (its finished pages are then skipped as current).
+      // A cut-short batch is resumed at its first unstarted page: every started page has
+      // finished (forEachConcurrently awaits them), so the done pages are a prefix.
       if (!allStarted) {
-        return { complete: false, cursor: cursor ?? null, stats, liveExternalIds };
+        return { complete: false, cursor: partial(skip + started), stats, liveExternalIds };
       }
+      skip = 0;
 
       cursor = page.nextCursor;
       if (!cursor) {
@@ -394,20 +488,26 @@ export class DocumentSourceSyncService {
   private async incrementalSync(
     source: DocumentSource,
     importer: DocumentImporterContract,
+    resume: ResumeState,
     startedAt: number,
     report: ProgressReporter,
   ): Promise<IncrementalResult> {
     if (!source.externalRootId) {
       throw new Error(`DocumentSource ${source.id} has no externalRootId; cannot sync`);
     }
-    const since = (source.lastSyncedAt ?? new Date(0)).toISOString();
+    // The pass keeps the change window it started with until it completes.
+    const since = resume.since ?? (source.lastSyncedAt ?? new Date(0)).toISOString();
     let stats = emptyStats();
-    let cursor: string | undefined = source.lastSyncCursor ?? undefined;
+    let cursor: string | undefined = resume.cursor;
+    let skip = resume.skip;
     let discovered = 0;
+    const run = this.budgetGate(source, startedAt);
+    const partial = (done: number): string =>
+      encodeResumeState({ mode: "incremental", cursor, skip: done, since });
 
     while (true) {
-      if (this.elapsed(startedAt) > BUDGET_MS) {
-        return { complete: false, cursor: cursor ?? null, stats };
+      if (run.overBudget()) {
+        return { complete: false, cursor: partial(skip), stats };
       }
 
       const page = await importer.listChanges({
@@ -417,10 +517,14 @@ export class DocumentSourceSyncService {
         cursor,
       });
 
+      const todo = page.changes.slice(skip);
+      let started = 0;
       const allStarted = await forEachConcurrently(
-        page.changes,
+        todo,
         this.pageConcurrency(source),
         async (change) => {
+          started += 1;
+          run.pageStarted();
           discovered += 1;
           await report({
             phase: "importing",
@@ -445,17 +549,36 @@ export class DocumentSourceSyncService {
             );
           }
         },
-        () => this.elapsed(startedAt) > BUDGET_MS,
+        run.shouldStop,
       );
       if (!allStarted) {
-        return { complete: false, cursor: cursor ?? null, stats };
+        return { complete: false, cursor: partial(skip + started), stats };
       }
+      skip = 0;
 
       cursor = page.nextCursor;
       if (!cursor) {
         return { complete: true, cursor: null, stats };
       }
     }
+  }
+
+  /**
+   * The run's time budget. Once it is spent no new batch and no new page starts, except that
+   * every run starts at least one wave of pages (one per concurrency slot): a run whose
+   * enumeration alone outlasted the budget still makes progress instead of looping forever.
+   */
+  private budgetGate(source: DocumentSource, startedAt: number) {
+    const minPages = this.pageConcurrency(source);
+    let pagesStarted = 0;
+    const overBudget = () => this.elapsed(startedAt) > BUDGET_MS && pagesStarted >= minPages;
+    return {
+      overBudget,
+      shouldStop: overBudget,
+      pageStarted: () => {
+        pagesStarted += 1;
+      },
+    };
   }
 
   /**
@@ -473,14 +596,28 @@ export class DocumentSourceSyncService {
     }
 
     const incomingUpdatedAt = page.externalUpdatedAt ? new Date(page.externalUpdatedAt) : null;
+    // Only a published copy can be current. A row left PROCESSING (a crashed or failed run) or
+    // ARCHIVED (the page had gone and is back) is fetched again, so the next sync heals it.
     if (
       existing &&
+      existing.status === DocumentationStatus.PUBLISHED &&
       existing.externalUpdatedAt &&
       incomingUpdatedAt &&
       existing.externalUpdatedAt.getTime() >= incomingUpdatedAt.getTime()
     ) {
       return "skipped";
     }
+
+    // Fetch before creating the row: a page that fails (not HTML, a bot challenge, a timeout)
+    // must not leave a PROCESSING placeholder behind for the retry job to re-scrape.
+    const fetched = await withTimeout(
+      importer.fetchPage({
+        instanceId: source.pluginInstanceId ?? "",
+        externalId: page.externalId,
+      }),
+      PAGE_FETCH_TIMEOUT_MS,
+      `Fetching ${page.externalId}`,
+    );
 
     let document: Document;
     let wasNew = false;
@@ -500,11 +637,6 @@ export class DocumentSourceSyncService {
     } else {
       document = existing;
     }
-
-    const fetched = await importer.fetchPage({
-      instanceId: source.pluginInstanceId ?? "",
-      externalId: page.externalId,
-    });
 
     const fetchedUpdatedAt = fetched.externalUpdatedAt
       ? new Date(fetched.externalUpdatedAt)
@@ -526,10 +658,23 @@ export class DocumentSourceSyncService {
     await vectorStoreService.deleteByDocumentId(source.organizationId, finalDoc.id);
 
     if (fetched.markdown && fetched.markdown.trim().length > 0) {
-      const chunks = splitTextIntoChunks(fetched.markdown, {
-        chunkSize: 1000,
-        chunkOverlap: 200,
+      let chunks = splitTextIntoChunks(fetched.markdown, {
+        chunkSize: PAGE_CHUNK_SIZE,
+        chunkOverlap: PAGE_CHUNK_OVERLAP,
       });
+      // Website pages only: plugin pages (Notion, Confluence, ...) are real documents of any size.
+      if (isWebsiteSource(source) && chunks.length > WEBSITE_MAX_CHUNKS_PER_PAGE) {
+        logger.warn(
+          {
+            documentSourceId: source.id,
+            externalId: page.externalId,
+            chunks: chunks.length,
+            kept: WEBSITE_MAX_CHUNKS_PER_PAGE,
+          },
+          "Page over the chunk cap; only its first chunks are embedded",
+        );
+        chunks = chunks.slice(0, WEBSITE_MAX_CHUNKS_PER_PAGE);
+      }
       if (chunks.length > 0) {
         const vectorChunks = chunks.map((content, index) => ({
           content,
