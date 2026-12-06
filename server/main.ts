@@ -576,9 +576,16 @@ async function startServer() {
     handlePluginUploadError,
   );
 
-  server.delete("/v1/plugins/:pluginId", withAdminAuth, withMfaStepUp, async (req, res) => {
-    await pluginUploadService.handleDelete(req, res);
-  });
+  server.delete(
+    "/v1/plugins/:pluginId",
+    httpIpRateLimit,
+    trpcRetryAfterMeta,
+    withAdminAuth,
+    withMfaStepUp,
+    async (req, res) => {
+      await pluginUploadService.handleDelete(req, res);
+    },
+  );
 
   // Plugin API routes - secure HTTP endpoints for plugins to call back to the server
   const pluginAPIRouter = await import("@server/routes/v1/plugin-api/index");
