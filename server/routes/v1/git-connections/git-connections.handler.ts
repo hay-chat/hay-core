@@ -3,9 +3,13 @@ import { scopedProcedure } from "@server/trpc";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { gitConnectionService } from "@server/services/git-connection.service";
 import { toClientError } from "@server/trpc/client-error";
+import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
 
 /** Git connections install plugin code, so every procedure needs plugin-manage access. */
 const gitManageProcedure = scopedProcedure(RESOURCES.PLUGINS, ACTIONS.MANAGE);
+
+/** Connecting an account and installing or updating code ask for a recent second factor, like ZIP upload. */
+const gitInstallProcedure = gitManageProcedure.use(requireMfaStepUp);
 
 /**
  * Get the GitHub App installation URL (or null if not configured).
@@ -19,7 +23,7 @@ export const getInstallUrl = gitManageProcedure.query(async ({ ctx }) => {
  * Complete a GitHub App installation.
  * Called by the frontend after GitHub redirects back with installation_id.
  */
-export const completeInstallation = gitManageProcedure
+export const completeInstallation = gitInstallProcedure
   .input(
     z.object({
       installationId: z.string().min(1),
@@ -100,7 +104,7 @@ export const listRepos = gitManageProcedure
 /**
  * Install a plugin from a git repo.
  */
-export const installPlugin = gitManageProcedure
+export const installPlugin = gitInstallProcedure
   .input(
     z.object({
       connectionId: z.string().uuid(),
@@ -135,7 +139,7 @@ export const installPlugin = gitManageProcedure
 /**
  * Apply the latest commit of a git-sourced plugin's branch (explicit admin action).
  */
-export const syncPlugin = gitManageProcedure
+export const syncPlugin = gitInstallProcedure
   .input(z.object({ pluginId: z.string().min(1) }))
   .mutation(async ({ input, ctx }) => {
     try {

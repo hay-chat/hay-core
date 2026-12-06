@@ -643,6 +643,7 @@ import { useToast } from "@/composables/useToast";
 import { safeHttpUrl } from "@/utils/sanitize";
 import { usePluginConnect } from "@/composables/usePluginConnect";
 import { useDomain } from "@/composables/useDomain";
+import { requestMfaStepUp } from "@/composables/useMfaStepUp";
 import { classifyTool } from "@/utils/toolClassification";
 import PluginOAuthConnection from "@/components/plugins/PluginOAuthConnection.vue";
 import PluginPageSlot from "@/components/plugins/PluginPageSlot.vue";
@@ -1318,6 +1319,7 @@ const handleDeletePlugin = async () => {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
+      if (body?.type === "MFA_STEP_UP_REQUIRED") requestMfaStepUp();
       throw new Error(body?.error || t("pluginSettings.toast.deleteFailed"));
     }
 

@@ -576,7 +576,7 @@ async function startServer() {
     handlePluginUploadError,
   );
 
-  server.delete("/v1/plugins/:pluginId", withAdminAuth, async (req, res) => {
+  server.delete("/v1/plugins/:pluginId", withAdminAuth, withMfaStepUp, async (req, res) => {
     await pluginUploadService.handleDelete(req, res);
   });
 
