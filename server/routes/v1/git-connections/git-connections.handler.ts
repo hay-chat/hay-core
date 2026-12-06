@@ -3,13 +3,14 @@ import { scopedProcedure } from "@server/trpc";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { gitConnectionService } from "@server/services/git-connection.service";
 import { toClientError } from "@server/trpc/client-error";
+import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
 
 /** Git connections install plugin code, so every procedure needs plugin-manage access. */
 const gitManageProcedure = scopedProcedure(RESOURCES.PLUGINS, ACTIONS.MANAGE);
 
 /** Connecting an account and installing or updating code ask for a recent second factor, like ZIP upload. */
-const gitInstallProcedure = gitManageProcedure.use(requireMfaStepUp);
+const gitInstallProcedure = gitManageProcedure.use(requireSignedInUser).use(requireMfaStepUp);
 
 /**
  * Get the GitHub App installation URL (or null if not configured).
