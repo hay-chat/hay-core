@@ -84,6 +84,17 @@ describe("validateProductionConfig", () => {
     expect(() => load(overrides).validateProductionConfig()).toThrow(variable);
   });
 
+  it("refuses an internal API secret with no signature requirement or address allowlist", () => {
+    const secret = { INTERNAL_API_SECRET: "i".repeat(32) };
+    expect(() => load(secret).validateProductionConfig()).toThrow("INTERNAL_API_REQUIRE_SIGNATURE");
+    expect(
+      load({ ...secret, INTERNAL_API_REQUIRE_SIGNATURE: "true" }).validateProductionConfig(),
+    ).toEqual([]);
+    expect(
+      load({ ...secret, INTERNAL_API_ALLOWED_IPS: "203.0.113.5" }).validateProductionConfig(),
+    ).toEqual([]);
+  });
+
   it("accepts a remote database with TLS and a CA", () => {
     expect(
       load({

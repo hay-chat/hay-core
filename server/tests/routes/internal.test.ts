@@ -56,6 +56,7 @@ jest.mock("@server/lib/auth/utils/hashing", () => ({
 jest.mock("@server/routes/v1/internal/users", () => ({ internalUsersRouter: {} }));
 
 import { internalRouter } from "@server/routes/v1/internal";
+import { AppDataSource } from "@server/database/data-source";
 import { INTERNAL_SECRET_HEADER } from "@server/trpc/middleware/internal";
 import type { Context } from "@server/trpc/context";
 
@@ -288,5 +289,53 @@ describe("internal.organizations", () => {
         .createCaller(ctx("wrong"))
         .resolutions.listPendingExclusions({ organizationId: ORG_ID }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+});
+
+describe("internal.organizations.provisionOperatorAccess", () => {
+  const saved: Array<Record<string, unknown>> = [];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    saved.length = 0;
+    (AppDataSource as unknown as { getRepository: unknown }).getRepository = (entity: {
+      name: string;
+    }) => ({
+      findOneBy: async () => ({ id: ORG_ID, name: "Acme" }),
+      findOne: async () => null,
+      create: (value: Record<string, unknown>) => ({ id: "key-id", ...value }),
+      save: async (value: Record<string, unknown>) => {
+        if (entity.name === "ApiKey") saved.push(value);
+        return value;
+      },
+    });
+  });
+
+  it.each([["*:*"], ["conversations:write"], ["privacy:delete"]])(
+    "rejects the scope %s",
+    async (scope) => {
+      await expect(
+        internalRouter.createCaller(ctx()).organizations.provisionOperatorAccess({
+          organizationId: ORG_ID,
+          keyName: "operator",
+          scopes: [scope as never],
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(saved).toHaveLength(0);
+    },
+  );
+
+  it("mints a read-only key that expires", async () => {
+    const result = await internalRouter.createCaller(ctx()).organizations.provisionOperatorAccess({
+      organizationId: ORG_ID,
+      keyName: "operator",
+      scopes: ["conversations:read" as never],
+    });
+    expect(result.apiToken).toBe("key");
+    expect(saved).toHaveLength(1);
+    const expiresAt = saved[0].expiresAt as Date;
+    const days = (expiresAt.getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(89);
+    expect(days).toBeLessThanOrEqual(90);
   });
 });

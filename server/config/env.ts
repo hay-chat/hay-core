@@ -725,6 +725,16 @@ export function validateProductionConfig(): string[] {
     );
   }
 
+  if (
+    config.internal.apiSecret &&
+    !config.internal.requireSignature &&
+    config.internal.allowedIps.length === 0
+  ) {
+    errors.push(
+      "INTERNAL_API_SECRET is set: also set INTERNAL_API_REQUIRE_SIGNATURE=true or INTERNAL_API_ALLOWED_IPS to the operator's addresses.",
+    );
+  }
+
   const tlsError = databaseTlsError();
   if (tlsError) {
     errors.push(tlsError);
