@@ -488,6 +488,9 @@ export const config = {
     appId: process.env.GITHUB_APP_ID || "",
     appPrivateKey: (process.env.GITHUB_APP_PRIVATE_KEY || "").replace(/\\n/g, "\n"),
     appName: process.env.GITHUB_APP_NAME || "",
+    // The App's OAuth credentials, used to confirm who is connecting an installation
+    clientId: process.env.GITHUB_APP_CLIENT_ID || "",
+    clientSecret: process.env.GITHUB_APP_CLIENT_SECRET || "",
     webhookSecret: process.env.GITHUB_APP_WEBHOOK_SECRET || "",
   },
 
