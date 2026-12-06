@@ -61,7 +61,7 @@ import { UserOrganization } from "../../entities/user-organization.entity";
 import { Session } from "../../entities/session.entity";
 import { AuthCode } from "../../entities/auth-code.entity";
 import { AuthUser } from "../../lib/auth/AuthUser";
-import { hashPassword } from "../../lib/auth/utils/hashing";
+import { hashPassword, hashApiKey, generateSecureToken } from "../../lib/auth/utils/hashing";
 import { authRouter } from "../../routes/v1/auth";
 import { organizationsRouter } from "../../routes/v1/organizations";
 import { invitationsRouter } from "../../routes/v1/invitations";
@@ -445,9 +445,15 @@ describe("account access", () => {
       });
 
       const results = await Promise.allSettled([
-        authRouter.createCaller(publicCtx()).exchangeAuthCode({ code }),
-        authRouter.createCaller(publicCtx()).exchangeAuthCode({ code }),
-        authRouter.createCaller(publicCtx()).exchangeAuthCode({ code }),
+        authRouter
+          .createCaller(publicCtx())
+          .exchangeAuthCode({ code, redirectUri: "https://billing.example.com/callback" }),
+        authRouter
+          .createCaller(publicCtx())
+          .exchangeAuthCode({ code, redirectUri: "https://billing.example.com/callback" }),
+        authRouter
+          .createCaller(publicCtx())
+          .exchangeAuthCode({ code, redirectUri: "https://billing.example.com/callback" }),
       ]);
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     });
@@ -477,6 +483,29 @@ describe("account access", () => {
         ).rejects.toMatchObject({ code: "BAD_REQUEST" });
       });
 
+      it("refuses a bound code when no destination is sent", async () => {
+        const code = await issue();
+        await expect(exchange({ code })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        // The refused attempt does not consume the code.
+        await expect(
+          exchange({ code, redirectUri: "https://billing.example.com/callback" }),
+        ).resolves.toBeTruthy();
+      });
+
+      it("still exchanges a code that has no destination", async () => {
+        const code = generateSecureToken(32);
+        await AppDataSource.getRepository(AuthCode).save(
+          AppDataSource.getRepository(AuthCode).create({
+            userId: member.id,
+            codeHash: await hashApiKey(code),
+            redirectOrigin: null,
+            expiresAt: new Date(Date.now() + 60_000),
+            used: false,
+          }),
+        );
+        await expect(exchange({ code })).resolves.toBeTruthy();
+      });
+
       it("requires the destination once the setting is on", async () => {
         const settings = config.authCodes as { requireRedirectUri: boolean };
         settings.requireRedirectUri = true;
@@ -500,7 +529,9 @@ describe("account access", () => {
         { expiresAt: new Date(Date.now() - 1000) },
       );
       await expect(
-        authRouter.createCaller(publicCtx()).exchangeAuthCode({ code }),
+        authRouter
+          .createCaller(publicCtx())
+          .exchangeAuthCode({ code, redirectUri: "https://billing.example.com/callback" }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
   });
