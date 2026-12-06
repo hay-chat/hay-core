@@ -62,6 +62,8 @@ const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 const MAX_REDIRECTS = 5;
+/** Longest one response may take from request to last byte. */
+const MAX_RESPONSE_MS = 60_000;
 
 /** Every scraper request: pinned to checked addresses, no env proxy, redirects handled by `get`. */
 const PINNED_REQUEST_CONFIG: AxiosRequestConfig = {
@@ -660,7 +662,12 @@ export class WebScraperService extends EventEmitter {
     let current = url;
     for (let hop = 0; ; hop++) {
       await validateUrlForSSRF(current);
-      const response = await axios.get(current, { ...config, ...PINNED_REQUEST_CONFIG });
+      const response = await axios.get(current, {
+        ...config,
+        ...PINNED_REQUEST_CONFIG,
+        // `timeout` only bounds idle time; this bounds the whole response.
+        signal: AbortSignal.timeout(MAX_RESPONSE_MS),
+      });
       const location: unknown = response.headers["location"];
       if (response.status < 300 || response.status >= 400 || typeof location !== "string") {
         return response;
