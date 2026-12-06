@@ -31,6 +31,11 @@ jest.mock("@server/services/plugin-manager.service", () => ({
   },
 }));
 jest.mock("@server/repositories/message.repository", () => ({ MessageRepository: class {} }));
+// The organization's own close time per channel (settings.conversationCloseMinutes).
+let mockOrgSettings: Record<string, unknown> | undefined;
+jest.mock("@server/services/organization.service", () => ({
+  organizationService: { findOne: async () => ({ settings: mockOrgSettings }) },
+}));
 
 const mockInvoke = jest.fn<() => Promise<string>>();
 jest.mock("@server/services/core/llm.service", () => ({
@@ -210,6 +215,7 @@ describe("checkInactivity per channel", () => {
     jest.clearAllMocks();
     addMessage = jest.fn(async () => ({}));
     mockInvoke.mockResolvedValue("Do you still need help?");
+    mockOrgSettings = undefined;
   });
 
   const warned = () =>
@@ -276,6 +282,36 @@ describe("checkInactivity per channel", () => {
     withChannel("whatsapp", 130 * MIN, true, { reply_window_expires_at: closedWindow });
     await new Orchestrator().checkInactivity();
     expect(addMessage).not.toHaveBeenCalled();
+    expect(closedAsResolved()).toBe(true);
+  });
+
+  it("keeps web chat open for the organization's close time, up to 3 days", async () => {
+    mockOrgSettings = { conversationCloseMinutes: { web: 3 * 24 * 60 } };
+    withChannel("web", 40 * MIN, true);
+    await new Orchestrator().checkInactivity();
+    expect(closedAsResolved()).toBe(false);
+
+    jest.clearAllMocks();
+    addMessage = jest.fn(async () => ({}));
+    mockInvoke.mockResolvedValue("Closing this chat.");
+    withChannel("web", 3 * 24 * 60 * MIN + MIN, true);
+    await new Orchestrator().checkInactivity();
+    expect(addMessage).toHaveBeenCalledTimes(1);
+    expect(closedAsResolved()).toBe(true);
+  });
+
+  it("still checks in on web chat at 15 minutes with a longer close time", async () => {
+    mockOrgSettings = { conversationCloseMinutes: { web: 24 * 60 } };
+    withChannel("web", 20 * MIN);
+    await new Orchestrator().checkInactivity();
+    expect(warned()).toBe(true);
+    expect(closedAsResolved()).toBe(false);
+  });
+
+  it("only changes the channel the organization set", async () => {
+    mockOrgSettings = { conversationCloseMinutes: { email: 3 * 24 * 60 } };
+    withChannel("web", 40 * MIN, true);
+    await new Orchestrator().checkInactivity();
     expect(closedAsResolved()).toBe(true);
   });
 });

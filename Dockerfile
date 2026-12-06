@@ -75,9 +75,13 @@ RUN mkdir -p /runtime server/node_modules \
 
 # ---- chromium: shared by the app image and the browser sidecar --------------
 FROM node:22-bookworm-slim AS chromium
+# The npm bundled with the node 22 image carries an outdated cross-spawn; npm 11
+# no longer bundles it. npm stays in the image for custom plugin installs.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates chromium \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g npm@11.21.3 \
+    && npm cache clean --force
 
 # ---- browser: isolated Chromium for website imports (docker build --target) -
 # Holds no application code or secrets. Chromium only listens on loopback in new

@@ -500,6 +500,7 @@ export interface OrganizationSettings {
   actionApproval?: Partial<ActionApprovalConfig>; // Which AI write actions wait for a person
   aiDisclosure?: AiDisclosureConfig; // AI label on replies, per channel
   channelAiModes?: Record<string, ChannelAiMode>; // Per-channel AI mode; missing = "on"
+  conversationCloseMinutes?: Record<string, number>; // Per-channel close after customer silence, max 3 days; missing = channel default
   media?: MediaSettings; // Customer photos/PDFs: AI reading, ID documents, case email
   quickCheck?: QuickCheckSettings; // Ask the team one fact instead of handing off (D19)
   setup?: SetupSettings; // In-app setup answers and readiness checks
