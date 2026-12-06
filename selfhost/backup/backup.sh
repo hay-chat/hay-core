@@ -11,6 +11,7 @@ set -euo pipefail
 
 BACKUP_DIR=${BACKUP_DIR:-/backups}
 UPLOADS_DIR=${UPLOADS_DIR:-/data/uploads}
+ENV_FILE=${ENV_FILE:-/config/hay.env}
 INTERVAL=${BACKUP_INTERVAL_SECONDS:-86400}
 KEEP_DAILY=${BACKUP_KEEP_DAILY:-7}
 KEEP_WEEKLY=${BACKUP_KEEP_WEEKLY:-4}
@@ -51,6 +52,11 @@ offsite() {
   local dump=$1
   local -a paths=("$dump")
   [[ -d $UPLOADS_DIR ]] && paths+=("$UPLOADS_DIR")
+  if [[ -r $ENV_FILE ]]; then
+    paths+=("$ENV_FILE")
+  else
+    log "WARNING: $ENV_FILE is not readable, so it is not in the off-site copy"
+  fi
 
   restic cat config >/dev/null 2>&1 || restic init
   restic backup --quiet --tag hay "${paths[@]}"

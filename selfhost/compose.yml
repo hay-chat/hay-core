@@ -302,8 +302,9 @@ services:
     depends_on: [server, dashboard]
 
   # Scheduled database and uploads backups. Set RESTIC_REPOSITORY in .env for an
-  # encrypted off-site copy. Gets only the variables it needs, passed by name; it
-  # does not read the app's .env.
+  # encrypted off-site copy. Gets only the variables it needs, passed by name. The
+  # .env file is mounted read-only only so it can go into the encrypted off-site
+  # copy; it is never loaded into the container's environment.
   backup:
     image: hay-backup:local
     build:
@@ -327,6 +328,7 @@ services:
     volumes:
       - backups:/backups
       - uploads:/data/uploads:ro
+      - ./.env:/config/hay.env:ro
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:
