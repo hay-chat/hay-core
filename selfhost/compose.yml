@@ -40,8 +40,6 @@ x-hay: &hay
     context: ..
     dockerfile: Dockerfile
   restart: unless-stopped
-  env_file: .env
-  environment: *hay-env
 
 services:
   postgres:
@@ -95,6 +93,7 @@ services:
   migrate:
     <<: *hay
     restart: "no"
+    env_file: .env
     environment:
       <<: *hay-env
       DB_MIGRATOR_USERNAME: ${DB_USERNAME:-hay}
@@ -107,6 +106,7 @@ services:
       postgres: { condition: service_healthy }
 
   # One-shot: the app runs unprivileged, so it has to own its uploads volume.
+  # Needs no configuration, so it gets none.
   uploads-perms:
     <<: *hay
     restart: "no"
@@ -133,6 +133,7 @@ services:
 
   server:
     <<: *hay
+    env_file: .env
     command: ["node", "dist/main.js"]
     # The server drains for up to 30 s on SIGTERM; Docker's default is 10 s.
     stop_grace_period: 45s
@@ -258,8 +259,15 @@ services:
     networks:
       - egress
 
+  # Gets only what the web server itself needs: no database, Redis, RabbitMQ,
+  # token or provider settings. The dashboard's public settings are fixed when
+  # the image is built.
   dashboard:
     <<: *hay
+    environment:
+      NODE_ENV: production
+      NITRO_PORT: "3000"
+      NITRO_HOST: 0.0.0.0
     working_dir: /app/dashboard/.output
     command: ["node", "server/index.mjs"]
     depends_on:
@@ -294,7 +302,8 @@ services:
     depends_on: [server, dashboard]
 
   # Scheduled database and uploads backups. Set RESTIC_REPOSITORY in .env for an
-  # encrypted off-site copy. Gets only the variables it needs, not the app's.
+  # encrypted off-site copy. Gets only the variables it needs, passed by name; it
+  # does not read the app's .env.
   backup:
     image: hay-backup:local
     build:
@@ -318,7 +327,6 @@ services:
     volumes:
       - backups:/backups
       - uploads:/data/uploads:ro
-      - ./.env:/config/hay.env:ro
     depends_on:
       postgres: { condition: service_healthy }
     healthcheck:

@@ -282,10 +282,10 @@ good backup is more than two intervals old.
 **Backups on the same disk don't survive losing the disk.** Set `RESTIC_REPOSITORY`
 and `RESTIC_PASSWORD` in `.env` to also keep an encrypted copy elsewhere (any
 [restic S3 or REST repository](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)).
-That copy holds the dump, the uploads, and `selfhost/.env`. Store `RESTIC_PASSWORD`
+That copy holds the dump and the uploads, not `selfhost/.env`. Store `RESTIC_PASSWORD`
 outside this machine as well: without it the copy can't be read.
 
-Without restic, save `selfhost/.env` yourself. Without its
+Either way, save `selfhost/.env` yourself, somewhere outside this machine. Without its
 `PLUGIN_ENCRYPTION_KEY` the stored integration credentials can't be decrypted,
 and without the JWT secrets everyone is logged out. Redis and RabbitMQ hold only
 transient data. If uploads are on S3, use that bucket's versioning.
