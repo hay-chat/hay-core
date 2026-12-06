@@ -40,3 +40,19 @@ describe("runWorker", () => {
     ).rejects.toThrow("Malformed document");
   });
 });
+
+describe("runWorker concurrency", () => {
+  it("runs a bounded number of threads at once and queues the rest", async () => {
+    const { MAX_CONCURRENT_WORKERS } = await import("@server/processors/run-worker");
+    const counter = new SharedArrayBuffer(4);
+    const limits = { timeoutMs: 400, maxOldGenerationSizeMb: 64 };
+    const started = Date.now();
+    const jobs = Array.from({ length: MAX_CONCURRENT_WORKERS + 1 }, () =>
+      runWorker(fixture("spin.worker.cjs"), { counter }, limits).catch(() => Date.now() - started),
+    );
+    const finishedAt = (await Promise.all(jobs)) as number[];
+    // The extra job only started once a slot was free, so it ended a full budget later.
+    expect(Math.max(...finishedAt)).toBeGreaterThanOrEqual(2 * limits.timeoutMs - 50);
+    expect(Math.min(...finishedAt)).toBeLessThan(2 * limits.timeoutMs - 50);
+  });
+});

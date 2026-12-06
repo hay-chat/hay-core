@@ -179,6 +179,18 @@ export function unwrapPageToolResult(result: unknown): unknown {
   return text;
 }
 
+/** Conversations kept in each local map; the oldest entry goes when one more arrives. */
+const MAX_LOCAL_ENTRIES = 10_000;
+
+function remember<V>(map: Map<string, V>, key: string, value: V): void {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > MAX_LOCAL_ENTRIES) {
+    const oldest = map.keys().next();
+    if (!oldest.done) map.delete(oldest.value);
+  }
+}
+
 class PageToolService {
   private memory = new Map<string, PageToolDescriptor[]>();
   private storeCarts = new Map<string, string>();
@@ -206,7 +218,7 @@ class PageToolService {
     }
     // Keep a local copy too: it answers when Redis is down and costs nothing.
     if (tools.length === 0) this.memory.delete(conversationId);
-    else this.memory.set(conversationId, tools);
+    else remember(this.memory, conversationId, tools);
     logger.debug({ conversationId, tools: tools.map((t) => t.name) }, "Page tools registered");
   }
 
@@ -232,7 +244,7 @@ class PageToolService {
     const client = (await this.redis())?.getClient();
     const key = STORE_CART_REDIS_PREFIX + conversationId;
     if (source) {
-      this.storeCarts.set(conversationId, source);
+      remember(this.storeCarts, conversationId, source);
       if (client) await client.set(key, source, "EX", REGISTRATION_TTL_SECONDS);
     } else {
       this.storeCarts.delete(conversationId);

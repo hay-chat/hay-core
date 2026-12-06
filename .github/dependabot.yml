@@ -5,6 +5,7 @@ updates:
     directories:
       - "/"
       - "/webchat"
+      - "/packages/react-native"
       - "/plugins/core/*/mcp"
     schedule:
       interval: weekly
@@ -21,6 +22,16 @@ updates:
       minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - "/"
+      - "/selfhost/backup"
+    schedule:
+      interval: weekly
+    groups:
+      images:
         patterns: ["*"]
 
   - package-ecosystem: github-actions

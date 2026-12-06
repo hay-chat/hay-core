@@ -111,6 +111,28 @@ describe("httpIpRateLimit", () => {
     ]);
   });
 
+  it("counts every limited procedure in a batched request", async () => {
+    checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
+    const { next } = await run(
+      "/v1/auth.signupStatus,invitations.getInvitationByToken,teamQuestions.byToken",
+      "GET",
+    );
+    expect(next).toHaveBeenCalled();
+    expect(checkKeyRateLimit.mock.calls.map((call) => call[0])).toEqual([
+      "http:link-tokens:ip:203.0.113.7",
+      "http:link-tokens:ip:203.0.113.7",
+    ]);
+  });
+
+  it("refuses a batch with more limited procedures than one request may carry", async () => {
+    checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
+    const batch = Array.from({ length: 21 }, () => "invitations.getInvitationByToken").join(",");
+    const { res, next } = await run(`/v1/${batch}`, "GET");
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(429);
+    expect(checkKeyRateLimit).not.toHaveBeenCalled();
+  });
+
   it("answers 429 with Retry-After once the IP is over the limit", async () => {
     checkKeyRateLimit.mockResolvedValue({
       limited: true,

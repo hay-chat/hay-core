@@ -31,7 +31,7 @@ router.all(/^\/([^/]+)\/(.*)?$/, async (req: Request, res: Response): Promise<vo
     // Worker control endpoints and channel delivery routes are called by core
     // over localhost only. Exposing them here would let anyone who knows an org
     // id run MCP tools, send channel messages or swap the worker's credentials.
-    if (isWorkerInternalPath(path)) {
+    if (isWorkerInternalPath(path) || hasUnsafePathSegment(path)) {
       res.status(404).json({ error: "Not found" });
       return;
     }
@@ -340,6 +340,17 @@ const WORKER_INTERNAL_SEGMENTS = new Set([
 export function isWorkerInternalPath(path: string): boolean {
   const firstSegment = path.split("/").find((segment) => segment.length > 0);
   return firstSegment !== undefined && WORKER_INTERNAL_SEGMENTS.has(firstSegment.toLowerCase());
+}
+
+/**
+ * The decoded path is rebuilt into the worker URL, where dot segments would be
+ * collapsed and "?", "#" or a backslash would end or change the path. A request path
+ * with any of those is not forwarded.
+ */
+export function hasUnsafePathSegment(path: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  if (/[?#\\\x00-\x1f\x7f]/.test(path)) return true;
+  return path.split("/").some((segment) => segment === "." || segment === "..");
 }
 
 // Stripped to prevent credential leakage to plugin workers. content-length is

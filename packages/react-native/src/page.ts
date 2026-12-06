@@ -130,6 +130,9 @@ export function staysInChat(
   return url.startsWith(`${withoutTrailingSlash(page.baseUrl)}/`);
 }
 
+/** Links that leave the chat open in the device's apps only for web, mail and phone addresses. */
+export const opensOutsideChat = (url: string): boolean => /^(https?|mailto|tel):/i.test(url);
+
 /** JavaScript for `injectJavaScript`; the trailing `true` keeps iOS quiet. */
 export const showChatScript = (visible: boolean) =>
   `window.HayChat && window.HayChat.${visible ? "open" : "close"} && window.HayChat.${visible ? "open" : "close"}(); true;`;

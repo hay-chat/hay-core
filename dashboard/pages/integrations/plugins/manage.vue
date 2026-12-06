@@ -188,6 +188,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useUserStore } from "@/stores/user";
 import { useToast } from "@/composables/useToast";
 import { useDomain } from "@/composables/useDomain";
+import { requestMfaStepUp } from "@/composables/useMfaStepUp";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -291,6 +292,7 @@ const deletePlugin = async (pluginId: string) => {
 
     if (!response.ok) {
       const error = await response.json();
+      if (error.type === "MFA_STEP_UP_REQUIRED") requestMfaStepUp();
       throw new Error(error.error || t("manage.toast.deleteFailed"));
     }
 

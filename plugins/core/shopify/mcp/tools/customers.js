@@ -36,6 +36,26 @@ function contactsOf(customer) {
   };
 }
 
+/**
+ * Gate for tools that change a customer record: only staff, or the verified
+ * customer the record belongs to (see @hay/plugin-sdk/identity).
+ */
+async function assertCustomerCallerAccess(customerGid, extra) {
+  const identity = callerIdentity(extra);
+  if (identity.trust === "staff") return;
+  if (identity.trust !== "verified") assertOwnsRecord(identity, { emails: [], phones: [] });
+  const data = await shopifyGql(
+    `query CustomerContacts($id: ID!) {
+      customer(id: $id) {
+        defaultEmailAddress { emailAddress }
+        defaultPhoneNumber { phoneNumber }
+      }
+    }`,
+    { id: customerGid },
+  );
+  assertOwnsRecord(identity, contactsOf(data.customer));
+}
+
 function registerCustomerTools(server) {
   // 1. Find customers by email and/or phone
   server.tool(
@@ -205,8 +225,9 @@ function registerCustomerTools(server) {
       note: z.string().optional().describe("Internal note about the customer."),
       tags: z.array(z.string()).optional().describe("Tags to set on the customer."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
+        await assertCustomerCallerAccess(toGid("Customer", args.customerId), extra);
         const mutation = `
           mutation UpdateCustomer($input: CustomerInput!) {
             customerUpdate(input: $input) {
@@ -273,8 +294,9 @@ function registerCustomerTools(server) {
         .describe("Address fields to update."),
       setAsDefault: z.boolean().optional().describe("Set this address as the customer's default."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
+        await assertCustomerCallerAccess(toGid("Customer", args.customerId), extra);
         const mutation = `
           mutation UpdateCustomerAddress($customerId: ID!, $addressId: ID!, $address: MailingAddressInput!, $setAsDefault: Boolean) {
             customerAddressUpdate(customerId: $customerId, addressId: $addressId, address: $address, setAsDefault: $setAsDefault) {

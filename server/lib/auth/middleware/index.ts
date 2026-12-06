@@ -116,9 +116,6 @@ export async function authenticate(
     // Try Bearer token authentication first (most common)
     if (authHeader.startsWith("Bearer ")) {
       baseAuthUser = await authenticateBearerAuth(authHeader);
-      if (baseAuthUser) {
-        logAuthSuccess("jwt", baseAuthUser.id);
-      }
     }
 
     // Try API key authentication
@@ -128,9 +125,6 @@ export async function authenticate(
         (authHeader.startsWith("Bearer ") && authHeader.includes("hay_")))
     ) {
       baseAuthUser = await authenticateApiKeyAuth(authHeader);
-      if (baseAuthUser) {
-        logAuthSuccess("apikey", baseAuthUser.id);
-      }
     }
 
     // If no authentication succeeded, return null
@@ -184,11 +178,7 @@ export function requireAdmin(authUser: AuthUser): void {
   }
 }
 
-// Logging helpers
-function logAuthSuccess(_method: string, _userId: string): void {
-  // console.log(`[Auth] Successful ${method} authentication for user ${userId}`);
-}
-
+// Logging helper
 function logAuthFailure(method: string, error: unknown): void {
   logger.error({ err: error, method }, "Authentication failed");
 }

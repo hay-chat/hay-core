@@ -44,4 +44,21 @@ describe("assertCanGrantMembership", () => {
       assertCanGrantMembership(caller("owner", ["*:*"]), { role: "member", permissions: ["all"] }),
     ).toThrow(expect.objectContaining({ code: "BAD_REQUEST" }));
   });
+
+  it("lets only owners and admins grant, change or remove the admin role", () => {
+    const manager = caller("member", [
+      "organization_members:manage",
+      "organization_invitations:invite",
+    ]);
+    expect(() => assertCanGrantMembership(manager, { role: "admin" })).toThrow(
+      expect.objectContaining({ code: "FORBIDDEN" }),
+    );
+    expect(() =>
+      assertCanGrantMembership(manager, { role: "member", currentRole: "admin" }),
+    ).toThrow(expect.objectContaining({ code: "FORBIDDEN" }));
+    expect(() => assertCanGrantMembership(manager, { role: "member" })).not.toThrow();
+    expect(() =>
+      assertCanGrantMembership(caller("admin", ["*:*"]), { role: "member", currentRole: "admin" }),
+    ).not.toThrow();
+  });
 });

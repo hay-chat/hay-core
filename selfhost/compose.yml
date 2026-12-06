@@ -134,6 +134,8 @@ services:
   server:
     <<: *hay
     command: ["node", "dist/main.js"]
+    # The server drains for up to 30 s on SIGTERM; Docker's default is 10 s.
+    stop_grace_period: 45s
     environment:
       <<: *hay-env
       # Plugin isolation is off unless PLUGIN_ISOLATION is set in .env (strict or

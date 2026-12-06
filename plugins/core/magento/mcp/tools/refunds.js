@@ -12,9 +12,10 @@
  */
 
 const { z } = require("zod");
+const { SHOPPER_IDENTITY } = require("./orders");
 const { magentoApi } = require("../lib/client");
 const { ok, fail, num, round2 } = require("../lib/format");
-const { resolveOrder, getInvoices } = require("../lib/orders");
+const { resolveOrder, resolveOrderFor, getInvoices } = require("../lib/orders");
 
 /** Build credit-memo items for the requested line items (parent rows only). */
 function buildItems(order, requested) {
@@ -50,6 +51,7 @@ function registerRefundTools(server) {
       "gateway cannot refund, the error says so — refund elsewhere and re-run with online=false " +
       "to record it.",
     {
+      ...SHOPPER_IDENTITY,
       order_id: z.string().optional().describe("Magento order entity id."),
       order_number: z
         .string()
@@ -100,9 +102,9 @@ function registerRefundTools(server) {
           "Refund through the payment gateway (default true). false only records a refund made elsewhere.",
         ),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const ref = `#${order.increment_id}`;
         const orderCurrency = String(order.order_currency_code || "").toUpperCase();
         if (orderCurrency && args.currency.toUpperCase() !== orderCurrency) {

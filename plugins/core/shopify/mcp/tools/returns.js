@@ -9,6 +9,7 @@
 
 const { z } = require("zod");
 const { shopifyGql } = require("../lib/client");
+const { assertOrderCallerAccess, SHOPPER_EMAIL, SHOPPER_PHONE } = require("./orders");
 const {
   returnInstructionsResult,
   TOOL_DESCRIPTION: RETURN_INSTRUCTIONS_DESCRIPTION,
@@ -98,6 +99,8 @@ function registerReturnTools(server) {
       "state — confirm with the customer first. Use fulfillmentLineItem ids from " +
       "shopify_get_returnable_items. Refund the money separately once the return is resolved.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       return_line_items: z
         .array(
@@ -115,9 +118,10 @@ function registerReturnTools(server) {
         .min(1)
         .describe("Items to include in the return."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const orderId = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(orderId, args, extra);
         // Verified 2026-04: ReturnInput takes orderId + returnLineItems; notifyCustomer
         // and ReturnLineItemInput.returnReason are deprecated (reason definitions would
         // need a separate returnReasonDefinitionId lookup — free-text note suffices here).

@@ -6,6 +6,7 @@ import { parseScope, validateScopes } from "@server/types/scopes";
  * Check that the caller may give a member (or invitee) this role and these
  * extra permissions:
  * - only an owner can make someone an owner, or change/remove an owner;
+ * - only an owner or admin can make someone an admin, or change/remove an admin;
  * - extra permissions must be well-formed scopes the caller holds itself.
  */
 export function assertCanGrantMembership(
@@ -17,6 +18,15 @@ export function assertCanGrantMembership(
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Only an organization owner can grant, change or remove the owner role",
+    });
+  }
+
+  const touchesAdmin = grant.role === "admin" || grant.currentRole === "admin";
+  const callerRole = caller?.getRole();
+  if (touchesAdmin && callerRole !== "owner" && callerRole !== "admin") {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Only an organization owner or admin can grant, change or remove the admin role",
     });
   }
 

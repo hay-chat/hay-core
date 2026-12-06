@@ -10,10 +10,12 @@
  */
 
 const { z } = require("zod");
+const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/identity");
 const { magentoApi } = require("../lib/client");
 const { ok, fail, num } = require("../lib/format");
 const {
   resolveOrder,
+  resolveOrderFor,
   getShipments,
   getInvoices,
   enrichOrder,
@@ -23,7 +25,14 @@ const {
   CLOSED_STATES,
 } = require("../lib/orders");
 
+/** What the shopper typed to show the order is theirs; matched against the order by the tool. */
+const SHOPPER_IDENTITY = {
+  email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
+  phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
+};
+
 const ORDER_REF = {
+  ...SHOPPER_IDENTITY,
   order_id: z.string().optional().describe("Magento order entity id."),
   order_number: z
     .string()
@@ -41,9 +50,9 @@ function registerOrderTools(server) {
       "addressChangeable, needsCreditMemo, tracking: isStale/daysSinceLastUpdate/staleReason). One " +
       "call answers status, refund, cancellation and stuck-parcel questions.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const [shipments, invoices] = await Promise.all([
           getShipments(order.entity_id).catch((err) => {
             console.error(`[magento] shipments read failed: ${err.message}`);
@@ -90,9 +99,9 @@ function registerOrderTools(server) {
       ...ORDER_REF,
       note: z.string().optional().describe("Internal comment explaining the cancellation."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const ref = `#${order.increment_id}`;
         if (order.state === "canceled") throw new Error(`Order ${ref} is already cancelled.`);
         if (CLOSED_STATES.has(order.state)) {
@@ -181,9 +190,9 @@ function registerOrderTools(server) {
         })
         .describe("Fields to change on the shipping address."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const ref = `#${order.increment_id}`;
         if (CLOSED_STATES.has(order.state)) {
           throw new Error(
@@ -232,9 +241,9 @@ function registerOrderTools(server) {
         .optional()
         .describe("Notify the customer and show it in their account (default false)."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const visible = args.customer_note ? 1 : 0;
         const result = await magentoApi("POST", `/orders/${order.entity_id}/comments`, {
           body: {
@@ -263,9 +272,9 @@ function registerOrderTools(server) {
       "the customer says they never got it. It cannot send to a different address. Only say it " +
       "was sent if this tool returns sent: true.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const result = await magentoApi("POST", `/orders/${order.entity_id}/emails`);
         return ok({
           sent: result === true,
@@ -280,4 +289,4 @@ function registerOrderTools(server) {
   );
 }
 
-module.exports = { registerOrderTools };
+module.exports = { registerOrderTools, SHOPPER_IDENTITY };

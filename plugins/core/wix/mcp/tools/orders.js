@@ -9,17 +9,26 @@
  */
 
 const { z } = require("zod");
+const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/identity");
 const { wixApi } = require("../lib/client");
 const { ok, fail } = require("../lib/format");
 const {
   resolveOrder,
+  resolveOrderFor,
   loadEnrichedOrder,
   getFulfillments,
   trackingSummary,
   balanceRemaining,
 } = require("../lib/orders");
 
+/** What the shopper typed to show the order is theirs; matched against the order by the tool. */
+const SHOPPER_IDENTITY = {
+  email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
+  phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
+};
+
 const ORDER_REF = {
+  ...SHOPPER_IDENTITY,
   order_id: z.string().optional().describe("Wix order id (the `id` field)."),
   order_number: z
     .string()
@@ -49,9 +58,9 @@ function registerOrderTools(server) {
       "addressChangeable, tracking: isStale/daysSinceLastUpdate/staleReason). One call answers " +
       "status, refund, cancellation and stuck-parcel questions.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         return ok(await loadEnrichedOrder(order));
       } catch (err) {
         return fail(err);
@@ -94,9 +103,9 @@ function registerOrderTools(server) {
         .describe("Send Wix's order-cancelled email to the buyer (default false)."),
       message: z.string().optional().describe("Custom message included in the cancellation email."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         assertPreDispatch(order, "cancel");
         const body = {
           restockAllItems: args.restock ?? true,
@@ -148,9 +157,9 @@ function registerOrderTools(server) {
         })
         .describe("Fields to change on the shipping destination."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         assertPreDispatch(order, "change the shipping address");
 
         const current = order.shippingInfo?.logistics?.shippingDestination || {};
@@ -202,4 +211,4 @@ function registerOrderTools(server) {
   );
 }
 
-module.exports = { registerOrderTools, assertPreDispatch };
+module.exports = { registerOrderTools, assertPreDispatch, SHOPPER_IDENTITY };

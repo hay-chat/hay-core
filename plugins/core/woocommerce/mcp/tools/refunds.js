@@ -12,9 +12,10 @@
  */
 
 const { z } = require("zod");
+const { SHOPPER_IDENTITY } = require("./orders");
 const { wcApi } = require("../lib/client");
 const { ok, fail, toolError, num, round2 } = require("../lib/format");
-const { resolveOrder, refundedTotal, OFFLINE_PAYMENT_METHODS } = require("../lib/orders");
+const { resolveOrderFor, refundedTotal, OFFLINE_PAYMENT_METHODS } = require("../lib/orders");
 
 /** Build WooCommerce refund line items + their amount from the order's own totals. */
 function buildLineItemRefund(order, requested) {
@@ -109,6 +110,7 @@ function planRefund(order, args) {
 
 /** Which order and how much: shared by the refund tool and its read-only preview. */
 const REFUND_INPUT = {
+  ...SHOPPER_IDENTITY,
   order_id: z.string().optional().describe("WooCommerce order id."),
   order_number: z.string().optional().describe("The order number the customer sees."),
   amount: z
@@ -136,9 +138,9 @@ function registerRefundTools(server) {
       "afterwards. Same rules and refusals as the real refund. Omit amount and line_items to see " +
       "the full remaining balance.",
     REFUND_INPUT,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const { amount, lines, remaining } = planRefund(order, args);
         return ok({
           id: order.id,
@@ -194,9 +196,9 @@ function registerRefundTools(server) {
             "offline methods (bacs, cod, cheque): it records the refund and the store pays it back by hand.",
         ),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         if (args.currency.toUpperCase() !== String(order.currency).toUpperCase()) {
           throw toolError(
             "BAD_INPUT",

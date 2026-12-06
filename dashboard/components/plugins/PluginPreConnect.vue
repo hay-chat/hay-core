@@ -197,6 +197,7 @@
 
 <script setup lang="ts">
 import { capabilityTags, sectionOf } from "@/utils/marketplace";
+import { safeHttpUrl } from "@/utils/sanitize";
 import { describedCapabilities } from "@/utils/pluginSetup";
 import type { RouterOutputs } from "@/types/trpc";
 
@@ -217,7 +218,7 @@ const emit = defineEmits<{ connect: []; delete: [] }>();
 const { t } = useI18n();
 
 const isCustom = computed(() => props.plugin.sourceType !== "core");
-const homepage = computed(() => props.plugin.manifest.homepage);
+const homepage = computed(() => safeHttpUrl(props.plugin.manifest.homepage));
 
 const section = computed(() => sectionOf(props.plugin.manifest));
 const sectionLabel = computed(() => t(`marketplace.sections.${section.value}.label`));

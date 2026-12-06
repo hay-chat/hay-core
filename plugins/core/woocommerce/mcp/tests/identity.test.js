@@ -38,4 +38,28 @@ describe("customer lookups are bound to the verified customer", () => {
     expect(res.text).toMatch(/not the verified customer/);
     expect(calls).toHaveLength(0);
   });
+
+  const CHANGES = [
+    ["woocommerce_update_customer", { email: "bruno@example.com", first_name: "Eve" }],
+    [
+      "woocommerce_update_customer_address",
+      { email: "bruno@example.com", address_type: "shipping", address: { city: "Porto" } },
+    ],
+  ];
+
+  it.each(CHANGES)("%s refuses when nobody is verified", async (name, args) => {
+    const { calls } = mockFetch([]);
+    const res = await server.call(name, args, NOBODY);
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/not verified/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each(CHANGES)("%s refuses another person's account", async (name, args) => {
+    const { calls } = mockFetch([]);
+    const res = await server.call(name, args, verified({ email: "ana@example.com" }));
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/not the verified customer/);
+    expect(calls).toHaveLength(0);
+  });
 });

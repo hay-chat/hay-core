@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockShopify } = require("./harness");
+const { createFakeServer, mockShopify, verified, NOBODY } = require("./harness");
 const { registerOrderTools } = require("../tools/orders");
 
 // Regression: a shopper gave order #1002 with the WRONG email and the lookup
@@ -42,7 +42,7 @@ describe("order lookups return no PII unless the shopper is matched to the order
       mockShopify(handlers);
       const server = createFakeServer();
       registerOrderTools(server);
-      const res = await server.call(tool, { ...args, email: "someone.else@example.com" });
+      const res = await server.call(tool, { ...args, email: "someone.else@example.com" }, NOBODY);
       expect(res.isError).toBe(true);
       expect(res.data.details).toMatchObject({ reason: "IDENTITY_MISMATCH" });
       expect(res.text).not.toMatch(PII);
@@ -52,7 +52,7 @@ describe("order lookups return no PII unless the shopper is matched to the order
       mockShopify(handlers);
       const server = createFakeServer();
       registerOrderTools(server);
-      const res = await server.call(tool, args);
+      const res = await server.call(tool, args, NOBODY);
       expect(res.isError).toBe(true);
       expect(res.text).not.toMatch(PII);
     });
@@ -61,9 +61,114 @@ describe("order lookups return no PII unless the shopper is matched to the order
       mockShopify(handlers);
       const server = createFakeServer();
       registerOrderTools(server);
-      const res = await server.call(tool, { ...args, email: " REAL.owner@example.com " });
+      const res = await server.call(tool, { ...args, email: " REAL.owner@example.com " }, NOBODY);
       expect(res.isError).toBe(false);
       expect(res.data.name).toBe("#1002");
     });
   }
+});
+
+// Changing an order or a customer record follows the same rule as reading one.
+describe("order and customer changes are bound to the record's owner", () => {
+  const { registerCustomerTools } = require("../tools/customers");
+  const { registerReturnTools } = require("../tools/returns");
+  const contacts = {
+    email: "real.owner@example.com",
+    phone: null,
+    shippingAddress: { phone: null },
+    customer: { defaultEmailAddress: { emailAddress: "real.owner@example.com" } },
+  };
+  const PII = /real\.owner|Real|Owner|Rua|Lisboa/i;
+  const ORDER_WRITES = [
+    ["shopify_update_order_shipping_address", { order_id: "1002", address: { city: "Porto" } }],
+    ["shopify_cancel_order", { order_id: "1002", reason: "CUSTOMER", restock: true }],
+    [
+      "shopify_create_refund",
+      {
+        order_id: "1002",
+        currency: "EUR",
+        idempotency_key: "0b0f6a52-7d0c-4f0e-9b9e-1c5f0a3f2b11",
+      },
+    ],
+    ["shopify_add_order_note", { order_id: "1002", note: "hello" }],
+  ];
+  const register = () => {
+    const server = createFakeServer();
+    registerOrderTools(server);
+    registerCustomerTools(server);
+    return server;
+  };
+
+  it.each(ORDER_WRITES)(
+    "%s asks an unverified shopper for the order's email",
+    async (tool, args) => {
+      const { calls } = mockShopify({ OrderContacts: () => ({ order: contacts }) });
+      const res = await register().call(tool, args, NOBODY);
+      expect(res.isError).toBe(true);
+      expect(res.data.details).toMatchObject({ reason: "IDENTITY_REQUIRED" });
+      expect(res.text).not.toMatch(PII);
+      expect(calls.map((call) => call.op)).toEqual(["OrderContacts"]);
+    },
+  );
+
+  it.each(ORDER_WRITES)("%s refuses an email that is not on the order", async (tool, args) => {
+    const { calls } = mockShopify({ OrderContacts: () => ({ order: contacts }) });
+    const res = await register().call(tool, { ...args, email: "eve@example.com" }, NOBODY);
+    expect(res.data.details).toMatchObject({ reason: "IDENTITY_MISMATCH" });
+    expect(res.text).not.toMatch(PII);
+    expect(calls.map((call) => call.op)).toEqual(["OrderContacts"]);
+  });
+
+  it("refuses a verified customer changing someone else's order", async () => {
+    const { calls } = mockShopify({ OrderContacts: () => ({ order: contacts }) });
+    const eve = verified({ email: "eve@example.com" });
+    const res = await register().call("shopify_add_order_note", ORDER_WRITES[3][1], eve);
+    expect(res.isError).toBe(true);
+    expect(calls.map((call) => call.op)).toEqual(["OrderContacts"]);
+  });
+
+  it("lets the verified owner through to the change", async () => {
+    const { calls } = mockShopify({
+      OrderContacts: () => ({ order: contacts }),
+    });
+    const owner = verified({ email: "real.owner@example.com" });
+    await register().call("shopify_add_order_note", ORDER_WRITES[3][1], owner);
+    expect(calls.length).toBeGreaterThan(1);
+  });
+
+  it.each([
+    ["shopify_update_customer", { customerId: "9", firstName: "Eve" }],
+    [
+      "shopify_update_customer_address",
+      { customerId: "9", addressId: "gid://shopify/MailingAddress/1", address: { city: "Porto" } },
+    ],
+  ])("%s runs only for staff or the verified customer it belongs to", async (tool, args) => {
+    const handlers = {
+      CustomerContacts: () => ({
+        customer: { defaultEmailAddress: { emailAddress: "real.owner@example.com" } },
+      }),
+    };
+    let { calls } = mockShopify(handlers);
+    const anonymous = await register().call(tool, args, NOBODY);
+    expect(anonymous.isError).toBe(true);
+    expect(calls).toHaveLength(0);
+
+    ({ calls } = mockShopify(handlers));
+    const other = await register().call(tool, args, verified({ email: "eve@example.com" }));
+    expect(other.isError).toBe(true);
+    expect(calls.map((call) => call.op)).toEqual(["CustomerContacts"]);
+  });
+
+  it("shopify_create_return follows the same rule", async () => {
+    const server = createFakeServer();
+    registerReturnTools(server);
+    const { calls } = mockShopify({ OrderContacts: () => ({ order: contacts }) });
+    const shape = server.tools.get("shopify_create_return").shape;
+    expect(Object.keys(shape)).toEqual(expect.arrayContaining(["email", "phone"]));
+    const res = await server.tools
+      .get("shopify_create_return")
+      .handler({ order_id: "1002" }, { _meta: { "chat.hay/customer": NOBODY } });
+    expect(res.isError).toBe(true);
+    expect(calls.map((call) => call.op)).toEqual(["OrderContacts"]);
+  });
 });

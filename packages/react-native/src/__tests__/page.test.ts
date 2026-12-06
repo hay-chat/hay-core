@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chatPageHtml,
   conversationStartedDoneScript,
+  opensOutsideChat,
   parseChatPageMessage,
   scriptJson,
   showChatScript,
@@ -117,10 +118,36 @@ describe("staysInChat", () => {
 describe("showChatScript", () => {
   it("calls open or close when the chat has them, and nothing before that", () => {
     const calls: string[] = [];
-    const window = { HayChat: { open: () => calls.push("open"), close: () => calls.push("close") } };
+    const window = {
+      HayChat: { open: () => calls.push("open"), close: () => calls.push("close") },
+    };
     new Function("window", showChatScript(true))(window);
     new Function("window", showChatScript(false))(window);
     new Function("window", showChatScript(true))({});
     expect(calls).toEqual(["open", "close"]);
+  });
+});
+
+describe("opensOutsideChat", () => {
+  it("hands web, mail and phone links to the device", () => {
+    for (const url of [
+      "https://shop.example/a",
+      "HTTP://shop.example",
+      "mailto:a@b.co",
+      "tel:+3511",
+    ]) {
+      expect(opensOutsideChat(url)).toBe(true);
+    }
+  });
+
+  it("drops every other scheme", () => {
+    for (const url of [
+      "intent://x#Intent;end",
+      "myapp://pay",
+      "javascript:alert(1)",
+      "file:///etc",
+    ]) {
+      expect(opensOutsideChat(url)).toBe(false);
+    }
   });
 });

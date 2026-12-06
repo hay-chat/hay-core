@@ -13,7 +13,7 @@
 const { z } = require("zod");
 const { matchIdentity, hasIdentity } = require("@hay/plugin-sdk/identity");
 const { ok, fail, toolError } = require("../lib/format");
-const { resolveOrder } = require("../lib/orders");
+const { resolveOrderFor } = require("../lib/orders");
 const { parsePix } = require("../lib/pix");
 const { ORDER_REF } = require("./orders");
 
@@ -57,7 +57,7 @@ function registerPaymentTools(server) {
       email: z.string().optional().describe("Email the customer gave you in this conversation."),
       phone: z.string().optional().describe("Phone the customer gave you in this conversation."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         if (!hasIdentity(args)) {
           throw toolError(
@@ -66,7 +66,7 @@ function registerPaymentTools(server) {
               "are only shared after it matches.",
           );
         }
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const matchedBy = matchIdentity(identityOnOrder(order), args);
         if (!matchedBy) {
           throw toolError(

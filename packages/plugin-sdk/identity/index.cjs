@@ -139,8 +139,47 @@ function assertOwnsRecord(identity, onRecord) {
   if (!ownsRecord(identity, onRecord)) throw toolError("PRECONDITION", NOT_THIS_CUSTOMER);
 }
 
+/**
+ * Gate for a tool that reads or changes one record (an order) holding personal
+ * data. Runs on the fetched record, before anything is returned or changed: the
+ * caller must be staff, the verified customer core sent (matching the record),
+ * or the shopper must have given an email/phone that matches the record.
+ * Otherwise it throws a PII-free PRECONDITION error; never echo anything from
+ * the record in it.
+ * @param {ReturnType<typeof callerIdentity>} identity
+ * @param {{ emails: unknown[], phones: unknown[] }} onRecord
+ * @param {{ email?: string, phone?: string }} given What the shopper typed, from the tool args.
+ */
+function assertRecordAccess(identity, onRecord, given = {}) {
+  if (ownsRecord(identity, onRecord)) return;
+  if (!hasIdentity(given)) {
+    throw toolError(
+      "PRECONDITION",
+      "Ask the customer for the email or phone used on the order first; the order can only " +
+        "be opened or changed after it matches.",
+      { details: { reason: "IDENTITY_REQUIRED" } },
+    );
+  }
+  if (!matchIdentity(onRecord, given)) {
+    throw toolError(
+      "PRECONDITION",
+      "The email/phone given does not match this order. Nothing about the order can be shared " +
+        "or changed; do not reveal or hint at any email, phone, name or address on the order. " +
+        "Ask the customer to confirm the email used at checkout, or hand off to the team.",
+      { details: { reason: "IDENTITY_MISMATCH" } },
+    );
+  }
+}
+
+/** Descriptions for the `email` / `phone` arguments such a tool takes. */
+const SHOPPER_EMAIL_HINT = "Email the customer gave you for this order.";
+const SHOPPER_PHONE_HINT = "Phone the customer gave you for this order.";
+
 module.exports = {
   CUSTOMER_META_KEY,
+  assertRecordAccess,
+  SHOPPER_EMAIL_HINT,
+  SHOPPER_PHONE_HINT,
   NOT_VERIFIED,
   sameEmail,
   samePhone,

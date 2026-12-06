@@ -7,6 +7,7 @@ import {
   ownsRecord,
   lookupFor,
   verifiedEmail,
+  assertRecordAccess,
   CUSTOMER_META_KEY,
 } from "./index.cjs";
 
@@ -66,5 +67,60 @@ describe("the verified customer core sends with a tool call", () => {
     const phoneOnly = callerIdentity(extra({ ...ana, email: null }));
     expect(() => verifiedEmail(phoneOnly, undefined)).toThrow(/no email on file/);
     expect(verifiedEmail({ trust: "staff" }, "")).toBe("");
+  });
+});
+
+describe("assertRecordAccess", () => {
+  const onRecord = { emails: ["ana@example.com"], phones: ["+55 11 98765-4321"] };
+  const reason = (run: () => void) => {
+    try {
+      run();
+    } catch (error) {
+      return (error as { details?: { reason?: string } }).details?.reason ?? String(error);
+    }
+    return "allowed";
+  };
+
+  it("lets staff and the verified owner through with nothing typed", () => {
+    expect(reason(() => assertRecordAccess({ trust: "staff" }, onRecord, {}))).toBe("allowed");
+    const owner = {
+      trust: "verified",
+      source: "s",
+      externalId: null,
+      email: "ana@example.com",
+      phone: null,
+    };
+    expect(reason(() => assertRecordAccess(owner, onRecord))).toBe("allowed");
+  });
+
+  it("asks anyone else for the email or phone on the record", () => {
+    expect(reason(() => assertRecordAccess({ trust: "none" }, onRecord, {}))).toBe(
+      "IDENTITY_REQUIRED",
+    );
+    const other = {
+      trust: "verified",
+      source: "s",
+      externalId: null,
+      email: "eve@example.com",
+      phone: null,
+    };
+    expect(reason(() => assertRecordAccess(other, onRecord, {}))).toBe("IDENTITY_REQUIRED");
+  });
+
+  it("accepts a typed match and refuses a mismatch without echoing the record", () => {
+    expect(
+      reason(() => assertRecordAccess({ trust: "none" }, onRecord, { phone: "11987654321" })),
+    ).toBe("allowed");
+    let message = "";
+    try {
+      assertRecordAccess({ trust: "none" }, onRecord, { email: "eve@example.com" });
+    } catch (error) {
+      message = (error as Error).message;
+      expect((error as { details?: { reason?: string } }).details?.reason).toBe(
+        "IDENTITY_MISMATCH",
+      );
+    }
+    expect(message).not.toMatch(/ana@|98765/);
+    expect(message).not.toBe("");
   });
 });

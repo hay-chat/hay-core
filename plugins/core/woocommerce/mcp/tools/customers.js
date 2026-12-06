@@ -188,12 +188,13 @@ function registerCustomerTools(server) {
         .optional()
         .describe("New phone number (saved on the billing profile)."),
     },
-    async ({ email, first_name: firstName, last_name: lastName, phone }) => {
+    async ({ email: asked, first_name: firstName, last_name: lastName, phone }, extra) => {
       try {
         if (firstName === undefined && lastName === undefined && phone === undefined) {
           throw toolError("BAD_INPUT", "Pass at least one of first_name, last_name or phone.");
         }
-        const account = await requireAccount(email);
+        // Only the verified customer's own account (see @hay/plugin-sdk/identity).
+        const account = await requireAccount(verifiedEmail(callerIdentity(extra), asked));
         const body = {};
         if (firstName !== undefined) body.first_name = firstName;
         if (lastName !== undefined) body.last_name = lastName;
@@ -216,7 +217,7 @@ function registerCustomerTools(server) {
       address_type: z.enum(["billing", "shipping"]).describe("Which saved address to change."),
       address: z.object(ADDRESS_FIELDS).describe("Fields to change on that address."),
     },
-    async ({ email, address_type: type, address }) => {
+    async ({ email: asked, address_type: type, address }, extra) => {
       try {
         const fields = Object.fromEntries(
           Object.entries(address).filter(([, value]) => value !== undefined),
@@ -224,7 +225,8 @@ function registerCustomerTools(server) {
         if (!Object.keys(fields).length) {
           throw toolError("BAD_INPUT", "Pass at least one address field to change.");
         }
-        const account = await requireAccount(email);
+        // Only the verified customer's own account (see @hay/plugin-sdk/identity).
+        const account = await requireAccount(verifiedEmail(callerIdentity(extra), asked));
         const updated = await wcApi("PUT", `/customers/${account.id}`, {
           body: { [type]: { ...(account[type] || {}), ...fields } },
         });

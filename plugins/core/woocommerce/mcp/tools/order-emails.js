@@ -14,12 +14,13 @@
 
 const { wcApi, WooApiError } = require("../lib/client");
 const { ok, fail, toolError } = require("../lib/format");
-const { resolveOrder } = require("../lib/orders");
+const { resolveOrderFor } = require("../lib/orders");
 const { ORDER_REF } = require("./orders");
 
 // en: 'Email "%s" failed to send: …'. Other locales translate it, so also match
 // the pt-BR/es wording loosely.
-const MAIL_FAILED = /failed to send|falh\w* ao enviar|n[aã]o (foi|p[oô]de) (possível )?(ser )?enviad|no se pudo enviar/i;
+const MAIL_FAILED =
+  /failed to send|falh\w* ao enviar|n[aã]o (foi|p[oô]de) (possível )?(ser )?enviad|no se pudo enviar/i;
 
 async function listNoteIds(orderId) {
   const notes = await wcApi("GET", `/orders/${orderId}/notes`, { query: { type: "any" } });
@@ -34,9 +35,9 @@ function registerOrderEmailTools(server) {
       "cannot send to a different address. Needs WooCommerce 9.5 or later. Only say it was sent " +
       "if this tool returns sent: true; if verified is false, say the store was asked to send it.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         if (!order.billing || !order.billing.email) {
           throw toolError(
             "PRECONDITION",

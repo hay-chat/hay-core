@@ -12,9 +12,10 @@
  */
 
 const { z } = require("zod");
+const { SHOPPER_IDENTITY } = require("./orders");
 const { wixApi } = require("../lib/client");
 const { ok, fail, money, round2 } = require("../lib/format");
-const { resolveOrder, getTransactions, paymentBalances } = require("../lib/orders");
+const { resolveOrderFor, getTransactions, paymentBalances } = require("../lib/orders");
 
 const REFUNDABLE = "REFUNDABLE";
 const MANUALLY_REFUNDABLE = "MANUALLY_REFUNDABLE";
@@ -86,6 +87,7 @@ function registerRefundTools(server) {
       "result says so (refunded=false) — refund the buyer in the provider, then re-run with " +
       "external_refund=true to record it on the order.",
     {
+      ...SHOPPER_IDENTITY,
       order_id: z.string().optional().describe("Wix order id."),
       order_number: z.string().optional().describe("The order number the buyer sees."),
       amount: z
@@ -121,9 +123,9 @@ function registerRefundTools(server) {
             "without calling the payment provider.",
         ),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const ref = order.number ? `#${order.number}` : order.id;
         const orderCurrency = String(order.currency || "").toUpperCase();
         if (orderCurrency && args.currency.toUpperCase() !== orderCurrency) {

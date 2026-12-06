@@ -4,6 +4,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import {
   chatPageHtml,
   conversationStartedDoneScript,
+  opensOutsideChat,
   parseChatPageMessage,
   showChatScript,
   staysInChat,
@@ -141,7 +142,10 @@ export function HayChat(props: HayChatProps) {
       onMessage={onMessage}
       onShouldStartLoadWithRequest={(request) => {
         if (staysInChat(request, { origin, baseUrl })) return true;
-        void Linking.openURL(request.url).catch(() => {});
+        // Only web, mail and phone links leave the chat; anything else is dropped.
+        if (opensOutsideChat(request.url)) {
+          void Linking.openURL(request.url).catch(() => {});
+        }
         return false;
       }}
       // Links that ask for a new window go through the check above too (Android).
