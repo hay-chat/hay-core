@@ -56,7 +56,9 @@ export function limitsForPath(path: string): HttpIpLimit[] {
         .split(",")
         .map((procedure) => `/v1/${procedure}`)
     : [path];
-  return paths.flatMap((part) => HTTP_IP_LIMITS.find(({ prefix }) => part.startsWith(prefix)) ?? []);
+  return paths.flatMap(
+    (part) => HTTP_IP_LIMITS.find(({ prefix }) => part.startsWith(prefix)) ?? [],
+  );
 }
 
 export async function httpIpRateLimit(

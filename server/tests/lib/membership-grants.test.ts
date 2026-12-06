@@ -46,7 +46,10 @@ describe("assertCanGrantMembership", () => {
   });
 
   it("lets only owners and admins grant, change or remove the admin role", () => {
-    const manager = caller("member", ["organization_members:manage", "organization_invitations:invite"]);
+    const manager = caller("member", [
+      "organization_members:manage",
+      "organization_invitations:invite",
+    ]);
     expect(() => assertCanGrantMembership(manager, { role: "admin" })).toThrow(
       expect.objectContaining({ code: "FORBIDDEN" }),
     );

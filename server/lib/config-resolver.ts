@@ -155,7 +155,8 @@ export function resolveConfigWithEnv(
       // User has explicitly set this value (or cleared it)
       resolved.values[key] = maskSecrets && fieldDef.encrypted ? "********" : dbValue;
       resolved.metadata[key] = {
-        value: maskSecrets && (isSecretField(fieldDef) || fieldDef.serverOnly) ? undefined : dbValue,
+        value:
+          maskSecrets && (isSecretField(fieldDef) || fieldDef.serverOnly) ? undefined : dbValue,
         hasValue: hasContent(dbValue),
         source: "database",
         isEncrypted: !!fieldDef.encrypted,

@@ -161,12 +161,17 @@ describe("isWorkerInternalPath", () => {
 });
 
 describe("hasUnsafePathSegment", () => {
-  it.each(["/hook/../deliver", "/hook/./x", "/..", "/hook/a?b", "/hook/a#b", "/hook/a\\b", "/a\nb"])(
-    "refuses %j",
-    (path) => {
-      expect(hasUnsafePathSegment(path)).toBe(true);
-    },
-  );
+  it.each([
+    "/hook/../deliver",
+    "/hook/./x",
+    "/..",
+    "/hook/a?b",
+    "/hook/a#b",
+    "/hook/a\\b",
+    "/a\nb",
+  ])("refuses %j", (path) => {
+    expect(hasUnsafePathSegment(path)).toBe(true);
+  });
 
   it.each(["/webhook", "/hook/a.b/c", "/oauth/callback", "/files/..hidden", ""])(
     "allows %j",
