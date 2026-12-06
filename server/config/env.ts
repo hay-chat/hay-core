@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import path from "path";
 import { ROLE_NAME } from "../database/app-role";
 import { configuredEncryptionKeys } from "../lib/auth/utils/encryption-keys";
+import { pluginIsolationMode } from "../lib/plugin-isolation";
 
 // Load environment variables
 // In production, the compiled code is in server/dist/config, so we need to go up 3 levels to project root
@@ -725,6 +726,26 @@ export function validateProductionConfig(): string[] {
   ) {
     errors.push(
       `INTERNAL_API_PREVIOUS_SECRET must be at least ${MIN_SECRET_LENGTH} characters when set.`,
+    );
+  }
+
+  if (
+    config.internal.apiSecret &&
+    !config.internal.requireSignature &&
+    config.internal.allowedIps.length === 0
+  ) {
+    errors.push(
+      "INTERNAL_API_SECRET is set: also set INTERNAL_API_REQUIRE_SIGNATURE=true or INTERNAL_API_ALLOWED_IPS to the operator's addresses.",
+    );
+  }
+
+  if (
+    config.plugins.allowCustomPlugins &&
+    pluginIsolationMode() === "off" &&
+    process.env.ALLOW_UNISOLATED_CUSTOM_PLUGINS !== "true"
+  ) {
+    errors.push(
+      "ALLOW_CUSTOM_PLUGINS is on without plugin isolation: set PLUGIN_ISOLATION=strict (or degraded), or set ALLOW_UNISOLATED_CUSTOM_PLUGINS=true on a single-tenant install.",
     );
   }
 
