@@ -15,7 +15,13 @@
 const { z } = require("zod");
 const { shopifyGql } = require("../lib/client");
 const { requireScopes } = require("../lib/scopes");
-const { orderNotFound, cancelBlocker } = require("./orders");
+const {
+  orderNotFound,
+  cancelBlocker,
+  assertOrderCallerAccess,
+  SHOPPER_EMAIL,
+  SHOPPER_PHONE,
+} = require("./orders");
 const { ok, fail, toolError, toGid, assertNoUserErrors } = require("../lib/format");
 
 const num = (v) => Number.parseFloat(v ?? "0") || 0;
@@ -182,6 +188,8 @@ function registerExchangeTools(server) {
       "exact item and new variant with the customer first. Shopify emails the customer the " +
       "updated order. Only say the swap happened if this tool returns swapped: true.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       line_item_id: z
         .string()
@@ -196,9 +204,10 @@ function registerExchangeTools(server) {
         .optional()
         .describe("How many units to swap. Defaults to every unshipped unit of the line."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const orderId = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(orderId, args, extra);
         const variantId = toGid("ProductVariant", args.new_variant_id);
         const lineItemId = toGid("LineItem", args.line_item_id);
 
@@ -358,6 +367,8 @@ function registerExchangeTools(server) {
       "the conversation to the store team. Confirm items and variants with the customer first. " +
       "Only say the exchange happened if this tool returns exchanged: true.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       return_line_items: z
         .array(
@@ -384,9 +395,10 @@ function registerExchangeTools(server) {
         .min(1)
         .describe("Replacement items to ship."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const orderId = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(orderId, args, extra);
         const exchangeItems = args.exchange_items.map((e) => ({
           variantId: toGid("ProductVariant", e.variantId),
           quantity: e.quantity,

@@ -18,7 +18,7 @@ const { nsApi } = require("../lib/client");
 const { ok, fail, toolError, num, round2, READ, WRITE } = require("../lib/format");
 const {
   HOW_TO_REFUND,
-  resolveOrder,
+  resolveOrderFor,
   getTransactions,
   transactionRefunded,
   refundState,
@@ -55,9 +55,9 @@ function registerRefundTools(server) {
       inputSchema: ORDER_REF,
       annotations: READ,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const transactions = await getTransactions(order);
         let valueHistory = null;
         try {
@@ -108,9 +108,9 @@ function registerRefundTools(server) {
       },
       annotations: WRITE,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const ref = `#${order.number}`;
         if (!PAID_STATUSES.has(order.payment_status)) {
           throw toolError(

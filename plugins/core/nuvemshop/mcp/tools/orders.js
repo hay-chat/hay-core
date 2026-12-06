@@ -12,11 +12,13 @@
  */
 
 const { z } = require("zod");
+const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/identity");
 const { nsApi } = require("../lib/client");
 const { ok, fail, toolError, READ, WRITE, DESTRUCTIVE } = require("../lib/format");
 const {
   HOW_TO_REFUND,
   resolveOrder,
+  resolveOrderFor,
   getFulfillments,
   getTransactions,
   getStoreCountry,
@@ -25,7 +27,14 @@ const {
   PRE_DISPATCH_FO,
 } = require("../lib/orders");
 
+/** What the shopper typed to show the order is theirs; matched against the order by the tool. */
+const SHOPPER_IDENTITY = {
+  email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
+  phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
+};
+
 const ORDER_REF = {
+  ...SHOPPER_IDENTITY,
   order_id: z
     .string()
     .optional()
@@ -82,9 +91,9 @@ function registerOrderTools(server) {
       inputSchema: ORDER_REF,
       annotations: READ,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const [{ rows }, transactions, originCountry] = await Promise.all([
           getFulfillments(order),
           getTransactions(order),
@@ -152,9 +161,9 @@ function registerOrderTools(server) {
       },
       annotations: DESTRUCTIVE,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const { rows } = await getFulfillments(order);
         assertPreDispatch(order, rows, "be cancelled");
         if (MONEY_IN_PLAY.has(order.payment_status) && args.confirm_paid_cancellation !== true) {
@@ -236,9 +245,9 @@ function registerOrderTools(server) {
       },
       annotations: WRITE,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const { rows, raw } = await getFulfillments(order);
         assertPreDispatch(order, rows, "have its address changed");
         const targets = raw.filter(
@@ -329,9 +338,9 @@ function registerOrderTools(server) {
       },
       annotations: WRITE,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const ownerNote = await appendOwnerNote(order, args.note);
         return ok({ id: order.id, number: order.number, ownerNote });
       } catch (err) {
@@ -341,4 +350,10 @@ function registerOrderTools(server) {
   );
 }
 
-module.exports = { registerOrderTools, assertPreDispatch, appendOwnerNote, ORDER_REF };
+module.exports = {
+  registerOrderTools,
+  assertPreDispatch,
+  appendOwnerNote,
+  ORDER_REF,
+  SHOPPER_IDENTITY,
+};

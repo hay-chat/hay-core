@@ -9,10 +9,12 @@
  */
 
 const { z } = require("zod");
+const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/identity");
 const { wcApi } = require("../lib/client");
 const { ok, fail, toolError } = require("../lib/format");
 const {
   resolveOrder,
+  resolveOrderFor,
   getTracking,
   getRefundDetails,
   getStoreCountry,
@@ -21,7 +23,14 @@ const {
 } = require("../lib/orders");
 const { isPreDispatch } = require("../lib/orders");
 
+/** What the shopper typed to show the order is theirs; matched against the order by the tool. */
+const SHOPPER_IDENTITY = {
+  email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
+  phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
+};
+
 const ORDER_REF = {
+  ...SHOPPER_IDENTITY,
   order_id: z.string().optional().describe("WooCommerce order id."),
   order_number: z
     .string()
@@ -77,9 +86,9 @@ function registerOrderTools(server) {
       "tracking: isStale/daysSinceLastUpdate/staleReason). " +
       "One call answers status, refund and cancellation questions.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const [tracking, refundDetails, originCountry] = await Promise.all([
           getTracking(order),
           getRefundDetails(order),
@@ -125,9 +134,9 @@ function registerOrderTools(server) {
       ...ORDER_REF,
       note: z.string().optional().describe("Internal note explaining the cancellation."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         await assertPreDispatch(order, "cancel");
         const updated = await wcApi("PUT", `/orders/${order.id}`, {
           body: { status: "cancelled" },
@@ -174,9 +183,9 @@ function registerOrderTools(server) {
         })
         .describe("Fields to change on the shipping address."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         await assertPreDispatch(order, "change the shipping address");
         const shipping = { ...(order.shipping || {}), ...args.address };
         const updated = await wcApi("PUT", `/orders/${order.id}`, { body: { shipping } });
@@ -203,9 +212,9 @@ function registerOrderTools(server) {
         .optional()
         .describe("Send the note to the customer (default false)."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const note = await wcApi("POST", `/orders/${order.id}/notes`, {
           body: { note: args.note, customer_note: Boolean(args.customer_note) },
         });
@@ -222,4 +231,4 @@ function registerOrderTools(server) {
   );
 }
 
-module.exports = { registerOrderTools, assertPreDispatch, ORDER_REF };
+module.exports = { registerOrderTools, assertPreDispatch, ORDER_REF, SHOPPER_IDENTITY };

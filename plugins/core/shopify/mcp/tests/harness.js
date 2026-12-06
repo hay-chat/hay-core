@@ -13,6 +13,8 @@ process.env.SHOPIFY_API_VERSION = "2026-04";
 
 const GRAPHQL_URL = "https://store.myshopify.com/admin/api/2026-04/graphql.json";
 
+const STAFF = { trust: "staff" };
+
 function createFakeServer() {
   const tools = new Map();
   return {
@@ -21,12 +23,15 @@ function createFakeServer() {
       if (tools.has(name)) throw new Error(`duplicate tool ${name}`);
       tools.set(name, { description, shape, handler });
     },
-    /** `customer`: the identity core would send with the call (see verified()). */
-    async call(name, args = {}, customer = undefined) {
+    /**
+     * `customer`: the identity core sends with the call. Defaults to staff (the
+     * dashboard playground), so tool behaviour is tested apart from identity.
+     */
+    async call(name, args = {}, customer = STAFF) {
       const t = tools.get(name);
       if (!t) throw new Error(`no tool ${name}`);
       const parsed = z.object(t.shape).parse(args);
-      const extra = customer ? { _meta: { "chat.hay/customer": customer } } : {};
+      const extra = { _meta: { "chat.hay/customer": customer } };
       const res = await t.handler(parsed, extra);
       const text = res.content[0].text;
       let data = null;
@@ -91,6 +96,6 @@ function verified({ email = null, phone = null } = {}) {
   return { trust: "verified", source: "webchat_signature", externalId: "ext-1", email, phone };
 }
 
-const STAFF = { trust: "staff" };
+const NOBODY = { trust: "none" };
 
-module.exports = { createFakeServer, mockShopify, operationName, verified, STAFF };
+module.exports = { createFakeServer, mockShopify, operationName, verified, STAFF, NOBODY };

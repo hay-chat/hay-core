@@ -13,6 +13,7 @@
  */
 
 const { staleTracking, stalestShipment } = require("@hay/plugin-sdk/stale-tracking");
+const { callerIdentity, assertRecordAccess } = require("@hay/plugin-sdk/identity");
 const { wixApi } = require("./client");
 const { cursorInfo, amountOf, round2 } = require("./format");
 
@@ -309,12 +310,38 @@ async function loadEnrichedOrder(order) {
   return enrichOrder(order, transactions, fulfillments, { originCountry });
 }
 
+/** The emails and phones on an order: what a shopper is matched against. */
+function orderContacts(order) {
+  return {
+    emails: [order.buyerInfo?.email],
+    phones: [
+      order.billingInfo?.contactDetails?.phone,
+      order.shippingInfo?.logistics?.shippingDestination?.contactDetails?.phone,
+      order.recipientInfo?.contactDetails?.phone,
+    ],
+  };
+}
+
+/**
+ * resolveOrder for a tool call: the order is only handed back to staff, to the
+ * verified customer it belongs to, or when the email/phone the shopper gave
+ * (`args.email` / `args.phone`) matches it. Everything a tool reads or changes
+ * on one order goes through this.
+ */
+async function resolveOrderFor(args, extra) {
+  const order = await resolveOrder(args);
+  assertRecordAccess(callerIdentity(extra), orderContacts(order), args);
+  return order;
+}
+
 module.exports = {
   summarizeOrder,
   searchOrders,
   searchOrdersByEmail,
   getOrderById,
   resolveOrder,
+  resolveOrderFor,
+  orderContacts,
   getTransactions,
   getFulfillments,
   trackingSummary,

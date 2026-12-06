@@ -697,3 +697,64 @@ describe("wider tracking sources (D16-8)", () => {
     expect(await getTracking(base)).toEqual([]);
   });
 });
+
+describe("order tools answer only for the order's owner", () => {
+  const { verified, NOBODY } = require("./harness");
+  const REF = { order_number: "12" };
+  const PII = /ana@|Silva|Souza|Rua|Lisboa|\+351|91234/i;
+  let server;
+  beforeEach(() => {
+    server = createFakeServer();
+    registerOrderTools(server);
+  });
+
+  it.each(["woocommerce_get_order", "woocommerce_cancel_order"])(
+    "%s asks an unverified shopper for the email or phone on the order",
+    async (tool) => {
+      const { calls } = mockFetch(orderRoutes(ORDER));
+      const res = await server.call(tool, REF, NOBODY);
+      expect(res.isError).toBe(true);
+      expect(res.text).toMatch(/email or phone used on the order/);
+      expect(res.text).not.toMatch(PII);
+      expect(calls.every((call) => ["GET", "POST"].includes(call.method))).toBe(true);
+      expect(calls.some((call) => /cancel/.test(call.path))).toBe(false);
+    },
+  );
+
+  it("refuses an email that is not on the order, with none of its details", async () => {
+    mockFetch(orderRoutes(ORDER));
+    const res = await server.call(
+      "woocommerce_get_order",
+      { ...REF, email: "eve@example.com" },
+      NOBODY,
+    );
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/does not match this order/);
+    expect(res.text).not.toMatch(PII);
+  });
+
+  it("refuses a verified customer whose email is not on the order", async () => {
+    mockFetch(orderRoutes(ORDER));
+    const other = verified({ email: "eve@example.com" });
+    const res = await server.call("woocommerce_get_order", REF, other);
+    expect(res.isError).toBe(true);
+    expect(res.text).not.toMatch(PII);
+  });
+
+  it("answers for the matching email and for the verified owner", async () => {
+    mockFetch(orderRoutes(ORDER));
+    const typed = await server.call(
+      "woocommerce_get_order",
+      { ...REF, email: "ANA@example.com" },
+      NOBODY,
+    );
+    expect(typed.isError).toBe(false);
+    mockFetch(orderRoutes(ORDER));
+    const owner = await server.call(
+      "woocommerce_get_order",
+      REF,
+      verified({ email: "ana@example.com" }),
+    );
+    expect(owner.isError).toBe(false);
+  });
+});

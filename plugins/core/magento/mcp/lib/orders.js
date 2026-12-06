@@ -10,6 +10,7 @@
  */
 
 const { staleTracking, stalestShipment } = require("@hay/plugin-sdk/stale-tracking");
+const { callerIdentity, assertRecordAccess } = require("@hay/plugin-sdk/identity");
 const { magentoApi, searchCriteria, MagentoApiError } = require("./client");
 const { num, round2 } = require("./format");
 
@@ -144,9 +145,7 @@ function trackingStaleness(order, shipments, now) {
   const results = open
     ? (shipments || [])
         .filter((s) => s.created_at)
-        .map((s) =>
-          staleTracking({ shippedAt: utcIso(s.created_at), destinationCountry, now }),
-        )
+        .map((s) => staleTracking({ shippedAt: utcIso(s.created_at), destinationCountry, now }))
     : [];
   return stalestShipment(results) || staleTracking({ shippedAt: null, destinationCountry, now });
 }
@@ -220,12 +219,35 @@ function enrichOrder(order, shipments, invoices, { now = Date.now() } = {}) {
   };
 }
 
+/** The emails and phones on an order: what a shopper is matched against. */
+function orderContacts(order) {
+  const shipping = order.extension_attributes?.shipping_assignments?.[0]?.shipping?.address;
+  return {
+    emails: [order.customer_email, order.billing_address?.email, shipping?.email],
+    phones: [order.billing_address?.telephone, shipping?.telephone],
+  };
+}
+
+/**
+ * resolveOrder for a tool call: the order is only handed back to staff, to the
+ * verified customer it belongs to, or when the email/phone the shopper gave
+ * (`args.email` / `args.phone`) matches it. Everything a tool reads or changes
+ * on one order goes through this.
+ */
+async function resolveOrderFor(args, extra) {
+  const order = await resolveOrder(args);
+  assertRecordAccess(callerIdentity(extra), orderContacts(order), args);
+  return order;
+}
+
 module.exports = {
   CANCELLABLE_STATES,
   CLOSED_STATES,
   summarizeOrder,
   getOrderById,
   resolveOrder,
+  resolveOrderFor,
+  orderContacts,
   listOrdersByEmail,
   getShipments,
   getInvoices,

@@ -18,7 +18,7 @@
 
 const { z } = require("zod");
 const { ok, fail, toolError, sameEmail, samePhone, phoneKey, READ } = require("../lib/format");
-const { resolveOrder, getTransactions, paymentInfo } = require("../lib/orders");
+const { resolveOrderFor, getTransactions, paymentInfo } = require("../lib/orders");
 const { ORDER_REF } = require("./orders");
 
 function identityMatches(order, { email, phone }) {
@@ -73,7 +73,7 @@ function registerPaymentTools(server) {
       },
       annotations: READ,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         if (!args.email && !phoneKey(args.phone)) {
           throw toolError(
@@ -82,7 +82,7 @@ function registerPaymentTools(server) {
               "link is only shared after it matches.",
           );
         }
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const matchedBy = identityMatches(order, args);
         if (!matchedBy) {
           return fail(

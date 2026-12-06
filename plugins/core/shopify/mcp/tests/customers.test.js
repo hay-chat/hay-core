@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockShopify, verified, STAFF } = require("./harness");
+const { createFakeServer, mockShopify, verified, STAFF, NOBODY } = require("./harness");
 const { registerCustomerTools } = require("../tools/customers");
 const { registerOrderTools } = require("../tools/orders");
 const toolRisk = require("../tool-risk");
@@ -51,7 +51,7 @@ describe("customer lookups are bound to the verified customer", () => {
       ["shopify_get_customer", { customerId: "1" }],
       ["shopify_list_customer_orders", { customer_id: "ana@example.com" }],
     ]) {
-      const res = await server.call(name, args);
+      const res = await server.call(name, args, NOBODY);
       expect(res.isError).toBe(true);
       expect(res.data.code).toBe("PRECONDITION");
     }

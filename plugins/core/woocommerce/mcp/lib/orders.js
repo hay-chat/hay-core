@@ -13,6 +13,7 @@ const { wcApi, wcList, WooApiError } = require("./client");
 const { num, round2, toolError } = require("./format");
 const { parsePix, parsePaymentReferences } = require("./pix");
 const { staleTracking, stalestShipment } = require("@hay/plugin-sdk/stale-tracking");
+const { callerIdentity, assertRecordAccess } = require("@hay/plugin-sdk/identity");
 const { readReturnInstructions } = require("@hay/plugin-sdk/return-instructions");
 const { orderNotFoundError } = require("@hay/plugin-sdk/marketplace-orders");
 
@@ -441,6 +442,26 @@ function enrichOrder(
   };
 }
 
+/** The emails and phones on an order: what a shopper is matched against. */
+function orderContacts(order) {
+  return {
+    emails: [order.billing?.email],
+    phones: [order.billing?.phone, order.shipping?.phone],
+  };
+}
+
+/**
+ * resolveOrder for a tool call: the order is only handed back to staff, to the
+ * verified customer it belongs to, or when the email/phone the shopper gave
+ * (`args.email` / `args.phone`) matches it. Everything a tool reads or changes
+ * on one order goes through this.
+ */
+async function resolveOrderFor(args, extra) {
+  const order = await resolveOrder(args);
+  assertRecordAccess(callerIdentity(extra), orderContacts(order), args);
+  return order;
+}
+
 module.exports = {
   OFFLINE_PAYMENT_METHODS,
   PRE_DISPATCH_STATUSES,
@@ -448,6 +469,8 @@ module.exports = {
   summarizeOrder,
   getOrderById,
   resolveOrder,
+  resolveOrderFor,
+  orderContacts,
   getTracking,
   normalizeTrackingItem,
   trackingFromGenericMeta,

@@ -246,6 +246,28 @@ function assertOrderAccess(order, identity, given) {
   }
 }
 
+/**
+ * Gate for tools that change an order: the same rule as assertOrderAccess, run
+ * on the order's contacts before anything is changed. Staff skip the lookup.
+ */
+async function assertOrderCallerAccess(orderGid, args, extra) {
+  const identity = callerIdentity(extra);
+  if (identity.trust === "staff") return;
+  const data = await shopifyGql(
+    `query OrderContacts($id: ID!) {
+      order(id: $id) {
+        email
+        phone
+        shippingAddress { phone }
+        customer { defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } }
+      }
+    }`,
+    { id: orderGid },
+  );
+  if (!data.order) throw await orderNotFound(args.order_id);
+  assertOrderAccess(data.order, identity, args);
+}
+
 const SHOPPER_EMAIL = z.string().optional().describe("Email the customer gave you for this order.");
 const SHOPPER_PHONE = z.string().optional().describe("Phone the customer gave you for this order.");
 
@@ -495,6 +517,8 @@ function registerOrderTools(server) {
       "Refuses if any items are already fulfilled or in progress — this changes where " +
       "the ORDER ships, unlike editing the customer's profile address.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       address: z
         .object({
@@ -517,9 +541,10 @@ function registerOrderTools(server) {
         })
         .describe("New shipping address; overwrites the order's existing shipping address."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const id = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(id, args, extra);
 
         // Server-side bound: only pre-dispatch orders. Once anything shipped, an
         // address change silently does nothing useful and misleads the customer.
@@ -664,6 +689,8 @@ function registerOrderTools(server) {
       "order is unfulfilled and paid with a single payment method; for any other order you " +
       "must pass refund_to_original_payment yourself, or the call is refused with BAD_INPUT.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       reason: z
         .enum(["CUSTOMER", "DECLINED", "FRAUD", "INVENTORY", "OTHER", "STAFF"])
@@ -684,9 +711,10 @@ function registerOrderTools(server) {
         .describe("Whether to notify the customer of the cancellation."),
       staff_note: z.string().optional().describe("Internal staff note for the cancellation."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const orderId = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(orderId, args, extra);
 
         // Server-side bound: pre-dispatch only, same rule as the other platforms.
         const CHECK = `
@@ -787,6 +815,8 @@ function registerOrderTools(server) {
       "suggested transactions. Bounded server-side: rejects non-refundable orders and amounts " +
       "exceeding the order's remaining refundable balance. Idempotent via idempotency_key (UUID).",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       note: z.string().optional().describe("Refund note."),
       notify: z.boolean().optional().describe("Whether to notify the customer."),
@@ -829,9 +859,10 @@ function registerOrderTools(server) {
         .string()
         .describe("UUID idempotency key; required by Shopify 2026-04 for refund mutations."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const orderId = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(orderId, args, extra);
 
         // Server-side bounds — enforced here, not in playbook prose: never refund a
         // non-refundable order, never exceed the remaining refundable balance.
@@ -934,12 +965,15 @@ function registerOrderTools(server) {
     "Add an internal note to an order (WRITE). The text is appended to the order's existing " +
       "note; nothing already there is removed. Not visible to the customer.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       note: z.string().describe("Text to append to the order's note."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const id = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(id, args, extra);
         const text = args.note.trim();
         if (!text) throw toolError("BAD_INPUT", "The note is empty.");
 
@@ -982,4 +1016,12 @@ function registerOrderTools(server) {
   );
 }
 
-module.exports = { registerOrderTools, orderNotFound, cancelBlocker, enrichOrder };
+module.exports = {
+  registerOrderTools,
+  orderNotFound,
+  cancelBlocker,
+  enrichOrder,
+  assertOrderCallerAccess,
+  SHOPPER_EMAIL,
+  SHOPPER_PHONE,
+};
