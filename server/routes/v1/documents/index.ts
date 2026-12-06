@@ -227,6 +227,7 @@ export const documentsRouter = t.router({
       return results;
     }),
   create: scopedProcedure(RESOURCES.DOCUMENTS, ACTIONS.CREATE)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         title: z.string(),
@@ -564,11 +565,12 @@ export const documentsRouter = t.router({
     }),
 
   uploadImage: scopedProcedure(RESOURCES.DOCUMENTS, ACTIONS.CREATE)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         fileBuffer: z.string(),
-        mimeType: z.string(),
-        fileName: z.string(),
+        mimeType: z.string().max(255),
+        fileName: z.string().max(255),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -584,7 +586,7 @@ export const documentsRouter = t.router({
       try {
         const result = await storageService.upload({
           buffer,
-          originalName: input.fileName,
+          originalName: cleanFilename(input.fileName, input.mimeType),
           mimeType: input.mimeType,
           folder: DOCUMENT_IMAGES_FOLDER,
           organizationId: ctx.organizationId,

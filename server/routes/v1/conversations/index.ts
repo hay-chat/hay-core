@@ -1,6 +1,7 @@
 import { serverToServerProcedure } from "@server/trpc/middleware/auth";
 import { fitsInBytes, publicContextRecord } from "@server/lib/validation/json-record";
 import { t, scopedProcedure } from "@server/trpc";
+import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { auditLogService } from "@server/services/audit-log.service";
 import { conversationSecretService } from "../../../services/conversation-secret.service";
@@ -1015,6 +1016,7 @@ export const conversationsRouter = t.router({
    * next `sendMessage` (attachmentIds); unsent files are swept after a day.
    */
   uploadAttachment: scopedProcedure(RESOURCES.MESSAGES, ACTIONS.CREATE)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         conversationId: z.string().uuid(),
