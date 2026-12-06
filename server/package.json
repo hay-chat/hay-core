@@ -85,7 +85,7 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "posthog-node": "^6.4.0",
-    "puppeteer-core": "^25.19.0",
+    "puppeteer-core": "^26.0.0",
     "reflect-metadata": "^0.2.2",
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.6",
