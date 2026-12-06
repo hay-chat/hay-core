@@ -289,7 +289,7 @@ export const documentsRouter = t.router({
             mimeType: processed.mimeType,
             folder: `documents/${ctx.organizationId}`,
             organizationId: ctx.organizationId,
-            uploadedById: ctx.user.id,
+            uploadedById: ctx.user!.id,
           });
 
           attachments = [
@@ -590,7 +590,7 @@ export const documentsRouter = t.router({
           mimeType: input.mimeType,
           folder: DOCUMENT_IMAGES_FOLDER,
           organizationId: ctx.organizationId,
-          uploadedById: ctx.user.id,
+          uploadedById: ctx.user!.id,
           maxSize,
         });
         // Signed so the editor can show it; stripped back to the stable URL on save.
