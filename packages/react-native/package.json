@@ -49,7 +49,7 @@
     "react-native": "0.88.1",
     "react-native-webview": "^13.15.0",
     "typescript": "^5.4.2",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.11"
   },
   "publishConfig": {
     "access": "public"
