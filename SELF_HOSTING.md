@@ -237,6 +237,8 @@ Limits to know about:
 
 ## Custom plugins
 
+Custom plugins are off unless `ALLOW_CUSTOM_PLUGINS=true`. In production the server refuses to start with them on and `PLUGIN_ISOLATION` unset, because the plugin code would then run with the server's own access. Turn on [plugin isolation](#plugin-isolation), or, on a single-tenant install where you trust everyone who can upload a plugin, set `ALLOW_UNISOLATED_CUSTOM_PLUGINS=true` to accept that.
+
 Hay never installs a plugin's dependencies. An uploaded (or git-installed) plugin arrives as a **pack**: a plugin built with `tools/hay-cli/bin/hay plugin pack`, which bundles the entry file (and the `main` of `mcp/package.json`) together with every dependency it uses. `@hay/plugin-sdk` stays external because Hay provides it. The pack lists every file with its sha256 in `hay-pack.json`.
 
 ```bash

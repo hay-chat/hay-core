@@ -95,6 +95,15 @@ describe("validateProductionConfig", () => {
     ).toEqual([]);
   });
 
+  it("refuses custom plugins without isolation unless explicitly allowed", () => {
+    const custom = { ALLOW_CUSTOM_PLUGINS: "true" };
+    expect(load({ ...custom, PLUGIN_ISOLATION: "strict" }).validateProductionConfig()).toEqual([]);
+    expect(() => load(custom).validateProductionConfig()).toThrow("PLUGIN_ISOLATION");
+    expect(
+      load({ ...custom, ALLOW_UNISOLATED_CUSTOM_PLUGINS: "true" }).validateProductionConfig(),
+    ).toEqual([]);
+  });
+
   it("accepts a remote database with TLS and a CA", () => {
     expect(
       load({
