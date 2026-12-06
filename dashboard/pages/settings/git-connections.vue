@@ -383,6 +383,8 @@ const completeGitHubInstallation = async () => {
   try {
     const result = await Hay.gitConnections.completeInstallation.mutate({
       installationId,
+      code: route.query.code as string | undefined,
+      state: route.query.state as string | undefined,
     });
     toast.success(t("gitConnections.connectedTo", { accountLogin: result.accountLogin }));
   } catch (error) {

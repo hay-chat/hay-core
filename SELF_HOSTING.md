@@ -252,6 +252,14 @@ Git-installed plugins follow the same rule: the repository must contain `hay-pac
 
 Plugins uploaded before packs existed no longer start. Hay keeps their record, reports "no hay-pack.json" on the plugin, and does not run them until the author uploads a pack built with `hay plugin pack`.
 
+### GitHub App for git installs
+
+Connecting a GitHub account needs your own GitHub App. Set `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_NAME`, `GITHUB_APP_WEBHOOK_SECRET`, `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`. In the App's settings:
+
+- Set the **Callback URL** and **Setup URL** to `https://<HAY_DOMAIN>/github/callback`.
+- Enable **Request user authorization (OAuth) during installation**. Hay uses it to confirm the GitHub user who installed the App can access that installation.
+- Always start the connection from Hay (Settings, Git connections). Installs started on GitHub directly are refused.
+
 ## Upgrading
 
 ```bash

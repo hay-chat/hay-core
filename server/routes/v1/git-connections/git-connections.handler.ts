@@ -27,12 +27,16 @@ export const completeInstallation = gitInstallProcedure
   .input(
     z.object({
       installationId: z.string().min(1),
+      code: z.string().min(1).optional(),
+      state: z.string().min(1).optional(),
     }),
   )
   .mutation(async ({ input, ctx }) => {
     try {
       const connection = await gitConnectionService.handleInstallation(
         input.installationId,
+        input.code,
+        input.state,
         ctx.organizationId!,
         ctx.user!.id,
       );
