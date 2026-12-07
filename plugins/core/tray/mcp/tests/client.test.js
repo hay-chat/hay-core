@@ -36,6 +36,36 @@ describe("Tray client", () => {
     expect(formBody({ Order: { status_id: 2 } })).toBe('["Order"]["status_id"]=2');
   });
 
+  it("keeps the provider's message but never the echoed URL, token or a raw body", async () => {
+    mockFetch([
+      {
+        method: "GET",
+        path: `${P}/orders/9/complete`,
+        reply: () => ({
+          status: 400,
+          body: {
+            code: 400,
+            url: "/web_api/orders/9/complete?access_token=token-1",
+            name: "Bad Request",
+            causes: ["Invalid parameter access_token=token-1"],
+          },
+        }),
+      },
+      {
+        method: "GET",
+        path: `${P}/orders/8/complete`,
+        // Only the echoed URL: no message to keep, and the raw body is not passed on.
+        reply: () => ({ status: 400, body: { url: "/web_api/orders/8?access_token=token-1" } }),
+      },
+    ]);
+    const err = await trayApi("GET", "/orders/9/complete").catch((e) => e);
+    expect(err.code).toBe("BAD_INPUT");
+    expect(err.message).toMatch(/Bad Request/);
+    expect(err.message).not.toMatch(/token-1/);
+    const bare = await trayApi("GET", "/orders/8/complete").catch((e) => e);
+    expect(bare.message).not.toMatch(/token-1/);
+  });
+
   it("never replays a write after a 5xx", async () => {
     const { calls } = mockFetch([
       { method: "PUT", path: `${P}/orders/cancel/1`, reply: () => ({ status: 500, body: {} }) },

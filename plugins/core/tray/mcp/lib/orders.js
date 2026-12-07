@@ -11,7 +11,11 @@
  * not from the status name alone.
  */
 
-const { callerIdentity, assertRecordAccess } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  assertRecordAccess,
+  assertOwnsRecord,
+} = require("@hay/plugin-sdk/identity");
 const { orderNotFoundError, detectMarketplace } = require("@hay/plugin-sdk/marketplace-orders");
 const { trayApi, TrayApiError } = require("./client");
 const { toolError, money, flag, text, date, fold } = require("./format");
@@ -67,6 +71,29 @@ function orderContacts(order) {
 async function getOrderFor(args, extra) {
   const order = await getOrder(args.order_number);
   assertRecordAccess(callerIdentity(extra), orderContacts(order), args);
+  return order;
+}
+
+/**
+ * Fetch the order for a change (cancel, note). Stricter than a read: only staff
+ * or the verified customer of record pass. An email/phone typed by a caller
+ * nobody verified opens the order for reading, never for changing it. The
+ * check runs before Tray is called, so the answer is the same whether or not
+ * the order exists.
+ */
+async function getOrderForChange(args, extra) {
+  const identity = callerIdentity(extra);
+  if (identity.trust !== "staff" && identity.trust !== "verified") {
+    throw toolError(
+      "PRECONDITION",
+      "Only a verified customer (or the store team) can change an order. Tell the customer " +
+        "the team will handle it and hand the conversation over; do not change an order on a " +
+        "typed email or phone.",
+      { details: { reason: "VERIFICATION_REQUIRED" } },
+    );
+  }
+  const order = await getOrder(args.order_number);
+  assertOwnsRecord(identity, orderContacts(order));
   return order;
 }
 
@@ -227,6 +254,7 @@ module.exports = {
   orderNumberFrom,
   getOrder,
   getOrderFor,
+  getOrderForChange,
   orderContacts,
   statusOf,
   isCancelled,

@@ -107,6 +107,7 @@ export default defineHayPlugin((globalCtx) => ({
     if (!token) return true;
     const res = await fetch(`${API_HOST}/seller/v1/orders?_limit=1`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
     });
     if (res.status === 401) {
       throw new Error("Magalu rejected the connection. Connect again.");

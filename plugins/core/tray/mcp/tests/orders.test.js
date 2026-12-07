@@ -6,6 +6,8 @@ const { P, useEnv, makeOrder, orderRoutes } = require("./fixtures");
 const { createFakeServer, mockFetch, verified, NOBODY } = require("./harness");
 const { registerOrderTools } = require("../tools/orders");
 
+const OWNER = verified({ email: "danilo@example.com" });
+
 let server;
 beforeEach(() => {
   useEnv();
@@ -245,15 +247,39 @@ describe("tray_cancel_order", () => {
     expect(done.data.next).toMatch(/team/);
   });
 
-  it("does not cancel for a shopper whose email does not match", async () => {
+  it("cancels for the verified customer who owns the order", async () => {
+    const writes = [];
+    mockFetch(orderRoutes(makeOrder(), { writes }));
+    const res = await server.call("tray_cancel_order", { order_number: "1167" }, OWNER);
+    expect(res.data.cancelled).toBe(true);
+    expect(writes.map((w) => w.kind)).toEqual(["cancel", "update"]);
+  });
+
+  it("never cancels for an unverified caller, whatever they typed, and reads nothing", async () => {
+    const { calls } = mockFetch(orderRoutes(makeOrder()));
+    // The email on the order: proof enough to read it, never to change it.
+    const res = await server.call(
+      "tray_cancel_order",
+      { order_number: "1167", email: "danilo@example.com", phone: "(18) 99989-8989" },
+      NOBODY,
+    );
+    expect(res.error).toMatchObject({
+      code: "PRECONDITION",
+      details: { reason: "VERIFICATION_REQUIRED" },
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a verified customer who does not own the order, without writing", async () => {
     const writes = [];
     mockFetch(orderRoutes(makeOrder(), { writes }));
     const res = await server.call(
       "tray_cancel_order",
-      { order_number: "1167", email: "other@example.com" },
-      NOBODY,
+      { order_number: "1167" },
+      verified({ email: "eve@example.com" }),
     );
     expect(res.error.code).toBe("PRECONDITION");
+    expect(res.text).not.toMatch(/danilo/i);
     expect(writes).toEqual([]);
   });
 
@@ -343,6 +369,45 @@ describe("tray_add_order_note", () => {
     const note = writes[0].body.Order.store_note;
     expect(note.startsWith("Pedido em 1 vez via Pix\n[Hay.chat ")).toBe(true);
     expect(note).toMatch(/deliver after 18h$/);
+  });
+
+  it("adds a note for the verified customer who owns the order", async () => {
+    const writes = [];
+    mockFetch(orderRoutes(makeOrder(), { writes }));
+    const res = await server.call(
+      "tray_add_order_note",
+      { order_number: "1167", note: "Please deliver after 18h" },
+      OWNER,
+    );
+    expect(res.data.added).toBe(true);
+    expect(writes).toHaveLength(1);
+  });
+
+  it("never writes a note for an unverified caller, whatever they typed, and reads nothing", async () => {
+    const { calls } = mockFetch(orderRoutes(makeOrder()));
+    const res = await server.call(
+      "tray_add_order_note",
+      { order_number: "1167", note: "Change the address", email: "danilo@example.com" },
+      NOBODY,
+    );
+    expect(res.error).toMatchObject({
+      code: "PRECONDITION",
+      details: { reason: "VERIFICATION_REQUIRED" },
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses a verified customer who does not own the order, without writing", async () => {
+    const writes = [];
+    mockFetch(orderRoutes(makeOrder(), { writes }));
+    const res = await server.call(
+      "tray_add_order_note",
+      { order_number: "1167", note: "hi" },
+      verified({ email: "eve@example.com" }),
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(res.text).not.toMatch(/danilo/i);
+    expect(writes).toEqual([]);
   });
 
   it("refuses an empty note without calling Tray", async () => {

@@ -106,13 +106,23 @@ describe("bagy_find_customer", () => {
     );
     expect(other.error.code).toBe("PRECONDITION");
 
+    // Someone else's CPF answers exactly like a CPF nobody has: no existence oracle.
     const otherCpf = await server.call(
       "bagy_find_customer",
       { document: "00474780040" },
       verified({ email: "intruder@example.com" }),
     );
-    expect(otherCpf.error.code).toBe("PRECONDITION");
-    expect(otherCpf.text).not.toMatch(/Danilo/);
+    expect(otherCpf.isError).toBe(false);
+    expect(otherCpf.data.found).toBe(false);
+    expect(otherCpf.text).not.toMatch(/Danilo|danilo/);
+
+    mockFetch(routes({ list: [] }));
+    const unknownCpf = await server.call(
+      "bagy_find_customer",
+      { document: "00474780040" },
+      verified({ email: "intruder@example.com" }),
+    );
+    expect(unknownCpf.text).toBe(otherCpf.text);
   });
 
   it("refuses an unverified caller", async () => {

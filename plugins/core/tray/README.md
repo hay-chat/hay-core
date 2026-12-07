@@ -65,15 +65,17 @@ arrives through the browser and still names the merchant's domain.
 | `tray_list_customer_orders` | read (customer data) | Same lookup, 10 orders per page, newest first                                                                                                                                                                                             |
 | `tray_get_order`            | read                 | `GET /orders/{n}/complete` (in Tray the order id is the number the shopper sees): items, totals, payment (paid?, payment link when unpaid), shipping, tracking, delivery address, `supportSummary`                                        |
 | `tray_get_order_tracking`   | read                 | Carrier, tracking code + URL, shipping date, estimated delivery, delivered flag. Same identity check as `tray_get_order` (order numbers are sequential)                                                                                   |
-| `tray_cancel_order`         | cancel               | `PUT /orders/cancel/{n}`. Refused once the order is cancelled, closed, has a tracking code or shipping date, or its status reads shipped/delivered. Paid orders need `confirm_paid_cancellation`; never claims a refund. Notes the reason |
+| `tray_cancel_order`         | cancel               | Staff or verified owner only. `PUT /orders/cancel/{n}`. Refused once the order is cancelled, closed, has a tracking code or shipping date, or its status reads shipped/delivered. Paid orders need `confirm_paid_cancellation`; never claims a refund. Notes the reason |
 | `tray_update_order_status`  | destructive          | Staff only (refused for any shopper, verified or not). Resolves the merchant's status name (accent/case-insensitive, unique partial match) from `GET /orders/statuses`, then `PUT /orders/{n}` `{Order:{status_id}}`. Refuses cancel statuses (use the cancel tool)                              |
-| `tray_add_order_note`       | note                 | Appends a timestamped line to `store_note` (read first; PUT replaces the field)                                                                                                                                                           |
+| `tray_add_order_note`       | note                 | Staff or verified owner only. Appends a timestamped line to `store_note` (read first; PUT replaces the field)                                                                                                                                                           |
 | `tray_search_products`      | read                 | `name`, plus `reference` and `ean` for code-like terms; hides products not shown in the storefront                                                                                                                                        |
 | `tray_get_product`          | read                 | Product + variants (`GET /products/variants?product_id=`) with options, stock, price, running promotion; `option` narrows to e.g. "azul 38"                                                                                               |
 
-Order tools check identity with `@hay/plugin-sdk/identity`: the verified customer core sends, or an
-email/phone the shopper gives that matches the order's customer. Customer tools return only the
-verified customer's own record.
+Order reads check identity with `@hay/plugin-sdk/identity`: the verified customer core sends, or an
+email/phone the shopper gives that matches the order's customer. Order writes (`tray_cancel_order`,
+`tray_add_order_note`) are stricter: only staff or the verified customer of record, checked before
+Tray is called; a typed email/phone never opens an order for changing it (`VERIFICATION_REQUIRED`).
+Customer tools return only the verified customer's own record.
 
 ## API quirks handled in `mcp/lib/client.js`
 

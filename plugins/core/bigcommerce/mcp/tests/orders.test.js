@@ -360,6 +360,23 @@ describe("bigcommerce_cancel_order", () => {
     expect(writes(calls)).toHaveLength(0);
   });
 
+  it("answers an unverified caller before reading the order: no existence oracle", async () => {
+    const { calls } = mockFetch([]);
+    const unknown = await server.call(
+      "bigcommerce_cancel_order",
+      { ...ARGS, order_number: "999" },
+      NOBODY,
+    );
+    expect(unknown.error.details.reason).toBe("VERIFICATION_REQUIRED");
+    const address = await server.call(
+      "bigcommerce_update_shipping_address",
+      { order_number: "999", city: "Austin" },
+      NOBODY,
+    );
+    expect(address.error.details.reason).toBe("VERIFICATION_REQUIRED");
+    expect(calls).toHaveLength(0);
+  });
+
   it("maps a missing scope on the PUT to SCOPE_MISSING", async () => {
     mockFetch(
       orderRoutes(makeOrder(), {

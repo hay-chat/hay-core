@@ -184,6 +184,17 @@ describe("bigcommerce_create_refund", () => {
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
+  it("answers an unverified caller before reading the order: no existence oracle", async () => {
+    const { calls } = mockFetch([]);
+    const res = await server.call(
+      "bigcommerce_create_refund",
+      { order_number: "999", amount: 5 },
+      NOBODY,
+    );
+    expect(res.error.details.reason).toBe("VERIFICATION_REQUIRED");
+    expect(calls).toHaveLength(0);
+  });
+
   it("reports a gateway decline as PROVIDER_REFUSED", async () => {
     mockFetch(
       orderRoutes(makeOrder(), {

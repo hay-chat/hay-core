@@ -10,6 +10,7 @@ const API_HOST = "https://api.bigcommerce.com";
 
 /** BigCommerce store hashes are short lowercase alphanumeric ids (e.g. "abc123xyz0"). */
 const STORE_HASH_RE = /^[a-z0-9]{3,32}$/;
+const TIMEOUT_MS = 15_000;
 
 export interface BigCommerceCredentials {
   storeHash: string;
@@ -59,6 +60,7 @@ async function get(creds: BigCommerceCredentials, path: string): Promise<Respons
   return fetch(`${API_HOST}/stores/${creds.storeHash}${path}`, {
     method: "GET",
     headers: { "X-Auth-Token": creds.accessToken, Accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 }
 

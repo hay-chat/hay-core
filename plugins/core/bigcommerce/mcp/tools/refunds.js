@@ -12,7 +12,13 @@
 const { z } = require("zod");
 const { bcApi, unwrap } = require("../lib/client");
 const { ok, fail, toolError, money, READ, DESTRUCTIVE } = require("../lib/format");
-const { getOrder, assertOrderReadable, assertOrderOwner, orderDetails } = require("../lib/orders");
+const {
+  getOrder,
+  assertOrderReadable,
+  assertMayChangeOrders,
+  assertOrderOwner,
+  orderDetails,
+} = require("../lib/orders");
 const { planRefund, describePlan } = require("../lib/refunds");
 const { ORDER_NUMBER, SHOPPER_IDENTITY } = require("./orders");
 
@@ -83,6 +89,7 @@ function registerRefundTools(server) {
     },
     async (args, extra) => {
       try {
+        assertMayChangeOrders(extra);
         const order = await getOrder(args.order_number);
         await assertOrderOwner(order, extra);
         const plan = await planRefund(order, await orderDetails(order), args);

@@ -67,8 +67,15 @@ describe("validate", () => {
       true,
     );
     expect(urls).toHaveLength(4);
-    const init = fetch.mock.calls[0][1] as unknown as { headers: Record<string, string> };
+    const init = fetch.mock.calls[0][1] as unknown as {
+      headers: Record<string, string>;
+      signal?: AbortSignal;
+    };
     expect(init.headers["X-Auth-Token"]).toBe("tok-secret");
+    // Every check has a timeout, so a hung API cannot stall the connect step.
+    for (const [, each] of fetch.mock.calls) {
+      expect((each as unknown as { signal?: AbortSignal }).signal).toBeInstanceOf(AbortSignal);
+    }
   });
 
   it("explains a rejected token without echoing it", async () => {

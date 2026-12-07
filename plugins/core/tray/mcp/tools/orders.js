@@ -3,9 +3,12 @@
  *
  *   tray_get_order            GET /orders/{id}/complete
  *   tray_get_order_tracking   GET /orders/{id}/complete (shipping fields only)
- *   tray_cancel_order         PUT /orders/cancel/{id}             not dispatched only
+ *   tray_cancel_order         PUT /orders/cancel/{id}             not dispatched only; staff or verified owner
  *   tray_update_order_status  GET /orders/statuses + PUT /orders/{id} {Order.status_id}   staff only
- *   tray_add_order_note       PUT /orders/{id} {Order.store_note}  appends
+ *   tray_add_order_note       PUT /orders/{id} {Order.store_note}  appends; staff or verified owner
+ *
+ * Writes take only the order number: a typed email/phone opens an order for
+ * reading, never for changing it (see getOrderForChange).
  *
  * No store-wide order browsing on purpose: a customer-facing agent must only
  * see the orders of the customer it is talking to.
@@ -21,6 +24,7 @@ const { trayApi, trayList } = require("../lib/client");
 const { ok, fail, toolError, fold, text, READ, WRITE, DESTRUCTIVE } = require("../lib/format");
 const {
   getOrderFor,
+  getOrderForChange,
   statusOf,
   isCancelled,
   shippingOf,
@@ -39,6 +43,9 @@ const ORDER_REF = {
   email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
   phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
 };
+
+/** Writes identify the order by number only; who may change it comes from the verified caller. */
+const ORDER_NUMBER = { order_number: ORDER_REF.order_number };
 
 const MAX_NOTE_LENGTH = 1000;
 
@@ -189,12 +196,14 @@ function registerOrderTools(server) {
     "tray_cancel_order",
     {
       description:
-        "Cancel an order that has not left the store (WRITE): refused once it has a tracking " +
-        "code, a shipping date, a shipped/delivered status, or is closed. Cancelling does NOT " +
-        "confirm a refund: for a paid order pass confirm_paid_cancellation=true after telling " +
-        "the customer the refund is handled by the store.",
+        "Cancel an order that has not left the store (WRITE). Only for the verified customer " +
+        "the order belongs to, or the store team: a typed email or phone is not enough. " +
+        "Refused once it has a tracking code, a shipping date, a shipped/delivered status, or " +
+        "is closed. Cancelling does NOT confirm a refund: for a paid order pass " +
+        "confirm_paid_cancellation=true after telling the customer the refund is handled by " +
+        "the store.",
       inputSchema: {
-        ...ORDER_REF,
+        ...ORDER_NUMBER,
         reason: z
           .string()
           .optional()
@@ -211,7 +220,7 @@ function registerOrderTools(server) {
     },
     async (args, extra) => {
       try {
-        const order = await getOrderFor(args, extra);
+        const order = await getOrderForChange(args, extra);
         assertNotDispatched(order, "be cancelled");
         const number = text(order.id);
         const payment = paymentOf(order);
@@ -339,9 +348,11 @@ function registerOrderTools(server) {
     {
       description:
         "Add an internal note to an order for the store team (kept in the order's store note; " +
-        "earlier notes are kept). Use it to record what the customer asked for.",
+        "earlier notes are kept). Use it to record what the customer asked for. Only for the " +
+        "verified customer the order belongs to, or the store team: a typed email or phone " +
+        "is not enough.",
       inputSchema: {
-        ...ORDER_REF,
+        ...ORDER_NUMBER,
         note: z.string().describe("The note, in plain words (max 1000 characters)."),
       },
       annotations: WRITE,
@@ -353,7 +364,7 @@ function registerOrderTools(server) {
         if (note.length > MAX_NOTE_LENGTH) {
           throw toolError("BAD_INPUT", `Keep the note under ${MAX_NOTE_LENGTH} characters.`);
         }
-        const order = await getOrderFor(args, extra);
+        const order = await getOrderForChange(args, extra);
         const entry = await appendStoreNote(order, note);
         return ok({
           added: true,

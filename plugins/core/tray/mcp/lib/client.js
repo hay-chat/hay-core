@@ -99,24 +99,30 @@ class TrayApiError extends ToolError {
   }
 }
 
-/** Human part of a Tray error body: `{ code, url, name, causes }` or `{ message }`. */
+/**
+ * Human part of a Tray error body: `{ code, url, name, causes }` or `{ message }`.
+ * The body's `url` echoes the request, access token included, so neither it nor
+ * an unparsed body is ever passed on; anything token-shaped is masked too.
+ */
 function describe(status, rawBody) {
   if (status === 401) return AUTH_FAILED_MESSAGE;
   if (!rawBody) return "(empty response body)";
+  let parsed;
   try {
-    const parsed = JSON.parse(rawBody);
-    const causes = Array.isArray(parsed?.causes)
-      ? parsed.causes.join("; ")
-      : typeof parsed?.causes === "string"
-        ? parsed.causes
-        : "";
-    const parts = [parsed?.name, parsed?.message, causes]
-      .filter((p) => typeof p === "string" && p)
-      .join(" — ");
-    return (parts || rawBody).slice(0, 400);
+    parsed = JSON.parse(rawBody);
   } catch {
-    return rawBody.slice(0, 400);
+    return "(the store answered with a page that is not JSON)";
   }
+  const causes = Array.isArray(parsed?.causes)
+    ? parsed.causes.filter((c) => typeof c === "string").join("; ")
+    : typeof parsed?.causes === "string"
+      ? parsed.causes
+      : "";
+  const parts = [parsed?.name, parsed?.message, causes]
+    .filter((p) => typeof p === "string" && p)
+    .join(" — ");
+  if (!parts) return "(no error message)";
+  return parts.replace(/access_token=[^&\s"]*/gi, "access_token=***").slice(0, 400);
 }
 
 /**

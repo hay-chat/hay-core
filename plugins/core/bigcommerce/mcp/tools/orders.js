@@ -26,6 +26,7 @@ const {
   STATUS,
   getOrder,
   assertOrderReadable,
+  assertMayChangeOrders,
   assertOrderOwner,
   orderDetails,
   dispatchState,
@@ -161,6 +162,7 @@ function registerOrderTools(server) {
           );
         }
 
+        assertMayChangeOrders(extra);
         const order = await getOrder(args.order_number);
         await assertOrderOwner(order, extra);
         const [shipments, addresses] = await Promise.all([
@@ -256,6 +258,7 @@ function registerOrderTools(server) {
     },
     async (args, extra) => {
       try {
+        assertMayChangeOrders(extra);
         const order = await getOrder(args.order_number);
         await assertOrderOwner(order, extra);
         if (Number(order.status_id) === STATUS.CANCELLED) {

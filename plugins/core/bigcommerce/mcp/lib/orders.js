@@ -136,12 +136,11 @@ async function assertOrderReadable(order, extra, given = {}) {
 }
 
 /**
- * Gate for changing one order: only staff or the verified customer of record.
- * An email or phone typed in the conversation is never enough for a write.
+ * First check of every write, before the order is read: a caller nobody
+ * verified is refused the same way whether or not the order number exists.
  */
-async function assertOrderOwner(order, extra) {
-  const identity = callerIdentity(extra);
-  if (identity.trust === "none") {
+function assertMayChangeOrders(extra) {
+  if (callerIdentity(extra).trust === "none") {
     throw toolError(
       "PRECONDITION",
       "Only a verified customer can change their order, and this customer is not verified. " +
@@ -149,6 +148,15 @@ async function assertOrderOwner(order, extra) {
       { details: { reason: "VERIFICATION_REQUIRED" } },
     );
   }
+}
+
+/**
+ * Gate for changing one order: only staff or the verified customer of record.
+ * An email or phone typed in the conversation is never enough for a write.
+ */
+async function assertOrderOwner(order, extra) {
+  const identity = callerIdentity(extra);
+  assertMayChangeOrders(extra);
   const billing = billingContacts(order);
   if (ownsRecord(identity, billing)) return;
   assertOwnsRecord(identity, await orderContacts(order));
@@ -340,6 +348,7 @@ module.exports = {
   billingContacts,
   orderContacts,
   assertOrderReadable,
+  assertMayChangeOrders,
   assertOrderOwner,
   orderDetails,
   currencyOf,
