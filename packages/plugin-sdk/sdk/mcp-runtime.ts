@@ -6,7 +6,7 @@
  * @module @hay/plugin-sdk/sdk/mcp-runtime
  */
 
-import { spawn } from "child_process";
+import { spawn, type ChildProcess } from "child_process";
 import { existsSync, readFileSync } from "fs";
 import { resolve, join } from "path";
 import type {
@@ -85,6 +85,32 @@ export function stdioServerEnv(env: Record<string, string> = {}): NodeJS.Process
     if (process.env[name] !== undefined) inherited[name] = process.env[name];
   }
   return { ...inherited, ...env };
+}
+
+/**
+ * How long a replaced stdio MCP server keeps running, so calls already sent to
+ * it can finish. At least twice the client timeout (handshake plus one call).
+ */
+const STDIO_RETIRE_GRACE_MS = 60_000;
+const STDIO_DEFAULT_TIMEOUT_MS = 30_000;
+
+/**
+ * One spawned stdio MCP server process.
+ *
+ * @internal
+ */
+interface StdioChild {
+  /** The plugin's env this child was spawned with, serialized. Holds secrets: never log it. */
+  envKey: string;
+  process: ChildProcess;
+  client: StdioMcpClient;
+  exited: boolean;
+  retireTimer?: NodeJS.Timeout;
+}
+
+/** A stable serialization of an env object, to tell whether it changed. */
+function serializeEnv(env: Record<string, string>): string {
+  return JSON.stringify(Object.entries(env).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
 /**
@@ -269,51 +295,103 @@ export function createMcpRuntimeAPI(options: McpRuntimeAPIOptions): HayMcpRuntim
         // server's dependencies are missing.
         ensureStdioDependencies(absoluteCwd, id);
 
-        const processEnv = stdioServerEnv(env);
-
         // Use process.execPath for 'node' command to ensure same Node.js binary
         // This prevents PATH issues when plugin workers are spawned in isolated environments
         const resolvedCommand = command === "node" ? process.execPath : command;
 
-        // Spawn the child process
-        const childProcess = spawn(resolvedCommand, args, {
-          cwd: absoluteCwd,
-          env: processEnv,
-          stdio: ["pipe", "pipe", "pipe"], // stdin, stdout, stderr
-        });
+        const readEnv = (): Record<string, string> =>
+          (typeof env === "function" ? env() : env) ?? {};
+        const retireGraceMs = Math.max(
+          STDIO_RETIRE_GRACE_MS,
+          2 * (timeout ?? STDIO_DEFAULT_TIMEOUT_MS),
+        );
 
-        // Handle process errors during spawn
-        childProcess.on("error", (error) => {
-          logger.error(`Failed to spawn stdio MCP server process: ${id}`, error);
-          // Clean up from runningServers map if process fails
-          runningServers.delete(id);
-        });
+        let current: StdioChild | null = null;
+        const retiring = new Set<StdioChild>();
+        let stopped = false;
 
-        // Handle process exit to clean up from runningServers map
-        childProcess.on("exit", (code, signal) => {
-          logger.info(`Stdio MCP server process exited: ${id}`, { code, signal });
-          runningServers.delete(id);
-        });
+        const spawnChild = (pluginEnv: Record<string, string>, envKey: string): StdioChild => {
+          const childProcess = spawn(resolvedCommand, args, {
+            cwd: absoluteCwd,
+            env: stdioServerEnv(pluginEnv),
+            stdio: ["pipe", "pipe", "pipe"], // stdin, stdout, stderr
+          });
+          const child: StdioChild = {
+            envKey,
+            process: childProcess,
+            client: new StdioMcpClient({ process: childProcess, logger, timeout }),
+            exited: false,
+          };
 
-        // Create stdio MCP client wrapper
-        const client = new StdioMcpClient({
-          process: childProcess,
-          logger,
-          timeout,
-        });
+          // An exited child is replaced on the next call (see activeClient).
+          childProcess.on("error", (error) => {
+            logger.error(`Failed to spawn stdio MCP server process: ${id}`, error);
+            child.exited = true;
+          });
+          childProcess.on("exit", (code, signal) => {
+            logger.info(`Stdio MCP server process exited: ${id}`, { code, signal });
+            child.exited = true;
+          });
+          return child;
+        };
+
+        const closeChild = async (child: StdioChild): Promise<void> => {
+          if (child.retireTimer) clearTimeout(child.retireTimer);
+          await child.client.stop();
+          if (!child.exited) await killProcessGracefully(child.process, 5000);
+        };
+
+        /**
+         * The client of a live child spawned with the env as it is now. Reads
+         * the env again on every call, so a child never keeps an expired token:
+         * when the env changed, or the child exited, a new one takes over and
+         * the old one is stopped once its in-flight calls had time to finish.
+         * Synchronous, so concurrent calls cannot spawn two children.
+         */
+        const activeClient = (): StdioMcpClient => {
+          if (stopped) {
+            throw new Error(`Stdio MCP server "${id}" is stopped`);
+          }
+          const pluginEnv = readEnv();
+          const envKey = serializeEnv(pluginEnv);
+          if (current && !current.exited && current.envKey === envKey) {
+            return current.client;
+          }
+
+          const previous = current;
+          current = spawnChild(pluginEnv, envKey);
+          if (previous && !previous.exited) {
+            logger.info(`Stdio MCP server environment changed, restarted: ${id}`);
+            retiring.add(previous);
+            previous.retireTimer = setTimeout(() => {
+              retiring.delete(previous);
+              void closeChild(previous);
+            }, retireGraceMs);
+            previous.retireTimer.unref();
+          } else if (previous) {
+            logger.info(`Stdio MCP server restarted after its process exited: ${id}`);
+          }
+          return current.client;
+        };
+
+        // Spawn now, so a broken command or env fails the start, not the first call.
+        activeClient();
 
         // Create wrapper that implements McpServerInstance
         const instance: McpServerInstance = {
           listTools: async () => {
-            return await client.listTools();
+            return await activeClient().listTools();
           },
-          callTool: async (name: string, args?: Record<string, any>, meta?: ToolCallMeta) => {
-            return await client.callTool(name, args || {}, meta);
+          callTool: async (name: string, args?: Record<string, unknown>, meta?: ToolCallMeta) => {
+            return await activeClient().callTool(name, args || {}, meta);
           },
           stop: async () => {
             logger.debug(`Stopping stdio MCP server: ${id}`);
-            await client.stop();
-            await killProcessGracefully(childProcess, 5000);
+            stopped = true;
+            const children = [...retiring, ...(current ? [current] : [])];
+            retiring.clear();
+            current = null;
+            await Promise.all(children.map(closeChild));
           },
         };
 
@@ -353,9 +431,9 @@ export function createMcpRuntimeAPI(options: McpRuntimeAPIOptions): HayMcpRuntim
         throw new Error("External MCP server url must be a non-empty string");
       }
 
-      if (options.authHeaders !== undefined) {
+      if (options.authHeaders !== undefined && typeof options.authHeaders !== "function") {
         if (typeof options.authHeaders !== "object" || options.authHeaders === null) {
-          throw new Error("External MCP server authHeaders must be an object");
+          throw new Error("External MCP server authHeaders must be an object or a function");
         }
       }
 

@@ -82,13 +82,6 @@ npm test      --workspace=plugins/core/gorgias   # vitest: src unit tests, mocke
 `mcp/` is plain runtime JavaScript (`@modelcontextprotocol/sdk` + `zod`, native `fetch`);
 `scripts/build-plugins.sh` runs `npm install` inside it at build time.
 
-## Known limitation
-
-The MCP server receives the OAuth access token when it starts. A worker kept busy for more than 24
-hours keeps the old token and gets `AUTH_FAILED` until it restarts (the SDK cannot yet hand a refreshed
-token to a running stdio server). The hand-off ticket routes read the token per request and are not
-affected.
-
 ## Assumptions to verify against a live account
 
 Checked against developers.gorgias.com (reference + tutorials, December 2026); no account was

@@ -109,6 +109,3 @@ Checked against developer.helpscout.com; there was no account to test against.
 - `GET /v2/customers` (list) is deprecated (sunset 2027-03-01); this plugin uses
   `GET /v3/customers/search`, which needs the "Access the contacts and companies directory"
   permission. `GET /v2/customers/{id}` has no v3 successor yet.
-- Known gap: the stdio server keeps the OAuth access token it was started with. A worker started
-  late in a token's 2-day life can outlive it (workers live up to 20 hours); tools then answer
-  `AUTH_FAILED` until the worker is replaced. Own-app mode renews its own tokens.

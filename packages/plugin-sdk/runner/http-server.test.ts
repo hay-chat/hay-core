@@ -178,6 +178,82 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
   });
 });
 
+describe("PluginHttpServer external MCP auth headers", () => {
+  let server: PluginHttpServer;
+  let baseUrl: string;
+  let remote: HttpServer;
+  const received: Array<{ method: string; authorization: string | undefined }> = [];
+  let accessToken = "first";
+
+  beforeAll(async () => {
+    remote = createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        const { method } = JSON.parse(body) as { method: string };
+        received.push({ method, authorization: req.headers.authorization });
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: method === "tools/list" ? { tools: [{ name: "search_docs" }] } : { ok: true },
+          }),
+        );
+      });
+    });
+    await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
+    const remotePort = (remote.address() as AddressInfo).port;
+
+    server = new PluginHttpServer(0, new PluginRegistry(), silentLogger);
+    server.setRuntimeData({
+      orgId: "org-1",
+      manifest: { env: [] },
+      mcpRuntime: {} as never,
+      orgConfig: {},
+    });
+    server.registerMcpServer({
+      id: "remote-mcp",
+      type: "external",
+      options: {
+        id: "remote-mcp",
+        url: `http://127.0.0.1:${remotePort}`,
+        authHeaders: () => ({ Authorization: `Bearer ${accessToken}` }),
+      },
+    });
+    await server.start();
+    const address = (server as unknown as { server: { address(): AddressInfo } }).server.address();
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterAll(async () => {
+    await server.stop();
+    await new Promise<void>((resolve) => remote.close(() => resolve()));
+  });
+
+  it("evaluates a function for every request, so a refreshed token is used", async () => {
+    expect((await fetch(`${baseUrl}/mcp/list-tools`)).status).toBe(200);
+
+    accessToken = "second";
+    expect((await fetch(`${baseUrl}/mcp/list-tools`)).status).toBe(200);
+
+    accessToken = "third";
+    const call = await fetch(`${baseUrl}/mcp/call-tool`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ toolName: "search_docs", arguments: {} }),
+    });
+    expect(call.status).toBe(200);
+
+    expect(received).toEqual([
+      { method: "tools/list", authorization: "Bearer first" },
+      { method: "tools/list", authorization: "Bearer second" },
+      { method: "tools/list", authorization: "Bearer third" },
+      { method: "tools/call", authorization: "Bearer third" },
+    ]);
+  });
+});
+
 describe("PluginHttpServer webchat gate endpoint", () => {
   let server: PluginHttpServer;
   let baseUrl: string;

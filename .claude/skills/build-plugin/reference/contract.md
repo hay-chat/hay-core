@@ -214,6 +214,10 @@ method, unknown component, no fields left).
 await ctx.mcp.startLocalStdio({ id, command: "node", args: ["index.js"], cwd: "./mcp", env: { … } });
 // B) Remote server the provider hosts:
 await ctx.mcp.startExternal({ id, url: "https://mcp.example.com", authHeaders: { Authorization: `Bearer ${key}` } });
+// OAuth: `env` / `authHeaders` as a function that reads ctx.auth inside it. An object keeps the
+// token it was given at start; core refreshes tokens while the worker runs.
+await ctx.mcp.startLocalStdio({ id, command: "node", args: ["index.js"], cwd: "./mcp", env: () => ({ SERVICE_ACCESS_TOKEN: readToken(ctx.auth) }) });
+await ctx.mcp.startExternal({ id, url, authHeaders: () => ({ Authorization: `Bearer ${readToken(ctx.auth)}` }) });
 // C) In-process instance (advanced; returns an object with listTools/callTool/stop):
 await ctx.mcp.startLocal(id, async (mcpCtx) => myServerInstance);
 ```

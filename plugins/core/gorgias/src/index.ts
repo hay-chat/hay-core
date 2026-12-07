@@ -238,18 +238,20 @@ export default defineHayPlugin((globalCtx) => {
         return;
       }
 
-      // TODO: an OAuth access token lasts 24 hours and this server keeps the one it
-      // started with. A worker that stays busy for longer than that gets AUTH_FAILED
-      // until it restarts; the SDK has no way yet to hand a refreshed token to a
-      // running stdio server.
       await ctx.mcp.startLocalStdio({
         id: "gorgias-mcp",
         command: "node",
         args: ["index.js"],
         cwd: "./mcp",
-        env: {
-          GORGIAS_SUBDOMAIN: result.connection.subdomain,
-          GORGIAS_AUTHORIZATION: result.connection.authorization,
+        // Read before every call: the 24-hour OAuth access token changes while
+        // the worker runs.
+        env: () => {
+          const current = readConnection(ctx.config, ctx.auth);
+          if (!current.ok) throw new Error(current.reason);
+          return {
+            GORGIAS_SUBDOMAIN: current.connection.subdomain,
+            GORGIAS_AUTHORIZATION: current.connection.authorization,
+          };
         },
       });
       ctx.logger.info("Gorgias MCP server started", {

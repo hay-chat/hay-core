@@ -14,13 +14,8 @@
  * @see https://api-docs.erp.olist.com/documentacao/comecando/criando-um-aplicativo
  */
 
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { defineHayPlugin } from "@hay/plugin-sdk";
 import { AUTHORIZATION_URL, OAUTH_SCOPES, TOKEN_URL, checkConnection } from "./connection.js";
-import { tokenBoundMcpServer } from "./mcp-process.js";
-
-const MCP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "mcp");
 
 interface AuthReader {
   get(): { credentials: Record<string, unknown> } | null;
@@ -102,20 +97,25 @@ export default defineHayPlugin((globalCtx) => ({
       return;
     }
 
-    const env: Record<string, string> = {};
-    const staleDays = ctx.config.getOptional<number | string>("staleTrackingDays");
-    if (staleDays !== undefined && staleDays !== null && staleDays !== "") {
-      env.STALE_TRACKING_DOMESTIC_DAYS = String(staleDays);
-    }
-
-    await ctx.mcp.startLocal("olist-erp-mcp", (mcpCtx) =>
-      tokenBoundMcpServer({
-        cwd: MCP_DIR,
-        getToken: () => accessTokenOf(mcpCtx.auth),
-        env,
-        logger: mcpCtx.logger,
-      }),
-    );
+    await ctx.mcp.startLocalStdio({
+      id: "olist-erp-mcp",
+      command: "node",
+      args: ["index.js"],
+      cwd: "./mcp",
+      // Read before every call: the 4-hour access token changes while the worker runs.
+      env: () => {
+        const token = accessTokenOf(ctx.auth);
+        if (!token) {
+          throw new Error("Olist ERP is not connected. Connect it again in the plugin settings.");
+        }
+        const env: Record<string, string> = { OLIST_ERP_ACCESS_TOKEN: token };
+        const staleDays = ctx.config.getOptional<number | string>("staleTrackingDays");
+        if (staleDays !== undefined && staleDays !== null && staleDays !== "") {
+          env.STALE_TRACKING_DOMESTIC_DAYS = String(staleDays);
+        }
+        return env;
+      },
+    });
     ctx.logger.info("Olist ERP MCP server started", { orgId: ctx.org.id });
   },
 

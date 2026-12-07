@@ -101,29 +101,25 @@ export default defineHayPlugin((globalCtx) => ({
   },
 
   async onStart(ctx) {
-    const token = readAccessToken(ctx.auth);
-    if (!token) {
+    if (!readAccessToken(ctx.auth)) {
       ctx.logger.info("Bling: not connected yet. Click Connect in the plugin settings. MCP not started.");
       return;
     }
 
-    const env: Record<string, string> = { BLING_ACCESS_TOKEN: token };
-    const staleDays = ctx.config.getOptional<number | string>("staleTrackingDays");
-    if (staleDays !== undefined && staleDays !== null && staleDays !== "") {
-      env.STALE_TRACKING_DOMESTIC_DAYS = String(staleDays);
-    }
-
-    // TODO(sdk): the stdio server keeps the token it was started with. Core
-    // refreshes Bling's 6 h tokens and the worker pulls the new one, but a busy
-    // worker can outlive the token (workers are recycled after up to 20 h). Until
-    // the runner restarts stdio servers when the access token changes, a long
-    // busy worker answers AUTH_FAILED after expiry (see README).
     await ctx.mcp.startLocalStdio({
       id: "bling-mcp",
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env,
+      // Read before every call: the 6-hour access token changes while the worker runs.
+      env: () => {
+        const env: Record<string, string> = { BLING_ACCESS_TOKEN: readAccessToken(ctx.auth) };
+        const staleDays = ctx.config.getOptional<number | string>("staleTrackingDays");
+        if (staleDays !== undefined && staleDays !== null && staleDays !== "") {
+          env.STALE_TRACKING_DOMESTIC_DAYS = String(staleDays);
+        }
+        return env;
+      },
     });
     ctx.logger.info("Bling MCP server started", { orgId: ctx.org.id });
   },

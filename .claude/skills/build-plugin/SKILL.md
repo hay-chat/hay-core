@@ -77,6 +77,13 @@ archetypes you're not using.
 - Channel inbound: verify signature over **raw bytes** with replay window + `timingSafeEqual`,
   filter bot/echo/empty, **dedupe on provider message id**, always `200` on success (chatwoot).
 - Channel outbound: non-retryable provider errors → `200 { success:false }` (no retry storms).
+- **OAuth tokens: pass `env` / `authHeaders` as a function.** Core refreshes the access token while
+  the worker runs; an object is read once at start and would keep the first token (tools then
+  answer `AUTH_FAILED` once it expires). `env: () => ({ SERVICE_ACCESS_TOKEN: readToken(ctx.auth) })`
+  for `startLocalStdio` (the SDK restarts the server when the result changes),
+  `authHeaders: () => ({ Authorization: `Bearer ${readToken(ctx.auth)}` })` for `startExternal`.
+  Read `ctx.auth` / `ctx.config` **inside** the function (olist-erp, bling, hubspot). Static API
+  keys stay a plain object. Never write your own child-process wrapper for this.
 - **Tool risk**: give **every** tool a risk class, or Hay.chat holds each call for human approval
   as an unknown write. Reads → `read`; writes → a category (`refund`/`cancel`/`discount` move money
   and are held; `destructive` (deletes, account/helpdesk configuration, cancelled bookings, dispute evidence) is
@@ -122,6 +129,7 @@ npm run typecheck:server   # plugin types compile against the SDK
 - [ ] `src/index.ts` default-exports `defineHayPlugin`; ESM (`"type":"module"`); `strict:true`.
 - [ ] Every secret config field is `encrypted:true`; nothing logs credentials.
 - [ ] `onValidateAuth` does a live round-trip; `onStart` gates on creds; `onDisable` tears down; no `onEnable`.
+- [ ] OAuth plugin: `env` (`startLocalStdio`) / `authHeaders` (`startExternal`) is a **function** that reads the token inside it.
 - [ ] Every imported dependency is declared in the relevant `package.json`.
 - [ ] Tools pass the `reference/tool-design.md` checklist (playbook steps, lenient input, rules enforced in code, actionable errors).
 - [ ] (Archetype A) `mcp/` uses `@modelcontextprotocol/sdk`, real zod schemas, `console.error` logging, and a documented dependency-install approach.

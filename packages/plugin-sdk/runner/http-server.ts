@@ -12,6 +12,7 @@ import type { Server } from "http";
 import { chmodSync, rmSync } from "fs";
 import { createHash, timingSafeEqual } from "crypto";
 import type {
+  ExternalMcpOptions,
   HayLogger,
   HayMcpRuntimeAPI,
   ToolRiskSpec,
@@ -65,6 +66,15 @@ function captureRawBody(req: Request, _res: Response, buf: Buffer): void {
   if (buf?.length) {
     (req as Request & { rawBody?: string }).rawBody = buf.toString("utf8");
   }
+}
+
+/**
+ * The auth headers for one request to an external MCP server. A plugin passes
+ * a function when they can change while the worker runs (OAuth access tokens).
+ */
+function resolveAuthHeaders(options: ExternalMcpOptions): Record<string, string> {
+  const { authHeaders } = options;
+  return (typeof authHeaders === "function" ? authHeaders() : authHeaders) ?? {};
 }
 
 const SETUP_STATES: SetupState[] = ["not_set_up", "needs_action", "connected", "error"];
@@ -848,7 +858,8 @@ export class PluginHttpServer {
               serverTools = await server.instance.listTools();
             } else if (server.type === "external" && server.options) {
               // List tools from external server
-              const { url, authHeaders } = server.options;
+              const { url } = server.options;
+              const authHeaders = resolveAuthHeaders(server.options);
               const rpcRequest = {
                 jsonrpc: "2.0",
                 id: 1,
@@ -919,7 +930,8 @@ export class PluginHttpServer {
         } else if (targetServer.type === "external" && targetServer.options) {
           // External MCP server - use JSON-RPC
           try {
-            const { url, authHeaders } = targetServer.options;
+            const { url } = targetServer.options;
+            const authHeaders = resolveAuthHeaders(targetServer.options);
 
             // Send JSON-RPC request for tools/call
             const rpcRequest = {
@@ -1039,7 +1051,8 @@ export class PluginHttpServer {
           // Handle external MCP servers
           else if (server.type === "external" && server.options) {
             try {
-              const { url, authHeaders } = server.options;
+              const { url } = server.options;
+              const authHeaders = resolveAuthHeaders(server.options);
               this.logger.debug(`Fetching tools from external MCP server ${server.id}`, { url });
 
               // MCP uses JSON-RPC 2.0 over HTTP
