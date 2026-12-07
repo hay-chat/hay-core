@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-google-calendar-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Google Calendar booking (Calendar API v3): free slots from working hours and free/busy, book, list, reschedule and cancel appointments. Spawned over stdio by the Google Calendar plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

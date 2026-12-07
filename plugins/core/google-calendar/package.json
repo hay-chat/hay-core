@@ -1,0 +1,66 @@
+{
+  "name": "hay-plugin-google-calendar",
+  "version": "1.0.0",
+  "description": "Connect Google Calendar so the agent can offer free times from your working hours, book appointments with the customer as a guest (optionally with a Google Meet link), and look up, reschedule or cancel the appointments it booked",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/google-calendar/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Google Calendar",
+    "category": "integration",
+    "marketplaceCategory": "knowledge",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "service"
+      ],
+      "group": "booking",
+      "handles": [
+        "bookings"
+      ]
+    },
+    "env": [
+      "GOOGLE_OAUTH_CLIENT_ID",
+      "GOOGLE_OAUTH_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "www.googleapis.com"
+      ]
+    },
+    "oauthHosts": [
+      "accounts.google.com",
+      "oauth2.googleapis.com"
+    ],
+    "credentials": [
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "www.googleapis.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

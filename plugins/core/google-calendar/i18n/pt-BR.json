@@ -1,0 +1,106 @@
+{
+  "name": "Google Agenda",
+  "description": "Conecte o Google Agenda para o agente oferecer horários livres dentro do seu expediente, marcar atendimentos direto na sua agenda com o cliente como convidado e consultar, remarcar ou cancelar os agendamentos que ele fez.",
+  "summary": "Ofereça horários livres e marque, remarque ou cancele atendimentos no seu Google Agenda.",
+  "tools": {
+    "list_event_types": {
+      "label": "Ver agendas disponíveis",
+      "description": "Veja quais agendas aceitam marcação, a duração do atendimento, o horário de funcionamento e até quando dá para agendar."
+    },
+    "get_available_slots": {
+      "label": "Consultar disponibilidade",
+      "description": "Encontre horários livres num período: o expediente menos tudo o que já está na agenda."
+    },
+    "create_booking": {
+      "label": "Marcar atendimento",
+      "description": "Marque um atendimento para o cliente depois de confirmar de novo que o horário está livre; o Google envia o convite por e-mail."
+    },
+    "list_bookings": {
+      "label": "Listar agendamentos",
+      "description": "Liste os próximos agendamentos (ou os anteriores) do cliente verificado feitos pelo assistente."
+    },
+    "get_booking": {
+      "label": "Ver agendamento",
+      "description": "Veja um agendamento do cliente: horário, se ele aceitou o convite e o link do Meet."
+    },
+    "reschedule_booking": {
+      "label": "Remarcar atendimento",
+      "description": "Passe o agendamento do cliente para outro horário livre; o Google avisa o cliente por e-mail."
+    },
+    "cancel_booking": {
+      "label": "Cancelar atendimento",
+      "description": "Cancele o próximo agendamento do cliente; o Google envia o cancelamento por e-mail."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat (GOOGLE_OAUTH_CLIENT_ID). Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Chave secreta do cliente OAuth",
+      "description": "Definida pelo servidor do Hay.chat (GOOGLE_OAUTH_CLIENT_SECRET). Deixe em branco."
+    },
+    "calendars": {
+      "label": "Agendas",
+      "description": "ID da agenda (ou das agendas, separadas por vírgula) onde o agente pode marcar. Deixe em branco para usar sua agenda principal. O ID fica em Google Agenda → Configurações → a agenda → Integrar agenda."
+    },
+    "timeZone": {
+      "label": "Fuso horário",
+      "description": "Fuso do seu horário de funcionamento, por exemplo America/Sao_Paulo. Deixe em branco para usar o fuso da própria agenda."
+    },
+    "workingHours": {
+      "label": "Horário de funcionamento",
+      "description": "Quando os clientes podem marcar, por exemplo \"seg-sex 09:00-12:00, 13:00-18:00; sáb 09:00-13:00\"."
+    },
+    "slotMinutes": {
+      "label": "Duração do atendimento (minutos)",
+      "description": "Quanto tempo dura cada atendimento. Os horários são oferecidos nesse intervalo."
+    },
+    "bufferMinutes": {
+      "label": "Intervalo de folga (minutos)",
+      "description": "Tempo livre mantido antes e depois de cada compromisso da sua agenda."
+    },
+    "minNoticeHours": {
+      "label": "Antecedência mínima (horas)",
+      "description": "Com quanta antecedência o atendimento precisa ser marcado."
+    },
+    "maxDaysAhead": {
+      "label": "Marcar com até (dias de antecedência)",
+      "description": "Até quantos dias no futuro os clientes podem marcar."
+    },
+    "eventTitle": {
+      "label": "Nome do atendimento",
+      "description": "Usado como título do evento (\"Consulta com Ana Silva\"). O cliente vê esse nome no convite."
+    },
+    "addMeetLink": {
+      "label": "Incluir link do Google Meet",
+      "description": "Ative para atendimentos online: cada agendamento ganha o próprio link do Meet."
+    },
+    "conflictCalendars": {
+      "label": "Considerar também estas agendas",
+      "description": "Outras agendas cujos horários ocupados também bloqueiam a marcação, como sua agenda pessoal. Só os horários ocupados são lidos."
+    }
+  },
+  "setupSteps": {
+    "connect": {
+      "title": "Conecte sua conta Google",
+      "description": "Entre com a conta Google dona da agenda e autorize o acesso."
+    },
+    "calendar": {
+      "title": "Escolha a agenda",
+      "description": "Em qual agenda os atendimentos entram e o fuso horário dela."
+    },
+    "availability": {
+      "title": "Defina sua disponibilidade",
+      "description": "Horário de funcionamento, duração do atendimento, folga e até quando dá para marcar."
+    },
+    "appointment": {
+      "title": "Detalhes do atendimento",
+      "description": "O nome do atendimento e se ele terá link do Google Meet."
+    },
+    "verify": {
+      "title": "Teste a conexão"
+    }
+  }
+}
