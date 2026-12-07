@@ -1,0 +1,71 @@
+{
+  "name": "Drip",
+  "description": "Conecte o Drip para o agente consultar o status de inscrição, as tags, os campos personalizados e o valor vitalício do cliente, capturar leads no chat, manter dados e tags atualizados, registrar eventos que disparam seus workflows, iniciar uma sequência de e-mails ou um workflow e descadastrar o cliente de todos os envios quando ele pedir.",
+  "summary": "Consulte assinantes, capture leads, aplique tags, registre eventos e descadastre clientes no Drip.",
+  "tools": {
+    "drip_find_subscriber": {
+      "label": "Buscar assinante",
+      "description": "Busca o cliente no Drip pelo e-mail: status de inscrição, tags, campos personalizados, valor vitalício, lead score e as sequências de e-mail em que está."
+    },
+    "drip_capture_lead": {
+      "label": "Capturar lead",
+      "description": "Cria um assinante com o que o visitante informou no chat e registra o evento de lead que seus workflows do Drip acompanham."
+    },
+    "drip_save_subscriber": {
+      "label": "Salvar assinante",
+      "description": "Atualiza nome, telefone, endereço, fuso horário, campos personalizados ou e-mail do cliente no Drip."
+    },
+    "drip_tag_subscriber": {
+      "label": "Aplicar tags",
+      "description": "Adiciona ou remove tags do assinante do cliente no Drip."
+    },
+    "drip_record_event": {
+      "label": "Registrar evento",
+      "description": "Registra um evento personalizado no cliente, como Falou com o suporte, para que seus workflows e segmentos do Drip reajam."
+    },
+    "drip_unsubscribe": {
+      "label": "Descadastrar de todos os e-mails",
+      "description": "Descadastra o cliente de todos os envios do Drip quando ele pede para não receber mais e-mails de marketing."
+    },
+    "drip_list_sequences": {
+      "label": "Listar campanhas e workflows",
+      "description": "Lista as campanhas de sequência de e-mails e os workflows ativos que você permitiu o agente iniciar."
+    },
+    "drip_start_sequence": {
+      "label": "Iniciar campanha ou workflow",
+      "description": "Inscreve o cliente em uma campanha de sequência de e-mails permitida ou o coloca em um workflow permitido."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "Token de API",
+      "description": "No Drip, abra User Settings e copie seu API Token. As alterações são feitas em nome desse usuário. Guardado com criptografia."
+    },
+    "accountId": {
+      "label": "ID da conta",
+      "description": "O número depois de getdrip.com/ no endereço do seu painel do Drip, por exemplo 9999999."
+    },
+    "leadEvent": {
+      "label": "Nome do evento de lead",
+      "description": "Nome do evento personalizado que o Drip registra quando o agente captura um lead no chat. Use-o para iniciar um workflow ou montar um segmento."
+    },
+    "allowedSequences": {
+      "label": "Campanhas e workflows que o agente pode iniciar",
+      "description": "Nomes, separados por vírgula, das campanhas de sequência de e-mails e dos workflows em que o agente pode colocar um cliente. Vazio: nenhum. Só os ativos são usados."
+    }
+  },
+  "setupSteps": {
+    "account": {
+      "title": "Conecte sua conta do Drip",
+      "description": "Cole seu token de API e o ID da conta. O Hay.chat confere os dois ao salvar."
+    },
+    "automation": {
+      "title": "Leads e automações",
+      "description": "Dê nome ao evento que os leads do chat recebem e escolha quais campanhas e workflows o agente pode iniciar."
+    },
+    "verify": {
+      "title": "Verificar a conexão",
+      "description": "O Hay.chat confere se consegue acessar sua conta do Drip."
+    }
+  }
+}
