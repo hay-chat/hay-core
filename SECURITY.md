@@ -42,7 +42,7 @@ The following values are explicitly rejected as known insecure defaults:
 
 ## Reporting Vulnerabilities
 
-If you discover a security vulnerability, please report it responsibly by emailing the maintainers directly. Do not open a public issue.
+If you discover a security vulnerability, report it privately through [GitHub](https://github.com/hay-chat/hay-core/security/advisories/new) or by email to hello@hay.chat. Include what you found and the steps to reproduce it. Do not open a public issue.
 
 ## Webhook Replay Protection
 
