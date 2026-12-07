@@ -1,0 +1,53 @@
+{
+  "name": "Loja Integrada",
+  "description": "Conecte sua Loja Integrada para o agente encontrar pedidos pelo número, e-mail ou CPF, explicar situação, pagamento e entrega, informar o código de rastreio, consultar produtos e estoque e cancelar pedidos ainda não enviados.",
+  "summary": "Encontre pedidos, explique a situação e o rastreio, consulte estoque e cancele pedidos não enviados.",
+  "tools": {
+    "loja_integrada_get_order": {
+      "label": "Consultar pedido",
+      "description": "Consulta um pedido pelo número, conferindo o e-mail, telefone ou CPF do cliente: situação, itens, pagamento, entrega, rastreio e histórico."
+    },
+    "loja_integrada_get_order_tracking": {
+      "label": "Rastrear pedido",
+      "description": "Mostra os códigos de rastreio do pedido e, para etiquetas Enviali, as últimas movimentações da transportadora."
+    },
+    "loja_integrada_cancel_order": {
+      "label": "Cancelar pedido",
+      "description": "Cancela um pedido que ainda não foi enviado. Não estorna o pagamento."
+    },
+    "loja_integrada_request_cancellation": {
+      "label": "Solicitar cancelamento",
+      "description": "Muda o pedido para Cancelamento Solicitado para a equipe da loja analisar."
+    },
+    "loja_integrada_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Encontra o cadastro do cliente pelo e-mail, com endereços e pedidos recentes."
+    },
+    "loja_integrada_list_customer_orders": {
+      "label": "Listar pedidos do cliente",
+      "description": "Lista os pedidos do cliente pelo e-mail, do mais recente ao mais antigo."
+    },
+    "loja_integrada_search_products": {
+      "label": "Buscar produtos",
+      "description": "Encontra produtos pelo nome ou SKU, com preço e estoque."
+    },
+    "loja_integrada_get_product": {
+      "label": "Consultar produto",
+      "description": "Mostra um produto com descrição, preço, estoque e variações."
+    }
+  },
+  "config": {
+    "apiKey": {
+      "label": "Chave de API da loja",
+      "description": "A chave de API da sua loja: na Loja Integrada, acesse Configurações → Chave para API, clique em Cadastrar nova chave e copie. Disponível só nos planos pagos. Tratada como segredo."
+    },
+    "appKey": {
+      "label": "Chave de aplicação",
+      "description": "A chave de aplicação do Hay.chat na Loja Integrada. Definida pelo servidor do Hay.chat; só instalações próprias com chave própria preenchem este campo."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Rastreio parado (dias)",
+      "description": "Considera a entrega travada quando o rastreio não se move há mais do que este número de dias."
+    }
+  }
+}

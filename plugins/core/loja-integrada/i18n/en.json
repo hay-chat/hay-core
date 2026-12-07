@@ -1,0 +1,53 @@
+{
+  "name": "Loja Integrada",
+  "description": "Connect your Loja Integrada store so the agent can find orders by number, email or CPF, explain status, payment and shipping, share tracking codes, check products and stock, and cancel orders that have not shipped.",
+  "summary": "Find orders, explain status and tracking, check stock, and cancel undispatched orders.",
+  "tools": {
+    "loja_integrada_get_order": {
+      "label": "Get Order",
+      "description": "Get an order by number, checked against the customer's email, phone or CPF: status, items, payment, shipping, tracking and history."
+    },
+    "loja_integrada_get_order_tracking": {
+      "label": "Track Order",
+      "description": "Get an order's tracking codes and, for Enviali labels, the carrier's latest events."
+    },
+    "loja_integrada_cancel_order": {
+      "label": "Cancel Order",
+      "description": "Cancel an order that has not shipped. Does not refund the payment."
+    },
+    "loja_integrada_request_cancellation": {
+      "label": "Request Cancellation",
+      "description": "Mark the order as Cancellation Requested so the store team reviews it."
+    },
+    "loja_integrada_find_customer": {
+      "label": "Find Customer",
+      "description": "Find the customer's account by email, with their addresses and recent orders."
+    },
+    "loja_integrada_list_customer_orders": {
+      "label": "List Customer Orders",
+      "description": "List the customer's orders by email, newest first."
+    },
+    "loja_integrada_search_products": {
+      "label": "Search Products",
+      "description": "Find products by name or SKU with price and stock."
+    },
+    "loja_integrada_get_product": {
+      "label": "Get Product",
+      "description": "Get a product with its description, price, stock and variants."
+    }
+  },
+  "config": {
+    "apiKey": {
+      "label": "Store API key",
+      "description": "Your store's API key: in Loja Integrada open Configurações → Chave para API, click Cadastrar nova chave and copy it. Paid plans only. Treated as a secret."
+    },
+    "appKey": {
+      "label": "Application key",
+      "description": "Hay.chat's application key from Loja Integrada. Set by the Hay.chat server; only self-hosted installations with their own key fill this in."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Stale tracking (days)",
+      "description": "Treat a shipment as stuck when its tracking has not moved for more than this many days."
+    }
+  }
+}
