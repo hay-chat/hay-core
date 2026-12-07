@@ -78,6 +78,7 @@ describe("onInitialize", () => {
       },
       routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
       dedupe: { source: "raw-body", windowSeconds: 86400 },
+      ack: "after-forward",
     });
     expect(register.route).toHaveBeenCalledWith(
       "POST",

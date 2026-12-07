@@ -343,6 +343,8 @@ export class PluginHttpServer {
                 refreshTokenUrl: method.refreshTokenUrl,
                 tokenEndpointAuth: method.tokenEndpointAuth,
                 tokenRequestHeaders: method.tokenRequestHeaders,
+                tokenRequestEnvHeaders: method.tokenRequestEnvHeaders,
+                tokenHostFromCallbackParam: method.tokenHostFromCallbackParam,
               };
             }
           }),

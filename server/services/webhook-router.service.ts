@@ -169,7 +169,7 @@ export class WebhookRouterService {
     const dedupeKey = routing.dedupe ? extractDedupeKey(routing.dedupe, req, rawBody, body) : null;
     try {
       if (typeof deliveryId === "string") {
-        const namespace = `webhook-router:${pluginId}`;
+        const namespace = deliveryNamespace(pluginId);
         if (!(await claimWebhookDelivery(namespace, deliveryId))) {
           res.status(200).json({ received: true, duplicate: true });
           return;
@@ -204,6 +204,34 @@ export class WebhookRouterService {
       if (!(error instanceof WebhookReplayUnavailableError)) throw error;
       // The provider will retry; ids claimed so far must not make that retry a duplicate.
       await Promise.all(claims.map(({ namespace, id }) => releaseWebhookDelivery(namespace, id)));
+      res.setHeader("Retry-After", String(WEBHOOK_RETRY_AFTER_SECONDS));
+      res.status(503).json({ error: "Temporarily unavailable" });
+      return;
+    }
+
+    // Opt-in: answer only once every routed worker has the delivery, so a
+    // provider that retries a non-2xx answer re-sends what a worker failed to
+    // take. Nothing routed means nothing to wait for.
+    if (routing.ack === "after-forward" && byOrg.size > 0) {
+      let failedOrgs: number;
+      try {
+        failedOrgs = await this.forwardAll(pluginId, routing, body, byOrg, req, dedupeKey);
+      } catch (err) {
+        logger.error({ err, pluginId }, "Unexpected error during shared webhook dispatch");
+        failedOrgs = byOrg.size;
+      }
+      if (failedOrgs === 0) {
+        res.status(200).json({ received: true });
+        return;
+      }
+      // The delivery-id claim covers every org, so the retry needs it back.
+      // Per-org dedupe claims of the failed orgs were released by forwardAll;
+      // the orgs that took the delivery keep theirs and skip the retry.
+      await Promise.all(
+        claims
+          .filter(({ namespace }) => namespace === deliveryNamespace(pluginId))
+          .map(({ namespace, id }) => releaseWebhookDelivery(namespace, id)),
+      );
       res.setHeader("Retry-After", String(WEBHOOK_RETRY_AFTER_SECONDS));
       res.status(503).json({ error: "Temporarily unavailable" });
       return;
@@ -542,6 +570,8 @@ export class WebhookRouterService {
    * Forward each org's items to its worker. When the delivery was claimed for
    * dedupe, a failed org's claim is released so the provider's retry of the
    * same delivery is accepted.
+   *
+   * @returns How many orgs' workers did not accept the delivery.
    */
   private async forwardAll(
     pluginId: string,
@@ -550,7 +580,7 @@ export class WebhookRouterService {
     byOrg: Map<string, unknown[]>,
     req: Request,
     dedupeKey: string | null,
-  ): Promise<void> {
+  ): Promise<number> {
     const entries = Array.from(byOrg.entries());
     const results = await Promise.allSettled(
       entries.map(([organizationId, orgItems]) =>
@@ -565,10 +595,12 @@ export class WebhookRouterService {
       ),
     );
 
+    let failedOrgs = 0;
     for (const [index, result] of results.entries()) {
       if (result.status === "fulfilled") {
         continue;
       }
+      failedOrgs++;
       const organizationId = entries[index][0];
       logger.error(
         { err: result.reason, pluginId, organizationId },
@@ -578,6 +610,7 @@ export class WebhookRouterService {
         await releaseWebhookDelivery(dedupeNamespace(pluginId, organizationId), dedupeKey);
       }
     }
+    return failedOrgs;
   }
 
   /**
@@ -658,6 +691,11 @@ function findRouteOwner(pluginId: string, routingKey: string): Promise<RouteOwne
   return runAsSystem("webhook routing: find the owner of a routing key", () =>
     pluginWebhookRouteRepository.findByKey(pluginId, routingKey),
   );
+}
+
+/** Redis namespace for provider delivery ids (Svix): one per plugin, across orgs. */
+function deliveryNamespace(pluginId: string): string {
+  return `webhook-router:${pluginId}`;
 }
 
 /** Redis namespace for plugin-declared dedupe keys: one per plugin and org. */

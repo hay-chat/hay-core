@@ -278,13 +278,66 @@ defaults to the standard behaviour (see `OAuth2AuthOptions` in `types/auth.ts`):
 | `redirectUriTrailingSlash` | `false` | require the redirect URI to end with `/` |
 | `codeParam` | `"code"` | name the code differently in the code exchange (`"auth_code"`) |
 | `tokenRequestFormat` | `"form"` | take the code exchange and the refresh as JSON (`"json"`) |
-| `tokenEndpointAuth` | `"body"` | take the client credentials only as HTTP Basic (`"basic"`) |
+| `tokenEndpointAuth` | `"body"` | take the client credentials only as HTTP Basic (`"basic"`), or as two named headers (`{ type: "headers", idHeader: "X_CLIENT_ID", secretHeader: "X_CLIENT_SECRET" }`) |
 | `tokenRequestHeaders` | none | need extra headers on the code exchange and the refresh |
+| `tokenRequestEnvHeaders` | none | need a header whose value is a secret the Hay server holds, e.g. an app-owner token: `{ Authorization: { env: "MY_PLUGIN_OWNER_TOKEN", prefix: "Bearer " } }` |
 | `tokenResponse` | top level | wrap the tokens: `{ dataPath: "data", errorCodePath: "code" }` reads them from `data` and fails on a non-zero `code` |
 | `refreshTokenUrl` | `tokenUrl` | refresh at another endpoint |
+| `tokenHostFromCallbackParam` | none | run one accounts server per region and name the user's on the callback (`"accounts-server"`) |
 
 Scalar fields of the token response other than the standard ones (an account or store id) are
-kept in the stored credentials under the provider's name.
+kept in the stored credentials under the provider's name. An `expires_in` sent as a string of
+digits (`"3600"`) is read as a number.
+
+**`tokenRequestEnvHeaders`**: the platform reads the variable when it calls the token endpoint;
+the value never reaches the plugin's code or config. The variable must be in `hay-plugin.env` and
+the token endpoint's host in `hay-plugin.oauthHosts`, or the connect fails without calling the
+provider (it also fails when the variable is not set). Core's own secrets and, for plugins that
+are not shipped with Hay, any secret-looking variable are never readable. `Authorization` may be
+declared here unless `tokenEndpointAuth` is `"basic"`.
+
+**`tokenHostFromCallbackParam`**: when the callback carries that query parameter, its value must
+be a bare `https://host` origin whose host is listed in `hay-plugin.oauthHosts`; the code exchange
+and every later refresh then go to that origin, on the path of `tokenUrl` (or `refreshTokenUrl`).
+Any other value fails the connect. Without the parameter the declared URLs are used.
+`tokenExchange` and `tokenRefresh` URLs are not changed.
+
+```json
+"hay-plugin": { "oauthHosts": ["accounts.example.com", "accounts.example.eu"] }
+```
+
+#### register.webhookRouting(descriptor)
+
+For a provider that sends every organization's events to one URL, declare how the platform
+verifies, routes and deduplicates them (see `WebhookRoutingDescriptor` in
+`types/webhook-routing.ts`):
+
+```typescript
+ctx.register.webhookRouting({
+  // t=<unix seconds>,s=<hex HMAC-SHA256 of "{t}.{raw body}">
+  signature: {
+    header: "x-signature",
+    format: "sha256-hmac-timestamped",
+    signatureKey: "s", // default "v1"
+    secretEnv: "MY_PLUGIN_CLIENT_SECRET",
+  },
+  routeKeyPath: { itemsPath: ".", keyPath: "account_id" },
+  dedupe: { source: "raw-body", windowSeconds: 86400 },
+  ack: "after-forward",
+});
+```
+
+`ack` says when the provider is answered:
+
+- `"immediate"` (default): 200 as soon as the delivery is verified and routed; it is forwarded to
+  the organization's worker afterwards. If the worker fails, the event is lost unless the provider
+  re-sends it by itself.
+- `"after-forward"`: 200 only when every routed worker accepted the delivery. If one fails or
+  times out, the platform answers 503 with `Retry-After` and releases the dedupe claim of the
+  organizations that failed, so the provider's retry is accepted. Use it for providers that retry
+  a non-2xx answer. The `/webhook` route must answer quickly and with a non-2xx status when it
+  could not take the event; declare `dedupe` when one delivery can reach several organizations,
+  so those that took it skip the retry.
 
 #### register.route(path, method, handler)
 

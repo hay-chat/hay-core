@@ -333,6 +333,20 @@ describe("Register API", () => {
           refreshTokenUrl: "https://example.com/oauth/refresh_token/",
           tokenEndpointAuth: "basic" as const,
           tokenRequestHeaders: { "enable-jwt": "1" },
+          tokenHostFromCallbackParam: "accounts-server",
+        };
+        register(options);
+        expect(registry.getAuthMethods()[0]).toMatchObject(options);
+      });
+
+      it("accepts client credentials as named headers beside a header read from a declared env var", () => {
+        const options = {
+          tokenEndpointAuth: {
+            type: "headers" as const,
+            idHeader: "X_CLIENT_ID",
+            secretHeader: "X_CLIENT_SECRET",
+          },
+          tokenRequestEnvHeaders: { Authorization: { env: "ALLOWED_VAR", prefix: "Bearer " } },
         };
         register(options);
         expect(registry.getAuthMethods()[0]).toMatchObject(options);
@@ -345,7 +359,65 @@ describe("Register API", () => {
         [{ codeParam: "client_secret" }, /codeParam cannot be "client_secret"/],
         [{ redirectUriTrailingSlash: "yes" }, /redirectUriTrailingSlash must be a boolean/],
         [{ refreshTokenUrl: "" }, /refreshTokenUrl must be a non-empty string/],
-        [{ tokenEndpointAuth: "header" }, /tokenEndpointAuth must be "body" or "basic"/],
+        [{ tokenEndpointAuth: "header" }, /tokenEndpointAuth must be "body", "basic" or \{ type/],
+        [{ tokenEndpointAuth: { type: "query" } }, /tokenEndpointAuth must be "body", "basic" or/],
+        [
+          { tokenEndpointAuth: { type: "headers", idHeader: "X Id", secretHeader: "X-Secret" } },
+          /tokenEndpointAuth.idHeader must be a header name/,
+        ],
+        [
+          { tokenEndpointAuth: { type: "headers", idHeader: "X-Id" } },
+          /tokenEndpointAuth.secretHeader must be a header name/,
+        ],
+        [
+          {
+            tokenEndpointAuth: { type: "headers", idHeader: "X-Id", secretHeader: "Authorization" },
+          },
+          /tokenEndpointAuth.secretHeader cannot be "Authorization"/,
+        ],
+        [
+          { tokenEndpointAuth: { type: "headers", idHeader: "X-Key", secretHeader: "x-key" } },
+          /sets the header "x-key" twice/,
+        ],
+        [
+          {
+            tokenEndpointAuth: { type: "headers", idHeader: "X-Id", secretHeader: "X-Secret" },
+            tokenRequestHeaders: { "x-id": "1" },
+          },
+          /sets the header "x-id" twice/,
+        ],
+        [{ tokenRequestEnvHeaders: ["a"] }, /tokenRequestEnvHeaders must be a plain object/],
+        [
+          { tokenRequestEnvHeaders: { "X-Owner": { env: "UNDECLARED_VAR" } } },
+          /references env var "UNDECLARED_VAR" which is not in manifest allowlist/,
+        ],
+        [{ tokenRequestEnvHeaders: { "X-Owner": {} } }, /\.env must be a non-empty string/],
+        [{ tokenRequestEnvHeaders: { "X-Owner": "ALLOWED_VAR" } }, /must be \{ env, prefix\? \}/],
+        [
+          { tokenRequestEnvHeaders: { "X-Owner": { env: "ALLOWED_VAR", prefix: "a\nb" } } },
+          /prefix must be a short single-line string/,
+        ],
+        [
+          { tokenRequestEnvHeaders: { "Content-Type": { env: "ALLOWED_VAR" } } },
+          /tokenRequestEnvHeaders cannot set "Content-Type"/,
+        ],
+        [
+          {
+            tokenEndpointAuth: "basic",
+            tokenRequestEnvHeaders: { Authorization: { env: "ALLOWED_VAR" } },
+          },
+          /tokenRequestEnvHeaders cannot set "Authorization"/,
+        ],
+        [
+          {
+            tokenRequestHeaders: { "x-owner": "1" },
+            tokenRequestEnvHeaders: { "X-Owner": { env: "ALLOWED_VAR" } },
+          },
+          /sets the header "x-owner" twice/i,
+        ],
+        [{ tokenHostFromCallbackParam: "" }, /tokenHostFromCallbackParam must be a callback query/],
+        [{ tokenHostFromCallbackParam: "state" }, /tokenHostFromCallbackParam must be a callback/],
+        [{ tokenHostFromCallbackParam: "a b" }, /tokenHostFromCallbackParam must be a callback/],
         [{ tokenRequestHeaders: ["a"] }, /tokenRequestHeaders must be a plain object/],
         [{ tokenRequestHeaders: { "x-a": 1 } }, /must map header names to strings/],
         [{ tokenRequestHeaders: { "x-a": "1\r\nx-b: 2" } }, /must map header names to strings/],
@@ -716,6 +788,23 @@ describe("Register API", () => {
         manifest: { env: ["ALLOWED_VAR"] },
         logger,
       });
+
+    it("accepts ack immediate and after-forward, and rejects anything else", () => {
+      const withAck = (ack: unknown) => {
+        const fresh = new PluginRegistry();
+        createRegisterAPI({
+          registry: fresh,
+          manifest: { env: ["ALLOWED_VAR"] },
+          logger,
+        }).webhookRouting({ ...base, ack: ack as never });
+        return fresh.getWebhookRouting();
+      };
+      expect(withAck("after-forward")).toMatchObject({ ack: "after-forward" });
+      expect(withAck("immediate")).toMatchObject({ ack: "immediate" });
+      expect(withAck(undefined)?.ack).toBeUndefined();
+      expect(() => withAck("later")).toThrow('ack must be "immediate" or "after-forward"');
+      expect(() => withAck(true)).toThrow('ack must be "immediate" or "after-forward"');
+    });
 
     it("accepts header, body-path and raw-body keys with a window", () => {
       expect(() =>

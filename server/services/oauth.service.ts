@@ -167,6 +167,21 @@ export function readTokenResponse(
   return fields;
 }
 
+/**
+ * Lifetime of an access token from a token response's `expires_in`: the number
+ * itself, or a string of digits (some providers send `"3600"`). Anything else
+ * means the response gave no lifetime.
+ */
+export function tokenLifetimeSeconds(value: unknown): number | undefined {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value === "string" && /^\d{1,12}$/.test(value.trim())) {
+    return Number(value.trim());
+  }
+  return undefined;
+}
+
 /** Token-request headers core sets itself; a plugin's extra headers cannot replace them. */
 const RESERVED_TOKEN_REQUEST_HEADERS = new Set([
   "authorization",
@@ -176,19 +191,65 @@ const RESERVED_TOKEN_REQUEST_HEADERS = new Set([
   "host",
   "cookie",
 ]);
+/** A header name a plugin may declare for the client credentials or an env-sourced value. */
+const TOKEN_HEADER_NAME_PATTERN = /^[a-zA-Z0-9_-]+$/;
+const MAX_ENV_HEADER_PREFIX_LENGTH = 32;
+const MAX_TOKEN_ORIGIN_LENGTH = 255;
+
+/**
+ * Replace the origin of a token endpoint with the accounts server the provider
+ * named on the callback, keeping the declared path and query.
+ */
+export function withTokenOrigin(endpointUrl: string, origin: string): string {
+  const url = new URL(endpointUrl);
+  return `${origin}${url.pathname}${url.search}`;
+}
+
+/**
+ * Read an accounts-server origin (from the OAuth callback, or stored with the
+ * connection). It is caller-controlled, so it only counts as a bare
+ * `https://host` whose host the plugin's static manifest lists in `oauthHosts`,
+ * whoever owns the client secret.
+ */
+export function parseTokenOrigin(value: unknown, declaredHosts: OAuthEndpointPolicy): string {
+  const invalid = new TRPCError({
+    code: "BAD_REQUEST",
+    message: "The provider named an accounts server this connection cannot use",
+  });
+  if (typeof value !== "string" || value.length === 0 || value.length > MAX_TOKEN_ORIGIN_LENGTH) {
+    throw invalid;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw invalid;
+  }
+  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw invalid;
+  }
+  assertOAuthEndpoint(url.origin, declaredHosts);
+  return url.origin;
+}
 
 /**
  * Headers and body of a token-endpoint POST (code exchange or refresh).
  *
  * `grantFields` are the grant's own fields. The client credentials follow them
- * in the body (OAuth 2.0 default), or go in an HTTP Basic header when the
- * plugin declares `tokenEndpointAuth: "basic"`. `trailingFields` come last.
+ * in the body (OAuth 2.0 default), or go in an HTTP Basic header
+ * (`tokenEndpointAuth: "basic"`) or in two named headers (`{ type: "headers" }`).
+ * `trailingFields` come last. `envHeaders` are the already-resolved
+ * `tokenRequestEnvHeaders` (see `resolveTokenRequestEnvHeaders`).
  */
 export function buildTokenRequest(
   grantFields: Record<string, string>,
   credentials: { clientId: string; clientSecret: string | null },
   options: OAuthTokenRequestOptions,
-  extra: { accept?: boolean; trailingFields?: Record<string, string> } = {},
+  extra: {
+    accept?: boolean;
+    trailingFields?: Record<string, string>;
+    envHeaders?: Record<string, string>;
+  } = {},
 ): { headers: Record<string, string>; body: string } {
   const json = options.tokenRequestFormat === "json";
   const headers: Record<string, string> = {};
@@ -204,13 +265,15 @@ export function buildTokenRequest(
       headers[name] = value;
     }
   }
+  Object.assign(headers, extra.envHeaders);
   headers["Content-Type"] = json ? "application/json" : "application/x-www-form-urlencoded";
   if (extra.accept) {
     headers.Accept = "application/json";
   }
 
   const fields: Record<string, string> = { ...grantFields };
-  if (options.tokenEndpointAuth === "basic") {
+  const endpointAuth = options.tokenEndpointAuth;
+  if (endpointAuth === "basic") {
     if (!credentials.clientSecret) {
       throw new Error("OAuth client secret not configured");
     }
@@ -218,6 +281,29 @@ export function buildTokenRequest(
       "base64",
     );
     headers.Authorization = `Basic ${basic}`;
+  } else if (typeof endpointAuth === "object" && endpointAuth !== null) {
+    // The declaration comes from the plugin worker: check it again here.
+    const { idHeader, secretHeader } = endpointAuth;
+    const usable = (name: unknown): name is string =>
+      typeof name === "string" &&
+      TOKEN_HEADER_NAME_PATTERN.test(name) &&
+      !RESERVED_TOKEN_REQUEST_HEADERS.has(name.toLowerCase());
+    if (
+      endpointAuth.type !== "headers" ||
+      !usable(idHeader) ||
+      !usable(secretHeader) ||
+      idHeader.toLowerCase() === secretHeader.toLowerCase()
+    ) {
+      throw new Error("OAuth token endpoint auth is not declared correctly");
+    }
+    if (!credentials.clientSecret) {
+      throw new Error("OAuth client secret not configured");
+    }
+    if (/[\r\n]/.test(credentials.clientId) || /[\r\n]/.test(credentials.clientSecret)) {
+      throw new Error("OAuth client credentials cannot be sent as headers");
+    }
+    headers[idHeader] = credentials.clientId;
+    headers[secretHeader] = credentials.clientSecret;
   } else {
     fields.client_id = credentials.clientId;
     // Only add client_secret for traditional OAuth (not CIMD)
@@ -338,6 +424,8 @@ export class OAuthService {
     clientSecret: string | null;
     resolved: ReturnType<typeof resolveConfigWithEnv>;
     endpointPolicy: OAuthEndpointPolicy;
+    /** Only the hosts the static manifest lists, whoever owns the client secret. */
+    declaredHostsPolicy: OAuthEndpointPolicy;
   }> {
     const plugin = await pluginRegistryRepository.findByPluginId(pluginId);
     if (!plugin) {
@@ -413,12 +501,110 @@ export class OAuthService {
       });
     }
 
+    const declaredHosts = (plugin.manifest as HayPluginManifest | undefined)?.oauthHosts;
     const endpointPolicy = oauthEndpointPolicy({
       managedSecret: resolved.metadata[clientSecretFieldName]?.source === "env",
-      declaredHosts: (plugin.manifest as HayPluginManifest | undefined)?.oauthHosts,
+      declaredHosts,
     });
+    const declaredHostsPolicy: OAuthEndpointPolicy = { allowedHosts: declaredHosts ?? [] };
 
-    return { plugin, instance, oauth2Method, clientId, clientSecret, resolved, endpointPolicy };
+    return {
+      plugin,
+      instance,
+      oauth2Method,
+      clientId,
+      clientSecret,
+      resolved,
+      endpointPolicy,
+      declaredHostsPolicy,
+    };
+  }
+
+  /**
+   * The URL and server-held headers of a token-endpoint call (code exchange or
+   * refresh_token grant): placeholders filled, the origin replaced by the
+   * accounts server of this connection when there is one, and every check on
+   * where core may send the code, the tokens and its secrets applied.
+   */
+  private prepareTokenEndpoint(
+    declaredUrl: string,
+    context: Pick<
+      Awaited<ReturnType<OAuthService["resolveOAuthContext"]>>,
+      "plugin" | "oauth2Method" | "clientId" | "resolved" | "endpointPolicy" | "declaredHostsPolicy"
+    >,
+    tokenOrigin: string | undefined,
+  ): { url: string; envHeaders: Record<string, string> | undefined } {
+    let url = substituteUrlPlaceholders(declaredUrl, {
+      shopDomain: context.resolved.values.shopDomain,
+      clientId: context.clientId,
+    });
+    if (tokenOrigin) {
+      url = withTokenOrigin(url, tokenOrigin);
+    }
+    assertOAuthEndpoint(url, context.endpointPolicy);
+
+    const envHeaders = this.resolveTokenRequestEnvHeaders(context.plugin, context.oauth2Method);
+    if (envHeaders) {
+      // A server-held secret goes along: only to a host the manifest declares.
+      assertOAuthEndpoint(url, context.declaredHostsPolicy);
+    }
+    return { url, envHeaders };
+  }
+
+  /**
+   * Values of the token-request headers a plugin sources from server env vars
+   * (`tokenRequestEnvHeaders`). The declaration comes from the running worker,
+   * so a variable only resolves when the plugin's static manifest may read it
+   * (see `configEnvAllowList`). A header that cannot be resolved fails the
+   * request: the provider would reject it anyway, less clearly.
+   */
+  private resolveTokenRequestEnvHeaders(
+    plugin: Parameters<typeof configEnvAllowList>[0],
+    oauth2Method: AuthMethodDescriptor,
+  ): Record<string, string> | undefined {
+    const declared = oauth2Method.tokenRequestEnvHeaders;
+    if (!declared || typeof declared !== "object") return undefined;
+    const entries = Object.entries(declared);
+    if (entries.length === 0) return undefined;
+
+    const allowedEnv = configEnvAllowList(plugin);
+    const headers: Record<string, string> = {};
+    for (const [name, source] of entries) {
+      const lower = name.toLowerCase();
+      const reserved =
+        lower === "authorization"
+          ? oauth2Method.tokenEndpointAuth === "basic"
+          : RESERVED_TOKEN_REQUEST_HEADERS.has(lower);
+      const prefix = source?.prefix ?? "";
+      if (
+        !TOKEN_HEADER_NAME_PATTERN.test(name) ||
+        reserved ||
+        typeof source?.env !== "string" ||
+        typeof prefix !== "string" ||
+        prefix.length > MAX_ENV_HEADER_PREFIX_LENGTH ||
+        /[\r\n]/.test(prefix)
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `OAuth token request header "${name.slice(0, 64)}" is not declared correctly`,
+        });
+      }
+      if (!allowedEnv.has(source.env)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: `OAuth token request header "${name}" reads a server variable the plugin's manifest does not declare`,
+        });
+      }
+      const value = process.env[source.env];
+      if (!value || /[\r\n]/.test(value)) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: `OAuth token request header "${name}" is not configured on the server (${source.env})`,
+        });
+      }
+      headers[name] = `${prefix}${value}`;
+    }
+    return headers;
   }
 
   /**
@@ -494,7 +680,7 @@ export class OAuthService {
     }
 
     // Meta business tokens have no expiry; only compute expires_at when given.
-    const expiresIn = typeof data.expires_in === "number" ? data.expires_in : undefined;
+    const expiresIn = tokenLifetimeSeconds(data.expires_in);
     const tokens: OAuthTokenData = {
       access_token: accessToken,
       token_type: asCredentialString(data.token_type) ?? "Bearer",
@@ -714,6 +900,8 @@ export class OAuthService {
     code: string,
     state: string,
     error?: string,
+    /** The callback's query string, for plugins that read a declared parameter from it. */
+    callbackParams: Record<string, unknown> = {},
   ): Promise<{
     success: boolean;
     pluginId?: string;
@@ -762,13 +950,22 @@ export class OAuthService {
 
     try {
       logger.debug({ pluginId }, "Loading plugin for OAuth callback");
-      const { plugin, oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
-        await this.resolveOAuthContext(organizationId, pluginId);
+      const context = await this.resolveOAuthContext(organizationId, pluginId);
+      const { plugin, oauth2Method, clientId, clientSecret, endpointPolicy } = context;
 
       // Validate required OAuth fields
       if (!oauth2Method.tokenUrl) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `OAuth2 method missing tokenUrl` });
       }
+
+      // Providers with one accounts server per region name the user's on the
+      // callback; the code is only valid there.
+      const originParam = oauth2Method.tokenHostFromCallbackParam;
+      const namedOrigin = originParam ? callbackParams[originParam] : undefined;
+      const tokenOrigin =
+        namedOrigin === undefined || namedOrigin === ""
+          ? undefined
+          : parseTokenOrigin(namedOrigin, context.declaredHostsPolicy);
 
       // Extract OAuth configuration from metadata. tokenExchange must be carried
       // over: it is the post-callback transform (e.g. Instagram short → long-lived).
@@ -790,12 +987,10 @@ export class OAuthService {
 
       const validCredentials = { clientId, clientSecret };
 
-      // Resolve the {shop} / {client_id} placeholders in the token URL.
-      oauthConfig.tokenUrl = substituteUrlPlaceholders(oauthConfig.tokenUrl, {
-        shopDomain: resolved.values.shopDomain,
-        clientId,
-      });
-      assertOAuthEndpoint(oauthConfig.tokenUrl, endpointPolicy);
+      // Resolve the {shop} / {client_id} placeholders in the token URL, and
+      // the accounts server when the callback named one.
+      const tokenEndpoint = this.prepareTokenEndpoint(oauthConfig.tokenUrl, context, tokenOrigin);
+      oauthConfig.tokenUrl = tokenEndpoint.url;
 
       logger.info("Exchanging authorization code for tokens");
       // Exchange code for tokens
@@ -805,7 +1000,9 @@ export class OAuthService {
         validCredentials,
         this.getRedirectUri(plugin, oauth2Method),
         codeVerifier,
+        tokenEndpoint.envHeaders,
       );
+      tokens.token_origin = tokenOrigin;
       logger.info(
         {
           hasAccessToken: !!tokens.access_token,
@@ -953,7 +1150,7 @@ export class OAuthService {
     }
     return {
       access_token: data.access_token,
-      expires_in: typeof data.expires_in === "number" ? data.expires_in : undefined,
+      expires_in: tokenLifetimeSeconds(data.expires_in),
       token_type: data.token_type,
     };
   }
@@ -964,6 +1161,7 @@ export class OAuthService {
     credentials: { clientId: string; clientSecret: string | null },
     redirectUri: string,
     codeVerifier?: string,
+    envHeaders?: Record<string, string>,
   ): Promise<OAuthTokenData> {
     // Form-encoded per OAuth 2.0 unless the plugin declares a JSON exchange.
     const json = oauthConfig.tokenRequestFormat === "json";
@@ -975,7 +1173,11 @@ export class OAuthService {
       },
       credentials,
       oauthConfig,
-      { accept: true, trailingFields: codeVerifier ? { code_verifier: codeVerifier } : undefined },
+      {
+        accept: true,
+        trailingFields: codeVerifier ? { code_verifier: codeVerifier } : undefined,
+        envHeaders,
+      },
     );
 
     logger.debug(
@@ -1020,15 +1222,16 @@ export class OAuthService {
     );
 
     // Calculate expires_at if expires_in is provided
+    const expiresIn = tokenLifetimeSeconds(data.expires_in);
     let expiresAt: number | undefined;
-    if (data.expires_in) {
-      expiresAt = Math.floor(Date.now() / 1000) + data.expires_in;
+    if (expiresIn) {
+      expiresAt = Math.floor(Date.now() / 1000) + expiresIn;
     }
 
     return {
       access_token: data.access_token,
       refresh_token: data.refresh_token,
-      expires_in: data.expires_in,
+      expires_in: expiresIn,
       expires_at: expiresAt,
       token_type: data.token_type || "Bearer",
       scope: data.scope,
@@ -1085,6 +1288,9 @@ export class OAuthService {
         tokenType: tokens.token_type || "Bearer",
         scope: tokens.scope || scopes?.join(" "),
       },
+      // A fresh connection replaces the whole state, so an earlier accounts
+      // server never outlives the account it belonged to.
+      ...(tokens.token_origin ? { oauthTokenOrigin: tokens.token_origin } : {}),
     };
 
     if (instance) {
@@ -1364,8 +1570,10 @@ export class OAuthService {
     pluginId: string,
     options: { onlyIfExpiringWithinSeconds?: number },
   ): Promise<OAuthTokenData | null> {
-    const { instance, oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
-      await this.resolveOAuthContext(organizationId, pluginId);
+    const context = await this.resolveOAuthContext(organizationId, pluginId);
+    const { instance, oauth2Method, clientId, clientSecret, endpointPolicy } = context;
+    const storedTokenOrigin = instance.authState?.oauthTokenOrigin;
+    const keepTokenOrigin = storedTokenOrigin ? { oauthTokenOrigin: storedTokenOrigin } : {};
 
     const storedExpiresAt = instance.authState?.credentials?.expiresAt;
     if (
@@ -1435,6 +1643,7 @@ export class OAuthService {
           scope: newTokens.scope,
         },
         account: instance.authState?.account,
+        ...keepTokenOrigin,
       });
       logger.debug({ organizationId, expiresAt }, `Custom token refresh for plugin ${pluginId}`);
       return newTokens;
@@ -1444,11 +1653,18 @@ export class OAuthService {
     if (!declaredRefreshUrl) {
       throw new Error(`OAuth2 method missing tokenUrl`);
     }
-    // Resolve the {shop} / {client_id} placeholders, as the code exchange does.
-    const refreshUrl = substituteUrlPlaceholders(declaredRefreshUrl, {
-      shopDomain: resolved.values.shopDomain,
-      clientId,
-    });
+    // Resolve the {shop} / {client_id} placeholders, as the code exchange does,
+    // and go to the accounts server the connection was made at. The stored
+    // origin is checked against the manifest again on every use.
+    const tokenOrigin =
+      oauth2Method.tokenHostFromCallbackParam && storedTokenOrigin
+        ? parseTokenOrigin(storedTokenOrigin, context.declaredHostsPolicy)
+        : undefined;
+    const { url: refreshUrl, envHeaders } = this.prepareTokenEndpoint(
+      declaredRefreshUrl,
+      context,
+      tokenOrigin,
+    );
     // Get refresh token from authState (already decrypted by TypeORM transformer)
     const refreshToken = instance.authState!.credentials!.refreshToken as string;
 
@@ -1456,9 +1672,9 @@ export class OAuthService {
       { grant_type: "refresh_token", refresh_token: refreshToken },
       validCredentials,
       oauth2Method,
+      { envHeaders },
     );
 
-    assertOAuthEndpoint(refreshUrl, endpointPolicy);
     const response = await safeFetch(refreshUrl, {
       timeoutMs: TOKEN_REQUEST_TIMEOUT_MS,
       method: "POST",
@@ -1474,15 +1690,16 @@ export class OAuthService {
     const data = readTokenResponse(await response.json(), oauth2Method.tokenResponse);
 
     // Calculate expires_at
+    const expiresIn = tokenLifetimeSeconds(data.expires_in);
     let expiresAt: number | undefined;
-    if (data.expires_in) {
-      expiresAt = Math.floor(Date.now() / 1000) + data.expires_in;
+    if (expiresIn) {
+      expiresAt = Math.floor(Date.now() / 1000) + expiresIn;
     }
 
     const newTokens: OAuthTokenData = {
       access_token: data.access_token,
       refresh_token: data.refresh_token || refreshToken, // Keep old if not provided
-      expires_in: data.expires_in,
+      expires_in: expiresIn,
       expires_at: expiresAt,
       token_type: data.token_type || "Bearer",
       scope: data.scope || (oldScope as string | undefined),
@@ -1505,6 +1722,7 @@ export class OAuthService {
         scope: newTokens.scope,
       },
       account: instance.authState?.account,
+      ...keepTokenOrigin,
     };
 
     await pluginInstanceRepository.updateAuthState(instance.id, instance.organizationId, authState);

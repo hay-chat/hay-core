@@ -436,7 +436,7 @@ async function startServer() {
     }
 
     try {
-      const result = await oauthService.handleCallback(code ?? "", state ?? "", error);
+      const result = await oauthService.handleCallback(code ?? "", state ?? "", error, req.query);
 
       if (result.success) {
         // Back to the external page that started the connect (origin was
