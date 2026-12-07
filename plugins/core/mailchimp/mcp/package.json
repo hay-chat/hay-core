@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-mailchimp-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Mailchimp (Marketing API v3): audiences, a contact's status, tags and fields, subscribe with double opt-in, unsubscribe, tags and recent activity. Spawned over stdio by the Mailchimp plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

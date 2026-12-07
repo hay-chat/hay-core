@@ -1,0 +1,57 @@
+{
+  "name": "Mailchimp",
+  "description": "Conecte sua conta do Mailchimp para que o agente possa dizer aos clientes se estão inscritos, inscrevê-los com confirmação dupla (double opt-in), atualizar seus dados, cancelar a inscrição, gerenciar suas tags e ver quais e-mails eles receberam.",
+  "summary": "Consulte inscrições, inscreva ou descadastre clientes, gerencie tags e veja os e-mails recebidos.",
+  "tools": {
+    "mailchimp_list_audiences": {
+      "label": "Listar Públicos",
+      "description": "Lista os públicos (listas de e-mail) da conta, com o tamanho, a configuração de confirmação dupla e o link do formulário de inscrição."
+    },
+    "mailchimp_get_subscriber": {
+      "label": "Consultar Inscrito",
+      "description": "Encontra o contato do cliente verificado pelo e-mail: situação em cada público, tags e campos do contato."
+    },
+    "mailchimp_subscribe_contact": {
+      "label": "Inscrever Contato",
+      "description": "Inscreve o cliente (com e-mail de confirmação quando há confirmação dupla) ou atualiza seus dados. Nunca reinscreve quem cancelou: envia o link do formulário de inscrição."
+    },
+    "mailchimp_unsubscribe_contact": {
+      "label": "Cancelar Inscrição",
+      "description": "Cancela a inscrição do cliente verificado em um público ou em todos."
+    },
+    "mailchimp_update_tags": {
+      "label": "Atualizar Tags",
+      "description": "Adiciona ou remove tags no contato do cliente verificado."
+    },
+    "mailchimp_get_contact_activity": {
+      "label": "Ver Atividade do Contato",
+      "description": "E-mails enviados recentemente ao cliente verificado, com aberturas, cliques, devoluções e cancelamentos."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Modo de conexão",
+      "description": "Conectar com o Mailchimp: autorize o Hay.chat na sua conta do Mailchimp com um clique. Chave de API: cole uma chave criada no Mailchimp.",
+      "options": {
+        "oauth": "Conectar com o Mailchimp (recomendado)",
+        "apiKey": "Chave de API"
+      }
+    },
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "apiKey": {
+      "label": "Chave de API",
+      "description": "No Mailchimp, abra Account → Extras → API keys (admin.mailchimp.com/account/api), clique em Create New Key e copie a chave inteira (ela termina com o seu data center, como -us6)."
+    },
+    "defaultAudience": {
+      "label": "Público padrão",
+      "description": "Nome ou ID do público em que os clientes são inscritos quando não dizem qual. Deixe em branco se você tem só um público."
+    }
+  }
+}
