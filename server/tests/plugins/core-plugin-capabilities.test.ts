@@ -96,8 +96,8 @@ describe("bundled plugin manifests", () => {
     );
   });
 
-  it("finds all 73 core plugins", () => {
-    expect(plugins.map((p) => p.name)).toHaveLength(73);
+  it("finds all 75 core plugins", () => {
+    expect(plugins.map((p) => p.name)).toHaveLength(75);
   });
 
   it.each(plugins.map((p) => [p.name, p] as const))(
