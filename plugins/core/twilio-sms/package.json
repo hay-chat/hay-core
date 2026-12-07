@@ -1,0 +1,78 @@
+{
+  "name": "hay-channel-sms-twilio",
+  "version": "1.0.0",
+  "description": "Answer customers by SMS through your own Twilio number — customers text your number and Hay.chat's AI replies",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/twilio-sms/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Twilio SMS",
+    "category": "channel",
+    "marketplaceCategory": "channels",
+    "channel": "sms",
+    "inactivity": {
+      "closeMinutes": 720
+    },
+    "rendering": {
+      "markdown": "plain",
+      "productRecommendations": "text"
+    },
+    "capabilities": [
+      "messages",
+      "credentials",
+      "state"
+    ],
+    "env": [],
+    "network": {
+      "egress": [
+        "api.twilio.com",
+        "messaging.twilio.com"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "authToken",
+        "source": "config",
+        "capability": "messages",
+        "hosts": [
+          "api.twilio.com",
+          "messaging.twilio.com"
+        ]
+      },
+      {
+        "name": "apiKeySecret",
+        "source": "config",
+        "capability": "messages",
+        "hosts": [
+          "api.twilio.com",
+          "messaging.twilio.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "messages",
+        "hosts": [
+          "api.twilio.com",
+          "messaging.twilio.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}
