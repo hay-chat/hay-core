@@ -1,0 +1,45 @@
+{
+  "name": "Bagy",
+  "description": "Connect your Bagy store so the agent can find a customer and their orders, explain an order's status, items, payment and tracking, answer product price and stock questions, and cancel orders that have not shipped, with your approval.",
+  "summary": "Find customers and orders, track deliveries, answer stock questions, cancel unshipped orders.",
+  "tools": {
+    "bagy_find_customer": {
+      "label": "Find Customer",
+      "description": "Finds a verified customer by email or CPF/CNPJ, with their most recent orders."
+    },
+    "bagy_list_customer_orders": {
+      "label": "List Customer Orders",
+      "description": "Lists a verified customer's own orders, newest first."
+    },
+    "bagy_get_order": {
+      "label": "Get Order",
+      "description": "Gets an order by its number: status, items, totals, payment, shipping and tracking, once the customer's email or phone matches the order."
+    },
+    "bagy_cancel_order": {
+      "label": "Cancel Order",
+      "description": "Cancels an order that has not shipped, for the verified customer who placed it. Needs approval and does not refund by itself."
+    },
+    "bagy_search_products": {
+      "label": "Search Products",
+      "description": "Searches products by name, reference or EAN, with price, promotion, stock and each variant's stock."
+    }
+  },
+  "config": {
+    "storeUrl": {
+      "label": "Store address",
+      "description": "Your store's platform address, ending in .commercesuite.com.br, e.g. https://minhaloja.commercesuite.com.br. Not your own domain; Bagy support can tell you the address if you don't know it."
+    },
+    "authCode": {
+      "label": "Authorization code",
+      "description": "In your Bagy admin open Meus aplicativos, find Hay.chat, click Acessar and copy the code shown there."
+    },
+    "consumerKey": {
+      "label": "Consumer key",
+      "description": "Hay.chat's Bagy app key. Set by the Hay.chat server; leave empty."
+    },
+    "consumerSecret": {
+      "label": "Consumer secret",
+      "description": "Hay.chat's Bagy app secret. Set by the Hay.chat server; leave empty."
+    }
+  }
+}

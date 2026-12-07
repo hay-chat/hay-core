@@ -1,0 +1,45 @@
+{
+  "name": "Bagy",
+  "description": "Conecte sua loja Bagy para o agente encontrar um cliente e os pedidos dele, explicar o status, os itens, o pagamento e o rastreio de um pedido, responder sobre preço e estoque dos produtos e cancelar pedidos que ainda não foram enviados, com a sua aprovação.",
+  "summary": "Encontre clientes e pedidos, rastreie entregas, consulte estoque e cancele pedidos não enviados.",
+  "tools": {
+    "bagy_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Encontra um cliente verificado pelo e-mail ou CPF/CNPJ, com os pedidos mais recentes."
+    },
+    "bagy_list_customer_orders": {
+      "label": "Listar pedidos do cliente",
+      "description": "Lista os pedidos do próprio cliente verificado, do mais recente para o mais antigo."
+    },
+    "bagy_get_order": {
+      "label": "Consultar pedido",
+      "description": "Mostra um pedido pelo número: status, itens, valores, pagamento, envio e rastreio, depois que o e-mail ou telefone do cliente confere com o pedido."
+    },
+    "bagy_cancel_order": {
+      "label": "Cancelar pedido",
+      "description": "Cancela um pedido que ainda não foi enviado, para o cliente verificado que fez a compra. Precisa de aprovação e não faz o reembolso sozinho."
+    },
+    "bagy_search_products": {
+      "label": "Buscar produtos",
+      "description": "Busca produtos por nome, referência ou EAN, com preço, promoção, estoque e o estoque de cada variação."
+    }
+  },
+  "config": {
+    "storeUrl": {
+      "label": "Endereço da loja",
+      "description": "O endereço da sua loja na plataforma, terminado em .commercesuite.com.br, por exemplo https://minhaloja.commercesuite.com.br. Não use o seu domínio próprio; se não souber o endereço, o suporte da Bagy pode informar."
+    },
+    "authCode": {
+      "label": "Código de autorização",
+      "description": "No painel da Bagy, abra Meus aplicativos, encontre o Hay.chat, clique em Acessar e copie o código exibido."
+    },
+    "consumerKey": {
+      "label": "Consumer key",
+      "description": "Chave do aplicativo Hay.chat na Bagy. Definida pelo servidor do Hay.chat; deixe em branco."
+    },
+    "consumerSecret": {
+      "label": "Consumer secret",
+      "description": "Segredo do aplicativo Hay.chat na Bagy. Definido pelo servidor do Hay.chat; deixe em branco."
+    }
+  }
+}
