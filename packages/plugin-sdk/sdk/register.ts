@@ -863,6 +863,17 @@ function validateOAuth2AuthOptions(
     );
   }
 
+  const assertion = options.clientAssertion;
+  if (assertion !== undefined) {
+    if (!assertion.privateKeyEnv || typeof assertion.privateKeyEnv !== "string") {
+      throw new Error("OAuth2 auth clientAssertion.privateKeyEnv must be a non-empty string");
+    }
+    const check = assertion.existingTokenCheck;
+    if (check !== undefined && (!check.url || !check.header)) {
+      throw new Error("OAuth2 auth clientAssertion.existingTokenCheck needs a url and a header");
+    }
+  }
+
   // Validate scopes (if provided)
   if (options.scopes !== undefined) {
     if (!Array.isArray(options.scopes)) {
