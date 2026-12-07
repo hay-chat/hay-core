@@ -8,7 +8,9 @@
  * credentials, and the plugin accepts only the known Zoho API hosts below.
  *
  * Authorization starts at accounts.zoho.com, which sends users of other data
- * centers on to their own accounts server (with Multi-DC enabled on the client).
+ * centers on to their own accounts server (with Multi-DC enabled on the client)
+ * and names that server on the callback (`accounts-server`). Core exchanges the
+ * code and refreshes the token there, on the token URL's path.
  *
  * @see https://www.zoho.com/crm/developer/docs/api/v8/auth-request.html
  * @see https://www.zoho.com/crm/developer/docs/api/v8/access-refresh.html
@@ -19,6 +21,8 @@
 export const ACCOUNTS_URL = "https://accounts.zoho.com";
 export const AUTHORIZATION_URL = `${ACCOUNTS_URL}/oauth/v2/auth`;
 export const TOKEN_URL = `${ACCOUNTS_URL}/oauth/v2/token`;
+/** Callback query parameter carrying the account's accounts server (Multi-DC). */
+export const ACCOUNTS_SERVER_CALLBACK_PARAM = "accounts-server";
 
 /**
  * What the tools need, and nothing more: read and search customers, create and

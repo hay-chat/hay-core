@@ -25,12 +25,15 @@ token) and `prompt=consent` (a refresh token again on reconnect), scopes comma-s
 by core in the connection's credentials; the plugin sends API calls only there, and only when it
 is one of the known Zoho API hosts (`API_HOSTS`, also `network.egress`).
 
-**Data centers other than US (known gap, needs a core change).** Zoho sends a user of another data
-center back with `location` and `accounts-server` (e.g. `https://accounts.zoho.eu`) on the
-callback, and the code exchange and every refresh must go to that accounts server. Core's OAuth
-callback ignores those parameters and always posts to the fixed `tokenUrl`
-(`accounts.zoho.com`), so today only US-data-center accounts can complete the connection. All
-accounts servers are already listed in `oauthHosts` for when core honours `accounts-server`.
+**Every data center connects.** Zoho sends a user of another data center back with `location` and
+`accounts-server` (e.g. `https://accounts.zoho.eu`) on the callback, and the code exchange and
+every refresh must go to that accounts server. The plugin declares
+`tokenHostFromCallbackParam: "accounts-server"`: core replaces the origin of `tokenUrl` with that
+value (path `/oauth/v2/token` kept), stores it with the connection and refreshes there. Core only
+accepts an accounts server listed in `oauthHosts` (`package.json`); for any other value the
+connection fails and nothing is sent. A callback without `accounts-server` uses
+`accounts.zoho.com`. Adding a data center means adding its accounts server to `oauthHosts` and its
+API host to `API_HOSTS`, `network.egress` and `credentials[].hosts`.
 
 Access tokens last 1 hour. The worker pulls the fresh token before each request, but
 `startLocalStdio` passes env only at spawn, so `src/mcp-process.ts` runs the MCP server itself
@@ -68,7 +71,9 @@ Rate limits: Zoho counts API credits per day and concurrent calls; 429 is retrie
 (with `Retry-After`), 5xx and network errors for GETs only; a failed write answers
 `OUTCOME_UNKNOWN`.
 
-Unverified against a live account (marked `TODO(verify)` where it matters): how the `phone` search
+Unverified against a live account (marked `TODO(verify)` where it matters): the Multi-DC callback
+(`accounts-server` as a full `https://` origin, per `multi-dc.html`) with a non-US account; how the
+`phone` search
 normalises formatting (the tool tries the number as typed and as digits, then checks the match
 itself); `prompt=consent`; the `www.zohoapis.sa` host (from Zoho's accounts-server list, the API
 host follows the same pattern). The UK data center is not listed because its hosts could not be

@@ -8,9 +8,10 @@
  * the Zoho CRM REST API v8.
  *
  * Connecting: Hay.chat's own Zoho app (API Console, server-based client with
- * Multi-DC enabled). Core runs the OAuth flow, keeps the token response's
- * `api_domain` (the account's data center) and refreshes the 1-hour access
- * token. See ./connection.ts.
+ * Multi-DC enabled). Core runs the OAuth flow at the accounts server Zoho
+ * names on the callback (the account's data center), keeps the token
+ * response's `api_domain` and refreshes the 1-hour access token there. See
+ * ./connection.ts.
  *
  * @see https://www.zoho.com/crm/developer/docs/api/v8/
  */
@@ -19,6 +20,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineHayPlugin } from "@hay/plugin-sdk";
 import {
+  ACCOUNTS_SERVER_CALLBACK_PARAM,
   AUTHORIZATION_URL,
   OAUTH_SCOPES,
   TOKEN_URL,
@@ -81,6 +83,10 @@ export default defineHayPlugin((globalCtx) => ({
       scopes: OAUTH_SCOPES,
       scopeSeparator: ",",
       authorizationParams: { access_type: "offline", prompt: "consent" },
+      // Zoho sends a user of another data center back with `accounts-server`
+      // (e.g. https://accounts.zoho.eu): the code is exchanged, and the token
+      // refreshed, on that server. Core accepts only the manifest's oauthHosts.
+      tokenHostFromCallbackParam: ACCOUNTS_SERVER_CALLBACK_PARAM,
       clientId: ctx.config.field("clientId"),
       clientSecret: ctx.config.field("clientSecret"),
     });
