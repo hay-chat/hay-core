@@ -1,0 +1,49 @@
+{
+  "name": "Iugu",
+  "description": "Connect Iugu so the agent can find a customer's invoices and subscriptions, send the Pix code or boleto of an unpaid invoice to its payer, issue a second copy with a new due date, and refund or cancel a subscription with approval.",
+  "summary": "See invoices and subscriptions, resend a boleto or Pix, issue a second copy, refund and cancel with approval",
+  "tools": {
+    "iugu_find_customer": {
+      "label": "Find Customer Billing",
+      "description": "Find a verified customer's Iugu billing by email and see their open and overdue invoices, recent invoices and subscriptions. Only runs for a verified customer or your team."
+    },
+    "iugu_get_subscription": {
+      "label": "Get Subscription",
+      "description": "Check a verified customer's subscription: active or suspended, plan, price, next renewal and recent invoices."
+    },
+    "iugu_cancel_subscription": {
+      "label": "Cancel Subscription",
+      "description": "Suspend a subscription so it stops billing, or remove it for good. Only for the verified customer who owns it, and always waits for a person's approval."
+    },
+    "iugu_get_payment": {
+      "label": "Get Invoice",
+      "description": "Get an Iugu invoice: status, overdue or not, how it was paid, amount, due date and refunds. Never includes the Pix code or boleto line."
+    },
+    "iugu_find_payments": {
+      "label": "Find Invoices for an Order",
+      "description": "Find the Iugu invoices behind an order or booking by invoice id, order id or external id."
+    },
+    "iugu_resend_payment": {
+      "label": "Send Boleto / Pix",
+      "description": "Get the Pix code, boleto line and invoice link of an unpaid invoice, only after the customer's email or phone matches the invoice."
+    },
+    "iugu_duplicate_invoice": {
+      "label": "Issue Second Copy",
+      "description": "Issue a second copy of a pending or expired invoice with a new due date, up to 30 days ahead. Iugu cancels the original. Only for the verified customer of the invoice."
+    },
+    "iugu_refund": {
+      "label": "Refund Invoice",
+      "description": "Refund a paid invoice: card in full or in part, Pix in full only, never more than what is still refundable. Boleto payments cannot be refunded through Iugu. Moves money."
+    },
+    "iugu_refund_status": {
+      "label": "Check Refund Status",
+      "description": "Check whether an invoice was refunded, with amount, date and what to tell the customer."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "API token",
+      "description": "Your Iugu API token, from Alia: Configurações → Integrações via API → Novo. Choose Produção, or Teste for test mode. Iugu shows the token only for an hour."
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "Iugu",
+  "description": "Conecte a Iugu para que o agente consulte as faturas e assinaturas de um cliente, envie o código Pix ou o boleto de uma fatura em aberto a quem vai pagar, gere a segunda via com novo vencimento, e faça reembolsos ou cancele assinaturas com aprovação.",
+  "summary": "Consulte faturas e assinaturas, envie boleto ou Pix, gere segunda via, reembolse e cancele com aprovação",
+  "tools": {
+    "iugu_find_customer": {
+      "label": "Consultar faturas do cliente",
+      "description": "Encontra o cliente verificado na Iugu pelo e-mail e mostra as faturas em aberto e vencidas, as faturas recentes e as assinaturas. Só funciona para cliente verificado ou para a sua equipe."
+    },
+    "iugu_get_subscription": {
+      "label": "Consultar assinatura",
+      "description": "Mostra a assinatura do cliente verificado: ativa ou suspensa, plano, valor, próxima renovação e faturas recentes."
+    },
+    "iugu_cancel_subscription": {
+      "label": "Cancelar assinatura",
+      "description": "Suspende uma assinatura para parar de cobrar, ou a remove de vez. Só para o cliente verificado dono da assinatura, e sempre aguarda a aprovação de uma pessoa."
+    },
+    "iugu_get_payment": {
+      "label": "Consultar fatura",
+      "description": "Consulta uma fatura da Iugu: status, se está vencida, forma de pagamento, valor, vencimento e reembolsos. Nunca inclui o código Pix nem a linha digitável."
+    },
+    "iugu_find_payments": {
+      "label": "Encontrar faturas de um pedido",
+      "description": "Encontra as faturas da Iugu de um pedido ou agendamento pelo id da fatura, pelo número do pedido ou pelo id externo."
+    },
+    "iugu_resend_payment": {
+      "label": "Enviar boleto / Pix",
+      "description": "Traz o código Pix, a linha digitável do boleto e o link de uma fatura em aberto, só depois que o e-mail ou telefone do cliente confere com a fatura."
+    },
+    "iugu_duplicate_invoice": {
+      "label": "Gerar segunda via",
+      "description": "Gera a segunda via de uma fatura pendente ou expirada com novo vencimento, em até 30 dias. A Iugu cancela a fatura original. Só para o cliente verificado da fatura."
+    },
+    "iugu_refund": {
+      "label": "Reembolsar fatura",
+      "description": "Reembolsa uma fatura paga: cartão no valor total ou em parte, Pix só no valor total, nunca mais do que ainda pode ser reembolsado. Pagamentos por boleto não são reembolsados pela Iugu. Movimenta dinheiro."
+    },
+    "iugu_refund_status": {
+      "label": "Consultar reembolso",
+      "description": "Mostra se uma fatura foi reembolsada, com valor, data e o que dizer ao cliente."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "Token de API",
+      "description": "Seu token de API da Iugu, criado no Alia em Configurações → Integrações via API → Novo. Escolha Produção, ou Teste para o modo de testes. A Iugu mostra o token só por uma hora."
+    }
+  }
+}
