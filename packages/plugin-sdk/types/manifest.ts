@@ -18,13 +18,22 @@ export type PluginCategory = "integration" | "channel" | "tool" | "analytics" | 
  *
  * - `channels`: where customers reach the merchant
  * - `commerce`: store platforms (orders, products, stock)
- * - `payments`: payments and shipping
+ * - `payments`: payment providers (payment status, refunds, disputes)
+ * - `shipping`: carriers and shipping platforms (quotes, labels, tracking)
  * - `crm`: CRM, helpdesk and marketing
- * - `knowledge`: knowledge sources and bookings
+ * - `knowledge`: knowledge sources (docs, wikis, sheets)
+ * - `booking`: calendars, scheduling and reservation systems (appointments, stays, desks)
  * - `security`: protection for the webchat
  */
 export type PluginMarketplaceCategory =
-  "channels" | "commerce" | "payments" | "crm" | "knowledge" | "security";
+  | "channels"
+  | "commerce"
+  | "payments"
+  | "shipping"
+  | "crm"
+  | "knowledge"
+  | "booking"
+  | "security";
 
 /**
  * Plugin capabilities.

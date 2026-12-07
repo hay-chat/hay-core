@@ -45,6 +45,14 @@ describe("manifest marketplace fields", () => {
     expect(saved.manifest.homepage).toBe("https://hay.chat/docs/user-guide/integrations/shop/");
   });
 
+  it.each(["shipping", "booking"])("keeps the %s category", async (category) => {
+    const saved = await register(
+      {},
+      { displayName: "Shop", category: "integration", marketplaceCategory: category },
+    );
+    expect(saved.manifest.marketplaceCategory).toBe(category);
+  });
+
   it("drops an unknown category instead of trusting it", async () => {
     const saved = await register(
       {},

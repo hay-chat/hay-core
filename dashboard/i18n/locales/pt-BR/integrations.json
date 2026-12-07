@@ -41,16 +41,24 @@
         "blurb": "Pedidos, produtos e estoque da sua loja."
       },
       "payments": {
-        "label": "Pagamentos e envios",
-        "blurb": "Reembolsos, status de pagamento e rastreio de encomendas."
+        "label": "Pagamentos",
+        "blurb": "Status de pagamento, reembolsos e disputas."
+      },
+      "shipping": {
+        "label": "Envios",
+        "blurb": "Cotação de frete e rastreio de encomendas."
       },
       "crm": {
         "label": "CRM e suporte",
         "blurb": "Cadastros de clientes e tickets."
       },
       "knowledge": {
-        "label": "Conhecimento e agendamentos",
-        "blurb": "Documentos para aprender e agendas para marcar horários."
+        "label": "Conhecimento",
+        "blurb": "Documentos, wikis e planilhas para aprender."
+      },
+      "booking": {
+        "label": "Agendamentos e reservas",
+        "blurb": "Agendas e reservas para consultar e marcar."
       },
       "security": {
         "label": "Segurança",

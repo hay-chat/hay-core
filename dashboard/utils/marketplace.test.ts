@@ -1,9 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { capabilityTags, matchesSearch, sectionOf } from "./marketplace";
+import { MARKETPLACE_SECTIONS, capabilityTags, matchesSearch, sectionOf } from "./marketplace";
+import en from "../i18n/locales/en/integrations.json";
+import ptBR from "../i18n/locales/pt-BR/integrations.json";
 
 describe("sectionOf", () => {
   it("uses the category the plugin declares", () => {
     expect(sectionOf({ marketplaceCategory: "commerce" })).toBe("commerce");
+  });
+
+  it("keeps shipping apart from payments and bookings apart from knowledge", () => {
+    expect(sectionOf({ marketplaceCategory: "shipping" })).toBe("shipping");
+    expect(sectionOf({ marketplaceCategory: "booking" })).toBe("booking");
+    expect(MARKETPLACE_SECTIONS.indexOf("shipping")).toBe(
+      MARKETPLACE_SECTIONS.indexOf("payments") + 1,
+    );
+    expect(MARKETPLACE_SECTIONS.indexOf("booking")).toBe(
+      MARKETPLACE_SECTIONS.indexOf("knowledge") + 1,
+    );
+  });
+
+  it.each([
+    ["en", en],
+    ["pt-BR", ptBR],
+  ])("has a label and a blurb for every section in %s", (_locale, messages) => {
+    const sections: Record<string, { label?: string; blurb?: string }> =
+      messages.marketplace.sections;
+    for (const section of MARKETPLACE_SECTIONS) {
+      expect(sections[section]?.label).toBeTruthy();
+      expect(sections[section]?.blurb).toBeTruthy();
+    }
+    expect(Object.keys(sections).sort()).toEqual([...MARKETPLACE_SECTIONS].sort());
   });
 
   it("lists plugins without a known category under other", () => {
@@ -47,13 +73,13 @@ describe("matchesSearch", () => {
   const texts = [
     "Stripe",
     "Look up payments and keep on top of disputes.",
-    "Payments and shipping",
+    "Payments",
   ];
 
   it("matches name, description and category, ignoring case", () => {
     expect(matchesSearch(texts, "stripe")).toBe(true);
     expect(matchesSearch(texts, "DISPUTES")).toBe(true);
-    expect(matchesSearch(texts, "shipping")).toBe(true);
+    expect(matchesSearch(texts, "payments")).toBe(true);
   });
 
   it("needs every word to appear", () => {
