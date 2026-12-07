@@ -1,0 +1,75 @@
+{
+  "name": "Google Sheets",
+  "description": "Conecte o Google Sheets para o assistente consultar linhas como pedidos, agendamentos ou preços, registrar solicitações como leads ou trocas em novas linhas e atualizar as colunas que você liberar, numa planilha que o Hay.chat cria no seu Google Drive.",
+  "summary": "Consulte linhas, registre solicitações e atualize colunas liberadas numa planilha do Google Sheets.",
+  "tools": {
+    "google_sheets_list_sheets": {
+      "label": "Listar abas",
+      "description": "Veja quais abas o assistente pode usar, com as colunas e o que ele pode incluir ou alterar."
+    },
+    "google_sheets_find_rows": {
+      "label": "Buscar linhas",
+      "description": "Busque linhas pelo valor de uma coluna, como o número do pedido; o cliente só vê as próprias linhas."
+    },
+    "google_sheets_append_row": {
+      "label": "Adicionar linha",
+      "description": "Registre uma solicitação, como um lead ou uma troca, numa nova linha de uma aba liberada."
+    },
+    "google_sheets_update_row": {
+      "label": "Atualizar linha",
+      "description": "Altere as colunas que você liberou na linha do próprio cliente verificado."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat (GOOGLE_OAUTH_CLIENT_ID). Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat (GOOGLE_OAUTH_CLIENT_SECRET). Deixe em branco."
+    },
+    "spreadsheet": {
+      "label": "Planilha",
+      "description": "Deixe em branco: o Hay.chat cria uma planilha chamada \"Hay.chat customer service\" no seu Google Drive e usa essa. O Hay.chat só consegue abrir planilhas que ele mesmo criou, então só cole um link aqui para escolher entre várias delas."
+    },
+    "tabs": {
+      "label": "Abas que o assistente pode ler",
+      "description": "Nomes das abas, um por linha. O assistente não vê nenhuma outra aba. Para trazer uma aba da sua planilha, clique nela com o botão direito → Copiar para → Planilha existente."
+    },
+    "appendTabs": {
+      "label": "Abas em que o assistente pode adicionar linhas",
+      "description": "Abas em que o assistente registra solicitações (leads, trocas, pedidos de retorno) em novas linhas, uma por linha. Deixe em branco para ele nunca adicionar linhas."
+    },
+    "writableColumns": {
+      "label": "Colunas que o assistente pode alterar",
+      "description": "Uma linha por aba, por exemplo \"Agendamentos: Telefone, Observações\". Só essas colunas podem ser alteradas, e só nas linhas do próprio cliente verificado. Deixe em branco para nenhuma linha ser alterada."
+    },
+    "ownerColumn": {
+      "label": "Coluna do e-mail do cliente",
+      "description": "Cabeçalho da coluna com o e-mail do cliente. Nas abas que têm essa coluna, o assistente só mostra ou altera as linhas do cliente verificado na conversa, e preenche esse e-mail nas linhas novas."
+    },
+    "hiddenColumns": {
+      "label": "Colunas ocultas",
+      "description": "Cabeçalhos de colunas que o assistente nunca lê, busca ou preenche, separados por vírgula, por exemplo \"Observações internas, Custo, Status\"."
+    }
+  },
+  "setupSteps": {
+    "connect": {
+      "title": "Conecte sua conta Google",
+      "description": "Entre com o Google. O Hay.chat cria a própria planilha no seu Drive e não abre nenhum outro arquivo."
+    },
+    "tabs": {
+      "title": "Escolha as abas",
+      "description": "Quais abas o assistente pode ler e em quais pode adicionar linhas."
+    },
+    "access": {
+      "title": "Proteja os dados dos clientes",
+      "description": "A coluna do e-mail do cliente, as colunas que o assistente pode alterar e as que ele nunca vê."
+    },
+    "verify": {
+      "title": "Teste a conexão",
+      "description": "Cria a planilha se for preciso e confere se todas as abas listadas existem nela."
+    }
+  }
+}
