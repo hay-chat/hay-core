@@ -34,7 +34,10 @@ describe("tool risk", () => {
     expect(refund.annotations.destructiveHint).toBe(true);
     expect(refund._meta[CATEGORY_META_KEY]).toBe("refund");
     expect(riskFor("paypal_get_dispute", toolRisk).annotations.readOnlyHint).toBe(true);
-    expect(riskFor("paypal_send_invoice", toolRisk)._meta[CATEGORY_META_KEY]).toBe("other_write");
+    // Bills an amount the conversation chose: held for approval, like a refund.
+    const invoice = riskFor("paypal_send_invoice", toolRisk);
+    expect(invoice._meta[CATEGORY_META_KEY]).toBe("destructive");
+    expect(invoice.annotations.destructiveHint).toBe(true);
   });
 
   it("has an i18n label for every tool in en and pt-BR", () => {

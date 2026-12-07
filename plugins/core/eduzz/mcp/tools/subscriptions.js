@@ -88,9 +88,25 @@ async function findSubscriptions(args, extra) {
   return { subs, email };
 }
 
-/** The one subscription a write acts on; ambiguity returns the candidates to ask from. */
+const NOT_VERIFIED_WRITE =
+  "Only the verified buyer (or the team) can change a subscription from here; an email, phone " +
+  "or subscription number typed in the chat is not enough. Do not say it was done: hand off to " +
+  "the team, or ask the buyer to sign in so the conversation is verified.";
+
+/**
+ * The one subscription a write acts on; ambiguity returns the candidates to ask
+ * from. Writes run only for staff or the verified buyer who is the subscriber:
+ * what an unverified caller types is never proof enough to change a record.
+ */
 async function pickSubscription(args, extra, { action }) {
+  const identity = callerIdentity(extra);
+  if (identity.trust === "none") {
+    throw toolError("PRECONDITION", NOT_VERIFIED_WRITE, { details: { reason: "IDENTITY_REQUIRED" } });
+  }
   const { subs, email } = await findSubscriptions(args, extra);
+  if (identity.trust !== "staff" && !subs.every((s) => ownsRecord(identity, subscriptionIdentity(s)))) {
+    throw toolError("PRECONDITION", NOT_VERIFIED_WRITE, { details: { reason: "IDENTITY_MISMATCH" } });
+  }
   if (args.subscription_id) {
     const [sub] = subs;
     if (ENDED.has(sub.status)) {
@@ -199,8 +215,8 @@ function registerSubscriptionTools(server) {
       description:
         "Send the subscriber Eduzz's email to change the credit card a subscription is charged " +
         "to (for a declined or expired card). Moves no money. Picks the verified buyer's active " +
-        "subscription (pass product if they have several); an unverified buyer must give the " +
-        "subscription number plus the email or phone it is under.",
+        "subscription (pass product if they have several). Only for the verified buyer who is the " +
+        "subscriber (or staff); an unverified buyer is handed off.",
       inputSchema: {
         subscription_id: SUBSCRIPTION_ID,
         product: PRODUCT,
@@ -239,8 +255,8 @@ function registerSubscriptionTools(server) {
         "Cancel an Eduzz subscription so it is not charged again (held for approval). Does not " +
         "refund anything; Hay.chat cannot refund Eduzz sales, so a refund request goes to the " +
         "team. Picks the verified buyer's active subscription (pass product if they have " +
-        "several); an unverified buyer must give the subscription number plus the email or " +
-        "phone it is under. On an OUTCOME_UNKNOWN error, call eduzz_get_subscription before " +
+        "several). Only for the verified buyer who is the subscriber (or staff); an unverified " +
+        "buyer is handed off. On an OUTCOME_UNKNOWN error, call eduzz_get_subscription before " +
         "retrying.",
       inputSchema: {
         subscription_id: SUBSCRIPTION_ID,

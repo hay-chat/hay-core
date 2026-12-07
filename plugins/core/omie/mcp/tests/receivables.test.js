@@ -54,6 +54,25 @@ describe("omie_list_receivables", () => {
     );
   });
 
+  it("never lists another customer's title or boleto, whatever Omie returns", async () => {
+    const { calls } = mockFetch([
+      CLIENTS,
+      {
+        service: "financas/contareceber",
+        call: "ListarContasReceber",
+        reply: () =>
+          receivableList([
+            receivable({ codigo_lancamento_omie: 7777, codigo_cliente_fornecedor: 5550001 }),
+            receivable(),
+          ]),
+      },
+      { service: "financas/contareceberboleto", call: "ObterBoleto", reply: () => boleto() },
+    ]);
+    const res = await server.call("omie_list_receivables", { document: "12345678909" }, MARIA);
+    expect(res.data.receivables.map((r) => r.receivable_id)).toEqual([9001]);
+    expect(calls.filter((c) => c.call === "ObterBoleto").map((c) => c.param)).toEqual([{ nCodTitulo: 9001 }]);
+  });
+
   it("keeps the list when a boleto link cannot be read", async () => {
     mockFetch([
       CLIENTS,

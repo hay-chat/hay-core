@@ -146,10 +146,29 @@ describe("conta_azul_get_sale", () => {
     expect(res.data.summary).toMatch(/boleto link available/);
   });
 
-  it("lets a shopper who gives the CPF on the sale see it", async () => {
-    mockFetch(routes());
-    const res = await server.call("conta_azul_get_sale", { number: 1042, document: "123.456.789-09" }, NOBODY);
-    expect(res.data.sale.number).toBe(1042);
+  it("never opens a sale for a CPF alone, and checks a CPF given with a matching email", async () => {
+    const { calls } = mockFetch(routes());
+    const cpfOnly = await server.call("conta_azul_get_sale", { number: 1042, document: "123.456.789-09" }, NOBODY);
+    expect(cpfOnly.data.code).toBe("PRECONDITION");
+    expect(cpfOnly.data.details.reason).toBe("IDENTITY_REQUIRED");
+    expect(cpfOnly.text).not.toContain("Ana");
+    expect(cpfOnly.text).not.toContain("boleto");
+    expect(calls.some((c) => c.path.endsWith("/itens"))).toBe(false);
+
+    const withEmail = await server.call(
+      "conta_azul_get_sale",
+      { number: 1042, email: "ana@example.com", document: "123.456.789-09" },
+      NOBODY,
+    );
+    expect(withEmail.data.sale.number).toBe(1042);
+
+    const wrongCpf = await server.call(
+      "conta_azul_get_sale",
+      { number: 1042, email: "ana@example.com", document: "987.654.321-00" },
+      NOBODY,
+    );
+    expect(wrongCpf.data.details.reason).toBe("IDENTITY_MISMATCH");
+    expect(wrongCpf.text).not.toContain("Ana");
   });
 
   it("asks an unverified shopper for an identifier and refuses a wrong one, without leaking the sale", async () => {
@@ -178,14 +197,33 @@ describe("conta_azul_get_sale", () => {
     expect((await server.call("conta_azul_get_sale", { sale_id: "nope" }, ANA)).data.code).toBe("NOT_FOUND");
   });
 
-  it("asks for details when two sales share a number", async () => {
+  it("asks staff to pick when two sales share a number", async () => {
     mockFetch([
       { path: "/v1/venda/busca", reply: () => ({ itens: [F.SALE_SUMMARY, { ...F.SALE_SUMMARY, id: "s-9", data: "2025-01-02" }] }) },
       ...routes(),
     ]);
-    const res = await server.call("conta_azul_get_sale", { number: 1042 }, ANA);
+    const res = await server.call("conta_azul_get_sale", { number: 1042 });
     expect(res.data.code).toBe("PRECONDITION");
     expect(res.data.details.matches).toHaveLength(2);
+  });
+
+  it("opens the caller's own sale among several with the number, and reveals only a count otherwise", async () => {
+    const OTHER_SALE = { ...F.SALE, cliente: { uuid: F.OTHER_ID }, venda: { ...F.SALE.venda, id: "s-9", id_cliente: F.OTHER_ID } };
+    mockFetch([
+      { path: "/v1/venda/busca", reply: () => ({ itens: [{ ...F.SALE_SUMMARY, id: "s-9", total: 999 }, F.SALE_SUMMARY] }) },
+      { path: "/v1/venda/s-9", reply: () => OTHER_SALE },
+      { path: `/v1/pessoas/${F.OTHER_ID}`, reply: () => F.OTHER_PERSON },
+      ...routes(),
+    ]);
+    const mine = await server.call("conta_azul_get_sale", { number: 1042 }, ANA);
+    expect(mine.data.sale.sale_id).toBe(F.SALE_ID);
+
+    const stranger = await server.call("conta_azul_get_sale", { number: 1042, email: "nobody@example.com" }, NOBODY);
+    expect(stranger.data.code).toBe("PRECONDITION");
+    expect(stranger.data.details).toEqual({ reason: "IDENTITY_MISMATCH", count: 2 });
+    expect(stranger.text).not.toContain("s-9");
+    expect(stranger.text).not.toContain(F.SALE_ID);
+    expect(stranger.text).not.toContain("999");
   });
 
   it("needs a sale number or id", async () => {

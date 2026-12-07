@@ -131,10 +131,27 @@ describe("eduzz_get_purchase", () => {
     expect(res.isError).toBe(false);
   });
 
-  it("opens a sale for an unverified buyer whose CPF matches", async () => {
+  it("never opens a sale for a CPF alone, and checks a CPF given with a matching email", async () => {
     mockFetch(eduzzRoutes());
-    const res = await server.call("eduzz_get_purchase", { transaction: "84512377", cpf: "12345678909" }, ANONYMOUS);
-    expect(res.isError).toBe(false);
+    const cpfOnly = await server.call("eduzz_get_purchase", { transaction: "84512377", cpf: "12345678909" }, ANONYMOUS);
+    expect(cpfOnly.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    expect(cpfOnly.text).not.toContain("Ana");
+    expect(cpfOnly.text).not.toMatch(/paymentLink|https:/);
+
+    const both = await server.call(
+      "eduzz_get_purchase",
+      { transaction: "84512377", email: "ana@example.com", cpf: "123.456.789-09" },
+      ANONYMOUS,
+    );
+    expect(both.isError).toBe(false);
+
+    const wrongCpf = await server.call(
+      "eduzz_get_purchase",
+      { transaction: "84512377", email: "ana@example.com", cpf: "98765432100" },
+      ANONYMOUS,
+    );
+    expect(wrongCpf.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
+    expect(wrongCpf.text).not.toContain("Ana");
   });
 
   it("asks for an identity when an unverified buyer gives none", async () => {
@@ -145,7 +162,7 @@ describe("eduzz_get_purchase", () => {
 
   it("reveals nothing when the identity does not match", async () => {
     mockFetch(eduzzRoutes());
-    for (const args of [{ email: "bruno@example.com" }, { cpf: "98765432100" }]) {
+    for (const args of [{ email: "bruno@example.com" }, { email: "bruno@example.com", cpf: "12345678909" }]) {
       const res = await server.call("eduzz_get_purchase", { transaction: "84512377", ...args }, ANONYMOUS);
       expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
       expect(res.text).not.toContain("Ana");

@@ -59,8 +59,10 @@ One tool per support step, not per endpoint. All are prefixed `conta_azul_` and 
 Ownership: customer-data tools run only for the verified customer (core enforces it via
 `customerData`) and return only a record carrying the verified email or phone; a verified customer
 who types someone else's CPF/CNPJ, email or id gets nothing. A sale is shown only to staff, the
-verified customer whose email/phone is on the customer record, or a shopper who typed the CPF/CNPJ,
-email or phone on it. Lists are also filtered by customer id after the API's own filter. Only the
+verified customer whose email/phone is on the customer record, or a shopper who typed the email or
+phone on it. A CPF/CNPJ never opens a sale on its own (it is printed on invoices and boletos): when
+given, it is checked in addition to the email/phone. When several sales share a number, a
+non-staff caller only sees the ones that are theirs; otherwise only the count. Lists are also filtered by customer id after the API's own filter. Only the
 last 4 digits of a CPF/CNPJ are ever returned.
 
 Payment links: an installment's `solicitacoes_cobrancas` lists its charges; the tool offers the

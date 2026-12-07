@@ -63,7 +63,7 @@ https://developer.paypal.com/tools/mcp-server/). It was evaluated for archetype 
 | `paypal_refund`         | refund (destructive, held for approval) | Full (empty body) or partial refund, bounded by what is still refundable, `PayPal-Request-Id` from `refundIdempotencyKey`, 10-minute duplicate guard, refused while a dispute is open. |
 | `paypal_refund_status`  | read                                    | Refunds of a payment (`COMPLETED` → succeeded, `PENDING` → pending, `FAILED`/`CANCELLED` → failed), or one refund by id.                                                            |
 | `paypal_get_dispute`    | read                                    | Dispute by id (`PP-D-…`) or all disputes on a payment: status, reason, stage, amount, due dates, outcome. Never writes to a dispute.                                               |
-| `paypal_send_invoice`   | other_write                             | Create + send an invoice (PayPal emails it) and return the payer link; with `reference`, an open invoice already sent to that email is returned instead of a second one.             |
+| `paypal_send_invoice`   | destructive (held for approval)         | Create + send an invoice (PayPal emails it) and return the payer link; with `reference`, an open invoice already sent to that email is reused (its link only for staff or the verified customer with that email). |
 
 ### Status mapping
 

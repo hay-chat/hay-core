@@ -50,6 +50,24 @@ describe("omie_list_customer_orders", () => {
     expect(res.data.summary).toMatch(/Found 3 orders\. Most recent: order 1003, Cancelado/);
   });
 
+  it("never lists another customer's order, whatever Omie returns", async () => {
+    mockFetch([
+      { service: "geral/clientes", call: "ListarClientes", reply: () => clientList([client()]) },
+      { service: "produtos/etapafat", call: "ListarEtapasFaturamento", reply: () => stages() },
+      {
+        service: "produtos/pedido",
+        call: "ListarPedidos",
+        reply: () =>
+          orderList([
+            withId(1, 1001),
+            order({ cabecalho: { codigo_pedido: 9, numero_pedido: "9009", codigo_cliente: 5550001 } }),
+          ]),
+      },
+    ]);
+    const res = await server.call("omie_list_customer_orders", { document: "12345678909" }, MARIA);
+    expect(res.data.orders.map((o) => o.number)).toEqual(["1001"]);
+  });
+
   it("says when the customer has no orders", async () => {
     mockFetch([
       { service: "geral/clientes", call: "ListarClientes", reply: () => clientList([client()]) },

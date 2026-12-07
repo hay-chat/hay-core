@@ -54,9 +54,25 @@ describe("paypal_send_invoice", () => {
       { method: "POST", path: "/v2/invoicing/search-invoices", reply: () => ({ items: [F.invoice()] }) },
       { path: `/v2/invoicing/invoices/${INV}`, reply: () => F.invoice() },
     ]);
-    const res = await server.call("paypal_send_invoice", args);
+    const res = await server.call("paypal_send_invoice", args, { trust: "staff" });
     expect(res.data.alreadySent).toBe(true);
+    expect(res.data.paymentUrl).toBeTruthy();
     expect(apiCalls().some((c) => c.path === "/v2/invoicing/invoices" && c.method === "POST")).toBe(false);
+  });
+
+  it("does not hand someone else's open invoice link to a caller who only typed the email", async () => {
+    const { apiCalls } = mockFetch([
+      { method: "POST", path: "/v2/invoicing/search-invoices", reply: () => ({ items: [F.invoice()] }) },
+      { path: `/v2/invoicing/invoices/${INV}`, reply: () => F.invoice() },
+    ]);
+    for (const customer of [undefined, { trust: "verified", email: "eve@example.com" }]) {
+      const res = await server.call("paypal_send_invoice", args, customer);
+      expect(res.data).toEqual({ alreadySent: true, summary: expect.stringMatching(/already emailed/) });
+      expect(res.text).not.toMatch(/https:|INV2-|"amount"/);
+    }
+    expect(apiCalls().some((c) => c.method === "POST" && c.path === "/v2/invoicing/invoices")).toBe(false);
+    const own = await server.call("paypal_send_invoice", args, { trust: "verified", email: "BIA@example.com" });
+    expect(own.data.paymentUrl).toBeTruthy();
   });
 
   it("refuses a malformed email before calling PayPal", async () => {

@@ -86,7 +86,11 @@ function registerReceivableTools(server) {
         ordenar_por: "DATA_VENCIMENTO",
         ...(includePaid ? { ordem_descrescente: "S" } : { filtrar_apenas_titulos_em_aberto: "S" }),
       });
-      const titles = res?.conta_receber_cadastro || [];
+      // Omie filtered by customer already; keep another customer's bill (and boleto) out
+      // whatever it returns.
+      const titles = (res?.conta_receber_cadastro || []).filter(
+        (t) => String(t.codigo_cliente_fornecedor) === String(client.codigo_cliente_omie),
+      );
       if (!titles.length) {
         throw toolError(
           "NOT_FOUND",

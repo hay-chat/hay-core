@@ -15,7 +15,7 @@ const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { callerIdentity, digits, SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/identity");
 const { caGet, caGetOrNull } = require("../lib/client");
 const { handle, compact, str, num, day, money } = require("../lib/format");
-const { resolveOwnCustomer, getPerson, assertPersonAccess } = require("../lib/customers");
+const { resolveOwnCustomer, getPerson, assertPersonAccess, mayAccessPerson } = require("../lib/customers");
 const { shapeInstallment, installmentsOfEvent, installmentLine } = require("../lib/charges");
 const { CUSTOMER_LOOKUP } = require("./customers");
 
@@ -66,17 +66,24 @@ const SALE_REF = {
     .optional()
     .describe("Sale number the customer has, e.g. 1042 or \"venda #1042\"."),
   sale_id: z.string().optional().describe("Conta Azul sale id from an earlier answer, when known."),
-  document: z.string().optional().describe("CPF or CNPJ the customer gave for this sale, e.g. 123.456.789-09."),
+  document: z
+    .string()
+    .optional()
+    .describe("CPF or CNPJ the customer gave, checked in addition to the email or phone (never on its own)."),
   email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
   phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
 };
 
-/** Resolve a sale reference to the full sale (GET /v1/venda/{id}). */
+/**
+ * Resolve a sale reference to the full sale (GET /v1/venda/{id}). Returns
+ * `{ sale }`, or `{ candidates }` (search rows) when several sales share the
+ * number: resolveSaleFor decides what the caller may learn about them.
+ */
 async function resolveSale({ number, sale_id }) {
   if (str(sale_id)) {
     const sale = await caGetOrNull(`/v1/venda/${encodeURIComponent(sale_id.trim())}`);
     if (!sale) throw toolError("NOT_FOUND", `No Conta Azul sale has id ${sale_id}. Ask the customer for the sale number.`);
-    return sale;
+    return { sale };
   }
   const n = digits(number);
   if (!n) throw toolError("BAD_INPUT", "Give the sale number the customer has (e.g. 1042).");
@@ -90,17 +97,60 @@ async function resolveSale({ number, sale_id }) {
         "receipt or email, or list their sales with conta_azul_list_customer_sales.",
     );
   }
-  if (matches.length > 1) {
-    throw toolError(
-      "PRECONDITION",
-      `${matches.length} Conta Azul sales have number ${n}. Ask the customer for the date or the total, ` +
-        "then call again with sale_id.",
-      { details: { matches: matches.slice(0, 5).map(shapeSaleSummary) } },
-    );
-  }
+  if (matches.length > 1) return { candidates: matches, number: n };
   const sale = await caGetOrNull(`/v1/venda/${encodeURIComponent(matches[0].id)}`);
   if (!sale) throw toolError("NOT_FOUND", `Sale ${n} could not be opened in Conta Azul. Try again shortly.`);
-  return sale;
+  return { sale };
+}
+
+const personOfSale = (sale) => getPerson(sale.cliente?.uuid || sale.venda?.id_cliente);
+
+/**
+ * Several sales share the number. Staff get the candidates to pick from.
+ * Anyone else learns nothing about sales that are not theirs: the candidates
+ * whose customer matches the caller are kept; one left is the sale, several
+ * are listed, none gives only the count.
+ */
+async function pickCandidate(candidates, n, args, identity) {
+  const ask = "Ask the customer for the date or the total to tell them apart, then call again with sale_id.";
+  if (identity.trust === "staff") {
+    throw toolError("PRECONDITION", `${candidates.length} Conta Azul sales have number ${n}. ${ask}`, {
+      details: { matches: candidates.slice(0, 5).map(shapeSaleSummary) },
+    });
+  }
+  const theirs = [];
+  for (const row of candidates.slice(0, 5)) {
+    const sale = await caGetOrNull(`/v1/venda/${encodeURIComponent(row.id)}`);
+    if (!sale) continue;
+    const person = await personOfSale(sale);
+    if (mayAccessPerson(identity, person, args)) theirs.push({ row, sale, person });
+  }
+  if (theirs.length === 1) return theirs[0];
+  if (theirs.length > 1) {
+    throw toolError("PRECONDITION", `${theirs.length} of this customer's sales have number ${n}. ${ask}`, {
+      details: { matches: theirs.map((t) => shapeSaleSummary(t.row)) },
+    });
+  }
+  // Same answers as for a single sale, so the count is all that is revealed.
+  const given = args.email || args.phone;
+  throw toolError(
+    "PRECONDITION",
+    `${candidates.length} Conta Azul sales have number ${n}. ` +
+      (given
+        ? "None of them matches the details given. Do not reveal or hint at anything about them; " +
+          "ask the customer to confirm the email or phone the business has for them, or hand off."
+        : "Ask the customer for the email or phone the business has for them first."),
+    { details: { reason: given ? "IDENTITY_MISMATCH" : "IDENTITY_REQUIRED", count: candidates.length } },
+  );
+}
+
+/** The sale and its customer, once the caller has shown it is theirs (or is staff). */
+async function resolveSaleFor(args, identity) {
+  const resolved = await resolveSale(args);
+  if (resolved.candidates) return pickCandidate(resolved.candidates, resolved.number, args, identity);
+  const person = await personOfSale(resolved.sale);
+  assertPersonAccess(identity, person, args);
+  return { sale: resolved.sale, person };
 }
 
 function shapeSale(sale, items, installments) {
@@ -189,12 +239,11 @@ function registerSaleTools(server) {
     "conta_azul_get_sale",
     "Open one Conta Azul sale by its number (or sale_id): status, items with prices, totals, payment " +
       "method and its installments with status and boleto/Pix payment link. The customer must be " +
-      "verified, or give the CPF/CNPJ, email or phone the business has for them.",
+      "verified, or give the email or phone the business has for them (a CPF/CNPJ alone is not " +
+      "enough).",
     SALE_REF,
     handle(async (args, extra) => {
-      const sale = await resolveSale(args);
-      const person = await getPerson(sale.cliente?.uuid || sale.venda?.id_cliente);
-      assertPersonAccess(callerIdentity(extra), person, args);
+      const { sale } = await resolveSaleFor(args, callerIdentity(extra));
 
       const saleId = sale.venda?.id;
       const itemsBody = saleId ? await caGetOrNull(`/v1/venda/${encodeURIComponent(saleId)}/itens`, { pagina: 1, tamanho_pagina: 50 }) : null;

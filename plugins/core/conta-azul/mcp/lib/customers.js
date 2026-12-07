@@ -170,14 +170,34 @@ async function resolveOwnCustomer(identity, args) {
   return people[0];
 }
 
+const DOCUMENT_MISMATCH =
+  "The CPF/CNPJ given does not match this sale. Nothing about the sale can be shared; do not " +
+  "reveal or hint at any detail on it. Ask the customer to confirm the CPF/CNPJ used on the " +
+  "purchase, or hand off to the team.";
+
 /**
  * Throw unless the caller may see a record (a sale) of this person: staff, the
  * verified customer whose email/phone is on it, or a shopper who typed the
- * CPF/CNPJ, email or phone on it. The error never reveals the person's data.
+ * email or phone on it. A CPF/CNPJ is printed on invoices and boletos, so it
+ * never opens a sale on its own: when given it must also match, after the
+ * email/phone did. The error never reveals the person's data.
  */
 function assertPersonAccess(identity, person, args) {
-  if (person && args.document && sameDocument(args.document, person.documento)) return;
   assertRecordAccess(identity, personIdentity(person), { email: args.email, phone: args.phone });
+  if (identity.trust === "staff" || !args.document) return;
+  if (!person || !sameDocument(args.document, person.documento)) {
+    throw toolError("PRECONDITION", DOCUMENT_MISMATCH, { details: { reason: "IDENTITY_MISMATCH" } });
+  }
+}
+
+/** True when assertPersonAccess lets this caller see the person's records. */
+function mayAccessPerson(identity, person, args) {
+  try {
+    assertPersonAccess(identity, person, args);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 module.exports = {
@@ -188,4 +208,5 @@ module.exports = {
   shapePerson,
   resolveOwnCustomer,
   assertPersonAccess,
+  mayAccessPerson,
 };

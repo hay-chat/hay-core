@@ -12,6 +12,7 @@
 const { z } = require("zod");
 const { toolError, toolErrorResult } = require("@hay/plugin-sdk/tool-errors");
 const { toCents, fromCents } = require("@hay/plugin-sdk/payment-provider");
+const { callerIdentity, sameEmail } = require("@hay/plugin-sdk/identity");
 const { paypalApi, PayPalApiError } = require("../lib/client");
 const { amountValue } = require("./payments");
 
@@ -81,7 +82,7 @@ function registerInvoiceTools(server) {
           .describe("Due date YYYY-MM-DD. Omit for due on receipt."),
       },
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const email = args.email.trim();
         if (!EMAIL.test(email)) {
@@ -93,6 +94,20 @@ function registerInvoiceTools(server) {
         if (reference) {
           const existing = await existingOpenInvoice(email, reference, currency);
           if (existing) {
+            // An invoice someone else may have been sent: its link, amount and number go only
+            // to staff or the verified customer whose email it was sent to.
+            const identity = callerIdentity(extra);
+            const theirs =
+              identity.trust === "staff" ||
+              (identity.trust === "verified" && sameEmail(identity.email, email));
+            if (!theirs) {
+              return ok({
+                alreadySent: true,
+                summary:
+                  `An open invoice for ${reference} was already emailed to this address. Ask the ` +
+                  "customer to pay it from that email; do not send another.",
+              });
+            }
             const full = await paypalApi("GET", `/v2/invoicing/invoices/${encodeURIComponent(existing.id)}`);
             const s = summarize(full);
             return ok({

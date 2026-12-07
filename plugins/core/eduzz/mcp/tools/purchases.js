@@ -15,7 +15,6 @@ const { toolError, toolErrorResult } = require("@hay/plugin-sdk/tool-errors");
 const {
   callerIdentity,
   lookupFor,
-  ownsRecord,
   assertRecordAccess,
   SHOPPER_EMAIL_HINT,
   SHOPPER_PHONE_HINT,
@@ -43,7 +42,10 @@ const TRANSACTION = z
 const CPF = z
   .string()
   .optional()
-  .describe("CPF or CNPJ the buyer gave you, with or without punctuation (e.g. 123.456.789-09).");
+  .describe(
+    "CPF or CNPJ the buyer gave you, with or without punctuation (e.g. 123.456.789-09). It " +
+      "narrows a search or is checked in addition to the email/phone; it never proves identity.",
+  );
 
 const STATUS_FILTER = {
   paid: "paid",
@@ -90,20 +92,25 @@ function buyerKeys(extra, { email, cpf }) {
   return { keys: { email: own.email }, narrowByDocument: Boolean(cpf) };
 }
 
-/** Throws unless this caller may see this sale. */
+/**
+ * Throws unless this caller may see this sale: staff, the verified buyer whose
+ * email/phone is on it, or a buyer who typed the email or phone on it. A
+ * CPF/CNPJ is printed on invoices and boletos, so it never opens a sale on its
+ * own: when given it must also match, after the email/phone did. The error
+ * never reveals the buyer's data.
+ */
 function assertSaleAccess(identity, sale, { email, phone, cpf }) {
-  const onRecord = saleIdentity(sale);
-  if (ownsRecord(identity, onRecord)) return;
-  if (cpf && documentMatches(sale, cpf)) return;
-  if (cpf && !email && !phone) {
+  assertRecordAccess(identity, saleIdentity(sale), { email, phone });
+  if (identity.trust === "staff" || !cpf) return;
+  if (!documentMatches(sale, cpf)) {
     throw toolError(
       "PRECONDITION",
-      "The CPF/CNPJ given does not match this purchase. Nothing about it can be shared. Ask " +
-        "the buyer for the email used at checkout, or hand off to the team.",
+      "The CPF/CNPJ given does not match this purchase. Nothing about it can be shared; do not " +
+        "reveal or hint at any detail on it. Ask the buyer to confirm the CPF used at checkout, " +
+        "or hand off to the team.",
       { details: { reason: "IDENTITY_MISMATCH" } },
     );
   }
-  assertRecordAccess(identity, onRecord, { email, phone });
 }
 
 function refundNext(shaped) {
@@ -214,8 +221,8 @@ function registerPurchaseTools(server) {
         "Open one Eduzz purchase by its sale number: status, payment method (Pix, boleto, card " +
         "brand and installments), amount, the payment link while unpaid, the subscription it " +
         "belongs to, and its refund state (requested, refunded, days since payment). Unless the " +
-        "conversation is with the verified buyer, pass the email, phone or CPF/CNPJ the buyer " +
-        "gave you; it must match the purchase. Hay.chat cannot refund Eduzz sales: for a refund, " +
+        "conversation is with the verified buyer, pass the email or phone the buyer gave you; it " +
+        "must match the purchase (a CPF/CNPJ alone is not enough, it is only checked as well). Hay.chat cannot refund Eduzz sales: for a refund, " +
         "hand off to the team.",
       inputSchema: {
         transaction: TRANSACTION,

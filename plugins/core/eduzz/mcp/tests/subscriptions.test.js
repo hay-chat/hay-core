@@ -148,6 +148,17 @@ describe("eduzz_cancel_subscription", () => {
     expect(cancelCalls(calls)).toHaveLength(0);
   });
 
+  it("cancels nothing for an unverified buyer who types the subscriber's email", async () => {
+    const { calls } = mockFetch(eduzzRoutes());
+    const res = await server.call(
+      "eduzz_cancel_subscription",
+      { subscription_id: "123456", email: "ana@example.com" },
+      ANONYMOUS,
+    );
+    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    expect(cancelCalls(calls)).toHaveLength(0);
+  });
+
   it("cancels nothing for another subscriber", async () => {
     const { calls } = mockFetch(eduzzRoutes());
     const res = await server.call(
@@ -193,10 +204,23 @@ describe("eduzz_send_card_update_email", () => {
     ).toHaveLength(1);
   });
 
-  it("needs a matching identity from an unverified buyer", async () => {
+  it("never acts for an unverified buyer, even one who types the subscriber's email", async () => {
     const { calls } = mockFetch(eduzzRoutes());
-    const res = await server.call("eduzz_send_card_update_email", { subscription_id: "123456" }, ANONYMOUS);
-    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    for (const args of [{ subscription_id: "123456" }, { subscription_id: "123456", email: "ana@example.com" }]) {
+      const res = await server.call("eduzz_send_card_update_email", args, ANONYMOUS);
+      expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    }
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
+  });
+
+  it("refuses a verified buyer acting on someone else's subscription by typing its email", async () => {
+    const { calls } = mockFetch(eduzzRoutes());
+    const res = await server.call(
+      "eduzz_send_card_update_email",
+      { subscription_id: "123456", email: "ana@example.com" },
+      asVerified("bruno@example.com"),
+    );
+    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
   });
 

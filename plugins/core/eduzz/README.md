@@ -58,9 +58,13 @@ Hay.chat, or two integrations sharing an app will keep logging each other out.
 - `eduzz_find_purchases` / `eduzz_get_subscription` are `customerData`: core runs them only for a
   verified buyer, and they search only that buyer's email (a different email is refused). Staff
   (playground) can search any email or CPF/CNPJ.
-- `eduzz_get_purchase` opens a sale only for the verified buyer who owns it, or when the email,
-  phone or CPF/CNPJ the buyer typed matches it. The subscription tools accept a subscription
-  number from an unverified buyer only with a matching email or phone.
+- `eduzz_get_purchase` opens a sale only for staff, the verified buyer who owns it, or when the
+  email or phone the buyer typed matches it. A CPF/CNPJ never opens a sale on its own (it is
+  printed on invoices and boletos): when given, it is checked in addition to the email/phone.
+- `eduzz_get_subscription` accepts a subscription number from an unverified buyer only with a
+  matching email or phone. The two writes (`eduzz_send_card_update_email`,
+  `eduzz_cancel_subscription`) run only for staff or the verified buyer who is the subscriber; a
+  typed email, phone or number is never enough to change a subscription.
 - CPF/CNPJ, phones and address are used for matching but never returned.
 
 ## mcp/ dependencies

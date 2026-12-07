@@ -318,8 +318,11 @@ async function ordersOfClient(clientId) {
       orders = [...(first[ORDER_ARRAY] || []), ...orders];
     }
   }
-  return orders.sort(
-    (a, b) => Number(b.cabecalho?.codigo_pedido || 0) - Number(a.cabecalho?.codigo_pedido || 0),
+  return (
+    orders
+      // Omie filtered by customer already; keep another customer's order out whatever it returns.
+      .filter((o) => String(o.cabecalho?.codigo_cliente) === String(clientId))
+      .sort((a, b) => Number(b.cabecalho?.codigo_pedido || 0) - Number(a.cabecalho?.codigo_pedido || 0))
   );
 }
 

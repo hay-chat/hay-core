@@ -8,7 +8,8 @@
  * installments with the payment link), list their charges (open, overdue,
  * paid, with the boleto/Pix link) and look up products and services. All
  * tools only read. Customer data is returned only for the verified customer or
- * a shopper who gave the CPF/CNPJ, email or phone on the record.
+ * a shopper who gave the email or phone on the record (a CPF/CNPJ alone never
+ * opens one).
  *
  * Plain CommonJS on native fetch, spawned over stdio by src/index.ts.
  * stdout carries JSON-RPC only: log to stderr.
