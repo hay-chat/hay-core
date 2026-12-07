@@ -1,0 +1,82 @@
+{
+  "name": "Intercom",
+  "description": "Connect your Intercom workspace so the agent can find customers and their conversations, hand conversations to your team with a summary, add notes, reply, assign, tag, close or snooze, and answer from your Help Center articles.",
+  "summary": "Hand off to your Intercom team, work conversations and answer from your Help Center.",
+  "tools": {
+    "intercom_find_customer": {
+      "label": "Find customer",
+      "description": "Finds a customer in Intercom by email or phone and shows their profile and most recent conversations with the team."
+    },
+    "intercom_get_conversation": {
+      "label": "Read conversation",
+      "description": "Reads an Intercom conversation: status, assignee, tags and its latest messages."
+    },
+    "intercom_hand_off_to_team": {
+      "label": "Hand off to team",
+      "description": "Opens a conversation for the customer in Intercom with a summary note for the team, assigns it and tags it."
+    },
+    "intercom_add_note": {
+      "label": "Add internal note",
+      "description": "Adds a note to an Intercom conversation that only the team can see."
+    },
+    "intercom_reply_to_customer": {
+      "label": "Reply to customer",
+      "description": "Sends a reply to the customer in an existing Intercom conversation."
+    },
+    "intercom_assign_conversation": {
+      "label": "Assign conversation",
+      "description": "Assigns an Intercom conversation to a team or teammate by name."
+    },
+    "intercom_tag_conversation": {
+      "label": "Tag conversation",
+      "description": "Adds tags to an Intercom conversation, creating tags that do not exist yet."
+    },
+    "intercom_set_conversation_status": {
+      "label": "Close, snooze or reopen",
+      "description": "Closes, snoozes until a set time, or reopens an Intercom conversation."
+    },
+    "intercom_search_help_articles": {
+      "label": "Search Help Center",
+      "description": "Searches your published Intercom Help Center articles and returns their text and links."
+    },
+    "intercom_list_teams": {
+      "label": "List teams",
+      "description": "Lists the Intercom teams and teammates conversations can be assigned to."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with Intercom: approve Hay.chat in your workspace in one click. Access token: paste the token of a private app you created in your Intercom Developer Hub.",
+      "options": {
+        "oauth": "Connect with Intercom (recommended)",
+        "token": "Access token"
+      }
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "accessToken": {
+      "label": "Access token",
+      "description": "Access token of a private app in your Intercom Developer Hub (your app → Configure → Authentication)."
+    },
+    "handoffTeam": {
+      "label": "Hand-off team",
+      "description": "Name of the Intercom team that receives conversations the agent hands off, e.g. Support. Leave empty to leave them unassigned."
+    },
+    "region": {
+      "label": "Data region",
+      "description": "Where your Intercom workspace is hosted.",
+      "options": {
+        "us": "United States",
+        "eu": "Europe",
+        "au": "Australia"
+      }
+    }
+  }
+}

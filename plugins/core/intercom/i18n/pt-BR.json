@@ -1,0 +1,82 @@
+{
+  "name": "Intercom",
+  "description": "Conecte seu workspace do Intercom para o agente encontrar clientes e as conversas deles, transferir conversas para a sua equipe com um resumo, adicionar notas, responder, atribuir, marcar com tags, fechar ou adiar, e responder com base nos artigos da sua Central de Ajuda.",
+  "summary": "Transfira para a sua equipe no Intercom, gerencie conversas e responda com a sua Central de Ajuda.",
+  "tools": {
+    "intercom_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Busca um cliente no Intercom por e-mail ou telefone e mostra o perfil e as conversas mais recentes com a equipe."
+    },
+    "intercom_get_conversation": {
+      "label": "Ler conversa",
+      "description": "Lê uma conversa do Intercom: status, responsável, tags e as mensagens mais recentes."
+    },
+    "intercom_hand_off_to_team": {
+      "label": "Transferir para a equipe",
+      "description": "Abre uma conversa do cliente no Intercom com uma nota de resumo para a equipe, atribui e marca com tags."
+    },
+    "intercom_add_note": {
+      "label": "Adicionar nota interna",
+      "description": "Adiciona a uma conversa do Intercom uma nota que só a equipe vê."
+    },
+    "intercom_reply_to_customer": {
+      "label": "Responder ao cliente",
+      "description": "Envia uma resposta ao cliente em uma conversa existente do Intercom."
+    },
+    "intercom_assign_conversation": {
+      "label": "Atribuir conversa",
+      "description": "Atribui uma conversa do Intercom a uma equipe ou a uma pessoa da equipe pelo nome."
+    },
+    "intercom_tag_conversation": {
+      "label": "Marcar conversa com tags",
+      "description": "Adiciona tags a uma conversa do Intercom e cria as que ainda não existem."
+    },
+    "intercom_set_conversation_status": {
+      "label": "Fechar, adiar ou reabrir",
+      "description": "Fecha, adia até um horário ou reabre uma conversa do Intercom."
+    },
+    "intercom_search_help_articles": {
+      "label": "Pesquisar Central de Ajuda",
+      "description": "Pesquisa os artigos publicados da sua Central de Ajuda do Intercom e traz o texto e os links."
+    },
+    "intercom_list_teams": {
+      "label": "Listar equipes",
+      "description": "Lista as equipes e as pessoas do Intercom que podem receber conversas."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Modo de conexão",
+      "description": "Conectar com o Intercom: aprove o Hay.chat no seu workspace com um clique. Token de acesso: cole o token de um app privado que você criou no Developer Hub do Intercom.",
+      "options": {
+        "oauth": "Conectar com o Intercom (recomendado)",
+        "token": "Token de acesso"
+      }
+    },
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "accessToken": {
+      "label": "Token de acesso",
+      "description": "Token de acesso de um app privado no Developer Hub do Intercom (seu app → Configure → Authentication)."
+    },
+    "handoffTeam": {
+      "label": "Equipe de transferência",
+      "description": "Nome da equipe do Intercom que recebe as conversas transferidas pelo agente, por exemplo Suporte. Deixe em branco para não atribuir."
+    },
+    "region": {
+      "label": "Região dos dados",
+      "description": "Onde o seu workspace do Intercom está hospedado.",
+      "options": {
+        "us": "Estados Unidos",
+        "eu": "Europa",
+        "au": "Austrália"
+      }
+    }
+  }
+}
