@@ -108,8 +108,10 @@ describe("tray_find_customer", () => {
       { document: "00474780040" },
       verified({ email: "intruder@example.com" }),
     );
-    expect(otherCpf.error.code).toBe("PRECONDITION");
-    expect(otherCpf.text).not.toMatch(/Danilo/);
+    // Someone else's CPF answers like a CPF nobody has: no existence oracle.
+    expect(otherCpf.isError).toBe(false);
+    expect(otherCpf.data.found).toBe(false);
+    expect(otherCpf.text).not.toMatch(/Danilo|danilo/);
   });
 
   it("refuses an unverified caller", async () => {

@@ -16,6 +16,7 @@ const {
   callerIdentity,
   lookupFor,
   assertOwnsRecord,
+  ownsRecord,
   sameEmail,
   digits,
 } = require("@hay/plugin-sdk/identity");
@@ -105,10 +106,16 @@ async function resolveCustomer({ email, document }, extra) {
   const hit = lookupEmail ? await findByEmail(lookupEmail) : await findByDocument(askedDocument);
   if (!hit) return null;
   const customer = (await getCustomer(hit.id)) || hit;
-  assertOwnsRecord(identity, {
+  const contacts = {
     emails: [customer.email],
     phones: [customer.phone, customer.cellphone],
-  });
+  };
+  // Someone else's CPF/CNPJ reads as "no match", the same as one nobody has:
+  // a different refusal would tell a customer the document belongs to a shopper here.
+  if (askedDocument && identity.trust === "verified" && !ownsRecord(identity, contacts)) {
+    return null;
+  }
+  assertOwnsRecord(identity, contacts);
   return customer;
 }
 
