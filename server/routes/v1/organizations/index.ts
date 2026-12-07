@@ -63,6 +63,7 @@ import {
 import { auditLogService } from "@server/services/audit-log.service";
 import { organizationRequiresMfa } from "@server/services/mfa.service";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
+import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { apiKeyIdFromUserId } from "@server/lib/auth/api-token-actor";
 import { handleUpload } from "@server/lib/upload-helper";
 import { StorageService } from "@server/services/storage.service";
@@ -411,6 +412,7 @@ export const organizationsRouter = t.router({
   // Write the org's LLM provider config. A new plaintext key is encrypted here;
   // an omitted key preserves the existing one; clearApiKey reverts to the managed key.
   updateLlmConfig: scopedProcedure(RESOURCES.ORGANIZATION_SETTINGS, ACTIONS.UPDATE)
+    .use(requireSignedInUser)
     .use(requireMfaStepUp)
     .input(updateLlmConfigSchema)
     .mutation(async ({ ctx, input }) => {
@@ -507,6 +509,7 @@ export const organizationsRouter = t.router({
   // the EU endpoint is not configured, so an org is never marked EU-only without
   // an EU endpoint behind it.
   updateAiRegion: scopedProcedure(RESOURCES.ORGANIZATION_SETTINGS, ACTIONS.UPDATE)
+    .use(requireSignedInUser)
     .input(z.object({ region: z.enum(AI_REGIONS) }))
     .mutation(async ({ ctx, input }) => {
       if (input.region === "eu" && !isEuRegionConfigured()) {

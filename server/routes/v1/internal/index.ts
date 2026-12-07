@@ -22,6 +22,20 @@ import { auditLogService } from "@server/services/audit-log.service";
 
 const logger = createLogger("internal");
 
+/** Keys minted for an operator are read-only and expire. */
+const OPERATOR_ACCESS_SCOPES = [
+  ApiTokenScope.CONVERSATIONS_READ,
+  ApiTokenScope.MESSAGES_READ,
+  ApiTokenScope.CUSTOMERS_READ,
+  ApiTokenScope.DOCUMENTS_READ,
+  ApiTokenScope.ASSISTANT_READ,
+  ApiTokenScope.PLAYBOOKS_READ,
+  ApiTokenScope.ANALYTICS_READ,
+  ApiTokenScope.SETTINGS_READ,
+  ApiTokenScope.PRODUCTS_READ,
+] as const;
+const OPERATOR_ACCESS_TTL_DAYS = 90;
+
 /**
  * Operator-only procedures (shared-secret auth, see trpc/middleware/internal.ts).
  * Core stays billing-agnostic: an external system decides *when* an organization
@@ -119,7 +133,19 @@ const internalOrganizationsRouter = router({
     .input(
       organizationIdInput.extend({
         keyName: z.string().min(1).max(100),
-        scopes: z.array(z.nativeEnum(ApiTokenScope)).min(1).max(20),
+        scopes: z
+          .array(z.nativeEnum(ApiTokenScope))
+          .min(1)
+          .max(20)
+          .refine(
+            (scopes) =>
+              scopes.every((scope) =>
+                (OPERATOR_ACCESS_SCOPES as readonly ApiTokenScope[]).includes(scope),
+              ),
+            {
+              message: `Only these scopes are allowed: ${OPERATOR_ACCESS_SCOPES.join(", ")}`,
+            },
+          ),
       }),
     )
     .mutation(async ({ input }) => {
@@ -146,6 +172,7 @@ const internalOrganizationsRouter = router({
         }),
         isActive: true,
         keyPrefix: token.slice(0, 8),
+        expiresAt: new Date(Date.now() + OPERATOR_ACCESS_TTL_DAYS * 24 * 60 * 60 * 1000),
       });
       await AppDataSource.getRepository(ApiKey).save(apiKey);
       await auditLogService.record({

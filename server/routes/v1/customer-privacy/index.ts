@@ -7,6 +7,7 @@ import { rateLimitService } from "@server/services/rate-limit.service";
 import { AppDataSource } from "@server/database/data-source";
 import type { FindOptionsWhere } from "typeorm";
 import { PrivacyRequest } from "@server/entities/privacy-request.entity";
+import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { toClientError } from "@server/trpc/client-error";
 
 /**
@@ -144,6 +145,7 @@ export const customerPrivacyRouter = t.router({
    * Organization initiates deletion for their customer
    */
   requestDeletion: scopedProcedure(RESOURCES.PRIVACY, ACTIONS.DELETE)
+    .use(requireSignedInUser)
     .input(
       z.object({
         identifier: z.object({
