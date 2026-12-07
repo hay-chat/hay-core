@@ -717,6 +717,23 @@ describe("Register API", () => {
         logger,
       });
 
+    it("accepts ack immediate and after-forward, and rejects anything else", () => {
+      const withAck = (ack: unknown) => {
+        const fresh = new PluginRegistry();
+        createRegisterAPI({
+          registry: fresh,
+          manifest: { env: ["ALLOWED_VAR"] },
+          logger,
+        }).webhookRouting({ ...base, ack: ack as never });
+        return fresh.getWebhookRouting();
+      };
+      expect(withAck("after-forward")).toMatchObject({ ack: "after-forward" });
+      expect(withAck("immediate")).toMatchObject({ ack: "immediate" });
+      expect(withAck(undefined)?.ack).toBeUndefined();
+      expect(() => withAck("later")).toThrow('ack must be "immediate" or "after-forward"');
+      expect(() => withAck(true)).toThrow('ack must be "immediate" or "after-forward"');
+    });
+
     it("accepts header, body-path and raw-body keys with a window", () => {
       expect(() =>
         freshAPI().webhookRouting({ ...base, dedupe: { source: "header", header: "x-id" } }),

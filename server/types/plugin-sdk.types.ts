@@ -216,6 +216,11 @@ export interface WebhookRoutingDescriptor {
   routeKeyPath: WebhookRouteKeyPathDescriptor;
   deauthorization?: WebhookDeauthorizationDescriptor;
   dedupe?: WebhookDedupeDescriptor;
+  /**
+   * When the provider is answered: at once (default), or only after every
+   * routed org's worker accepted the delivery (503 + Retry-After otherwise).
+   */
+  ack?: "immediate" | "after-forward";
 }
 
 /**

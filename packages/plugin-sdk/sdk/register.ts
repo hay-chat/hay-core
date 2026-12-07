@@ -440,7 +440,11 @@ function validateWebhookRouting(descriptor: WebhookRoutingDescriptor): void {
     throw new Error("Webhook routing descriptor must be an object");
   }
 
-  const { signature, verificationChallenge, routeKeyPath, dedupe } = descriptor;
+  const { signature, verificationChallenge, routeKeyPath, dedupe, ack } = descriptor;
+
+  if (ack !== undefined && ack !== "immediate" && ack !== "after-forward") {
+    throw new Error('Webhook routing ack must be "immediate" or "after-forward"');
+  }
 
   if (!signature || typeof signature !== "object") {
     throw new Error("Webhook routing signature must be an object");

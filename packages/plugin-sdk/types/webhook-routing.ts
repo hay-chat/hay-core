@@ -222,4 +222,23 @@ export interface WebhookRoutingDescriptor {
   routeKeyPath: WebhookRouteKeyPathDescriptor;
   deauthorization?: WebhookDeauthorizationDescriptor;
   dedupe?: WebhookDedupeDescriptor;
+
+  /**
+   * When Core answers the provider (optional, defaults to `"immediate"`).
+   *
+   * - `"immediate"`: Core answers 200 as soon as the delivery is verified and
+   *   routed, then forwards it to the org workers. A worker that fails after
+   *   that loses the event unless the provider re-sends it by itself.
+   * - `"after-forward"`: Core forwards first and answers 200 only when every
+   *   routed org's worker accepted the delivery. If one fails or times out,
+   *   Core answers 503 with `Retry-After` and releases that delivery's dedupe
+   *   claims for the failed orgs, so the provider's retry is accepted.
+   *
+   * Declare `"after-forward"` only for providers that retry a non-2xx answer,
+   * and keep the plugin's `/webhook` route fast (it has up to 30 seconds, and
+   * the provider's own timeout is usually shorter). Declare `dedupe` with it
+   * when one delivery can reach several orgs: an org that accepted the
+   * delivery then skips the retry caused by another org's failure.
+   */
+  ack?: "immediate" | "after-forward";
 }
