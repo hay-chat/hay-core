@@ -13,6 +13,8 @@ const { handle, norm, matchByName, tableLabel } = require("../lib/format");
 const {
   allowedTables,
   hiddenFields,
+  customerFields,
+  unownedWritableTables,
   ownerFieldOf,
   baseTables,
   READ_ONLY_TYPES,
@@ -21,14 +23,20 @@ const {
 
 const MAX_OTHER_TABLES = 50;
 
-function shapeTable(table, hidden) {
+function shapeTable(table, hidden, forCustomers) {
   const owner = ownerFieldOf(table);
+  const customerMayChange = table.writable
+    ? table.fields
+        .filter((f) => forCustomers.has(norm(f.name)) && !hidden.has(norm(f.name)))
+        .map((f) => f.name)
+    : [];
   return {
     table: table.name,
     base: table.baseName,
     description: table.description || undefined,
     canChange: table.writable,
     customerRows: owner ? `rows belong to the customer whose email is in ${owner.name}` : undefined,
+    customerMayChange: table.writable ? customerMayChange : undefined,
     mainField: (table.fields.find((f) => f.id === table.primaryFieldId) || {}).name,
     fields: table.fields
       .filter((f) => !hidden.has(norm(f.name)))
@@ -60,7 +68,7 @@ function registerTableTools(server) {
         shown = match ? [match] : candidates;
       }
       const result = {
-        tables: shown.map((t) => shapeTable(t, hidden)),
+        tables: shown.map((t) => shapeTable(t, hidden, customerFields())),
         summary: tables.length
           ? `Enabled tables: ${tables
               .map((t) => `${tableLabel(t)}${t.writable ? " (can change)" : " (read only)"}`)
@@ -70,6 +78,16 @@ function registerTableTools(server) {
 
       if (callerIdentity(extra).trust === "staff") {
         if (problems.length) result.settingsProblems = problems;
+        const unowned = unownedWritableTables(tables);
+        if (unowned.length) {
+          result.settingsWarnings = [
+            `${unowned.map(tableLabel).join(", ")} can be changed by the assistant but ` +
+              "has no customer email field, so its rows belong to nobody: any visitor can add " +
+              "rows, and customers may change the allowed fields on any row. Set the customer " +
+              "email field in the plugin settings and add that field to the table, or keep the " +
+              "table read-only.",
+          ];
+        }
         const enabled = new Set(tables.map((t) => t.id));
         const others = [];
         for (const base of bases.slice(0, MAX_BASES_SCANNED)) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { messageText, parseMessageContent } from "./events.js";
+import { eventTimeMs, messageText, parseMessageContent } from "./events.js";
 
 /** The `content` example from TikTok's `im_receive_msg` schema, as a text message. */
 const textContent = JSON.stringify({
@@ -79,5 +79,21 @@ describe("messageText", () => {
     expect(messageText({ ...base, type: "reaction" }, "Customer")).toBeNull();
     expect(messageText({ ...base, type: "something_new" }, "Customer")).toBeNull();
     expect(messageText({ ...base, type: "text" }, "Customer")).toBeNull();
+  });
+});
+
+describe("eventTimeMs", () => {
+  const now = Date.UTC(2026, 11, 7);
+  it.each([
+    ["milliseconds", Date.UTC(2026, 11, 6), Date.UTC(2026, 11, 6)],
+    ["seconds", Date.UTC(2026, 11, 6) / 1000, Date.UTC(2026, 11, 6)],
+    ["missing", undefined, now],
+    ["not a number", "1765000000", now],
+    ["NaN", Number.NaN, now],
+    ["zero", 0, now],
+    ["before 2016", Date.UTC(2010, 0, 1), now],
+    ["more than an hour ahead", now + 2 * 60 * 60 * 1000, now],
+  ])("handles %s", (_label, value, expected) => {
+    expect(eventTimeMs(value, now)).toBe(expected);
   });
 });

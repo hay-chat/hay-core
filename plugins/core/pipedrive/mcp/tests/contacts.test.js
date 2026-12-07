@@ -80,6 +80,19 @@ describe("pipedrive_get_contact", () => {
     ]);
   });
 
+  it("ignores include_notes for the verified customer: internal notes are staff only", async () => {
+    const { calls } = mockFetch(F.accountRoutes());
+    const res = await server.call(
+      "pipedrive_get_contact",
+      { email: "ana@acme.com", include_notes: true },
+      verified({ email: "ana@acme.com" }),
+    );
+    expect(res.isError).toBe(false);
+    expect(res.data).not.toHaveProperty("recentNotes");
+    expect(res.text).not.toMatch(/Wants 20 seats/);
+    expect(calls.some((c) => c.path === "/api/v1/notes")).toBe(false);
+  });
+
   it("finds a verified customer by their own phone however it is formatted", async () => {
     const { calls } = mockFetch(F.accountRoutes());
     const res = await server.call(
@@ -200,7 +213,26 @@ describe("pipedrive_save_contact", () => {
         },
       ],
     ]);
-    expect(res.data.summary).toBe("Added Bo Silva to Pipedrive at New Co (new organization).");
+    // An unverified caller learns nothing back, not even that the contact was new.
+    expect(res.data).toEqual({
+      saved: true,
+      summary: "Passed the contact details to the team in Pipedrive.",
+    });
+  });
+
+  it("tells staff what was created", async () => {
+    mockFetch(
+      F.accountRoutes([
+        {
+          method: "POST",
+          path: "/api/v2/persons",
+          reply: ({ body }) => F.ok(F.person({ id: 55, name: body.name, emails: body.emails })),
+        },
+      ]),
+    );
+    const res = await server.call("pipedrive_save_contact", { email: "bo@new.io", name: "Bo" });
+    expect(res.data).toMatchObject({ created: true, person: { id: 55, name: "Bo" } });
+    expect(res.data.summary).toBe("Added Bo to Pipedrive.");
   });
 
   it("asks for the name before creating a contact", async () => {
@@ -247,17 +279,58 @@ describe("pipedrive_save_contact", () => {
     expect(writes(calls)).toEqual([]);
   });
 
-  it("never changes an existing contact for an unverified caller, nor reveals it", async () => {
-    const { calls } = mockFetch(F.accountRoutes());
+  it("never changes an existing contact for an unverified caller: a labelled note instead", async () => {
+    const { calls } = mockFetch(
+      F.accountRoutes([
+        { method: "POST", path: "/api/v1/notes", reply: ({ body }) => F.ok({ id: 9, ...body }) },
+      ]),
+    );
     const res = await server.call(
       "pipedrive_save_contact",
       { email: "ana@acme.com", name: "Someone Else", new_email: "attacker@evil.io" },
       NOBODY,
     );
-    expect(error(res).code).toBe("PRECONDITION");
-    expect(error(res).message).toMatch(/pipedrive_add_note/);
+    expect(res.isError).toBe(false);
+    expect(writes(calls).map((c) => c.path)).toEqual(["/api/v1/notes"]);
+    expect(writes(calls)[0].body.person_id).toBe(1);
+    expect(writes(calls)[0].body.content).toMatch(/^<p>\[Unverified chat input/);
+    expect(writes(calls)[0].body.content).toMatch(/New email: attacker@evil.io/);
     expect(res.text).not.toMatch(/Ana|98765/);
-    expect(writes(calls)).toEqual([]);
+  });
+
+  it("gives an unverified caller the same answer whether the contact exists or not", async () => {
+    const existing = F.accountRoutes([
+      { method: "POST", path: "/api/v1/notes", reply: ({ body }) => F.ok({ id: 9, ...body }) },
+    ]);
+    mockFetch(existing);
+    const known = await server.call(
+      "pipedrive_save_contact",
+      { email: "ana@acme.com", name: "Ana" },
+      NOBODY,
+    );
+    mockFetch(
+      F.accountRoutes([
+        { path: "/api/v2/persons/search", reply: () => F.searchResult([]) },
+        {
+          method: "POST",
+          path: "/api/v2/persons",
+          reply: ({ body }) => F.ok(F.person({ id: 56, name: body.name })),
+        },
+      ]),
+    );
+    const unknown = await server.call(
+      "pipedrive_save_contact",
+      { email: "nobody@new.io", name: "Ana" },
+      NOBODY,
+    );
+    expect(known.text).toBe(unknown.text);
+  });
+
+  it("asks an unverified caller for the name before looking anyone up", async () => {
+    const { calls } = mockFetch(F.accountRoutes());
+    const res = await server.call("pipedrive_save_contact", { email: "ana@acme.com" }, NOBODY);
+    expect(error(res)).toMatchObject({ code: "BAD_INPUT", details: { field: "name" } });
+    expect(calls).toEqual([]);
   });
 
   it("rejects a malformed email without calling Pipedrive", async () => {

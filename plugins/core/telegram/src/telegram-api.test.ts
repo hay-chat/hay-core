@@ -70,6 +70,52 @@ describe("TelegramApi", () => {
     expect(error.isParseError).toBe(true);
   });
 
+  it("asks Telegram to drop queued updates when re-registering", async () => {
+    const { fetchImpl, calls } = botApiStub({ setWebhook: [ok(true)] });
+    await new TelegramApi(TOKEN, fetchImpl).setWebhook("https://api.hay.test/hook", "s", {
+      dropPendingUpdates: true,
+    });
+    expect(calls[0].body).toMatchObject({ drop_pending_updates: true });
+  });
+
+  it("aborts a call that takes longer than its timeout", async () => {
+    const hanging = ((_input: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })) as unknown as typeof fetch;
+    const error = (await new TelegramApi(TOKEN, hanging, 20)
+      .getMe()
+      .catch((e: unknown) => e)) as TelegramApiError;
+    expect(error).toBeInstanceOf(TelegramApiError);
+    expect(error.status).toBe(0);
+    expect(error.transport).toBe("timeout");
+    expect(error.certainlyNotSent).toBe(false);
+  });
+
+  it("knows a refused connection never reached Telegram", async () => {
+    const { fetchImpl } = botApiStub({
+      getMe: [{ networkError: "fetch failed", code: "ECONNREFUSED" }],
+    });
+    const error = (await new TelegramApi(TOKEN, fetchImpl)
+      .getMe()
+      .catch((e: unknown) => e)) as TelegramApiError;
+    expect(error.transport).toBe("not_sent");
+    expect(error.certainlyNotSent).toBe(true);
+  });
+
+  it.each([
+    [429, true],
+    [400, true],
+    [500, false],
+    [502, false],
+  ])("HTTP %i certainly not sent: %s", async (status, expected) => {
+    const { fetchImpl } = botApiStub({ sendMessage: [fail(status, "x")] });
+    const error = (await new TelegramApi(TOKEN, fetchImpl)
+      .sendMessage("1", "x")
+      .catch((e: unknown) => e)) as TelegramApiError;
+    expect(error.certainlyNotSent).toBe(expected);
+  });
+
   it("reports a network failure as status 0 without leaking the token", async () => {
     const { fetchImpl } = botApiStub({ getMe: [{ networkError: "socket hang up" }] });
     const error = (await new TelegramApi(TOKEN, fetchImpl)

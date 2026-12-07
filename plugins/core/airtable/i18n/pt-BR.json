@@ -13,11 +13,11 @@
     },
     "airtable_create_record": {
       "label": "Criar linha",
-      "description": "Crie uma linha numa tabela que o assistente pode alterar, como uma reserva ou uma solicitação."
+      "description": "Adicione uma linha numa tabela que o assistente pode alterar, como uma reserva ou um pedido. Só o e-mail do próprio cliente verificado vai no campo de e-mail do cliente."
     },
     "airtable_update_record": {
       "label": "Atualizar linha",
-      "description": "Altere campos de uma linha numa tabela que o assistente pode alterar."
+      "description": "Altere campos de uma linha numa tabela que o assistente pode alterar. O cliente só altera os campos que você permitir, nas linhas dele."
     }
   },
   "config": {
@@ -31,11 +31,15 @@
     },
     "writableTables": {
       "label": "Tabelas que o assistente pode alterar",
-      "description": "Tabelas em que o assistente pode criar linhas e atualizar campos, no mesmo formato. Deixe em branco para o Airtable ficar só leitura. Essas tabelas também podem ser lidas."
+      "description": "Tabelas em que o assistente pode criar linhas e atualizar campos, no mesmo formato. Deixe em branco para o Airtable ficar só leitura. Essas tabelas também podem ser lidas. Inclua em cada uma o campo de e-mail do cliente, para que as linhas pertençam a um cliente."
     },
     "ownerEmailField": {
       "label": "Campo de e-mail do cliente",
       "description": "Nome do campo com o e-mail do cliente, por exemplo \"Email\". Nas tabelas que têm esse campo, o assistente só mostra ou altera as linhas do cliente verificado na conversa."
+    },
+    "customerFields": {
+      "label": "Campos que o cliente pode alterar",
+      "description": "Campos que um cliente pode alterar em uma linha já existente pelo assistente, separados por vírgula, por exemplo \"Data, Convidados\". Deixe em branco e os clientes não alteram linhas (o seu time continua podendo). Campos de status, pagamento ou preço normalmente não devem estar aqui."
     },
     "hiddenFields": {
       "label": "Campos ocultos",

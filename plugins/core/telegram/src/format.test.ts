@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   TELEGRAM_TEXT_LIMIT,
   markdownToTelegramHtml,
+  splitMarkdown,
   splitText,
   telegramHtmlToPlain,
 } from "./format.js";
@@ -35,8 +36,13 @@ describe("markdownToTelegramHtml", () => {
     );
   });
 
-  it("does not turn unsafe link schemes into links", () => {
-    expect(markdownToTelegramHtml("[x](javascript:alert(1))")).toBe("[x](javascript:alert(1))");
+  it.each([
+    ["javascript:", "[x](javascript:alert(1))"],
+    ["mailto:", "[mail us](mailto:help@shop.test)"],
+    ["tel:", "[call](tel:+5511999999999)"],
+    ["a relative path", "[orders](/orders/1)"],
+  ])("only links http(s) URLs, not %s", (_label, md) => {
+    expect(markdownToTelegramHtml(md)).not.toContain("<a ");
   });
 
   it("converts headings, bullets and fenced code", () => {
@@ -82,5 +88,34 @@ describe("splitText", () => {
     expect(parts.every((part) => part.length <= TELEGRAM_TEXT_LIMIT)).toBe(true);
     expect(parts[1].startsWith("😀")).toBe(true);
     expect(parts.join("")).toBe(text);
+  });
+});
+
+describe("splitMarkdown", () => {
+  it("leaves text without code fences as splitText would (minus the fence reserve)", () => {
+    const paragraph = "a".repeat(3000);
+    expect(splitMarkdown(`${paragraph}\n\n${paragraph}`)).toEqual([paragraph, paragraph]);
+  });
+
+  it("closes a code fence cut by the split and reopens it with its language", () => {
+    const code = Array.from({ length: 60 }, (_, i) => `step ${i}`).join("\n");
+    const parts = splitMarkdown("Here:\n```bash\n" + code + "\n```\nDone.", 200);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      expect(part.length).toBeLessThanOrEqual(200);
+      expect((part.match(/```/g) ?? []).length % 2).toBe(0);
+    }
+    expect(parts[1].startsWith("```bash\n")).toBe(true);
+    expect(parts[0].endsWith("\n```")).toBe(true);
+    // Every part converts to a complete <pre> block, never a stray fence.
+    expect(parts.every((part) => !markdownToTelegramHtml(part).includes("```"))).toBe(true);
+  });
+
+  it("reopens without the language when the tag is too long to fit the reserve", () => {
+    const lang = "x".repeat(40);
+    const code = Array.from({ length: 60 }, (_, i) => `row ${i}`).join("\n");
+    const parts = splitMarkdown("```" + lang + "\n" + code + "\n```", 200);
+    expect(parts[1].startsWith("```\n")).toBe(true);
+    expect(parts.every((part) => part.length <= 200)).toBe(true);
   });
 });

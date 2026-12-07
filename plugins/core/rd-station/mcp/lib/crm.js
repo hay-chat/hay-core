@@ -136,8 +136,46 @@ function createDeal(body) {
   return crm("POST", "/deals", { body });
 }
 
-function updateContact(id, contact) {
-  return crm("PUT", `/contacts/${encodeURIComponent(id)}`, { body: { contact } });
+/**
+ * The writable fields of a contact as GET /contacts/{id} returns it, in the
+ * shape PUT /contacts/{id} takes. The docs do not say whether PUT merges or
+ * replaces omitted fields, so every one is sent back as it was.
+ * https://developers.rdstation.com/reference/crm-v1-get-contact
+ * https://developers.rdstation.com/reference/crm-v1-update-contact
+ */
+function writableContact(contact) {
+  const birthday = contact.birthday;
+  const hasBirthday =
+    birthday && typeof birthday === "object" && (birthday.day || birthday.month || birthday.year);
+  const strip = (list, keys) =>
+    (list || []).map((item) => Object.fromEntries(keys.filter((k) => item[k] !== undefined).map((k) => [k, item[k]])));
+  const out = {
+    name: contact.name,
+    title: contact.title,
+    facebook: contact.facebook,
+    linkedin: contact.linkedin,
+    skype: contact.skype,
+    birthday: hasBirthday ? strip([birthday], ["day", "month", "year"])[0] : undefined,
+    organization_id: contact.organization_id || contact.organization?._id || contact.organization?.id,
+    emails: strip(contact.emails, ["email"]),
+    phones: strip(contact.phones, ["phone", "type"]),
+    contact_custom_fields: strip(contact.contact_custom_fields, ["custom_field_id", "value"]),
+    legal_bases: strip(contact.legal_bases, ["category", "type", "status"]),
+    deal_ids: contact.deal_ids || (contact.deals || []).map((d) => d.id || d._id).filter(Boolean),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined && v !== null));
+}
+
+/**
+ * Link a deal to an existing contact. POST /deals cannot reference an existing
+ * contact (its `contacts` items have no id; they create new people), so the
+ * contact is read in full and written back with the deal added to deal_ids.
+ */
+async function linkDealToContact(contactId, dealId) {
+  const contact = await crm("GET", `/contacts/${encodeURIComponent(contactId)}`);
+  const body = writableContact(contact || {});
+  body.deal_ids = [...new Set([...(body.deal_ids || []), dealId])];
+  return crm("PUT", `/contacts/${encodeURIComponent(contactId)}`, { body: { contact: body } });
 }
 
 function createNote(activity) {
@@ -165,7 +203,8 @@ module.exports = {
   pipelineStages,
   dealStatus,
   createDeal,
-  updateContact,
+  writableContact,
+  linkDealToContact,
   createNote,
   createTask,
   resetCache,

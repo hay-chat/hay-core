@@ -10,13 +10,21 @@
  *    details, deals, stages): staff, or the verified customer whose email or
  *    phone is on the person. Nobody else.
  *  - Capturing a lead, adding a note or scheduling a follow-up on the person the
- *    customer named: anyone, because these only add records for the team. The
- *    answer then reveals nothing about an existing person unless the caller is
- *    staff or that verified customer.
+ *    customer named: anyone, because these only add records for the team. A
+ *    caller who is neither staff nor the verified customer with that email or
+ *    phone is "blind": the answer is the same whether or not someone already has
+ *    that email or phone (so it cannot be used to probe the CRM), and what they
+ *    write is labelled as unverified chat input (labelUnverified).
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { callerIdentity, lookupFor, ownsRecord } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  lookupFor,
+  ownsRecord,
+  sameEmail,
+  samePhone,
+} = require("@hay/plugin-sdk/identity");
 const { cleanEmail, cleanPhone } = require("./format");
 const { contactsOf, resolvePerson } = require("./pipedrive");
 
@@ -58,6 +66,25 @@ function keysForAccess(identity, args) {
   return { email: keys.email || undefined, phone: keys.phone || undefined };
 }
 
+/**
+ * Whether the email/phone given are the caller's own: staff own any, a verified
+ * customer only their own (every key given must be theirs), nobody else any.
+ */
+function ownsKeys(identity, keys) {
+  if (identity.trust === "staff") return true;
+  if (identity.trust !== "verified" || (!keys.email && !keys.phone)) return false;
+  if (keys.email && !sameEmail(keys.email, identity.email)) return false;
+  if (keys.phone && !samePhone(keys.phone, identity.phone)) return false;
+  return true;
+}
+
+const UNVERIFIED_LABEL =
+  "[Unverified chat input: written in a chat whose sender was not verified as this contact. " +
+  "Check before acting on it.]";
+
+/** Text a blind caller wrote, labelled so the team does not take it as the contact's word. */
+const labelUnverified = (text) => `${UNVERIFIED_LABEL}\n\n${text}`;
+
 /** The email/phone the customer named, for tools anyone may use (leads, notes, follow-ups). */
 function keysAsGiven(args) {
   return { email: cleanEmail(args.email), phone: cleanPhone(args.phone) };
@@ -88,7 +115,8 @@ async function personToChange(identity, args) {
  * The person a note, follow-up or lead is added to: whoever has the email or
  * phone the customer gave. A person id is taken from staff, or from a verified
  * customer when it is their own record. `visible` says whether the answer may
- * show the person's details.
+ * show the person's details; `blind` that the caller is neither staff nor the
+ * verified customer with these keys (see the header).
  */
 async function personToAnnotate(identity, args) {
   const keys = keysAsGiven(args);
@@ -100,7 +128,8 @@ async function personToAnnotate(identity, args) {
     assertMayAccess(identity, person);
   }
   const visible = Boolean(person) && (identity.trust === "staff" || canSee(identity, person));
-  return { person, others, keys, visible };
+  const blind = !visible && !ownsKeys(identity, keys);
+  return { person, others, keys, visible, blind };
 }
 
 module.exports = {
@@ -113,4 +142,7 @@ module.exports = {
   assertMayAccess,
   keysForAccess,
   keysAsGiven,
+  ownsKeys,
+  labelUnverified,
+  UNVERIFIED_LABEL,
 };

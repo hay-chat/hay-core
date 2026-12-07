@@ -140,6 +140,7 @@ export default defineHayPlugin((globalCtx) => {
         await webhookHandler(req, res, {
           api: new PluginApiClient(logger),
           getAppId: () => appId,
+          getBusinessId: () => connection()?.businessId ?? null,
           logger,
         });
       });
@@ -168,7 +169,7 @@ export default defineHayPlugin((globalCtx) => {
       try {
         account = await client.getAccount(businessId, accessToken);
       } catch (error) {
-        if (!(error instanceof TikTokApiError) || error.retryable) {
+        if (!(error instanceof TikTokApiError) || error.failure !== "refused") {
           // TikTok could not be reached: nothing to judge the connection by.
           ctx.logger.warn("TikTok auth check skipped — TikTok unavailable", {
             error: error instanceof Error ? error.message : String(error),

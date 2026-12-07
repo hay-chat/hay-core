@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { HayLogger } from "@hay/plugin-sdk/types";
-import { messageText, parseMessageContent, type TikTokMessage } from "./events.js";
+import { eventTimeMs, messageText, parseMessageContent, type TikTokMessage } from "./events.js";
 import { REPLY_WINDOW_HOURS } from "./tiktok-client.js";
 
 /** The slice of the plugin API this handler needs (a `PluginApiClient` in production). */
@@ -12,7 +12,11 @@ export interface WebhookContext {
   api: MessageReceiver;
   /** This developer app's id; events carrying another `client_key` are dropped. */
   getAppId: () => string | null;
+  /** The connected account's `open_id`; events for another account are dropped. */
+  getBusinessId: () => string | null;
   logger: HayLogger;
+  /** Clock in milliseconds. Injectable for tests. */
+  now?: () => number;
 }
 
 interface ReceiveResult {
@@ -44,9 +48,15 @@ type Outcome = "processed" | "duplicate" | "ignored";
  *   - anything else (`im_receive_msg_eu`, which carries no message; referrals;
  *     read receipts; automatic-message settings) is acknowledged and ignored.
  *
+ * Events whose `user_openid` is not the connected account are dropped (Core
+ * routes by it; this is a second check).
+ *
  * Duplicate messages are dropped by Core on `metadata.mid` (TikTok's
  * `message_id`), so a redelivered event never creates a second message.
- * Handled requests answer 200; only an internal failure answers 500.
+ * Handled requests answer 200; an internal failure answers 500. Core's shared
+ * webhook router answers TikTok 200 before forwarding here and ignores this
+ * status, so a 500 does NOT make TikTok redeliver today: a message Hay.chat
+ * failed to store is lost (README, "Core support still needed").
  */
 export async function webhookHandler(
   req: Request,
@@ -73,6 +83,13 @@ export async function webhookHandler(
       return;
     }
 
+    const connectedId = ctx.getBusinessId();
+    if (connectedId && businessId !== connectedId) {
+      logger.warn("TikTok event ignored — sent for another TikTok account", { event });
+      res.status(200).json({ received: true, outcome: "ignored", reason: "other_account" });
+      return;
+    }
+
     if (event !== "im_receive_msg" && event !== "im_send_msg") {
       // `im_receive_msg_eu` only says that someone in the EEA, Switzerland or
       // the UK wrote; TikTok withholds the message itself.
@@ -88,9 +105,10 @@ export async function webhookHandler(
       return;
     }
 
+    const sentAt = eventTimeMs(message.timestamp ?? body.create_time, (ctx.now ?? Date.now)());
     const outcome =
       event === "im_receive_msg"
-        ? await receiveCustomerMessage(message, businessId, ctx)
+        ? await receiveCustomerMessage(message, businessId, sentAt, ctx)
         : await receiveAccountMessage(message, businessId, ctx);
 
     res.status(200).json({ received: true, outcome });
@@ -124,6 +142,8 @@ function sharedMetadata(message: TikTokMessage, businessId: string): Record<stri
 async function receiveCustomerMessage(
   message: TikTokMessage,
   businessId: string,
+  /** When the customer wrote, epoch ms, range-checked. */
+  sentAt: number,
   ctx: WebhookContext,
 ): Promise<Outcome> {
   const { logger } = ctx;
@@ -147,13 +167,7 @@ async function receiveCustomerMessage(
     channel: "tiktok",
     senderType: "customer",
     // Replies are unrestricted for 48 hours after the customer's last message.
-    ...(message.timestamp
-      ? {
-          replyWindowExpiresAt: new Date(
-            message.timestamp + REPLY_WINDOW_HOURS * 60 * 60 * 1000,
-          ).toISOString(),
-        }
-      : {}),
+    replyWindowExpiresAt: new Date(sentAt + REPLY_WINDOW_HOURS * 60 * 60 * 1000).toISOString(),
     metadata: {
       ...sharedMetadata(message, businessId),
       ...(message.fromUsername

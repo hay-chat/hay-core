@@ -6,21 +6,17 @@
  *   pipedrive_move_deal_stage      deal (id, or the customer's open deal by title)
  *                                  → stage by name in its pipeline, or won / lost
  *
- * Both act only for staff or for the verified customer on the deal's contact.
+ * Opening a deal: staff, or the verified customer for themselves. A customer's
+ * deal always starts in its pipeline's first stage, and the value they name is
+ * not taken: what a deal is worth and how far it has got are the sales team's
+ * call. Moving a deal (stage, won, lost) is staff only.
  */
 
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, clean, matchByName, norm, toNoteHtml, parseDate } = require("../lib/format");
-const { identityOf, assertMayAccess, personToChange } = require("../lib/access");
-const {
-  getPerson,
-  shapePerson,
-  pipelineRefs,
-  listDeals,
-  getDeal,
-  shapeDeal,
-} = require("../lib/pipedrive");
+const { identityOf, personToChange } = require("../lib/access");
+const { shapePerson, pipelineRefs, listDeals, getDeal, shapeDeal } = require("../lib/pipedrive");
 const { pdPost, pdPatch } = require("../lib/client");
 
 const WON = new Set([
@@ -34,6 +30,11 @@ const WON = new Set([
   "fechada",
 ]);
 const LOST = new Set(["lost", "lose", "closed lost", "deal lost", "perdido", "perdida"]);
+
+const STAFF_ONLY_MOVE =
+  "NOT DONE. Only the sales team can move a deal to another stage or mark it won or lost. " +
+  "To pass on what the customer said (e.g. that they want to go ahead or are not buying), " +
+  "use pipedrive_add_note.";
 
 const personArgs = {
   email: z.string().optional().describe("Customer's email address, e.g. ana@acme.com"),
@@ -76,21 +77,9 @@ function pickStage(refs, pipeline, name) {
   );
 }
 
-/** The deal to move: by id, or the customer's open deal by title (or their only one). */
+/** The deal to move (staff only): by id, or the person's open deal by title (or their only one). */
 async function dealToMove(identity, args) {
-  if (args.deal_id !== undefined && args.deal_id !== "") {
-    const deal = await getDeal(args.deal_id);
-    if (identity.trust !== "staff") {
-      if (!deal.person_id) {
-        throw toolError(
-          "PRECONDITION",
-          "NOT DONE. This deal has no contact; only the team can move it.",
-        );
-      }
-      assertMayAccess(identity, await getPerson(deal.person_id));
-    }
-    return deal;
-  }
+  if (args.deal_id !== undefined && args.deal_id !== "") return getDeal(args.deal_id);
   const { person } = await personToChange(identity, args);
   if (!person) {
     throw toolError(
@@ -135,7 +124,9 @@ function registerDealTools(server) {
       "(creating them when name is given and nobody matches), reuses an open deal whose title " +
       "matches, and otherwise creates one in the given pipeline and stage (default: the main " +
       "pipeline's first stage), with an optional note. For a verified customer (their own " +
-      "record) or staff. For an unverified visitor's sales question use pipedrive_create_lead.",
+      "record) or staff; for a customer the deal always starts in the first stage and value is " +
+      "ignored (staff set those). For an unverified visitor's sales question use " +
+      "pipedrive_create_lead.",
     {
       ...personArgs,
       name: z
@@ -143,13 +134,16 @@ function registerDealTools(server) {
         .optional()
         .describe("Customer's full name, needed if they are not in Pipedrive yet"),
       title: z.string().describe('Deal title, e.g. "Acme – annual plan"'),
-      value: z.number().optional().describe("Expected deal value, e.g. 1200"),
+      value: z.number().optional().describe("Expected deal value, e.g. 1200 (staff only)"),
       currency: z
         .string()
         .optional()
         .describe("3-letter currency code, e.g. EUR (default: the account's)"),
       pipeline: z.string().optional().describe("Pipeline name (default: the main pipeline)"),
-      stage: z.string().optional().describe("Stage name (default: the pipeline's first stage)"),
+      stage: z
+        .string()
+        .optional()
+        .describe("Stage name, staff only (default and for customers: the pipeline's first stage)"),
       expected_close_date: z.string().optional().describe("Expected close date, e.g. 2027-01-31"),
       note: z
         .string()
@@ -158,6 +152,7 @@ function registerDealTools(server) {
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      const isStaff = identity.trust === "staff";
       const title = clean(args.title);
       if (!title)
         throw toolError("BAD_INPUT", "Give the deal a title.", { details: { field: "title" } });
@@ -228,15 +223,15 @@ function registerDealTools(server) {
 
       const refs = await pipelineRefs();
       const pipeline = pickPipeline(refs, args.pipeline);
-      const stage = pickStage(refs, pipeline, args.stage);
+      const stage = pickStage(refs, pipeline, isStaff ? args.stage : undefined);
       const created = await pdPost("/api/v2/deals", {
         title,
         person_id: person.id,
         ...(person.org_id ? { org_id: person.org_id } : {}),
         pipeline_id: pipeline.id,
         stage_id: stage.id,
-        ...(args.value !== undefined ? { value: args.value } : {}),
-        ...(currency ? { currency } : {}),
+        ...(isStaff && args.value !== undefined ? { value: args.value } : {}),
+        ...(isStaff && currency ? { currency } : {}),
         ...(closeDate ? { expected_close_date: closeDate } : {}),
       });
       const deal = shapeDeal(created.data, refs);
@@ -270,8 +265,8 @@ function registerDealTools(server) {
     "pipedrive_move_deal_stage",
     "Move the customer's deal to another stage of its pipeline (stage name, matched leniently), " +
       'or mark it won or lost ("won" / "lost", with an optional lost_reason). Finds the deal by ' +
-      "deal_id, or among the customer's open deals by title (or their only open deal). For a " +
-      "verified customer (their own deal) or staff.",
+      "deal_id, or among the customer's open deals by title (or their only open deal). Staff " +
+      "only: for a customer, record what they said with pipedrive_add_note instead.",
     {
       ...personArgs,
       deal_id: z.union([z.number(), z.string()]).optional().describe("Pipedrive deal id"),
@@ -281,6 +276,7 @@ function registerDealTools(server) {
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      if (identity.trust !== "staff") throw toolError("PRECONDITION", STAFF_ONLY_MOVE);
       const target = clean(args.stage);
       if (!target)
         throw toolError("BAD_INPUT", "Say which stage to move the deal to.", {

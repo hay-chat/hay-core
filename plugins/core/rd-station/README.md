@@ -55,18 +55,32 @@ One tool per support step, not per endpoint. Names are prefixed `rdstation_`.
 | Tool                          | Risk                | What it does                                                                                                                                                                                                                    |
 | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `rdstation_find_contact`      | read, customer data | Email or phone → Marketing profile, tags, lifecycle stage, latest conversions and labelled custom fields, plus the CRM contact and up to 5 deals (open first) with pipeline, stage, owner and status. Either product may fail alone. |
-| `rdstation_record_conversion` | `customer_update`   | Records a conversion (create-or-update lead) with name, company, phone, tags, custom fields and optional marketing consent. Open to unverified visitors: this is lead capture.                                                     |
+| `rdstation_record_conversion` | `customer_update`   | Records a conversion (create-or-update lead) with name, company, phone, tags, custom fields and marketing consent. Open to unverified visitors (lead capture), restricted for them: see below.                                   |
 | `rdstation_save_contact`      | `customer_update`   | Creates or updates the customer's Marketing contact (name, job title, company, phone, city, state, country, website, custom fields by label). Never touches tags.                                                                |
 | `rdstation_tag_contact`       | `customer_update`   | Adds and/or removes tags. Add-only uses `POST …/tag`; removal reads the contact and PATCHes the merged list.                                                                                                                     |
 | `rdstation_crm_create_deal`   | `customer_update`   | Opens a deal in the configured or named pipeline and stage, creating the contact or linking the existing one, with an optional first note. Returns the open deal with the same name instead of duplicating it.                  |
-| `rdstation_crm_add_note`      | `note`              | Adds a note to the customer's one open deal (or a deal id, staff only).                                                                                                                                                         |
+| `rdstation_crm_add_note`      | `note`              | Adds a note to the customer's one open deal (or a deal id: staff, or the verified customer's own deal).                                                                                                                         |
 | `rdstation_crm_create_task`   | `note`              | Creates a call/email/meeting/task/lunch/visit/WhatsApp task on the deal with date and time (Brasília), assigned to the deal owner, else the token's user.                                                                       |
 
 Access rules (`mcp/lib/access.js`, `@hay/plugin-sdk/identity`): reads and changes to an existing
 contact run only for a verified customer and only on their own email/phone; staff can act on any
 contact. `rdstation_record_conversion` and `rdstation_crm_create_deal` accept what the visitor
-typed, because capturing a new lead is their purpose; an unverified caller never sees another
-person's existing deal names.
+typed, because capturing a new lead is their purpose, with limits for a caller who is not staff or
+the verified customer with that email/phone:
+
+- Conversion: only the merchant's conversion name (setting, default `hay-chat`); `tags`,
+  `custom_fields` and `conversion` are ignored (listed in `ignored`); profile fields (name,
+  company, job title, city…) are sent only when no Marketing contact has that email/phone, so an
+  existing contact is never rewritten. Consent (`legal_bases`) is recorded only when the caller is
+  the verified customer with that email/phone, never on staff's or the model's word.
+- CRM deal: one answer whether or not a contact or deal existed, with no deal ids or names. A
+  matching open deal is not duplicated; the note goes on it.
+- CRM notes and tasks: a `deal_id` is taken only from staff or the verified customer on that deal
+  (checked with `GET /deals/{id}/contacts`); deal ids are returned only to them.
+
+Linking a new CRM deal to an existing contact: `POST /deals` cannot reference an existing contact
+(its `contacts` items carry no id and create new people), so the plugin reads the contact
+(`GET /contacts/{id}`) and writes the whole record back with the new deal in `deal_ids`.
 
 Errors are `{ code, retryable, message }` from `@hay/plugin-sdk/tool-errors`: `NOT_FOUND` with the
 next tool to try, `BAD_INPUT` (relays RD Station's validation messages), `PRECONDITION` (customer not
@@ -108,7 +122,7 @@ Checked against developers.rdstation.com; there were no credentials to test a su
 - Conversion `tags` add to the contact's tags rather than replacing them.
 - CRM v1: whether the `phone` filter on `GET /contacts` is exact or partial (results are filtered
   again locally); whether `PUT /contacts/{id}` merges or replaces omitted fields (the plugin sends
-  name, emails, phones and the full `deal_ids` list); whether `user_id` is required on
+  back every writable field it read, plus the full `deal_ids` list); whether `user_id` is required on
   `POST /activities` (it is sent); and that `GET /deal_stages` without a pipeline returns the
   default pipeline's stages.
 

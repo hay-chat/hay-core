@@ -57,10 +57,27 @@ describe("TikTokClient.sendText", () => {
     });
   });
 
-  it("fails when TikTok answers without a message id", async () => {
+  it("treats a confirmed send without a message id as sent, with no provider id", async () => {
     stubFetch(() => tiktokResponse({ code: 0, data: {} }));
+    await expect(client.sendText("biz-1", "conv-1", "Hi", "token-1")).resolves.toBeNull();
+  });
+
+  it("gives every call a timeout signal", async () => {
+    const calls = stubFetch(() =>
+      tiktokResponse({ code: 0, data: { message: { message_id: "m" } } }),
+    );
+    await client.sendText("biz-1", "conv-1", "Hi", "token-1");
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("reports a timed-out call as unconfirmed", async () => {
+    stubFetch(() => {
+      throw Object.assign(new Error("The operation was aborted due to timeout"), {
+        name: "TimeoutError",
+      });
+    });
     const error = await failure(() => client.sendText("biz-1", "conv-1", "Hi", "token-1"));
-    expect(error.status).toBe(502);
+    expect(error.failure).toBe("unconfirmed");
   });
 
   it.each([
@@ -69,37 +86,40 @@ describe("TikTokClient.sendText", () => {
     ["an unknown conversation", TIKTOK_CODE.NOT_FOUND],
     ["a closed messaging window", TIKTOK_CODE.MESSAGE_BLOCKED],
     ["a bad parameter", TIKTOK_CODE.INVALID_PARAMETER],
-  ])("treats %s (HTTP 200, non-zero code) as a permanent error", async (_name, code) => {
+  ])("treats %s (HTTP 200, non-zero code) as a refusal", async (_name, code) => {
     stubFetch(() => tiktokResponse({ code, message: "refused" }));
     const error = await failure(() => client.sendText("biz-1", "conv-1", "Hi", "token-1"));
     expect(error).toMatchObject({ code, status: 200, message: "refused", requestId: "req-1" });
-    expect(error.retryable).toBe(false);
+    expect(error.failure).toBe("refused");
   });
 
   it.each([
-    ["throttling", () => tiktokResponse({ code: TIKTOK_CODE.RATE_LIMITED })],
-    ["a TikTok system error", () => tiktokResponse({ code: TIKTOK_CODE.SYSTEM_ERROR })],
-    ["an HTTP 503 with no JSON body", () => new Response("upstream down", { status: 503 })],
-    ["an HTTP 429 with no JSON body", () => new Response("", { status: 429 })],
-  ])("treats %s as retryable", async (_name, respond) => {
+    ["TikTok's throttling code", () => tiktokResponse({ code: TIKTOK_CODE.RATE_LIMITED }), "throttled"],
+    ["an HTTP 429 with no JSON body", () => new Response("", { status: 429 }), "throttled"],
+    ["a TikTok system error", () => tiktokResponse({ code: TIKTOK_CODE.SYSTEM_ERROR }), "unavailable"],
+    ["an HTTP 503 with no JSON body", () => new Response("upstream down", { status: 503 }), "unconfirmed"],
+    ["an HTTP 4xx with no TikTok code", () => new Response("{}", { status: 404 }), "refused"],
+  ])("classifies %s as %s", async (_name, respond, expected) => {
     stubFetch(respond);
     const error = await failure(() => client.sendText("biz-1", "conv-1", "Hi", "token-1"));
-    expect(error.retryable).toBe(true);
+    expect(error.failure).toBe(expected);
   });
 
-  it("treats a network failure as retryable", async () => {
+  it("treats a dropped connection as unconfirmed", async () => {
     stubFetch(() => {
       throw new Error("socket hang up");
     });
     const error = await failure(() => client.sendText("biz-1", "conv-1", "Hi", "token-1"));
     expect(error.status).toBe(0);
-    expect(error.retryable).toBe(true);
+    expect(error.failure).toBe("unconfirmed");
   });
 
-  it("treats an HTTP 4xx with no TikTok code as permanent", async () => {
-    stubFetch(() => new Response("{}", { status: 404 }));
+  it("treats a connection that was never made as unavailable (nothing sent)", async () => {
+    stubFetch(() => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+    });
     const error = await failure(() => client.sendText("biz-1", "conv-1", "Hi", "token-1"));
-    expect(error.retryable).toBe(false);
+    expect(error.failure).toBe("unavailable");
   });
 });
 

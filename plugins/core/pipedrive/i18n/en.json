@@ -5,7 +5,7 @@
   "tools": {
     "pipedrive_get_contact": {
       "label": "Look up contact",
-      "description": "Finds the verified customer in Pipedrive by email or phone: contact details, organization, deals with stage and value, open leads and upcoming activities."
+      "description": "Finds the verified customer in Pipedrive by email or phone: contact details, organization, deals with stage and value, open leads and upcoming activities. Internal notes are shown to your team only."
     },
     "pipedrive_save_contact": {
       "label": "Save contact",
@@ -13,19 +13,19 @@
     },
     "pipedrive_find_or_create_deal": {
       "label": "Find or open deal",
-      "description": "Reuses the customer's open deal with a matching title, or opens a new one in the chosen pipeline and stage."
+      "description": "Reuses the customer's open deal with a matching title, or opens a new one. Your team picks the pipeline stage and value; a deal a customer opens starts in the first stage, without a value."
     },
     "pipedrive_move_deal_stage": {
       "label": "Move deal stage",
-      "description": "Moves the customer's deal to another stage of its pipeline, or marks it won or lost."
+      "description": "Team only: moves a deal to another stage of its pipeline, or marks it won or lost. Customers cannot move or close their own deals."
     },
     "pipedrive_add_note": {
       "label": "Add note",
-      "description": "Adds a note for the sales team to the customer's contact, and optionally to their deal or lead."
+      "description": "Adds a note for the sales team to the customer's contact, and optionally to their deal or lead. Notes from a customer who is not verified are marked as unverified chat input."
     },
     "pipedrive_schedule_follow_up": {
       "label": "Schedule follow-up",
-      "description": "Schedules a call, email, meeting or task for the account owner, with a due date and optional time."
+      "description": "Schedules a call, email, meeting or task for the account owner, with a due date and optional time. Requests from a customer who is not verified are marked as unverified chat input."
     },
     "pipedrive_create_lead": {
       "label": "Create lead from chat",

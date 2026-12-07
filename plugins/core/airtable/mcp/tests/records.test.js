@@ -235,6 +235,35 @@ describe("airtable_create_record", () => {
     expect(writes(calls)).toEqual([]);
   });
 
+  it.each([
+    ["an unverified visitor", ANONYMOUS],
+    ["a verified customer without an email", asVerified(null)],
+  ])("refuses an owner email typed by %s on an owned table", async (_, who) => {
+    const { calls } = mockFetch(airtableRoutes());
+    const res = await server.call(
+      "airtable_create_record",
+      { table: "Bookings", fields: { Name: "A", Email: "ana@example.com" } },
+      who,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(res.error.message).toMatch(/verified by email/);
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("lets an unverified visitor add a row without the owner email, and staff name any owner", async () => {
+    const created = [];
+    mockFetch(airtableRoutes({ created }));
+    const anon = await server.call("airtable_create_record", { table: "Bookings", fields: { Name: "A" } }, ANONYMOUS);
+    expect(anon.isError).toBe(false);
+    const staff = await server.call(
+      "airtable_create_record",
+      { table: "Bookings", fields: { Name: "B", Email: "bob@example.com" } },
+      AS_STAFF,
+    );
+    expect(staff.isError).toBe(false);
+    expect(created.map((c) => c.fields.Email)).toEqual([undefined, "bob@example.com"]);
+  });
+
   it("never replays a create that may have gone through", async () => {
     const routes = airtableRoutes();
     routes.unshift({
@@ -262,6 +291,57 @@ describe("airtable_create_record", () => {
 });
 
 describe("airtable_update_record", () => {
+  beforeEach(() => {
+    process.env.AIRTABLE_CUSTOMER_FIELDS = "Status, Total";
+  });
+
+  it("refuses every customer change when no field is allowed for customers, but not staff's", async () => {
+    process.env.AIRTABLE_CUSTOMER_FIELDS = "";
+    const patched = [];
+    const { calls } = mockFetch(airtableRoutes({ records: { [ORDERS.id]: [ORDER_ANA] }, patched }));
+    const res = await server.call(
+      "airtable_update_record",
+      { table: "Orders", record_id: "recOrderAna00001", fields: { Status: "Cancelled" } },
+      AS_ANA,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(res.error.message).toMatch(/has not listed any field customers may change/);
+    expect(writes(calls)).toEqual([]);
+    const staff = await server.call(
+      "airtable_update_record",
+      { table: "Orders", record_id: "recOrderAna00001", fields: { Status: "Cancelled" } },
+      AS_STAFF,
+    );
+    expect(staff.isError).toBe(false);
+  });
+
+  it("refuses a field outside the customer list on the customer's own row", async () => {
+    process.env.AIRTABLE_CUSTOMER_FIELDS = "Total";
+    const { calls } = mockFetch(airtableRoutes({ records: { [ORDERS.id]: [ORDER_ANA] } }));
+    const res = await server.call(
+      "airtable_update_record",
+      { table: "Orders", record_id: "recOrderAna00001", fields: { Status: "Shipped", Total: 1 } },
+      AS_ANA,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(res.error.details.refused).toEqual(["Status"]);
+    expect(res.error.message).toMatch(/Fields they may change: Total/);
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("refuses an unverified visitor's change to any row of a table without an owner field", async () => {
+    process.env.AIRTABLE_OWNER_EMAIL_FIELD = "";
+    process.env.AIRTABLE_CUSTOMER_FIELDS = "Guests";
+    const { calls } = mockFetch(airtableRoutes({ records: { [BOOKINGS.id]: [] } }));
+    const res = await server.call(
+      "airtable_update_record",
+      { table: "Bookings", record_id: "recBooking000001", fields: { VIP: true } },
+      ANONYMOUS,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+  });
+
   it("finds the customer's row by value, patches only the given fields, returns before/after", async () => {
     const patched = [];
     const { calls } = mockFetch(airtableRoutes({ records: { [ORDERS.id]: [ORDER_ANA] }, patched }));

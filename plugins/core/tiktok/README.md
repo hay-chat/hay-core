@@ -25,6 +25,10 @@ confirmed with a real app (see "To confirm once TikTok grants access").
 This plugin handles **text in both directions**. Other inbound types are stored as a short
 note (`[Customer sent a photo that Hay.chat can't show yet]`); reactions are ignored. A reply
 typed in the TikTok app is stored as a human message so the AI stops answering over it.
+Events whose `user_openid` is not the connected account are dropped. The 48-hour reply window
+starts at the message `timestamp` (or the event `create_time`), read as seconds or
+milliseconds; a missing or implausible time (before 2016, over an hour ahead) uses the
+delivery time.
 
 ## Files
 

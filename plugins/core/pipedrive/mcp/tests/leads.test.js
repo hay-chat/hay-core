@@ -36,7 +36,7 @@ const noteRoute = {
 };
 
 describe("pipedrive_create_lead", () => {
-  it("creates the organization, the contact, the lead and the note for a new visitor", async () => {
+  it("creates the organization, the contact, the lead and the note (staff)", async () => {
     const { calls } = mockFetch(
       F.accountRoutes([
         leadRoute,
@@ -62,18 +62,14 @@ describe("pipedrive_create_lead", () => {
         },
       ]),
     );
-    const res = await server.call(
-      "pipedrive_create_lead",
-      {
-        email: "Bo@New.io",
-        name: "Bo Silva",
-        company: "New Co",
-        summary: "Wants a demo for 20 agents.\nBudget approved.",
-        value: 5000,
-        currency: "usd",
-      },
-      NOBODY,
-    );
+    const res = await server.call("pipedrive_create_lead", {
+      email: "Bo@New.io",
+      name: "Bo Silva",
+      company: "New Co",
+      summary: "Wants a demo for 20 agents.\nBudget approved.",
+      value: 5000,
+      currency: "usd",
+    });
     expect(res.isError).toBe(false);
     expect(writes(calls).map((c) => [c.path, c.body])).toEqual([
       ["/api/v2/organizations", { name: "New Co" }],
@@ -119,11 +115,41 @@ describe("pipedrive_create_lead", () => {
       person_id: 1,
       organization_id: 10,
     });
-    expect(res.data.person).toEqual({
-      existing: true,
-      note: "Linked to an existing contact (details not shown).",
+    expect(writes(calls)[1].body.content).toMatch(/^<p>\[Unverified chat input/);
+    expect(res.data).toEqual({
+      leadId: "new-lead",
+      title: "Not Ana – chat inquiry",
+      summary:
+        'Passed the request to the sales team as the lead "Not Ana – chat inquiry" in Pipedrive Leads.',
     });
     expect(res.text).not.toMatch(/Ana Lima|98765|Acme/);
+  });
+
+  it("never tells an unverified visitor that a lead already existed, nor its stored title", async () => {
+    const { calls } = mockFetch(
+      F.accountRoutes([
+        leadRoute,
+        noteRoute,
+        {
+          path: "/api/v1/leads",
+          reply: () => F.ok([F.lead({ title: "ACME LTD – Chat Inquiry" })]),
+        },
+      ]),
+    );
+    const res = await server.call(
+      "pipedrive_create_lead",
+      { email: "ana@acme.com", title: "acme ltd – chat inquiry", summary: "probe" },
+      NOBODY,
+    );
+    // The open lead was reused, but the answer is the one a new lead gets.
+    expect(writes(calls).map((c) => c.path)).toEqual(["/api/v1/notes"]);
+    expect(res.data).toEqual({
+      leadId: F.LEAD_ID,
+      title: "acme ltd – chat inquiry",
+      summary:
+        'Passed the request to the sales team as the lead "acme ltd – chat inquiry" in Pipedrive Leads.',
+    });
+    expect(res.text).not.toMatch(/ACME LTD|existing|created/);
   });
 
   it("shows the contact to the verified customer it belongs to", async () => {

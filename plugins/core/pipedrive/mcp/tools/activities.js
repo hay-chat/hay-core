@@ -6,12 +6,15 @@
  *
  * Anyone may use them on the person the customer named: they only add records.
  * The answer shows the person's details only to staff or that verified customer.
+ * For anyone else (a "blind" caller, lib/access.js) the answer is the same
+ * whether or not a contact has that email or phone: when none does, a contact
+ * is created with it, and the record is labelled as unverified chat input.
  */
 
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, clean, matchByName, norm, toNoteHtml, parseDue } = require("../lib/format");
-const { identityOf, personToAnnotate } = require("../lib/access");
+const { identityOf, personToAnnotate, labelUnverified } = require("../lib/access");
 const { listDeals, getDeal, activityTypes } = require("../lib/pipedrive");
 const { pdGet, pdPost } = require("../lib/client");
 
@@ -39,8 +42,22 @@ const TYPE_SYNONYMS = {
   lunch: ["lunch", "almoco"],
 };
 
+/**
+ * The person to add the record to. Staff and the verified customer are told
+ * when nobody has the email or phone; for a blind caller a contact is created
+ * with it, so the answer does not reveal whether one existed.
+ */
 async function requirePerson(identity, args) {
   const found = await personToAnnotate(identity, args);
+  if (!found.person && found.blind) {
+    const { email, phone } = found.keys;
+    const created = await pdPost("/api/v2/persons", {
+      name: email || phone,
+      ...(email ? { emails: [{ value: email, primary: true }] } : {}),
+      ...(phone ? { phones: [{ value: phone, primary: true }] } : {}),
+    });
+    return { ...found, person: created.data };
+  }
   if (!found.person) {
     throw toolError(
       "NOT_FOUND",
@@ -106,7 +123,8 @@ function registerActivityTools(server) {
     "Add a note for the sales team to the customer's Pipedrive contact (found by email or " +
       "phone), optionally on one of their deals (deal_id or title) or a lead (lead_id): what " +
       "they asked, what was promised, new details they gave. Plain text; it is not shown to " +
-      "the customer.",
+      "the customer. Unless the customer is verified, the note is marked as unverified chat " +
+      "input (and a contact is created when nobody has that email or phone).",
     {
       ...personArgs,
       ...dealArgs,
@@ -121,7 +139,7 @@ function registerActivityTools(server) {
       const content = clean(args.content);
       if (!content)
         throw toolError("BAD_INPUT", "Write the note's text.", { details: { field: "content" } });
-      const { person, visible } = await requirePerson(identity, args);
+      const { person, visible, blind } = await requirePerson(identity, args);
       const deal = await dealOf(person, args, visible);
 
       let leadId;
@@ -139,7 +157,7 @@ function registerActivityTools(server) {
       }
 
       const created = await pdPost("/api/v1/notes", {
-        content: toNoteHtml(content),
+        content: toNoteHtml(blind ? labelUnverified(content) : content),
         person_id: person.id,
         ...(deal ? { deal_id: deal.id } : {}),
         ...(leadId ? { lead_id: leadId } : {}),
@@ -165,7 +183,8 @@ function registerActivityTools(server) {
       "(found by email or phone), optionally on one of their deals: a call, email, meeting or " +
       'task with a subject and a due date ("tomorrow", "in 3 days", 2026-12-24; default ' +
       "tomorrow) and optional time. Times are read in time_zone (IANA, e.g. Europe/Lisbon; " +
-      "default UTC). Assigned to the deal's owner, else the contact's owner.",
+      "default UTC). Assigned to the deal's owner, else the contact's owner. Unless the " +
+      "customer is verified, the activity is marked as unverified chat input.",
     {
       ...personArgs,
       ...dealArgs,
@@ -196,7 +215,7 @@ function registerActivityTools(server) {
           details: { field: "subject" },
         });
       const due = parseDue({ date: args.due_date, time: args.due_time, timeZone: args.time_zone });
-      const { person, visible } = await requirePerson(identity, args);
+      const { person, visible, blind } = await requirePerson(identity, args);
       const [deal, types] = await Promise.all([dealOf(person, args, visible), activityTypes()]);
       const type = pickType(types, clean(args.type));
       const ownerId = deal?.owner_id ?? person.owner_id;
@@ -210,7 +229,11 @@ function registerActivityTools(server) {
         ...(deal ? { deal_id: deal.id } : {}),
         ...(person.org_id ? { org_id: person.org_id } : {}),
         participants: [{ person_id: person.id, primary: true }],
-        ...(clean(args.note) ? { note: toNoteHtml(args.note) } : {}),
+        ...(blind
+          ? { note: toNoteHtml(labelUnverified(clean(args.note) || subject)) }
+          : clean(args.note)
+            ? { note: toNoteHtml(args.note) }
+            : {}),
       });
       const when = due.dueTime ? `${due.dueDate} ${due.dueTime} UTC` : due.dueDate;
       return {

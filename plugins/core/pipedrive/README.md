@@ -67,10 +67,10 @@ One tool per support step, not per endpoint. Names are prefixed `pipedrive_`.
 
 | Tool                            | Risk               | What it does                                                                                                                              |
 | ------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `pipedrive_get_contact`         | read, customerData | Email/phone → person, organization, deals (stage, pipeline, value), open leads, upcoming activities, optional last 3 notes, summary       |
+| `pipedrive_get_contact`         | read, customerData | Email/phone → person, organization, deals (stage, pipeline, value), open leads, upcoming activities, last 3 notes (staff only), summary   |
 | `pipedrive_save_contact`        | `customer_update`  | Create the person (with organization), or add a name, email, phone or company to the existing one (existing values are kept)              |
-| `pipedrive_find_or_create_deal` | `other_write`      | Reuse the customer's open deal with a matching title, or create one (pipeline/stage by name, default main pipeline's first stage)         |
-| `pipedrive_move_deal_stage`     | `other_write`      | Move the deal (by id, title or the only open one) to a stage by name, or mark it won / lost                                               |
+| `pipedrive_find_or_create_deal` | `other_write`      | Reuse the customer's open deal with a matching title, or create one (stage and value: staff only; customers get the first stage, no value) |
+| `pipedrive_move_deal_stage`     | `other_write`      | Staff only: move the deal (by id, title or the only open one) to a stage by name, or mark it won / lost                                   |
 | `pipedrive_add_note`            | `note`             | Note on the contact, optionally on their deal or lead                                                                                     |
 | `pipedrive_schedule_follow_up`  | `note`             | Call / email / meeting / task with due date and time (read in a given IANA time zone, sent as UTC), assigned to the deal or contact owner |
 | `pipedrive_create_lead`         | `other_write`      | Link or create the contact (and organization), create the lead or reuse their open lead with the same title, attach the chat summary      |
@@ -79,12 +79,18 @@ One tool per support step, not per endpoint. Names are prefixed `pipedrive_`.
 
 Core sends the verified customer with each call (`@hay/plugin-sdk/identity`).
 
-- Reading a contact and changing one (contact details, deals, stages): staff, or the verified
-  customer whose email or phone is on the person. Others are refused before any request.
-- Leads, notes and follow-ups: anyone, on the person with the email or phone they gave, because
-  they only add records for the team. An existing contact is never changed by them, and the answer
-  shows nothing about it unless the caller is staff or that verified customer. Naming one of the
-  contact's deals needs the same verification.
+- Reading a contact and changing its details: staff, or the verified customer whose email or phone
+  is on the person. Others are refused before any request. Internal notes (`include_notes`) are
+  returned to staff only.
+- Deals: a verified customer may open their own deal, but it always starts in the pipeline's first
+  stage and any value they name is dropped. Moving a deal (stage, won, lost) is staff only: those
+  writes run without approval, so a customer must not be able to close or advance their own deal.
+- Leads, notes, follow-ups and contact details from anyone else (not staff, not the verified
+  customer with that email or phone): accepted, because they only add records for the team, but the
+  answer is the same whether or not someone already has that email or phone (a contact is created
+  when nobody does), never shows a stored lead title, and an existing contact is never changed (new
+  details become a note). Notes, follow-ups and lead notes they write start with
+  `[Unverified chat input: …]`. Naming one of the contact's deals needs verification.
 
 Two people sharing an email (CRM duplicates): the first search match is used and the others are
 listed as `otherMatches`; staff can pass `person_id`.

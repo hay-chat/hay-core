@@ -3,12 +3,14 @@
  * sales team a note or a follow-up task on it.
  *
  *   rdstation_crm_create_deal  GET /contacts → GET /deal_pipelines|/deal_stages → POST /deals
- *                              (→ PUT /contacts/{id} to link an existing contact, POST /activities)
+ *                              (→ GET + PUT /contacts/{id} to link an existing contact, POST /activities)
  *   rdstation_crm_add_note     POST /activities
  *   rdstation_crm_create_task  POST /tasks
  *
  * In the CRM, notes and tasks belong to a deal, not to a contact; given a
  * customer's email or phone these tools use that customer's one open deal.
+ * A deal id is taken only from staff or the verified customer on the deal, and
+ * deal ids and names are returned only to them.
  * https://developers.rdstation.com/reference/crm-v1-create-deal
  * https://developers.rdstation.com/reference/crm-v1-create-activity
  * https://developers.rdstation.com/reference/crm-v1-create-task
@@ -17,7 +19,7 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, compact, shapeDeal } = require("../lib/format");
-const { callerIdentity, maySee } = require("../lib/access");
+const { callerIdentity, maySee, isVerifiedOwner } = require("../lib/access");
 const { contactKeys, fold, matchByName, parseDueDate, parseTime } = require("../lib/input");
 const crm = require("../lib/crm");
 
@@ -29,7 +31,9 @@ const phoneArg = z
 const dealIdArg = z
   .string()
   .optional()
-  .describe("RD Station CRM deal id, e.g. from rdstation_crm_create_deal or rdstation_find_contact.");
+  .describe(
+    "RD Station CRM deal id, e.g. from rdstation_crm_create_deal or rdstation_find_contact. Staff or the verified customer only.",
+  );
 
 /** Task types the CRM accepts, and what people call them. */
 const TASK_TYPES = {
@@ -52,17 +56,36 @@ function taskType(value) {
 const isOpen = (deal) => crm.dealStatus(deal) === "open";
 const dealIdOf = (deal) => deal.id || deal._id;
 
+/** Whether the caller may see one of these CRM contacts (staff, or the verified customer on it). */
+const seesAny = (identity, contacts) =>
+  identity.trust === "staff" ||
+  contacts.some((c) => maySee(identity, crm.emailsOf(c), crm.phonesOf(c)));
+
 /**
- * The deal a note or task goes on: the given id, or the customer's one open
- * deal. `visible` says whether the caller may be told the deal's name and stage.
+ * The deal a note or task goes on: the given id (staff, or the verified customer
+ * on the deal), or the customer's one open deal. `visible` says whether the
+ * caller may be told the deal's id, name and stage.
  */
 async function resolveDeal(args, identity) {
   if (args.deal_id) {
+    if (identity.trust !== "staff" && identity.trust !== "verified") {
+      throw toolError(
+        "PRECONDITION",
+        "NOT DONE. A deal id is only taken from a verified customer. Give the customer's email " +
+          "or phone instead.",
+      );
+    }
     const deal = await crm.getDeal(args.deal_id.trim());
     if (!deal) {
       throw toolError("NOT_FOUND", `No RD Station CRM deal has the id ${args.deal_id}. Check the id.`);
     }
-    return { deal, visible: identity.trust === "staff" };
+    if (identity.trust !== "staff" && !seesAny(identity, await crm.getDealContacts(dealIdOf(deal)))) {
+      throw toolError(
+        "PRECONDITION",
+        "NOT DONE. That deal is not the verified customer's. Only their own deals can be used.",
+      );
+    }
+    return { deal, visible: true };
   }
   const keys = contactKeys(args);
   const contacts = await crm.findContacts(keys);
@@ -73,7 +96,7 @@ async function resolveDeal(args, identity) {
         "rdstation_crm_create_deal first.",
     );
   }
-  const visible = contacts.some((c) => maySee(identity, crm.emailsOf(c), crm.phonesOf(c)));
+  const visible = seesAny(identity, contacts);
   const open = contacts.flatMap((c) => (c.deals || []).filter(isOpen));
   if (!open.length) {
     throw toolError(
@@ -83,19 +106,35 @@ async function resolveDeal(args, identity) {
     );
   }
   if (open.length > 1) {
+    if (!visible) {
+      throw toolError(
+        "PRECONDITION",
+        "NOT DONE. This contact has several open deals and the customer is not verified, so the " +
+          "right one cannot be picked here. Hand the request to the team.",
+      );
+    }
     throw toolError(
       "BAD_INPUT",
       `This customer has ${open.length} open deals. Ask which one and pass its deal_id.`,
-      {
-        details: {
-          deals: open.map((d) => (visible ? { id: dealIdOf(d), name: d.name?.trim() } : { id: dealIdOf(d) })),
-        },
-      },
+      { details: { deals: open.map((d) => ({ id: dealIdOf(d), name: d.name?.trim() })) } },
     );
   }
   const deal = (await crm.getDeal(dealIdOf(open[0]))) || open[0];
   return { deal, visible };
 }
+
+/**
+ * The one answer a caller who may not see the CRM gets from
+ * rdstation_crm_create_deal: no ids, names, or hint of what already existed.
+ */
+const passedOn = (warnings) =>
+  compact({
+    recorded: true,
+    warning: warnings.length
+      ? "Part of the request was not saved in RD Station CRM; let the team know."
+      : undefined,
+    summary: "Passed the request to the sales team in RD Station CRM.",
+  });
 
 const dealLabel = (deal, visible) => (visible && deal.name ? `"${deal.name.trim()}"` : "the customer's deal");
 
@@ -106,8 +145,9 @@ function registerCrmTools(server) {
       "quote or a callback. Uses their existing CRM contact (by email or phone) or creates one, " +
       "puts the deal in the first stage of the configured sales pipeline (or the stage you name), " +
       "and can add a first note with what they asked for. If the customer already has an open " +
-      "deal with the same name, returns it instead of creating a duplicate. Follow up with " +
-      "rdstation_crm_create_task to schedule a callback.",
+      "deal with the same name, returns it instead of creating a duplicate. For a caller who is " +
+      "not staff or the verified customer, the answer only confirms the request was passed on " +
+      "(no deal ids). Follow up with rdstation_crm_create_task to schedule a callback.",
     {
       email: emailArg,
       phone: phoneArg,
@@ -131,20 +171,36 @@ function registerCrmTools(server) {
         crm.pipelineStages(args.pipeline?.trim() || process.env.RD_CRM_PIPELINE?.trim()),
       ]);
       const contact = contacts[0];
+      // Staff and the verified customer (their own keys or record) see what exists;
+      // anyone else gets one answer whatever is in the CRM, with no ids or names.
       const visible =
         identity.trust === "staff" ||
+        isVerifiedOwner(identity, keys) ||
         (contact ? maySee(identity, crm.emailsOf(contact), crm.phonesOf(contact)) : false);
 
       const duplicate = (contact?.deals || []).find((d) => isOpen(d) && fold(d.name) === fold(dealName));
-      if (duplicate) {
+      if (duplicate && visible) {
         return compact({
           created: false,
           dealId: dealIdOf(duplicate),
-          dealName: visible ? duplicate.name?.trim() : undefined,
+          dealName: duplicate.name?.trim(),
           summary:
             "The customer already has an open deal with this name in RD Station CRM; no new deal " +
             "was created. Add a note or task to it with its dealId.",
         });
+      }
+      if (duplicate) {
+        // Keep the visitor's request without telling them the deal existed.
+        const warnings = [];
+        if (args.note?.trim()) {
+          try {
+            const user = await crm.me();
+            await crm.createNote({ deal_id: dealIdOf(duplicate), text: args.note.trim(), user_id: user?.id });
+          } catch (err) {
+            warnings.push(err.message);
+          }
+        }
+        return passedOn(warnings);
       }
 
       if (!placement.stages.length) {
@@ -172,20 +228,8 @@ function registerCrmTools(server) {
       const warnings = [];
 
       if (contact) {
-        // Link the existing contact. Name, emails and phones are sent back as they
-        // are so the update cannot blank them.
-        // TODO(verify): whether CRM v1 PUT /contacts merges or replaces omitted fields.
-        const linked = (contact.deals || []).map(dealIdOf).filter(Boolean);
         try {
-          await crm.updateContact(
-            contact.id || contact._id,
-            compact({
-              name: contact.name,
-              emails: crm.emailsOf(contact).map((email) => ({ email })),
-              phones: (contact.phones || []).map((p) => compact({ phone: p.phone, type: p.type })),
-              deal_ids: [...linked, dealId],
-            }),
-          );
+          await crm.linkDealToContact(contact.id || contact._id, dealId);
         } catch (err) {
           warnings.push(`The deal was created but not linked to the contact (${err.message}). Link it in RD Station CRM.`);
         }
@@ -200,6 +244,7 @@ function registerCrmTools(server) {
         }
       }
 
+      if (!visible) return passedOn(warnings);
       const stageName = stage.name;
       const pipelineName = placement.pipeline?.name || created?.deal_pipeline?.name;
       return compact({
@@ -219,8 +264,8 @@ function registerCrmTools(server) {
   server.tool(
     "rdstation_crm_add_note",
     "Add a note to a deal in RD Station CRM so the sales team sees what the customer said in the " +
-      "chat. Give the deal_id, or the customer's email or phone to use their one open deal (if " +
-      "they have several, you are asked which).",
+      "chat. Give the customer's email or phone to use their one open deal (if they have several, " +
+      "you are asked which), or a deal_id (staff, or the verified customer's own deal).",
     {
       deal_id: dealIdArg,
       email: emailArg,
@@ -233,18 +278,19 @@ function registerCrmTools(server) {
       const { deal, visible } = await resolveDeal(args, callerIdentity(extra));
       const user = await crm.me();
       await crm.createNote({ deal_id: dealIdOf(deal), text, user_id: user?.id });
-      return {
-        dealId: dealIdOf(deal),
+      return compact({
+        dealId: visible ? dealIdOf(deal) : undefined,
         summary: `Added the note to ${dealLabel(deal, visible)} in RD Station CRM.`,
-      };
+      });
     }),
   );
 
   server.tool(
     "rdstation_crm_create_task",
     "Create a follow-up task (call back, send a proposal, WhatsApp) on a deal in RD Station CRM, " +
-      "assigned to the deal's owner. Give the deal_id, or the customer's email or phone to use " +
-      "their one open deal. Dates are Brasília time; default: tomorrow at 09:00.",
+      "assigned to the deal's owner. Give the customer's email or phone to use their one open " +
+      "deal, or a deal_id (staff, or the verified customer's own deal). Dates are Brasília " +
+      "time; default: tomorrow at 09:00.",
     {
       deal_id: dealIdArg,
       email: emailArg,
@@ -280,7 +326,7 @@ function registerCrmTools(server) {
       );
       return compact({
         taskId: task?.id || task?._id,
-        dealId: dealIdOf(deal),
+        dealId: visible ? dealIdOf(deal) : undefined,
         due: `${date} ${hour} (America/Sao_Paulo)`,
         type,
         summary:

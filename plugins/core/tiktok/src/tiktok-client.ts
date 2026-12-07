@@ -43,6 +43,23 @@ export const TIKTOK_CODE = {
   SYSTEM_ERROR: 51065,
 } as const;
 
+/** Longest one TikTok API call may take before it is aborted. */
+export const REQUEST_TIMEOUT_MS = 10_000;
+
+/** Network errors raised before the request left this machine: TikTok cannot have seen it. */
+const NOT_SENT_NETWORK_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+
+/**
+ * What a failed call means for a retry:
+ *   - `throttled`: TikTok's rate limit (code 40100, or HTTP 429 with no code); nothing was done;
+ *   - `unavailable`: certainly nothing was done (TikTok answered "system error",
+ *     or the connection was never made); safe to try again;
+ *   - `refused`: TikTok refused the request for a reason a retry will not fix;
+ *   - `unconfirmed`: no clear answer (timeout, dropped connection, HTTP 5xx with
+ *     no TikTok code); TikTok may have acted on it, so it must not be repeated.
+ */
+export type TikTokFailure = "throttled" | "unavailable" | "refused" | "unconfirmed";
+
 /**
  * A failed TikTok call. `status` is the HTTP status (0 for a network failure);
  * `code` is TikTok's own return code when the body carried one.
@@ -53,19 +70,29 @@ export class TikTokApiError extends Error {
     public readonly status: number,
     public readonly code?: number,
     public readonly requestId?: string,
+    /** For `status` 0: true when the connection was never made. */
+    public readonly notSent = false,
   ) {
     super(message);
     this.name = "TikTokApiError";
   }
 
-  /** Worth another attempt: network failure, throttling or a TikTok-side fault. */
-  get retryable(): boolean {
-    if (this.code === TIKTOK_CODE.RATE_LIMITED || this.code === TIKTOK_CODE.SYSTEM_ERROR) {
-      return true;
-    }
-    if (this.code !== undefined) return false;
-    return this.status === 0 || this.status === 429 || this.status >= 500;
+  get failure(): TikTokFailure {
+    if (this.code === TIKTOK_CODE.RATE_LIMITED) return "throttled";
+    if (this.code === TIKTOK_CODE.SYSTEM_ERROR) return "unavailable";
+    if (this.code !== undefined) return "refused";
+    if (this.status === 0) return this.notSent ? "unavailable" : "unconfirmed";
+    if (this.status === 429) return "throttled";
+    if (this.status >= 400 && this.status < 500) return "refused";
+    return "unconfirmed";
   }
+}
+
+function networkErrorCode(error: unknown): string | undefined {
+  const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+  if (typeof cause?.code === "string") return cause.code;
+  const own = (error as { code?: unknown } | null)?.code;
+  return typeof own === "string" ? own : undefined;
 }
 
 export interface TikTokAccount {
@@ -97,7 +124,9 @@ export class TikTokClient {
       url.searchParams.set(key, value);
     }
 
+    const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     let response: Response;
+    let envelope: Envelope<T> = {};
     try {
       response = await fetch(url, {
         method,
@@ -106,17 +135,25 @@ export class TikTokClient {
           ...(options.body ? { "Content-Type": "application/json" } : {}),
         },
         body: options.body ? JSON.stringify(options.body) : undefined,
+        signal,
       });
+      try {
+        envelope = ((await response.json()) ?? {}) as Envelope<T>;
+      } catch (error) {
+        // A body cut off by the timeout is no answer; any other non-JSON body is
+        // treated like an empty one and the status decides.
+        if (signal.aborted) throw error;
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : "unknown";
-      throw new TikTokApiError(`TikTok API network error: ${reason}`, 0);
-    }
-
-    let envelope: Envelope<T> = {};
-    try {
-      envelope = (await response.json()) as Envelope<T>;
-    } catch {
-      // A body that is not JSON is treated like an empty one; the status decides.
+      const code = networkErrorCode(error);
+      throw new TikTokApiError(
+        `TikTok API network error: ${reason}`,
+        0,
+        undefined,
+        undefined,
+        code !== undefined && NOT_SENT_NETWORK_CODES.has(code),
+      );
     }
 
     const code = typeof envelope.code === "number" ? envelope.code : undefined;
@@ -138,14 +175,16 @@ export class TikTokClient {
 
   /**
    * Send a text message to a conversation the customer started.
-   * POST /business/message/send/ — returns TikTok's message id.
+   * POST /business/message/send/ — returns TikTok's message id, or null when
+   * TikTok confirmed the send (code 0) without one: the message went out, so
+   * it is a success, never a retry that would send it twice.
    */
   async sendText(
     businessId: string,
     conversationId: string,
     text: string,
     accessToken: string,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const data = await this.request<{ message?: { message_id?: string } }>(
       "POST",
       "/business/message/send/",
@@ -163,7 +202,8 @@ export class TikTokClient {
 
     const messageId = data.message?.message_id;
     if (!messageId) {
-      throw new TikTokApiError("TikTok send returned no message_id", 502);
+      this.logger.warn("TikTok confirmed a send without a message_id");
+      return null;
     }
     return messageId;
   }

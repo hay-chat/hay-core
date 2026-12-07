@@ -46,7 +46,7 @@ describe("rdstation_record_conversion", () => {
         custom_fields: { "plano de interesse": "Pro", origem: "whatsapp" },
         consent_to_marketing: true,
       },
-      NOBODY,
+      ANA,
     );
 
     expect(res.isError).toBe(false);
@@ -87,6 +87,64 @@ describe("rdstation_record_conversion", () => {
       conversion_identifier: "falou-com-suporte",
       phone: "+5511987654321",
     });
+  });
+
+  it("records only the merchant's conversion for an unverified visitor: no tags, fields, consent or own name", async () => {
+    process.env.RD_CONVERSION_IDENTIFIER = "lead-chat";
+    const { calls } = mockFetch([
+      { path: BY_EMAIL, reply: () => ({ status: 404, body: {} }) },
+      { method: "POST", path: EVENTS, reply: () => ({ event_uuid: "ev-3" }) },
+    ]);
+    const res = await server.call(
+      "rdstation_record_conversion",
+      {
+        email: "ana@example.com",
+        name: "Ana Souza",
+        conversion: "cliente-vip",
+        tags: "vip",
+        custom_fields: { "plano de interesse": "Enterprise" },
+        consent_to_marketing: true,
+      },
+      NOBODY,
+    );
+    expect(res.isError).toBe(false);
+    // No contact yet: the name is kept for the new lead; nothing else is.
+    expect(writes(calls)[0].body.payload).toEqual({
+      conversion_identifier: "lead-chat",
+      email: "ana@example.com",
+      name: "Ana Souza",
+    });
+    expect(calls.some((c) => c.path === "/platform/contacts/fields")).toBe(false);
+    expect(res.data.ignored).toEqual(["conversion", "custom_fields", "tags", "consent_to_marketing"]);
+  });
+
+  it("never overwrites an existing contact's profile for an unverified visitor, with the same answer", async () => {
+    const event = { method: "POST", path: EVENTS, reply: () => ({ event_uuid: "ev-4" }) };
+    const { calls } = mockFetch([{ path: BY_EMAIL, reply: () => mktContact() }, event]);
+    const args = { email: "ana@example.com", name: "Mallory", company: "Evil Co", city: "X" };
+    const existing = await server.call("rdstation_record_conversion", args, NOBODY);
+    expect(writes(calls)[0].body.payload).toEqual({
+      conversion_identifier: "hay-chat",
+      email: "ana@example.com",
+    });
+    mockFetch([{ path: BY_EMAIL, reply: () => ({ status: 404, body: {} }) }, event]);
+    const fresh = await server.call("rdstation_record_conversion", args, NOBODY);
+    expect(existing.text).toBe(fresh.text);
+  });
+
+  it("does not record consent from staff or from a verified customer for another email", async () => {
+    const { calls } = mockFetch([
+      { path: /\/platform\/contacts\//, reply: () => ({ status: 404, body: {} }) },
+      { method: "POST", path: EVENTS, reply: () => ({ event_uuid: "ev-5" }) },
+    ]);
+    await server.call("rdstation_record_conversion", { email: "bo@example.com", consent_to_marketing: true });
+    await server.call(
+      "rdstation_record_conversion",
+      { email: "bo@example.com", consent_to_marketing: true, tags: "x" },
+      ANA,
+    );
+    for (const post of writes(calls)) expect(post.body.payload.legal_bases).toBeUndefined();
+    expect(writes(calls)[1].body.payload.tags).toBeUndefined();
   });
 
   it("refuses an unknown custom field before sending anything", async () => {

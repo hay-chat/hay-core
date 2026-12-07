@@ -16,6 +16,7 @@
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { callerIdentity } = require("@hay/plugin-sdk/identity");
 const { ownerFieldOf } = require("./tables");
+const { norm } = require("./format");
 
 /**
  * `{ field: null }` (no ownership on this table), `{ field, email: null }` (staff:
@@ -37,14 +38,44 @@ function ownerScope(table, extra) {
 }
 
 /**
- * For a new row: the owner field and the verified customer's email to fill in
- * (null for staff or an unverified caller, whose row is created as given).
+ * For a new row: the owner field, the verified customer's email to fill in, and
+ * whether the caller may name an owner at all. Staff name anyone; a verified
+ * customer only themselves (filled in); anyone else may not set the owner field,
+ * or they could file rows in another customer's name.
  */
 function ownerForNewRow(table, extra) {
   const field = ownerFieldOf(table);
   const who = callerIdentity(extra);
+  const staff = who.trust === "staff";
   const email = field && who.trust === "verified" && who.email ? who.email : null;
-  return { field, email };
+  return { field, email, mayNameOwner: staff };
+}
+
+/**
+ * Throws unless this caller may change these fields of an existing row. Staff
+ * change any writable field; a customer only the fields the business listed in
+ * "Fields customers may change" (none listed: no changes at all).
+ */
+function assertMayChangeFields(table, names, extra, allowed) {
+  if (callerIdentity(extra).trust === "staff") return;
+  if (!allowed.size) {
+    throw toolError(
+      "PRECONDITION",
+      `Customers cannot change rows in ${table.name}: the business has not listed any field ` +
+        "customers may change. Hand the request to the team.",
+    );
+  }
+  const refused = names.filter((n) => !allowed.has(norm(n)));
+  if (refused.length) {
+    const ok = table.fields.filter((f) => allowed.has(norm(f.name))).map((f) => f.name);
+    throw toolError(
+      "PRECONDITION",
+      `A customer cannot change ${refused.join(", ")} in ${table.name}. ` +
+        (ok.length ? `Fields they may change: ${ok.join(", ")}. ` : "") +
+        "Hand the rest of the request to the team.",
+      { details: { refused } },
+    );
+  }
 }
 
 const flatten = (value) =>
@@ -58,4 +89,4 @@ function ownsRow(record, field, email) {
   );
 }
 
-module.exports = { ownerScope, ownerForNewRow, ownsRow };
+module.exports = { ownerScope, ownerForNewRow, ownsRow, assertMayChangeFields };

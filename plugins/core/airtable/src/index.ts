@@ -21,6 +21,7 @@ interface AirtableBase {
 interface AirtableTable {
   id: string;
   name: string;
+  fields?: Array<{ name: string }>;
 }
 
 const normName = (s: string) => s.trim().toLowerCase();
@@ -92,7 +93,8 @@ export default defineHayPlugin((globalCtx) => ({
         label: "Tables the assistant may change",
         description:
           "Tables where the assistant may add rows and update fields, in the same format. Leave empty to " +
-          "keep Airtable read-only. These are readable too.",
+          "keep Airtable read-only. These are readable too. Give each one the customer email field, so its " +
+          "rows belong to a customer.",
         required: false,
       },
       ownerEmailField: {
@@ -102,6 +104,15 @@ export default defineHayPlugin((globalCtx) => ({
           'Name of the field that holds the customer\'s email, e.g. "Email". In tables that have it, the ' +
           "assistant only shows or changes the rows of the customer it verified in the conversation.",
         placeholder: "Email",
+        required: false,
+      },
+      customerFields: {
+        type: "string",
+        label: "Fields customers may change",
+        description:
+          'Fields a customer may change on an existing row through the assistant, separated by commas, e.g. ' +
+          '"Date, Guests". Leave empty and customers cannot change rows (your team still can). Status, ' +
+          "payment or price fields usually should not be here.",
         required: false,
       },
       hiddenFields: {
@@ -142,10 +153,10 @@ export default defineHayPlugin((globalCtx) => ({
       throw new Error("The token cannot see any base. Add the bases the assistant may use to the token.");
     }
 
-    const refs = [
-      ...parseTableRefs(ctx.config.getOptional<string>("tables") ?? ""),
-      ...parseTableRefs(ctx.config.getOptional<string>("writableTables") ?? ""),
-    ];
+    const writableRefs = parseTableRefs(ctx.config.getOptional<string>("writableTables") ?? "");
+    const refs = [...parseTableRefs(ctx.config.getOptional<string>("tables") ?? ""), ...writableRefs];
+    const ownerField = normName(ctx.config.getOptional<string>("ownerEmailField") ?? "");
+    const unowned: string[] = [];
     const schemas = new Map<string, AirtableTable[]>();
     const problems: string[] = [];
     for (const ref of refs) {
@@ -156,23 +167,42 @@ export default defineHayPlugin((globalCtx) => ({
         problems.push(`"${ref.raw}" (the token cannot see base "${ref.base}")`);
         continue;
       }
-      let found = 0;
+      const matches: AirtableTable[] = [];
       for (const base of candidates.slice(0, 10)) {
         if (!schemas.has(base.id)) {
           // https://airtable.com/developers/web/api/get-base-schema
           const res = await airtableGet<{ tables?: AirtableTable[] }>(`/v0/meta/bases/${base.id}/tables`, token);
           schemas.set(base.id, res.tables ?? []);
         }
-        found += (schemas.get(base.id) ?? []).filter(
-          (t) => t.id === ref.table || normName(t.name) === normName(ref.table),
-        ).length;
+        matches.push(
+          ...(schemas.get(base.id) ?? []).filter(
+            (t) => t.id === ref.table || normName(t.name) === normName(ref.table),
+          ),
+        );
       }
-      if (found !== 1) problems.push(`"${ref.raw}" (${found ? "matches several tables" : "no such table"})`);
+      if (matches.length !== 1) {
+        problems.push(`"${ref.raw}" (${matches.length ? "matches several tables" : "no such table"})`);
+      } else if (
+        writableRefs.includes(ref) &&
+        !(ownerField && (matches[0].fields ?? []).some((f) => normName(f.name) === ownerField))
+      ) {
+        unowned.push(matches[0].name);
+      }
     }
     if (problems.length) {
       throw new Error(`The token works, but these tables were not found: ${problems.join(", ")}.`);
     }
 
+    if (unowned.length) {
+      // Not an error: a shared table (e.g. callback requests) can be writable on purpose.
+      // The SDK has no non-blocking warning for the settings form, so it is logged here
+      // and shown to staff by airtable_list_tables (settingsWarnings).
+      ctx.logger.warn(
+        "Airtable writable tables without the customer email field: any visitor can add rows there, " +
+          "and customers may change the allowed fields on any row",
+        { tables: unowned },
+      );
+    }
     ctx.logger.info("Airtable token validated", { bases: bases.length, tables: refs.length });
     return true;
   },
@@ -200,6 +230,7 @@ export default defineHayPlugin((globalCtx) => ({
         AIRTABLE_WRITABLE_TABLES: ctx.config.getOptional<string>("writableTables") ?? "",
         AIRTABLE_OWNER_EMAIL_FIELD: ctx.config.getOptional<string>("ownerEmailField") ?? "",
         AIRTABLE_HIDDEN_FIELDS: ctx.config.getOptional<string>("hiddenFields") ?? "",
+        AIRTABLE_CUSTOMER_FIELDS: ctx.config.getOptional<string>("customerFields") ?? "",
       },
     });
     ctx.logger.info("Airtable MCP server started", { orgId: ctx.org.id });

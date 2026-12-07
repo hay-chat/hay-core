@@ -7,7 +7,7 @@
  *
  * Supported: **bold** / __bold__, *italic* / _italic_ (at word edges, so
  * snake_case and URLs are left alone), ~~strike~~, `code`, ``` fences,
- * [links](https://…), # headings (bold), "- " bullets (•).
+ * [links](https://…) (http and https only), # headings (bold), "- " bullets (•).
  */
 
 /** sendMessage text limit: "1-4096 characters after entities parsing". */
@@ -21,7 +21,7 @@ function escapeAttribute(text: string): string {
   return escapeHtml(text).replace(/"/g, "&quot;");
 }
 
-const SAFE_LINK = /^(https?:\/\/|mailto:|tel:)/i;
+const SAFE_LINK = /^https?:\/\//i;
 
 // `*x*` / `_x_` only at word edges (same rule as core's channel rendering).
 const STAR_EMPHASIS = /(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s).,!?:;]|$)/gm;
@@ -129,5 +129,37 @@ export function splitText(text: string, limit = TELEGRAM_TEXT_LIMIT): string[] {
     rest = rest.slice(cut).trimStart();
   }
   if (rest) parts.push(rest);
+  return parts;
+}
+
+/** Room kept in each part for closing a code fence and reopening it in the next. */
+const FENCE_RESERVE = 32;
+
+/** Longest language tag carried over when a fence is reopened (the rest of the reserve is the fences). */
+const MAX_REOPENED_LANG = FENCE_RESERVE - "```\n".length - "\n```".length;
+
+/** The fence still open at the end of `text`: its language tag, or null when none is open. */
+function openFence(text: string): string | null {
+  let open: string | null = null;
+  for (const match of text.matchAll(/```([\w+-]*)/g)) {
+    open = open === null ? match[1] : null;
+  }
+  return open;
+}
+
+/**
+ * splitText for Markdown: a ``` code block cut between two parts is closed at
+ * the end of the first part and reopened (same language) at the start of the
+ * next, so each message renders on its own and stays within `limit`.
+ */
+export function splitMarkdown(text: string, limit = TELEGRAM_TEXT_LIMIT): string[] {
+  const parts: string[] = [];
+  let carried: string | null = null;
+  for (const raw of splitText(text, limit - FENCE_RESERVE)) {
+    const lang = carried === null ? null : carried.length <= MAX_REOPENED_LANG ? carried : "";
+    const part = lang === null ? raw : "```" + lang + "\n" + raw;
+    carried = openFence(part);
+    parts.push(carried === null ? part : part + "\n```");
+  }
   return parts;
 }

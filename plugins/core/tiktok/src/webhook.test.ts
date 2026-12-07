@@ -5,6 +5,10 @@ import { fakeResponse, logger } from "./test/helpers.js";
 
 const BUSINESS_ID = "b1d2f34d-5b6c-78fb-91c2-cd345678912b";
 const APP_ID = "7043848340043202562";
+/** The handler's clock: ten minutes after the sample message was written. */
+const MESSAGE_MS = 1701090879815;
+const NOW_MS = MESSAGE_MS + 10 * 60 * 1000;
+const WINDOW_MS = 48 * 60 * 60 * 1000;
 
 function content(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
@@ -55,7 +59,9 @@ async function deliverEvent(
   await webhookHandler({ headers, body } as unknown as Request, response, {
     api,
     getAppId: () => APP_ID,
+    getBusinessId: () => BUSINESS_ID,
     logger,
+    now: () => NOW_MS,
   });
   return out;
 }
@@ -79,6 +85,50 @@ describe("webhookHandler — trust", () => {
       body: { received: true, outcome: "ignored", reason: "other_app" },
     });
     expect(mutation).not.toHaveBeenCalled();
+  });
+
+  it("ignores an event for a TikTok account other than the connected one", async () => {
+    const { api, mutation } = receiver();
+    const out = await deliverEvent(
+      event("im_receive_msg", content(), { user_openid: "someone-else" }),
+      api,
+    );
+    expect(out).toEqual({
+      statusCode: 200,
+      body: { received: true, outcome: "ignored", reason: "other_account" },
+    });
+    expect(mutation).not.toHaveBeenCalled();
+  });
+});
+
+describe("webhookHandler — reply window", () => {
+  const windowFor = async (eventContent: string, overrides: Record<string, unknown> = {}) => {
+    const { api, mutation } = receiver();
+    await deliverEvent(event("im_receive_msg", eventContent, overrides), api);
+    return (mutation.mock.calls[0][1] as { replyWindowExpiresAt: string }).replyWindowExpiresAt;
+  };
+
+  it("reads a message timestamp in seconds as well as milliseconds", async () => {
+    expect(await windowFor(content({ timestamp: Math.floor(MESSAGE_MS / 1000) }))).toBe(
+      new Date(Math.floor(MESSAGE_MS / 1000) * 1000 + WINDOW_MS).toISOString(),
+    );
+  });
+
+  it("falls back to the event's create_time (seconds) when the message has no timestamp", async () => {
+    expect(await windowFor(content({ timestamp: undefined }), { create_time: 1701090882 })).toBe(
+      new Date(1701090882000 + WINDOW_MS).toISOString(),
+    );
+  });
+
+  it.each([
+    ["a far-future timestamp", 9_999_999_999_999],
+    ["a timestamp before TikTok messaging existed", 1000],
+    ["a negative timestamp", -5],
+    ["a string timestamp", "1701090879815"],
+  ])("uses the delivery time for %s", async (_label, timestamp) => {
+    expect(
+      await windowFor(content({ timestamp }), { create_time: undefined }),
+    ).toBe(new Date(NOW_MS + WINDOW_MS).toISOString());
   });
 });
 
@@ -149,6 +199,8 @@ describe("webhookHandler — customer messages (im_receive_msg)", () => {
     expect(mutation).not.toHaveBeenCalled();
   });
 
+  // Core's router answers TikTok 200 before forwarding, so this 500 does not
+  // make TikTok redeliver today (README, "Core support still needed").
   it("answers 500 when Hay.chat cannot store the message", async () => {
     const api = {
       mutation: vi.fn(async () => {

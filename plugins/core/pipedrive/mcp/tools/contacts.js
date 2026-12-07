@@ -9,13 +9,15 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { sameEmail, samePhone } = require("@hay/plugin-sdk/identity");
-const { handle, clean, cleanEmail, cleanPhone, norm } = require("../lib/format");
+const { handle, clean, cleanEmail, cleanPhone, norm, toNoteHtml } = require("../lib/format");
 const {
   identityOf,
   canSee,
   assertMayAccess,
   keysForAccess,
   keysAsGiven,
+  ownsKeys,
+  labelUnverified,
   requireKey,
 } = require("../lib/access");
 const {
@@ -34,6 +36,26 @@ const {
   listRecentNotes,
 } = require("../lib/pipedrive");
 const { pdPost, pdPatch } = require("../lib/client");
+
+/** The one answer a blind caller gets from pipedrive_save_contact, whatever was in Pipedrive. */
+const PASSED_ON = {
+  saved: true,
+  summary: "Passed the contact details to the team in Pipedrive.",
+};
+
+/** The details a blind caller gave, as a note for the team on the existing contact. */
+function detailsNote({ name, keys, newEmail, newPhone, company }) {
+  const lines = [
+    "Contact details given in the chat:",
+    name && `Name: ${name}`,
+    keys.email && `Email: ${keys.email}`,
+    keys.phone && `Phone: ${keys.phone}`,
+    newEmail && `New email: ${newEmail}`,
+    newPhone && `New phone: ${newPhone}`,
+    company && `Company: ${company}`,
+  ].filter(Boolean);
+  return labelUnverified(lines.join("\n"));
+}
 
 const contactKeys = {
   email: z.string().optional().describe("Customer's email address, e.g. ana@acme.com"),
@@ -72,14 +94,14 @@ function registerContactTools(server) {
     "Look up the customer in Pipedrive by email or phone: their contact details, organization " +
       "(name, address, website), deals with stage and value (open first, then recently won or " +
       "lost), open leads and upcoming activities, plus a summary to relay. Runs only for a " +
-      "verified customer (their own record) or for staff. Set include_notes to also read the " +
-      "last 3 internal notes; those are for you, not to be read out to the customer.",
+      "verified customer (their own record) or for staff. Staff can set include_notes to also " +
+      "read the last 3 internal notes (ignored for customers: the notes are the sales team's).",
     {
       ...contactKeys,
       include_notes: z
         .boolean()
         .optional()
-        .describe("Also return the 3 most recent internal notes (default false)"),
+        .describe("Staff only: also return the 3 most recent internal notes (default false)"),
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
@@ -104,7 +126,8 @@ function registerContactTools(server) {
         listDeals(person.id, ["open", "won", "lost"]),
         listLeads(person.id),
         listOpenActivities(person.id),
-        args.include_notes ? listRecentNotes(person.id) : null,
+        // Internal notes are the team's, never the customer's to read.
+        args.include_notes && identity.trust === "staff" ? listRecentNotes(person.id) : null,
       ]);
       const shapedDeals = deals
         .map((deal) => shapeDeal(deal, refs))
@@ -137,7 +160,8 @@ function registerContactTools(server) {
       "or phone (name required; company creates or links the organization), otherwise updates " +
       "the existing one: a new name, an extra email or phone (existing ones are kept), or a new " +
       "company. Changing an existing contact works only for a verified customer (their own " +
-      "record) or staff; otherwise record the new details with pipedrive_add_note.",
+      "record) or staff. For anyone else the details are passed to the team (as a new contact, " +
+      "or as a note on the existing one) and the answer only confirms that.",
     {
       ...contactKeys,
       name: z.string().optional().describe("Full name, e.g. Ana Lima"),
@@ -154,8 +178,18 @@ function registerContactTools(server) {
       const newEmail = cleanEmail(args.new_email, "new_email");
       const newPhone = cleanPhone(args.new_phone, "new_phone");
       const company = clean(args.company);
+      // Asked before the lookup when the keys are not the caller's own, so whether the
+      // name is needed does not tell them if the contact exists.
+      if (!name && !ownsKeys(identity, keys)) {
+        throw toolError("BAD_INPUT", "Ask the customer's name to save their contact.", {
+          details: { field: "name" },
+        });
+      }
 
       const { person, others } = await resolvePerson({ personId, ...keys });
+      // Neither staff nor the verified customer with these keys: the answer must not
+      // say whether someone already has this email or phone.
+      const blind = !ownsKeys(identity, keys) && !(person && canSee(identity, person));
 
       if (!person) {
         if (!name) {
@@ -176,6 +210,7 @@ function registerContactTools(server) {
             : {}),
           ...(org ? { org_id: org.organization.id } : {}),
         });
+        if (blind) return PASSED_ON;
         return {
           created: true,
           person: shapePerson(created.data),
@@ -187,14 +222,13 @@ function registerContactTools(server) {
         };
       }
 
-      if (identity.trust !== "staff" && !canSee(identity, person)) {
-        throw toolError(
-          "PRECONDITION",
-          "NOT DONE. A contact with that email or phone already exists in Pipedrive, and its " +
-            "details can only be changed for a verified customer. Record the new details with " +
-            "pipedrive_add_note so the team can update them. Do not reveal anything about the " +
-            "existing contact.",
-        );
+      if (blind) {
+        // An existing contact is never changed from an unverified chat: the team gets a note.
+        await pdPost("/api/v1/notes", {
+          content: toNoteHtml(detailsNote({ name, keys, newEmail, newPhone, company })),
+          person_id: person.id,
+        });
+        return PASSED_ON;
       }
 
       const current = contactsOf(person);

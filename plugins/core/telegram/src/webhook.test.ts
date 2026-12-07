@@ -1,17 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import { SECRET_HEADER, secretMatches, webhookHandler } from "./webhook.js";
+import { MAX_MESSAGE_AGE_SECONDS, SECRET_HEADER, secretMatches, webhookHandler } from "./webhook.js";
 import type { MessageReceiver } from "./plugin-api.js";
 import { fakeLogger, fakeResponse } from "./test/fakes.js";
 
 const SECRET = "a".repeat(64);
 const logger = fakeLogger();
+/** The clock the handler sees: one minute after the sample message was sent. */
+const MESSAGE_DATE = 1765000000;
+const NOW_MS = (MESSAGE_DATE + 60) * 1000;
 
 function privateMessage(overrides: Record<string, unknown> = {}) {
   return {
     update_id: 1000,
     message: {
       message_id: 55,
-      date: 1765000000,
+      date: MESSAGE_DATE,
       from: { id: 42, is_bot: false, first_name: "Ana", last_name: "Silva", username: "ana", language_code: "pt-br" },
       chat: { id: 42, type: "private" },
       text: "Where is my order?",
@@ -37,13 +40,14 @@ async function post(
       getBotId: () => (configured ? "123456" : null),
       receiver,
       logger,
+      now: () => NOW_MS,
     },
   );
   return { out, receiver };
 }
 
 describe("secretMatches", () => {
-  it("compares in constant time and rejects missing or different values", () => {
+  it("accepts only the exact secret and rejects missing, shorter or different values", () => {
     expect(secretMatches(SECRET, SECRET)).toBe(true);
     expect(secretMatches(SECRET, undefined)).toBe(false);
     expect(secretMatches(SECRET, "short")).toBe(false);
@@ -89,9 +93,37 @@ describe("Telegram inbound webhook", () => {
     expect(receiver.receive).not.toHaveBeenCalled();
   });
 
-  it("answers 503 while the bot token is not configured", async () => {
+  it("answers 503 while the bot token is not configured, so Telegram retries", async () => {
     const { out } = await post(privateMessage(), { configured: false });
     expect(out.statusCode).toBe(503);
+  });
+
+  it("answers an unauthenticated request 401 even while not configured, logged at debug", async () => {
+    const quiet = fakeLogger();
+    const { response, out } = fakeResponse();
+    await webhookHandler({ body: privateMessage(), headers: {} }, response, {
+      getSecret: () => null,
+      getBotId: () => null,
+      receiver: { receive: vi.fn() },
+      logger: quiet,
+    });
+    expect(out.statusCode).toBe(401);
+    expect(quiet.warn).not.toHaveBeenCalled();
+    expect(quiet.debug).toHaveBeenCalled();
+  });
+
+  it("forwards a message sent just inside the age limit", async () => {
+    const { receiver } = await post(
+      privateMessage({ date: NOW_MS / 1000 - MAX_MESSAGE_AGE_SECONDS + 1 }),
+    );
+    expect(receiver.receive).toHaveBeenCalled();
+  });
+
+  it("forwards a command followed by a question", async () => {
+    const { receiver } = await post(privateMessage({ text: "/help where is order 4127?" }));
+    expect(receiver.receive).toHaveBeenCalledWith(
+      expect.objectContaining({ content: "/help where is order 4127?" }),
+    );
   });
 
   it("uses the caption of a photo, marked as media", async () => {
@@ -122,6 +154,12 @@ describe("Telegram inbound webhook", () => {
     ["callback queries", { update_id: 6, callback_query: { id: "q" } }],
     ["empty messages", privateMessage({ text: "   " })],
     ["updates without an id", { message: privateMessage().message }],
+    ["messages older than five minutes", privateMessage({ date: MESSAGE_DATE - MAX_MESSAGE_AGE_SECONDS })],
+    ["/start", privateMessage({ text: "/start" })],
+    ["/start with a deep-link payload", privateMessage({ text: "/start promo_summer" })],
+    ["/start addressed to the bot", privateMessage({ text: "/start@shop_bot" })],
+    ["a bare command", privateMessage({ text: "/help" })],
+    ["a bare command addressed to the bot", privateMessage({ text: "/menu@shop_bot " })],
   ])("acknowledges and drops %s", async (_label, body) => {
     const { out, receiver } = await post(body);
     expect(out.statusCode).toBe(200);

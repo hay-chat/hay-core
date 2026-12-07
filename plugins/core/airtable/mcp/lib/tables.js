@@ -6,6 +6,8 @@
  *   AIRTABLE_WRITABLE_TABLES  tables it may also add rows to and update (read too)
  *   AIRTABLE_HIDDEN_FIELDS    field names it never reads, searches or writes
  *   AIRTABLE_OWNER_EMAIL_FIELD field name that holds the customer's email (optional)
+ *   AIRTABLE_CUSTOMER_FIELDS  field names a customer (not staff) may change on an
+ *                             existing row; empty = customers change nothing
  *
  * A table entry is an Airtable URL (https://airtable.com/appXXXX/tblYYYY/...),
  * `appXXXX/tblYYYY`, `Base name / Table name` (or `Base > Table`), or a table
@@ -60,6 +62,7 @@ function settings() {
     write: splitList(process.env.AIRTABLE_WRITABLE_TABLES).map(parseTableRef),
     hidden: new Set(splitList(process.env.AIRTABLE_HIDDEN_FIELDS).map(norm)),
     ownerField: norm(process.env.AIRTABLE_OWNER_EMAIL_FIELD || ""),
+    customerFields: new Set(splitList(process.env.AIRTABLE_CUSTOMER_FIELDS).map(norm)),
   };
 }
 
@@ -238,6 +241,12 @@ function ownerFieldOf(table) {
 }
 
 const hiddenFields = () => settings().hidden;
+const customerFields = () => settings().customerFields;
+
+/** Writable tables without the customer email field: any caller may add rows there, owned by nobody. */
+function unownedWritableTables(tables) {
+  return tables.filter((t) => t.writable && !ownerFieldOf(t));
+}
 
 module.exports = {
   READ_ONLY_TYPES,
@@ -248,6 +257,8 @@ module.exports = {
   pickField,
   ownerFieldOf,
   hiddenFields,
+  customerFields,
+  unownedWritableTables,
   baseTables: baseSchema,
   MAX_BASES_SCANNED,
   resetCaches,

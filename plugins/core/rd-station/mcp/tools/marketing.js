@@ -13,7 +13,7 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, compact } = require("../lib/format");
-const { ownContactKeys } = require("../lib/access");
+const { ownContactKeys, callerIdentity, isVerifiedOwner } = require("../lib/access");
 const { contactKeys, parseTags, fold } = require("../lib/input");
 const marketing = require("../lib/marketing");
 
@@ -74,42 +74,67 @@ function registerMarketingTools(server) {
   server.tool(
     "rdstation_record_conversion",
     "Record a conversion in RD Station Marketing for a customer: capture a lead from the chat " +
-      "or log that they talked to support. Creates the contact if new, or updates it, with what " +
-      "the customer told you (name, company, job title, city/state, custom fields), adds tags, " +
-      "and puts them in the merchant's segmentations and automation flows. Needs their email or " +
-      `phone. The conversion is named after the plugin setting (default "${DEFAULT_CONVERSION}") ` +
-      'unless you pass one, e.g. "falou-com-suporte". Set consent_to_marketing only when the ' +
-      "customer explicitly agreed to receive marketing messages.",
+      "or log that they talked to support. Creates the contact if new, with what the customer " +
+      "told you (name, company, job title, city/state), and puts them in the merchant's " +
+      "segmentations and automation flows. Needs their email or phone. For the verified customer " +
+      "(their own email/phone) or staff it also updates an existing contact and takes tags, " +
+      "custom fields and a conversion name; for anyone else only the merchant's conversion is " +
+      "recorded, tags and custom fields are ignored and an existing contact's details are not " +
+      `changed. The conversion is named after the plugin setting (default "${DEFAULT_CONVERSION}"). ` +
+      "Set consent_to_marketing only when the verified customer explicitly agreed to receive " +
+      "marketing messages; it is ignored for anyone else.",
     {
       email: emailArg,
       phone: phoneArg,
       conversion: z
         .string()
         .optional()
-        .describe('Conversion name in RD Station, e.g. "lead-chat" or "falou-com-suporte". Default: the plugin setting.'),
+        .describe(
+          'Conversion name in RD Station, e.g. "falou-com-suporte". Staff or the verified customer only; default: the plugin setting.',
+        ),
       ...profileShape,
       company: z.string().optional().describe("Customer's company name."),
-      tags: tagsArg("Tags to add to the contact."),
+      tags: tagsArg("Tags to add to the contact (staff or the verified customer only)."),
       custom_fields: customFieldsArg,
       consent_to_marketing: z
         .boolean()
         .optional()
-        .describe("True only when the customer explicitly agreed to receive marketing communications."),
+        .describe(
+          "True only when the verified customer explicitly agreed to receive marketing communications.",
+        ),
     },
-    handle(async (args) => {
+    handle(async (args, extra) => {
+      const identity = callerIdentity(extra);
       const keys = contactKeys(args);
-      const conversion = args.conversion?.trim() || conversionName();
-      const customFields = await marketing.resolveCustomFields(args.custom_fields);
-      const tags = parseTags(args.tags);
+      const owner = isVerifiedOwner(identity, keys);
+      // Staff and the verified customer speak for the contact; anyone else is a
+      // visitor typing an email, as on a website form.
+      const trusted = owner || identity.trust === "staff";
+      const ignored = [];
+      const take = (name, value) => {
+        if (value === undefined || trusted) return value;
+        ignored.push(name);
+        return undefined;
+      };
+      const conversion = take("conversion", args.conversion?.trim() || undefined) || conversionName();
+      const customFields = await marketing.resolveCustomFields(take("custom_fields", args.custom_fields));
+      const tags = parseTags(take("tags", args.tags));
+      // Consent is the customer's own word, never the model's or the team's.
+      const consent = args.consent_to_marketing === true && owner;
+      if (args.consent_to_marketing && !owner) ignored.push("consent_to_marketing");
+      // A visitor may describe a new contact, never rewrite an existing one. The
+      // answer is the same either way.
+      const profile = compact({ ...profileOf(args), company_name: args.company?.trim() });
+      const keepProfile =
+        trusted || !Object.keys(profile).length || !(await marketing.findContact(keys));
       const payload = compact({
         conversion_identifier: conversion,
         email: keys.email,
         phone: keys.phone,
-        ...profileOf(args),
-        company_name: args.company?.trim(),
+        ...(keepProfile ? profile : {}),
         tags,
         ...customFields,
-        legal_bases: args.consent_to_marketing
+        legal_bases: consent
           ? [{ category: "communications", type: "consent", status: "granted" }]
           : undefined,
       });
@@ -118,6 +143,11 @@ function registerMarketingTools(server) {
         recorded: true,
         conversion,
         eventUuid: res?.event_uuid,
+        ignored: ignored.length ? ignored : undefined,
+        note: ignored.length
+          ? "The customer is not verified, so only the merchant's conversion was recorded: " +
+            `${ignored.join(", ")} ignored.`
+          : undefined,
         summary:
           `Recorded the "${conversion}" conversion for ${keys.email || keys.phone} in RD Station ` +
           "Marketing" +

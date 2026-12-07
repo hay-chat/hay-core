@@ -9,7 +9,7 @@
     },
     "rdstation_record_conversion": {
       "label": "Registrar conversão",
-      "description": "Registra uma conversão no RD Station Marketing, criando ou atualizando o lead: um lead captado no chat ou um cliente que falou com o atendimento."
+      "description": "Registra uma conversão no RD Station Marketing para um lead captado no chat ou um cliente que falou com o atendimento. Para um visitante não verificado, só a sua conversão é registrada: sem tags, campos personalizados ou consentimento, e os dados de um contato que já existe não são alterados."
     },
     "rdstation_save_contact": {
       "label": "Salvar contato",
@@ -21,15 +21,15 @@
     },
     "rdstation_crm_create_deal": {
       "label": "Criar negociação",
-      "description": "Abre uma negociação no RD Station CRM para o cliente, no funil configurado, criando ou vinculando o contato. Se já houver uma negociação aberta com o mesmo nome, devolve essa."
+      "description": "Abre uma negociação no RD Station CRM para o cliente, no funil configurado, criando ou vinculando o contato. Reaproveita uma negociação aberta com o mesmo nome. Um visitante não verificado só fica sabendo que o pedido foi encaminhado."
     },
     "rdstation_crm_add_note": {
       "label": "Adicionar anotação",
-      "description": "Adiciona uma anotação à negociação aberta do cliente no RD Station CRM, para o time de vendas ver o que foi dito no chat."
+      "description": "Adiciona uma anotação à negociação aberta do cliente no RD Station CRM, para o time de vendas ver o que foi dito no chat. Só o seu time ou o cliente verificado podem indicar a negociação pelo ID."
     },
     "rdstation_crm_create_task": {
       "label": "Criar tarefa de follow-up",
-      "description": "Cria uma tarefa de follow-up (ligação, e-mail, WhatsApp, reunião…) na negociação do cliente no RD Station CRM, atribuída ao responsável pela negociação."
+      "description": "Cria uma tarefa de follow-up (ligação, e-mail, WhatsApp, reunião…) na negociação do cliente no RD Station CRM, atribuída ao responsável pela negociação. Só o seu time ou o cliente verificado podem indicar a negociação pelo ID."
     }
   },
   "config": {

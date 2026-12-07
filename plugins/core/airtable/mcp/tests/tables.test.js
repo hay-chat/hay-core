@@ -61,6 +61,24 @@ describe("airtable_list_tables", () => {
     ]);
   });
 
+  it("warns staff when a writable table has no customer email field, and lists customer fields", async () => {
+    process.env.AIRTABLE_OWNER_EMAIL_FIELD = "";
+    process.env.AIRTABLE_CUSTOMER_FIELDS = "Guests, Date";
+    mockFetch(airtableRoutes());
+    const res = await server.call("airtable_list_tables", {}, AS_STAFF);
+    expect(res.data.settingsWarnings).toHaveLength(1);
+    expect(res.data.settingsWarnings[0]).toMatch(/^Orders \(Shop\), Bookings \(Shop\) can be changed/);
+    const bookings = res.data.tables.find((t) => t.table === "Bookings");
+    expect(bookings.customerMayChange).toEqual(["Guests", "Date"]);
+    expect(res.data.tables.find((t) => t.table === "Products").customerMayChange).toBeUndefined();
+  });
+
+  it("does not warn when every writable table has the customer email field", async () => {
+    mockFetch(airtableRoutes());
+    const res = await server.call("airtable_list_tables", {}, AS_STAFF);
+    expect(res.data.settingsWarnings).toBeUndefined();
+  });
+
   it("maps a revoked token to AUTH_FAILED", async () => {
     mockFetch([{ path: "/v0/meta/bases", reply: () => ({ status: 401, body: { error: { type: "AUTHENTICATION_REQUIRED", message: "Authentication required" } } }) }]);
     const res = await server.call("airtable_list_tables");

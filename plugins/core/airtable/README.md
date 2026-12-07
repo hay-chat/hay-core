@@ -17,10 +17,13 @@ business lists. Writes only reach tables explicitly marked writable.
 | `tables`          | yes      | Readable tables, one per line / `;`: `Base / Table`, `appX/tblY`, a table URL, or a name. |
 | `writableTables`  | no       | Tables the agent may add rows to and update (readable too). Empty = read-only.            |
 | `ownerEmailField` | no       | Field holding the customer's email. Tables with it are customer data (see below).         |
+| `customerFields`  | no       | Fields a customer (not staff) may change on an existing row. Empty = customers change nothing. |
 | `hiddenFields`    | no       | Field names never read, searched or written (comma-separated, all tables).                |
 
 `onValidateAuth` calls `GET /v0/meta/whoami`, lists bases, and checks every configured table
-resolves to exactly one table, so a typo is reported when the settings are saved.
+resolves to exactly one table, so a typo is reported when the settings are saved. A writable table
+without the `ownerEmailField` field is logged as a warning (the SDK has no non-blocking warning for
+the settings form) and listed to staff by `airtable_list_tables` as `settingsWarnings`.
 
 ## Tools
 
@@ -58,7 +61,12 @@ With `ownerEmailField` set, a table that has that field holds customer rows: sta
 see every row; a customer core verified by email (`_meta["chat.hay/customer"]`, see
 `@hay/plugin-sdk/identity`) only rows whose owner field equals their email (narrowed in the
 formula, then re-checked in code); anyone else is refused. Create fills the verified customer's
-email in; update cannot move a row to another email. Tables without the field are treated as
+email in, and refuses an owner email from anyone but staff or that customer; update cannot move a
+row to another email.
+
+Updates by anyone but staff are limited to `customerFields` (on every table, owned or not), so a
+customer cannot set Status, Paid or a price on their own row; with none configured, customer updates
+are refused. `airtable_list_tables` shows each writable table's `customerMayChange`. Tables without the field are treated as
 shared reference data. No tool is declared `customerData`, because most enabled tables are not
 customer data; the check lives in `mcp/lib/access.js`.
 

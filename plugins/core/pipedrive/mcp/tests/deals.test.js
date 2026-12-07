@@ -129,6 +129,22 @@ describe("pipedrive_find_or_create_deal", () => {
     expect(writes(calls)).toEqual([]);
   });
 
+  it("ignores the value and stage a verified customer names: first stage, no value", async () => {
+    const { calls } = mockFetch(
+      F.accountRoutes([createDealRoute, { path: "/api/v2/deals", reply: () => F.ok([]) }]),
+    );
+    const res = await server.call(
+      "pipedrive_find_or_create_deal",
+      { title: "Renewal", value: 1, currency: "EUR", stage: "Negotiations started" },
+      verified({ email: "ana@acme.com" }),
+    );
+    expect(res.isError).toBe(false);
+    const body = writes(calls)[0].body;
+    expect(body).toMatchObject({ pipeline_id: 1, stage_id: 11 });
+    expect(body).not.toHaveProperty("value");
+    expect(body).not.toHaveProperty("currency");
+  });
+
   it("is refused for an unverified visitor, who gets pointed at leads", async () => {
     const { calls } = mockFetch(F.accountRoutes([createDealRoute]));
     const res = await server.call(
@@ -169,11 +185,10 @@ describe("pipedrive_move_deal_stage", () => {
 
   it("moves the customer's only open deal to a stage named loosely", async () => {
     const { calls } = mockFetch(F.accountRoutes([patchRoute]));
-    const res = await server.call(
-      "pipedrive_move_deal_stage",
-      { stage: "negotiation" },
-      verified({ email: "ana@acme.com" }),
-    );
+    const res = await server.call("pipedrive_move_deal_stage", {
+      email: "ana@acme.com",
+      stage: "negotiation",
+    });
     expect(res.isError).toBe(false);
     expect(writes(calls).map((c) => [c.method, c.path, c.body])).toEqual([
       ["PATCH", "/api/v2/deals/100", { stage_id: 13 }],
@@ -230,15 +245,31 @@ describe("pipedrive_move_deal_stage", () => {
     expect(error(res).code).toBe("PRECONDITION");
   });
 
-  it("refuses a verified customer moving someone else's deal by id", async () => {
+  it.each([
+    ["won", { deal_id: 100, stage: "won" }],
+    ["lost", { stage: "lost", lost_reason: "too expensive" }],
+    ["a stage move", { stage: "negotiation" }],
+  ])("refuses %s for the verified customer on their own deal: staff only", async (_, args) => {
+    const { calls } = mockFetch(F.accountRoutes([patchRoute]));
+    const res = await server.call(
+      "pipedrive_move_deal_stage",
+      args,
+      verified({ email: "ana@acme.com" }),
+    );
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(error(res).message).toMatch(/Only the sales team/);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses an unverified visitor without any request", async () => {
     const { calls } = mockFetch(F.accountRoutes([patchRoute]));
     const res = await server.call(
       "pipedrive_move_deal_stage",
       { deal_id: 100, stage: "won" },
-      verified({ email: "mallory@evil.io" }),
+      NOBODY,
     );
     expect(error(res).code).toBe("PRECONDITION");
-    expect(writes(calls)).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it("asks which deal when the customer has several open ones", async () => {

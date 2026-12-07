@@ -6,13 +6,13 @@ import { fakeResponse, logger } from "./test/helpers.js";
 
 const connected: TikTokConnection = { accessToken: "token-1", businessId: "biz-1" };
 
-function sender(...results: Array<string | Error>) {
+function sender(...results: Array<string | null | Error>) {
   const queue = [...results];
   let n = 0;
   return vi.fn(async (..._args: [string, string, string, string]) => {
-    const next = queue.shift() ?? `msg-${++n}`;
+    const next = queue.length ? queue.shift() : `msg-${++n}`;
     if (next instanceof Error) throw next;
-    return next;
+    return next ?? null;
   });
 }
 
@@ -60,7 +60,23 @@ describe("deliverHandler", () => {
 
   it("answers 400 when there is nothing to send", async () => {
     const out = await deliver(sender(), { content: "  " });
-    expect(out.statusCode).toBe(400);
+    expect(out).toEqual({ statusCode: 400, body: { success: false, error: "empty_message" } });
+  });
+
+  it.each([
+    ["a bare conversation id", "conv+1="],
+    ["another channel's address", "instagram:123"],
+    ["an empty TikTok address", "tiktok:"],
+  ])("refuses %s as recipient", async (_label, to) => {
+    const sendText = sender();
+    const out = await deliver(sendText, { to, content: "Hi" });
+    expect(out).toEqual({ statusCode: 400, body: { success: false, error: "invalid_recipient" } });
+    expect(sendText).not.toHaveBeenCalled();
+  });
+
+  it("counts a send TikTok confirmed without a message id as delivered", async () => {
+    const out = await deliver(sender(null), { content: "Hi" });
+    expect(out).toEqual({ statusCode: 200, body: { success: true, providerMessageId: undefined } });
   });
 
   it("reports an attachment-only message as unsupported", async () => {
@@ -88,14 +104,38 @@ describe("deliverHandler", () => {
   });
 
   it.each([
-    ["throttling", refusal(TIKTOK_CODE.RATE_LIMITED)],
-    ["a TikTok system error", refusal(TIKTOK_CODE.SYSTEM_ERROR)],
-    ["a network failure", new TikTokApiError("TikTok API network error: reset", 0)],
-    ["an unexpected error", new Error("boom")],
-  ])("answers 500 on %s so Hay.chat can retry", async (_name, error) => {
+    ["TikTok's throttling code", refusal(TIKTOK_CODE.RATE_LIMITED)],
+    ["an HTTP 429 without a code", new TikTokApiError("Too Many Requests", 429)],
+  ])("answers 429 on %s, so core retries later", async (_name, error) => {
     const out = await deliver(sender(error), { content: "Hi" });
-    expect(out.statusCode).toBe(500);
-    expect(out.body).toMatchObject({ success: false });
+    expect(out).toEqual({ statusCode: 429, body: { success: false, error: "rate_limited" } });
+  });
+
+  it.each([
+    ["a TikTok system error", refusal(TIKTOK_CODE.SYSTEM_ERROR)],
+    [
+      "a connection that was never made",
+      new TikTokApiError("TikTok API network error: refused", 0, undefined, undefined, true),
+    ],
+  ])("answers 503 on %s: nothing was sent, core retries", async (_name, error) => {
+    const out = await deliver(sender(error), { content: "Hi" });
+    expect(out).toEqual({ statusCode: 503, body: { success: false, error: "tiktok_unavailable" } });
+  });
+
+  it.each([
+    ["a timeout or dropped connection", new TikTokApiError("TikTok API network error: reset", 0)],
+    ["an HTTP 502 without a TikTok code", new TikTokApiError("Bad Gateway", 502)],
+  ])("answers a final 500 on %s: the message may have gone out", async (_name, error) => {
+    const out = await deliver(sender(error), { content: "Hi" });
+    expect(out).toEqual({
+      statusCode: 500,
+      body: { success: false, error: "delivery_unconfirmed" },
+    });
+  });
+
+  it("answers a stable error code, never the exception text, on an unexpected error", async () => {
+    const out = await deliver(sender(new Error("boom: token=abc")), { content: "Hi" });
+    expect(out).toEqual({ statusCode: 500, body: { success: false, error: "internal_error" } });
   });
 
   it("never retries once part of a long reply has been sent", async () => {
@@ -121,5 +161,13 @@ describe("splitText", () => {
 
   it("cuts mid-word when there is no boundary to break at", () => {
     expect(splitText("x".repeat(25), 10)).toEqual(["x".repeat(10), "x".repeat(10), "x".repeat(5)]);
+  });
+
+  it("never cuts an emoji in half", () => {
+    const text = "x".repeat(9) + "😀" + "y".repeat(5);
+    const chunks = splitText(text, 10);
+    expect(chunks[0]).toBe("x".repeat(9));
+    expect(chunks[1].startsWith("😀")).toBe(true);
+    expect(chunks.join("")).toBe(text);
   });
 });

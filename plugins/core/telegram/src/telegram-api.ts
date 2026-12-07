@@ -10,6 +10,20 @@
 
 export const TELEGRAM_API_BASE = "https://api.telegram.org";
 
+/** Longest a single Bot API call may take before it is aborted. */
+export const DEFAULT_CALL_TIMEOUT_MS = 10_000;
+
+/** Network errors raised before the request left this machine: Telegram cannot have seen it. */
+const NOT_SENT_NETWORK_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+
+/**
+ * How a request that got no Bot API answer failed:
+ *   - `not_sent`: the connection was never made (refused, DNS), nothing reached Telegram;
+ *   - `timeout`: aborted after the call's time budget, Telegram may have acted on it;
+ *   - `failed`: any other transport error, Telegram may have acted on it.
+ */
+export type TransportFailure = "not_sent" | "timeout" | "failed";
+
 /** A Bot API refusal (`ok: false`) or a transport failure (`status` 0). */
 export class TelegramApiError extends Error {
   constructor(
@@ -20,9 +34,21 @@ export class TelegramApiError extends Error {
     readonly errorCode?: number,
     /** Seconds to wait before retrying, from `parameters.retry_after` on 429. */
     readonly retryAfter?: number,
+    /** Set when `status` is 0: how the transport failed. */
+    readonly transport?: TransportFailure,
   ) {
     super(message);
     this.name = "TelegramApiError";
+  }
+
+  /**
+   * True when Telegram certainly did not act on the request: it refused it with
+   * a 4xx (429 included), or the connection was never made. A 5xx, a timeout or
+   * a dropped connection may come after Telegram already sent the message.
+   */
+  get certainlyNotSent(): boolean {
+    if (this.status === 0) return this.transport === "not_sent";
+    return this.status >= 400 && this.status < 500;
   }
 
   get isRateLimited(): boolean {
@@ -64,6 +90,8 @@ export interface TelegramSentMessage {
 
 export interface SendMessageOptions {
   parseMode?: "HTML";
+  /** Abort the call after this long (defaults to the client's per-call timeout). */
+  timeoutMs?: number;
 }
 
 /** Bot tokens look like `123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11`. */
@@ -86,10 +114,26 @@ interface BotApiEnvelope<T> {
   parameters?: { retry_after?: number; migrate_to_chat_id?: number };
 }
 
+function networkErrorCode(error: unknown): string | undefined {
+  const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+  if (typeof cause?.code === "string") return cause.code;
+  const own = (error as { code?: unknown } | null)?.code;
+  return typeof own === "string" ? own : undefined;
+}
+
+function transportFailure(error: unknown): TransportFailure {
+  if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+    return "timeout";
+  }
+  const code = networkErrorCode(error);
+  return code && NOT_SENT_NETWORK_CODES.has(code) ? "not_sent" : "failed";
+}
+
 export class TelegramApi {
   constructor(
     private readonly token: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly timeoutMs: number = DEFAULT_CALL_TIMEOUT_MS,
   ) {}
 
   getMe(): Promise<TelegramBotInfo> {
@@ -100,13 +144,26 @@ export class TelegramApi {
     return this.call<TelegramWebhookInfo>("getWebhookInfo", {});
   }
 
-  /** Only `message` updates: Hay.chat answers new messages in private chats. */
-  setWebhook(url: string, secretToken: string): Promise<boolean> {
+  /**
+   * Only `message` updates: Hay.chat answers new messages in private chats.
+   * `dropPendingUpdates` discards what Telegram queued for the previous
+   * registration, so a re-connected bot does not answer a backlog of old messages.
+   */
+  setWebhook(
+    url: string,
+    secretToken: string,
+    options: { dropPendingUpdates?: boolean } = {},
+  ): Promise<boolean> {
     return this.call<boolean>("setWebhook", {
       url,
       secret_token: secretToken,
       allowed_updates: ["message"],
+      ...(options.dropPendingUpdates ? { drop_pending_updates: true } : {}),
     });
+  }
+
+  deleteWebhook(): Promise<boolean> {
+    return this.call<boolean>("deleteWebhook", {});
   }
 
   sendMessage(
@@ -114,34 +171,51 @@ export class TelegramApi {
     text: string,
     options: SendMessageOptions = {},
   ): Promise<TelegramSentMessage> {
-    return this.call<TelegramSentMessage>("sendMessage", {
-      chat_id: chatId,
-      text,
-      ...(options.parseMode ? { parse_mode: options.parseMode } : {}),
-    });
+    return this.call<TelegramSentMessage>(
+      "sendMessage",
+      {
+        chat_id: chatId,
+        text,
+        ...(options.parseMode ? { parse_mode: options.parseMode } : {}),
+      },
+      options.timeoutMs,
+    );
   }
 
-  private async call<T>(method: string, body: Record<string, unknown>): Promise<T> {
+  private async call<T>(
+    method: string,
+    body: Record<string, unknown>,
+    timeoutMs: number = this.timeoutMs,
+  ): Promise<T> {
+    const signal = AbortSignal.timeout(Math.max(1, timeoutMs));
     let response: Response;
+    let envelope: BotApiEnvelope<T> = {};
     try {
       response = await this.fetchImpl(`${TELEGRAM_API_BASE}/bot${this.token}/${method}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal,
       });
+      try {
+        envelope = ((await response.json()) ?? {}) as BotApiEnvelope<T>;
+      } catch (error) {
+        // A body cut off by the timeout is no answer; any other unreadable body is.
+        if (signal.aborted) throw error;
+        envelope = {};
+      }
     } catch (error) {
       // Never include the URL: it carries the bot token.
+      const transport = transportFailure(error);
       throw new TelegramApiError(
-        `Telegram ${method} request failed: ${error instanceof Error ? error.message : "network error"}`,
+        transport === "timeout"
+          ? `Telegram ${method} request timed out`
+          : `Telegram ${method} request failed: ${error instanceof Error ? error.message : "network error"}`,
         0,
+        undefined,
+        undefined,
+        transport,
       );
-    }
-
-    let envelope: BotApiEnvelope<T> = {};
-    try {
-      envelope = ((await response.json()) ?? {}) as BotApiEnvelope<T>;
-    } catch {
-      envelope = {};
     }
 
     if (response.ok && envelope.ok === true) {

@@ -5,7 +5,7 @@
   "tools": {
     "pipedrive_get_contact": {
       "label": "Consultar contato",
-      "description": "Localiza o cliente verificado no Pipedrive pelo e-mail ou telefone: dados de contato, organização, negócios com etapa e valor, leads em aberto e próximas atividades."
+      "description": "Localiza o cliente verificado no Pipedrive pelo e-mail ou telefone: dados de contato, organização, negócios com etapa e valor, leads em aberto e próximas atividades. As notas internas só aparecem para o seu time."
     },
     "pipedrive_save_contact": {
       "label": "Salvar contato",
@@ -13,19 +13,19 @@
     },
     "pipedrive_find_or_create_deal": {
       "label": "Localizar ou abrir negócio",
-      "description": "Reaproveita o negócio em aberto do cliente com título parecido, ou abre um novo no funil e na etapa escolhidos."
+      "description": "Reaproveita o negócio em aberto do cliente com título parecido, ou abre um novo. A etapa e o valor são decididos pelo seu time; um negócio aberto pelo cliente começa na primeira etapa, sem valor."
     },
     "pipedrive_move_deal_stage": {
       "label": "Mudar etapa do negócio",
-      "description": "Move o negócio do cliente para outra etapa do funil, ou marca como ganho ou perdido."
+      "description": "Só para o time: move um negócio para outra etapa do funil, ou marca como ganho ou perdido. O cliente não consegue avançar nem fechar o próprio negócio."
     },
     "pipedrive_add_note": {
       "label": "Adicionar nota",
-      "description": "Adiciona uma nota para o time comercial no contato do cliente e, se quiser, no negócio ou lead dele."
+      "description": "Adiciona uma nota para o time comercial no contato do cliente e, se quiser, no negócio ou lead dele. Notas de um cliente não verificado ficam marcadas como informação não verificada do chat."
     },
     "pipedrive_schedule_follow_up": {
       "label": "Agendar follow-up",
-      "description": "Agenda uma ligação, e-mail, reunião ou tarefa para o responsável pela conta, com data e horário opcional."
+      "description": "Agenda uma ligação, e-mail, reunião ou tarefa para o responsável pela conta, com data e horário opcional. Pedidos de um cliente não verificado ficam marcados como informação não verificada do chat."
     },
     "pipedrive_create_lead": {
       "label": "Criar lead da conversa",

@@ -43,9 +43,50 @@ export function webhookSecret(botToken: string, orgId: string): string {
 export type EnsureWebhookResult = "registered" | "unchanged" | "skipped_no_public_url";
 
 /**
- * Point the bot's webhook at Hay.chat. With `force` false the call is skipped
- * when Telegram already has our URL (worker starts happen often; the secret is
- * a function of the token, and a token change always forces a fresh call).
+ * The bot's webhook already points at this Hay.chat deployment for another
+ * organization: the same bot token is connected twice. Registering would
+ * silently take the bot away from the other workspace.
+ */
+export class WebhookOwnedByOtherOrgError extends Error {
+  constructor() {
+    super(
+      "This bot is already connected to another Hay.chat workspace. Disconnect it there first, or create a new bot with @BotFather for this workspace.",
+    );
+    this.name = "WebhookOwnedByOtherOrgError";
+  }
+}
+
+/** True when `current` is this deployment's webhook for this plugin, but for a different org. */
+function isOtherOrgWebhook(current: string, ours: string): boolean {
+  if (!current || current === ours) return false;
+  let a: URL;
+  let b: URL;
+  try {
+    a = new URL(current);
+    b = new URL(ours);
+  } catch {
+    return false;
+  }
+  const otherOrg = a.searchParams.get("organizationId");
+  return (
+    a.origin === b.origin &&
+    a.pathname === b.pathname &&
+    !!otherOrg &&
+    otherOrg !== b.searchParams.get("organizationId")
+  );
+}
+
+/**
+ * Point the bot's webhook at Hay.chat.
+ *
+ * - The current registration is read first. When it is this deployment's
+ *   webhook for another organization, nothing is changed and
+ *   WebhookOwnedByOtherOrgError is thrown.
+ * - Without `force` the call stops there when Telegram already has our URL
+ *   (worker starts happen often; the secret is a function of the token, and a
+ *   token change always forces a fresh call).
+ * - With `force` (token saved or changed) the webhook is always set, and the
+ *   updates Telegram queued for the previous registration are dropped.
  */
 export async function ensureWebhook(args: {
   api: TelegramApi;
@@ -59,8 +100,12 @@ export async function ensureWebhook(args: {
     logger.info("Telegram webhook not registered: the Hay.chat API URL is not public HTTPS");
     return "skipped_no_public_url";
   }
+  const info = await api.getWebhookInfo();
+  if (isOtherOrgWebhook(info.url, url)) {
+    logger.error("Telegram bot is already connected to another Hay.chat organization — webhook left alone");
+    throw new WebhookOwnedByOtherOrgError();
+  }
   if (!force) {
-    const info = await api.getWebhookInfo();
     const onlyMessages =
       Array.isArray(info.allowed_updates) &&
       info.allowed_updates.length === 1 &&
@@ -76,7 +121,31 @@ export async function ensureWebhook(args: {
       return "unchanged";
     }
   }
-  await api.setWebhook(url, secret);
-  logger.info("Telegram webhook registered");
+  await api.setWebhook(url, secret, { dropPendingUpdates: force });
+  logger.info("Telegram webhook registered", { droppedPending: force });
   return "registered";
+}
+
+/**
+ * Remove the webhook of a bot this org no longer uses (its token was replaced),
+ * but only when it still points at this org's URL. Never throws: the old token
+ * may already be revoked.
+ */
+export async function releaseWebhook(args: {
+  api: TelegramApi;
+  url: string | null;
+  logger: HayLogger;
+}): Promise<void> {
+  const { api, url, logger } = args;
+  if (!url) return;
+  try {
+    const info = await api.getWebhookInfo();
+    if (info.url !== url) return;
+    await api.deleteWebhook();
+    logger.info("Webhook of the previous Telegram bot removed");
+  } catch (error) {
+    logger.warn("Could not remove the previous Telegram bot's webhook", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }

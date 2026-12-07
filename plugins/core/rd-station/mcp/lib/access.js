@@ -6,12 +6,21 @@
  * - Changes to an existing contact's fields or tags: the same rule, so a visitor
  *   cannot rewrite someone else's profile by typing their email.
  * - Capturing a lead (a conversion) and CRM deals, notes and tasks: anyone, as a
- *   website form would. Those tools return nothing about an existing record to a
- *   caller who is not staff or the verified owner.
+ *   website form would. Those tools return nothing about an existing record (no
+ *   names, no ids) to a caller who is not staff or the verified owner. Such a
+ *   caller's conversion cannot change an existing contact's profile, custom
+ *   fields or tags, pick the conversion, or record consent (marketing.js).
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { callerIdentity, lookupFor, ownsRecord, NOT_VERIFIED } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  lookupFor,
+  ownsRecord,
+  sameEmail,
+  samePhone,
+  NOT_VERIFIED,
+} = require("@hay/plugin-sdk/identity");
 const { contactKeys, normalizeEmail, normalizePhone } = require("./input");
 
 /**
@@ -42,4 +51,16 @@ function maySee(identity, emails, phones) {
   return ownsRecord(identity, { emails, phones });
 }
 
-module.exports = { ownContactKeys, maySee, callerIdentity };
+/**
+ * Whether the verified customer is the one these email/phone belong to: every
+ * key given must be theirs. Staff are not "the customer" here (see marketing.js:
+ * consent is the customer's own word only).
+ */
+function isVerifiedOwner(identity, keys) {
+  if (identity.trust !== "verified" || (!keys.email && !keys.phone)) return false;
+  if (keys.email && !sameEmail(keys.email, identity.email)) return false;
+  if (keys.phone && !samePhone(keys.phone, identity.phone)) return false;
+  return true;
+}
+
+module.exports = { ownContactKeys, maySee, callerIdentity, isVerifiedOwner };

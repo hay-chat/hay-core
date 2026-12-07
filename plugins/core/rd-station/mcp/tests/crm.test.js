@@ -47,7 +47,6 @@ describe("rdstation_crm_create_deal", () => {
     const res = await server.call(
       "rdstation_crm_create_deal",
       { email: "ana@example.com", phone: "11987654321", name: "Ana Souza", note: "Quer o plano Pro para 20 usuários." },
-      NOBODY,
     );
 
     expect(res.isError).toBe(false);
@@ -72,10 +71,29 @@ describe("rdstation_crm_create_deal", () => {
     expect(writes(calls).map((c) => c.path)).toEqual([`${V1}/deals`, `${V1}/activities`]);
   });
 
-  it("links the deal to the customer's existing contact, keeping its details", async () => {
+  it("links the deal to the existing contact by writing back its full record plus the deal", async () => {
+    const full = {
+      _id: "c1",
+      id: "c1",
+      name: "Ana Souza",
+      title: "Gerente",
+      notes: null,
+      birthday: { day: 3, month: 4, year: 1990 },
+      facebook: null,
+      linkedin: "ana-souza",
+      skype: null,
+      contact_custom_fields: [{ _id: "x1", custom_field_id: "cf1", value: "Pro", created_at: null }],
+      deal_ids: ["d0", "d1"],
+      emails: [{ _id: "e1", email: "ana@example.com", created_at: null }],
+      phones: [{ _id: "p1", phone: "11987654321", type: "cellphone" }],
+      legal_bases: [{ category: "communications", status: "granted", type: "consent" }],
+      organization: { _id: "o1", name: "Loja da Ana" },
+      organization_id: "o1",
+    };
     const { calls } = mockFetch([
       anaContact(),
       stages,
+      { path: `${V1}/contacts/c1`, reply: () => full },
       { method: "POST", path: `${V1}/deals`, reply: () => crmDeal({ id: "d9", _id: "d9", name: "Plano Enterprise" }) },
       { method: "PUT", path: `${V1}/contacts/c1`, reply: ({ body }) => crmContact(body.contact) },
     ]);
@@ -88,11 +106,18 @@ describe("rdstation_crm_create_deal", () => {
     const post = calls.find((c) => c.method === "POST");
     expect(post.body).toEqual({ deal: { name: "Plano Enterprise", deal_stage_id: "s2" } });
     const put = calls.find((c) => c.method === "PUT");
+    // Nothing the contact had is left out of the PUT, whatever its merge semantics.
     expect(put.body).toEqual({
       contact: {
         name: "Ana Souza",
+        title: "Gerente",
+        linkedin: "ana-souza",
+        birthday: { day: 3, month: 4, year: 1990 },
+        organization_id: "o1",
         emails: [{ email: "ana@example.com" }],
         phones: [{ phone: "11987654321", type: "cellphone" }],
+        contact_custom_fields: [{ custom_field_id: "cf1", value: "Pro" }],
+        legal_bases: [{ category: "communications", type: "consent", status: "granted" }],
         deal_ids: ["d0", "d1", "d9"],
       },
     });
@@ -107,15 +132,29 @@ describe("rdstation_crm_create_deal", () => {
     expect(writes(calls)).toEqual([]);
   });
 
-  it("does not name another person's existing deal to an unverified caller", async () => {
-    mockFetch([anaContact(), stages]);
-    const res = await server.call(
+  it("gives an unverified caller no deal id and the same answer whether a deal existed", async () => {
+    const { calls } = mockFetch([anaContact(), stages]);
+    const dup = await server.call(
       "rdstation_crm_create_deal",
       { email: "ana@example.com", deal_name: "Plano Pro" },
       NOBODY,
     );
-    expect(res.data.created).toBe(false);
-    expect(res.data.dealName).toBeUndefined();
+    expect(writes(calls)).toEqual([]);
+    expect(dup.text).not.toMatch(/d1|Plano Pro/);
+    mockFetch([
+      anaContact(),
+      stages,
+      { path: `${V1}/contacts/c1`, reply: () => crmContact() },
+      { method: "POST", path: `${V1}/deals`, reply: () => crmDeal({ id: "d9", _id: "d9", name: "Novo" }) },
+      { method: "PUT", path: `${V1}/contacts/c1`, reply: () => crmContact() },
+    ]);
+    const fresh = await server.call(
+      "rdstation_crm_create_deal",
+      { email: "ana@example.com", deal_name: "Novo" },
+      NOBODY,
+    );
+    expect(fresh.text).toBe(dup.text);
+    expect(fresh.text).not.toMatch(/d9/);
   });
 
   it("uses the configured pipeline by name, starting at its lowest-order stage", async () => {
@@ -161,6 +200,7 @@ describe("rdstation_crm_create_deal", () => {
       anaContact(),
       stages,
       { method: "POST", path: `${V1}/deals`, reply: () => crmDeal({ id: "d9", name: "Novo" }) },
+      { path: `${V1}/contacts/c1`, reply: () => crmContact() },
       { method: "PUT", path: `${V1}/contacts/c1`, reply: () => ({ status: 422, body: { errors: { emails: ["inválido"] } } }) },
     ]);
     const res = await server.call("rdstation_crm_create_deal", { email: "ana@example.com", deal_name: "Novo" });
@@ -196,14 +236,54 @@ describe("rdstation_crm_add_note", () => {
     expect(res.data.summary).toBe('Added the note to "Plano Pro" in RD Station CRM.');
   });
 
-  it("adds the note by deal id, without naming the deal to an unverified caller", async () => {
+  it("refuses a deal id from an unverified caller before any request", async () => {
+    const { calls } = mockFetch([{ path: `${V1}/deals/d1`, reply: () => crmDeal() }]);
+    const res = await server.call("rdstation_crm_add_note", { deal_id: "d1", text: "Ligar amanhã." }, NOBODY);
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(calls).toEqual([]);
+  });
+
+  it("takes a deal id from the verified customer only when it is their deal", async () => {
+    const routes = (email) => [
+      { path: `${V1}/deals/d1`, reply: () => crmDeal() },
+      { path: `${V1}/deals/d1/contacts`, reply: () => ({ contacts: [crmContact({ emails: [{ email }] })] }) },
+      me,
+      { method: "POST", path: `${V1}/activities`, reply: () => ({}) },
+    ];
+    let { calls } = mockFetch(routes("bo@example.com"));
+    const other = await server.call(
+      "rdstation_crm_add_note",
+      { deal_id: "d1", text: "x" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(error(other).code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+    ({ calls } = mockFetch(routes("ana@example.com")));
+    const own = await server.call(
+      "rdstation_crm_add_note",
+      { deal_id: "d1", text: "x" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(own.data).toMatchObject({ dealId: "d1" });
+    expect(writes(calls)).toHaveLength(1);
+  });
+
+  it("adds an unverified caller's note to the customer's open deal without returning its id", async () => {
     mockFetch([
+      anaContact(),
       { path: `${V1}/deals/d1`, reply: () => crmDeal() },
       me,
       { method: "POST", path: `${V1}/activities`, reply: () => ({}) },
     ]);
-    const res = await server.call("rdstation_crm_add_note", { deal_id: "d1", text: "Ligar amanhã." }, NOBODY);
-    expect(res.data.summary).toBe("Added the note to the customer's deal in RD Station CRM.");
+    const res = await server.call("rdstation_crm_add_note", { email: "ana@example.com", text: "x" }, NOBODY);
+    expect(res.data).toEqual({ summary: "Added the note to the customer's deal in RD Station CRM." });
+  });
+
+  it("does not list a contact's deals to an unverified caller", async () => {
+    mockFetch([anaContact({ deals: [{ id: "d1", name: "A", win: "" }, { id: "d2", name: "B", win: "" }] })]);
+    const res = await server.call("rdstation_crm_add_note", { email: "ana@example.com", text: "x" }, NOBODY);
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(res.text).not.toMatch(/d1|d2/);
   });
 
   it("asks which deal when the customer has several open ones", async () => {

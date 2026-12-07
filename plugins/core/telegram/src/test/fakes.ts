@@ -45,7 +45,10 @@ export type BotReply =
       description: string;
       retryAfter?: number;
     }
-  | { networkError: string };
+  /** A transport failure; `code` becomes the error's `cause.code` (e.g. ECONNREFUSED). */
+  | { networkError: string; code?: string }
+  /** The call was aborted by its timeout signal. */
+  | { timeout: true };
 
 export const ok = (result: unknown): BotReply => ({ ok: true, result });
 export const fail = (status: number, description: string, retryAfter?: number): BotReply => ({
@@ -65,7 +68,16 @@ export function botApiStub(replies: Record<string, BotReply[]>) {
     calls.push({ method, url, body: JSON.parse(String(init?.body ?? "{}")) });
     const reply = queues[method]?.shift();
     if (!reply) throw new Error(`unexpected Bot API call: ${method}`);
-    if ("networkError" in reply) throw new TypeError(reply.networkError);
+    if ("networkError" in reply) {
+      throw Object.assign(new TypeError(reply.networkError), {
+        cause: reply.code ? { code: reply.code } : undefined,
+      });
+    }
+    if ("timeout" in reply) {
+      throw Object.assign(new Error("The operation was aborted due to timeout"), {
+        name: "TimeoutError",
+      });
+    }
     if (reply.ok) {
       return new Response(JSON.stringify({ ok: true, result: reply.result }), { status: 200 });
     }

@@ -85,6 +85,7 @@ function setEnv() {
     "https://airtable.com/appShop000000001/tblBookings00001/viwAbc?blocks=hide\nShop > Orders";
   process.env.AIRTABLE_HIDDEN_FIELDS = "internal notes";
   process.env.AIRTABLE_OWNER_EMAIL_FIELD = "Email";
+  process.env.AIRTABLE_CUSTOMER_FIELDS = "";
 }
 
 /**

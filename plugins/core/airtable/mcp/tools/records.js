@@ -17,8 +17,8 @@ const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { airtableApi } = require("../lib/client");
 const { handle, norm, shapeRecord, shapeValue, tableLabel } = require("../lib/format");
 const { matchFormula, ownerFormula, and } = require("../lib/formula");
-const { pickTable, pickField, hiddenFields } = require("../lib/tables");
-const { ownerScope, ownerForNewRow, ownsRow } = require("../lib/access");
+const { pickTable, pickField, hiddenFields, customerFields } = require("../lib/tables");
+const { ownerScope, ownerForNewRow, ownsRow, assertMayChangeFields } = require("../lib/access");
 const { buildCells } = require("../lib/cells");
 
 const RECORD_ID = /^rec[A-Za-z0-9]+$/;
@@ -157,7 +157,8 @@ function registerRecordTools(server) {
       "booking request, a lead, a return request, a callback. Pass the field values by field " +
       "name; computed fields cannot be set and select fields must use one of their options " +
       "(airtable_list_tables shows them). Confirm the details with the customer first. On tables " +
-      "that hold customers' rows, the verified customer's email is filled in for them.",
+      "that hold customers' rows, the verified customer's email is filled in for them; a customer " +
+      "who is not verified cannot fill in that email field.",
     { table: TABLE, fields: FIELDS },
     handle(async (args, extra) => {
       const table = await pickTable(args.table, { forWrite: true });
@@ -173,6 +174,14 @@ function registerRecordTools(server) {
             `${scope.field.name} must be the verified customer's own email (${scope.email}).`,
           );
         }
+      } else if (scope.field && !scope.mayNameOwner && fields[scope.field.name] !== undefined) {
+        // An email typed in the chat is a claim: the row would then show up as
+        // that customer's own.
+        throw toolError(
+          "PRECONDITION",
+          `${scope.field.name} can only be filled in for a customer verified by email. Leave it ` +
+            "out, or ask the customer to sign in.",
+        );
       }
 
       const record = await airtableApi("POST", recordsPath(table), {
@@ -194,8 +203,9 @@ function registerRecordTools(server) {
     "Change fields on one row of an Airtable table the business allowed the assistant to change " +
       "(WRITE): set an order's status, move a booking date, update a phone number. Identify the " +
       "row by record_id, or by find_field + find_value (must match exactly one row). Only the " +
-      "fields you pass change; pass null to clear one. On tables that hold customers' rows, only " +
-      "the verified customer's own row can be changed. Returns the old and new values.",
+      "fields you pass change; pass null to clear one. A customer may only change the fields the " +
+      "business allowed for customers (airtable_list_tables shows them as customerMayChange), " +
+      "and on tables that hold customers' rows only their own row. Returns the old and new values.",
     {
       table: TABLE,
       record_id: z.string().optional().describe("Row id (recXXXX) from airtable_find_records."),
@@ -207,6 +217,7 @@ function registerRecordTools(server) {
       const table = await pickTable(args.table, { forWrite: true });
       const scope = ownerScope(table, extra);
       const { fields, names } = buildCells(table, args.fields, { allowClear: true });
+      assertMayChangeFields(table, names, extra, customerFields());
 
       if (scope.email && scope.field.name in fields && norm(fields[scope.field.name]) !== norm(scope.email)) {
         throw toolError("PRECONDITION", `${scope.field.name} cannot be changed to another email.`);

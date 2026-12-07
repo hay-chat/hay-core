@@ -6,14 +6,16 @@
  *                          → POST /notes on the lead with the chat summary
  *
  * Anyone may use it: it only adds records. An existing contact is linked, never
- * changed, and the answer reveals nothing about them unless the caller is staff
- * or that verified customer.
+ * changed. For a "blind" caller (neither staff nor the verified customer with
+ * that email or phone, lib/access.js) the answer is the same whether a contact
+ * or lead already existed or not, never shows a stored lead title, and the note
+ * is labelled as unverified chat input.
  */
 
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, clean, norm, toNoteHtml, parseDate } = require("../lib/format");
-const { identityOf, personToAnnotate } = require("../lib/access");
+const { identityOf, personToAnnotate, labelUnverified } = require("../lib/access");
 const {
   shapePerson,
   shapeOrganization,
@@ -30,6 +32,7 @@ function registerLeadTools(server) {
       "contact with that email or phone (or creates them, with their company), creates the lead " +
       "(or reuses their open lead with the same title) and attaches a note with what the " +
       "customer asked. Works for any visitor; an existing contact is linked, never changed. " +
+      "Unless the visitor is verified, the answer only confirms the request was passed on. " +
       "Use it when someone wants pricing, a demo, a quote or to talk to sales.",
     {
       email: z.string().optional().describe("Visitor's email address (email or phone is required)"),
@@ -98,6 +101,7 @@ function registerLeadTools(server) {
         person: existing,
         keys,
         visible,
+        blind,
       } = await personToAnnotate(identity, {
         email: args.email,
         phone: args.phone,
@@ -137,25 +141,29 @@ function registerLeadTools(server) {
 
       let warning;
       try {
-        await pdPost("/api/v1/notes", { content: toNoteHtml(summaryText), lead_id: lead.id });
+        await pdPost("/api/v1/notes", {
+          content: toNoteHtml(blind ? labelUnverified(summaryText) : summaryText),
+          lead_id: lead.id,
+        });
       } catch (err) {
         warning =
           `The lead is saved but the note was not (${err.message}). ` +
           "Add the summary with pipedrive_add_note.";
       }
 
-      const showPerson = personCreated || visible;
+      if (blind) {
+        // One answer whether or not the contact or lead existed: nothing stored is echoed.
+        return {
+          leadId: lead.id,
+          title,
+          ...(warning ? { warning } : {}),
+          summary: `Passed the request to the sales team as the lead "${title}" in Pipedrive Leads.`,
+        };
+      }
       return {
         created: !sameTitle,
         lead: shapeLead(lead),
-        ...(showPerson
-          ? { person: shapePerson(person) }
-          : {
-              person: {
-                existing: true,
-                note: "Linked to an existing contact (details not shown).",
-              },
-            }),
+        person: shapePerson(person),
         ...(organization ? { organization: shapeOrganization(organization) } : {}),
         personCreated,
         ...(warning ? { warning } : {}),
