@@ -66,6 +66,7 @@ import { CustomerMergeDismissal } from "./entities/customer-merge-dismissal.enti
 import { TeamQuestion } from "./entities/team-question.entity";
 import { MessageDelivery } from "./entities/message-delivery.entity";
 import { OrderLinkMessageSubscriber } from "./subscribers/order-link-message.subscriber";
+import { guardedClient } from "./guarded-client";
 import { SnakeNamingStrategy } from "./naming-strategy";
 import { config, databaseTlsError } from "../config/env";
 import { createLogger } from "@server/lib/logger";
@@ -110,11 +111,20 @@ if (!isMigrationProcess) {
   );
 }
 
+/** Notice a database that went away without closing its connections. Migrations have no query limits. */
+const deadConnectionExtra = {
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+  ...(isMigrationProcess || config.database.statementTimeoutMs <= 0
+    ? {}
+    : { Client: guardedClient(config.database.statementTimeoutMs + 30_000) }),
+};
+
 /**
  * Startup settings for a direct connection. A transaction pooler does not pass
  * them on to Postgres: there they are set on the role (ALTER ROLE ... SET).
  */
-const directExtra = { options: connectionOptions.join(" ") };
+const directExtra = { ...deadConnectionExtra, options: connectionOptions.join(" ") };
 
 // Migrations need one session for the whole run, so they bypass the pooler.
 const viaPooler = config.database.transactionPooler && !isMigrationProcess;
@@ -134,7 +144,7 @@ export const AppDataSource = new DataSource({
   // hnsw.iterative_scan: keeps probing the HNSW graph until LIMIT is satisfied
   // post-filter (e.g. WHERE organization_id = ...). Required for correct top-K
   // results on small tenants. Available in pgvector ≥ 0.8.
-  extra: viaPooler ? {} : directExtra,
+  extra: viaPooler ? deadConnectionExtra : directExtra,
   entities: [
     User,
     ApiKey,
