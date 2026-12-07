@@ -1,0 +1,49 @@
+{
+  "name": "Loggi",
+  "description": "Connect your Loggi account so the agent can track a parcel by its tracking code, with status, history and expected delivery date, and quote Loggi shipping to a customer's address.",
+  "summary": "Track Loggi parcels and quote Loggi shipping.",
+  "tools": {
+    "loggi_track_package": {
+      "label": "Track package",
+      "description": "Tracks a Loggi parcel by its tracking code: current status, latest location, expected delivery, delivery date, history and whether it has stopped moving."
+    },
+    "loggi_quote_shipping": {
+      "label": "Quote shipping",
+      "description": "Quotes Loggi shipping from your store to a customer's address for one parcel: price and delivery days per Loggi service, cheapest and fastest."
+    }
+  },
+  "config": {
+    "integrationCode": {
+      "label": "Integration code",
+      "description": "The code Loggi gives you to link your Loggi account to Hay.chat. Ask Loggi support (ajuda.loggi.com) for the integration code for Hay.chat. Never paste your own Loggi client ID or secret here."
+    },
+    "originCep": {
+      "label": "Ship-from CEP",
+      "description": "The CEP you ship from. Needed for shipping quotes."
+    },
+    "originStreet": {
+      "label": "Ship-from street",
+      "description": "The street of the address you ship from, e.g. Avenida Paulista, 1578."
+    },
+    "originCity": {
+      "label": "Ship-from city",
+      "description": "The city you ship from."
+    },
+    "originState": {
+      "label": "Ship-from state",
+      "description": "The state you ship from, as the two-letter UF, e.g. SP."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Stale tracking (days)",
+      "description": "Treat a parcel as stuck when its tracking has not moved for more than this many days."
+    },
+    "clientId": {
+      "label": "Integrator client ID",
+      "description": "Hay.chat's Loggi integrator client ID. Set by the Hay.chat server; only self-hosted installations with their own Loggi integrator account fill this in."
+    },
+    "clientSecret": {
+      "label": "Integrator client secret",
+      "description": "Hay.chat's Loggi integrator client secret. Set by the Hay.chat server."
+    }
+  }
+}
