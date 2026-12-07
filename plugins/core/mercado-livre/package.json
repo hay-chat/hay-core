@@ -1,0 +1,65 @@
+{
+  "name": "hay-plugin-mercado-livre",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect a Mercado Livre seller account so the agent can find sales, track Mercado Envios shipments, answer buyers' pre-sale questions, look up listings, check claims and returns, and read and reply to post-sale messages within Mercado Livre's messaging rules",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/mercado-livre/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Mercado Livre",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders"
+      ]
+    },
+    "env": [
+      "MERCADOLIVRE_CLIENT_ID",
+      "MERCADOLIVRE_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "api.mercadolibre.com"
+      ]
+    },
+    "oauthHosts": [
+      "auth.mercadolivre.com.br",
+      "api.mercadolibre.com"
+    ],
+    "credentials": [
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.mercadolibre.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}
