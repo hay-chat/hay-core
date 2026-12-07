@@ -1,0 +1,69 @@
+{
+  "name": "hay-plugin-conta-azul",
+  "version": "1.0.0",
+  "description": "Connect your Conta Azul account so the agent can find a customer by CPF/CNPJ, email or phone, list their sales with status, open a sale with its items and installments, list the customer's open, overdue and paid charges with the boleto or Pix payment link, and look up products and services",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/conta-azul/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Conta Azul",
+    "category": "integration",
+    "marketplaceCategory": "payments",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "service",
+        "store",
+        "saas"
+      ],
+      "group": "payments",
+      "handles": [
+        "orders",
+        "billing"
+      ]
+    },
+    "env": [
+      "CONTA_AZUL_CLIENT_ID",
+      "CONTA_AZUL_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "api-v2.contaazul.com"
+      ]
+    },
+    "oauthHosts": [
+      "login.contaazul.com",
+      "api-v2.contaazul.com"
+    ],
+    "credentials": [
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api-v2.contaazul.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}
