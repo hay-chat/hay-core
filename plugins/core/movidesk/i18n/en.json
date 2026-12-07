@@ -1,0 +1,37 @@
+{
+  "name": "Movidesk",
+  "description": "Connect your Movidesk help desk so the agent can find customers and their tickets, open tickets for your team, and add public replies and internal notes.",
+  "summary": "Find customers and tickets, hand off to your team, and follow up on tickets.",
+  "tools": {
+    "movidesk_find_customer": {
+      "label": "Find Customer",
+      "description": "Find a customer by email, with their most recent tickets."
+    },
+    "movidesk_get_ticket": {
+      "label": "Get Ticket",
+      "description": "Open one of the verified customer's tickets: status, category, urgency and the latest public messages."
+    },
+    "movidesk_create_ticket": {
+      "label": "Create Ticket",
+      "description": "Open a ticket for your team; the summary goes in an internal note, and tickets for unverified customers are marked."
+    },
+    "movidesk_add_reply": {
+      "label": "Add Public Reply",
+      "description": "Add a public reply to the verified customer's ticket; it shows in the ticket history they see."
+    },
+    "movidesk_add_note": {
+      "label": "Add Internal Note",
+      "description": "Add a note to the verified customer's ticket that only your team can see."
+    }
+  },
+  "config": {
+    "token": {
+      "label": "API key",
+      "description": "Your Movidesk API key (Configurações → Conta → Parâmetros → Ambiente → Gerar nova chave). Generating a new key disables the old one. Stored encrypted."
+    },
+    "agentEmail": {
+      "label": "Agent email",
+      "description": "Email of the Movidesk agent Hay.chat opens tickets and writes replies as."
+    }
+  }
+}

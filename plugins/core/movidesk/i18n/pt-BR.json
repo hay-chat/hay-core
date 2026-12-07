@@ -1,0 +1,37 @@
+{
+  "name": "Movidesk",
+  "description": "Conecte seu Movidesk para que o agente encontre clientes e seus tickets, abra tickets para sua equipe e adicione respostas públicas e notas internas.",
+  "summary": "Encontre clientes e tickets, passe o atendimento para sua equipe e acompanhe os tickets.",
+  "tools": {
+    "movidesk_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Encontra um cliente pelo e-mail, com os tickets mais recentes dele."
+    },
+    "movidesk_get_ticket": {
+      "label": "Ver ticket",
+      "description": "Abre um ticket do cliente verificado: status, categoria, urgência e as últimas mensagens públicas."
+    },
+    "movidesk_create_ticket": {
+      "label": "Criar ticket",
+      "description": "Abre um ticket para sua equipe; o resumo vai numa ação interna, e tickets de clientes não verificados ficam marcados."
+    },
+    "movidesk_add_reply": {
+      "label": "Adicionar resposta pública",
+      "description": "Adiciona uma resposta pública ao ticket do cliente verificado; ela aparece no histórico que o cliente vê."
+    },
+    "movidesk_add_note": {
+      "label": "Adicionar nota interna",
+      "description": "Adiciona ao ticket do cliente verificado uma nota que só a sua equipe vê."
+    }
+  },
+  "config": {
+    "token": {
+      "label": "Chave de API",
+      "description": "A chave de API do seu Movidesk (Configurações → Conta → Parâmetros → Ambiente → Gerar nova chave). Gerar uma chave nova desativa a anterior. Fica guardada criptografada."
+    },
+    "agentEmail": {
+      "label": "E-mail do agente",
+      "description": "E-mail do agente do Movidesk em nome de quem o Hay.chat abre tickets e escreve respostas."
+    }
+  }
+}
