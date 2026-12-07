@@ -313,6 +313,54 @@ describe("Register API", () => {
       ).toThrow('OAuth2 auth tokenRequestFormat must be "form" or "json"');
     });
 
+    describe("non-standard flow options", () => {
+      const base = {
+        label: "OAuth",
+        authorizationUrl: "https://example.com/authorize",
+        tokenUrl: "https://example.com/oauth/token",
+        clientId: { name: "clientId" },
+        clientSecret: { name: "clientSecret" },
+      };
+      const register = (options: Record<string, unknown>) =>
+        registerAPI.auth.oauth2({ ...base, id: "oauth", ...options });
+
+      it("accepts and keeps every option", () => {
+        const options = {
+          clientIdParam: "client_key",
+          redirectUriTrailingSlash: true,
+          codeParam: "auth_code",
+          tokenResponse: { dataPath: "data", errorCodePath: "code" },
+          refreshTokenUrl: "https://example.com/oauth/refresh_token/",
+          tokenEndpointAuth: "basic" as const,
+          tokenRequestHeaders: { "enable-jwt": "1" },
+        };
+        register(options);
+        expect(registry.getAuthMethods()[0]).toMatchObject(options);
+      });
+
+      it.each([
+        [{ clientIdParam: "client key" }, /clientIdParam must be a parameter name/],
+        [{ clientIdParam: "state" }, /clientIdParam cannot be "state"/],
+        [{ codeParam: "" }, /codeParam must be a parameter name/],
+        [{ codeParam: "client_secret" }, /codeParam cannot be "client_secret"/],
+        [{ redirectUriTrailingSlash: "yes" }, /redirectUriTrailingSlash must be a boolean/],
+        [{ refreshTokenUrl: "" }, /refreshTokenUrl must be a non-empty string/],
+        [{ tokenEndpointAuth: "header" }, /tokenEndpointAuth must be "body" or "basic"/],
+        [{ tokenRequestHeaders: ["a"] }, /tokenRequestHeaders must be a plain object/],
+        [{ tokenRequestHeaders: { "x-a": 1 } }, /must map header names to strings/],
+        [{ tokenRequestHeaders: { "x-a": "1\r\nx-b: 2" } }, /must map header names to strings/],
+        [{ tokenRequestHeaders: { Authorization: "Bearer x" } }, /cannot set "Authorization"/],
+        [{ tokenRequestHeaders: { "content-type": "text/plain" } }, /cannot set "content-type"/],
+        [{ tokenResponse: {} }, /tokenResponse.dataPath must be a non-empty string/],
+        [
+          { tokenResponse: { dataPath: "data", errorCodePath: "" } },
+          /tokenResponse.errorCodePath must be a non-empty string/,
+        ],
+      ])("rejects %j", (options, message) => {
+        expect(() => register(options)).toThrow(message);
+      });
+    });
+
     it("should validate id is present", () => {
       expect(() => {
         registerAPI.auth.oauth2({
@@ -599,6 +647,39 @@ describe("Register API", () => {
           routeKeyPath: { itemsPath: ".", keyPath: "shop_domain" },
         }),
       ).not.toThrow();
+    });
+
+    it("accepts the timestamped HMAC format, with or without a signature key", () => {
+      const freshAPI = () =>
+        createRegisterAPI({
+          registry: new PluginRegistry(),
+          manifest: { env: ["ALLOWED_VAR"] },
+          logger,
+        });
+      for (const signatureKey of [undefined, "s", "v1"]) {
+        expect(() =>
+          freshAPI().webhookRouting({
+            signature: {
+              header: "x-signature",
+              format: "sha256-hmac-timestamped",
+              secretEnv: "ALLOWED_VAR",
+              ...(signatureKey ? { signatureKey } : {}),
+            },
+            routeKeyPath: { itemsPath: ".", keyPath: "account_id" },
+          }),
+        ).not.toThrow();
+      }
+    });
+
+    it("rejects a signature key on other formats, and a malformed or reserved one", () => {
+      const withKey = (format: "sha256-hmac" | "sha256-hmac-timestamped", signatureKey: string) =>
+        registerAPI.webhookRouting({
+          signature: { header: "x-sig", format, secretEnv: "ALLOWED_VAR", signatureKey },
+          routeKeyPath,
+        });
+      expect(() => withKey("sha256-hmac", "s")).toThrow(/only valid for/);
+      expect(() => withKey("sha256-hmac-timestamped", "t")).toThrow(/signatureKey must be/);
+      expect(() => withKey("sha256-hmac-timestamped", "a=b")).toThrow(/signatureKey must be/);
     });
 
     it("rejects svix with a non-svix header, unknown formats and unknown transforms", () => {

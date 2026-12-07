@@ -35,13 +35,25 @@
  *     base64-decoded secret (`whsec_` prefix stripped), compares against any
  *     `v1,<base64>` entry in the header and rejects timestamps more than five
  *     minutes from now.
+ *   - `"sha256-hmac-timestamped"`: `header` carries comma-separated
+ *     `key=value` pairs, `t=<unix seconds>,<signatureKey>=<hex>`, where the
+ *     signature is the HMAC-SHA256 of `${t}.${body}` (Stripe's `t=…,v1=…`
+ *     scheme; TikTok uses `t=…,s=…`). Any entry under `signatureKey` that
+ *     matches accepts the request; a missing or non-integer `t`, or one more
+ *     than five minutes from now, rejects it.
  */
 export interface WebhookSignatureDescriptor {
   /** Request header carrying the signature (e.g. "x-hub-signature-256", "svix-signature"). */
   header: string;
 
   /** Signature format. */
-  format: "sha256-hmac" | "sha256-hmac-base64" | "svix";
+  format: "sha256-hmac" | "sha256-hmac-base64" | "svix" | "sha256-hmac-timestamped";
+
+  /**
+   * For `"sha256-hmac-timestamped"` only: the key of the signature pair in the
+   * header (default `"v1"`).
+   */
+  signatureKey?: string;
 
   /**
    * Name of the environment variable holding the shared signing secret.

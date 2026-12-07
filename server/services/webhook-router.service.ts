@@ -4,7 +4,12 @@ import { pluginManagerService } from "./plugin-manager.service";
 import { pluginRegistryRepository } from "../repositories/plugin-registry.repository";
 import { pluginInstanceRepository } from "../repositories/plugin-instance.repository";
 import { pluginWebhookRouteRepository } from "../repositories/plugin-webhook-route.repository";
-import { timingSafeCompare, verifyHmacSha256 } from "@server/lib/hmac-signature";
+import {
+  timingSafeCompare,
+  verifyHmacSha256,
+  verifyTimestampedHmacSha256,
+} from "@server/lib/hmac-signature";
+import { getPath } from "@server/lib/dot-path";
 import { configEnvAllowList } from "@server/lib/plugin-env";
 import { normalizeEmailAddressKey, verifySvixSignature } from "@server/lib/svix-signature";
 import {
@@ -236,6 +241,15 @@ export class WebhookRouterService {
           signature: header(routing.signature.header),
         },
         secret,
+      );
+    }
+
+    if (routing.signature.format === "sha256-hmac-timestamped") {
+      return verifyTimestampedHmacSha256(
+        rawBody,
+        header(routing.signature.header),
+        secret,
+        routing.signature.signatureKey,
       );
     }
 
@@ -695,28 +709,6 @@ function routingKey(
   }
   const key = String(value);
   return transform === "email-address" ? normalizeEmailAddressKey(key) : key;
-}
-
-/**
- * Minimal, safe dot-path getter. No code execution. Traverses plain object
- * properties only; returns undefined on any missing/non-object segment.
- */
-function getPath(source: unknown, path: string): unknown {
-  if (source === null || source === undefined) {
-    return undefined;
-  }
-  const segments = path.split(".");
-  let current: unknown = source;
-  for (const segment of segments) {
-    if (typeof current !== "object" || current === null) {
-      return undefined;
-    }
-    current = (current as Record<string, unknown>)[segment];
-    if (current === undefined) {
-      return undefined;
-    }
-  }
-  return current;
 }
 
 /**

@@ -5,8 +5,9 @@ Answers TikTok direct messages from Hay.chat through TikTok's **Business Messagi
 TikTok developer app serves every organisation; an organisation only clicks **Connect TikTok**.
 
 **Status: built against TikTok's public reference, not yet run against the live API.**
-TikTok grants Business Messaging access only after a security review, and two pieces of
-Core support are still missing (below). Nothing works end to end until both are done.
+TikTok grants Business Messaging access only after a security review, so the OAuth flow and
+the webhook signature below are declared from the documentation and still have to be
+confirmed with a real app (see "To confirm once TikTok grants access").
 
 ## What TikTok allows
 
@@ -55,43 +56,38 @@ Registered with TikTok (My Apps → App Detail → Basic Information):
 
   One subscription covers every account that authorises the app.
 
-## Core support still needed
+## How TikTok differs from the standards
 
-TikTok's OAuth and webhook signature are not standard, and Core's generic flows cannot
-express them yet. These are changes to `packages/plugin-sdk` and `server`, not to this plugin.
+Both are declared in `src/index.ts` with generic options of the plugin SDK; Core runs them.
 
-**1. Webhook signature.** TikTok sends `TikTok-Signature: t=<unix seconds>,s=<hex>` where
-`s = HMAC-SHA256(app secret, "<t>.<raw request body>")`. Core's shared-webhook router knows
-`sha256-hmac`, `sha256-hmac-base64` and `svix`; it needs a format for this one (suggested name
-`"tiktok"`) that verifies over the raw bytes with a constant-time compare and rejects a `t`
-more than five minutes from now. Then add to `onInitialize`:
+**Webhook signature.** TikTok sends `TikTok-Signature: t=<unix seconds>,s=<hex>` where
+`s = HMAC-SHA256(app secret, "<t>.<raw request body>")`. Declared as the
+`sha256-hmac-timestamped` format with `signatureKey: "s"`: Core verifies it over the raw bytes
+with a constant-time compare and rejects a `t` more than five minutes from now, then routes
+the event by `user_openid` to the organisation that connected that account.
 
-```ts
-register.webhookRouting({
-  signature: { header: "tiktok-signature", format: "tiktok", secretEnv: "TIKTOK_CLIENT_SECRET" },
-  routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
-  dedupe: { source: "raw-body", windowSeconds: 24 * 60 * 60 },
-});
-```
+**OAuth 2.0.** Five differences, one option each:
 
-**2. OAuth.** Five differences from OAuth 2.0:
-
-| Step | TikTok | Core today |
+| Step | TikTok | Option |
 |---|---|---|
-| Authorize URL | `https://www.tiktok.com/v2/auth/authorize/?client_key=<App ID>&scope=a,b&response_type=code&redirect_uri=…&state=…` | sends `client_id` |
-| Redirect URL | must end with `/` | `…/oauth/callback` |
-| Code exchange | JSON POST with the code as `auth_code` | sends `code` |
-| Token response | `{ code, message, request_id, data: { access_token, refresh_token, expires_in, refresh_token_expires_in, open_id, scope } }`; errors are HTTP 200 with a non-zero `code` | reads `access_token` at the top level |
-| Renewal | JSON POST `{ client_id, client_secret, grant_type: "refresh_token", refresh_token }` to `/open_api/v1.3/tt_user/oauth2/refresh_token/`, same wrapped response, returns a new refresh token | form POST to `tokenUrl` |
+| Authorize URL | `https://www.tiktok.com/v2/auth/authorize/?client_key=<App ID>&scope=a,b&response_type=code&redirect_uri=…&state=…` | `clientIdParam: "client_key"` |
+| Redirect URL | must end with `/` | `redirectUriTrailingSlash: true` |
+| Code exchange | JSON POST with the code as `auth_code` | `tokenRequestFormat: "json"`, `codeParam: "auth_code"` |
+| Token response | `{ code, message, request_id, data: { access_token, refresh_token, expires_in, refresh_token_expires_in, open_id, scope } }`; errors are HTTP 200 with a non-zero `code` | `tokenResponse: { dataPath: "data", errorCodePath: "code" }` |
+| Renewal | JSON POST `{ grant_type: "refresh_token", refresh_token, client_id, client_secret }` to `/open_api/v1.3/tt_user/oauth2/refresh_token/`, same wrapped response, returns a new refresh token | `refreshTokenUrl` |
 
-`open_id` must end up in the stored credentials (Core already keeps extra scalar fields of
-the token response once it reads them from `data`): it is the `business_id` of every API call
-and the webhook routing key.
+Core keeps the extra scalar fields of `data` in the stored credentials, so `open_id` is there
+for `onConnected`: it is the `business_id` of every API call and the webhook routing key.
 
 ## To confirm once TikTok grants access
 
-1. The exact authorize URL the portal generates (parameter names, and whether a `scope`
-   parameter narrows the permissions selected for the app).
+1. The exact authorize URL the portal generates. **The authorize parameter names
+   (`client_key`, `scope`, `redirect_uri`, `state`, `disable_auto_auth`) are taken from the
+   documentation and have not been checked against a live app**, nor whether a `scope`
+   parameter narrows the permissions selected for the app. Core also sends the PKCE
+   parameters (`code_challenge`, `code_challenge_method`, and `code_verifier` on the
+   exchange) on every flow; TikTok's documentation does not mention them, so confirm it
+   ignores them.
 2. That `open_id` in the token response equals `user_openid` in webhook events.
 3. The return code for a send outside the allowed window (`40064` is the documented
    "blocked by direct message rules" code) and for an EEA/CH/UK account (`40001` assumed).

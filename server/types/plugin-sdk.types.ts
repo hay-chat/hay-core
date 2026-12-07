@@ -142,9 +142,13 @@ export interface WebhookSignatureDescriptor {
   header: string;
   /**
    * "sha256-hmac" = hex HMAC of the body in `header`; "sha256-hmac-base64" = the
-   * same HMAC base64-encoded; "svix" = Standard Webhooks (svix-id/timestamp/signature).
+   * same HMAC base64-encoded; "svix" = Standard Webhooks (svix-id/timestamp/signature);
+   * "sha256-hmac-timestamped" = `t=<unix seconds>,<signatureKey>=<hex>` in
+   * `header`, the HMAC taken over `${t}.${body}`.
    */
-  format: "sha256-hmac" | "sha256-hmac-base64" | "svix";
+  format: "sha256-hmac" | "sha256-hmac-base64" | "svix" | "sha256-hmac-timestamped";
+  /** For "sha256-hmac-timestamped": key of the signature pair (default "v1"). */
+  signatureKey?: string;
   secretEnv: string;
 }
 
@@ -355,14 +359,43 @@ export interface AuthMethodDescriptor {
   /** For OAuth2 auth: delimiter used to join scopes in the authorize URL (defaults to a space) */
   scopeSeparator?: string;
 
-  /** For OAuth2 auth: body encoding of the code exchange POST ("form" default, or "json"). */
+  /** For OAuth2 auth: body encoding of the code exchange and refresh POSTs ("form" default, or "json"). */
   tokenRequestFormat?: "form" | "json";
+
+  /** For OAuth2 auth: authorize-URL query parameter carrying the client id (defaults to "client_id"). */
+  clientIdParam?: string;
+
+  /** For OAuth2 auth: the redirect URI is sent with a trailing slash. */
+  redirectUriTrailingSlash?: boolean;
+
+  /** For OAuth2 auth: code-exchange field carrying the authorization code (defaults to "code"). */
+  codeParam?: string;
+
+  /** For OAuth2 auth: where the tokens are in a wrapped token response (defaults to the top level). */
+  tokenResponse?: OAuthTokenResponseEnvelope;
+
+  /** For OAuth2 auth: endpoint of the refresh_token grant (defaults to tokenUrl). */
+  refreshTokenUrl?: string;
+
+  /** For OAuth2 auth: client credentials in the token request body (default) or as HTTP Basic. */
+  tokenEndpointAuth?: "body" | "basic";
+
+  /** For OAuth2 auth: extra static headers on the code exchange and refresh. */
+  tokenRequestHeaders?: Record<string, string>;
 
   /** For OAuth2 auth: one-time token transform run after the code exchange (e.g. short→long). */
   tokenExchange?: OAuthTokenOpDescriptor;
 
   /** For OAuth2 auth: custom refresh strategy used instead of the standard refresh_token grant. */
   tokenRefresh?: OAuthTokenOpDescriptor;
+}
+
+/** Wrapped token response. Mirrors the SDK's OAuthTokenResponseEnvelope. */
+export interface OAuthTokenResponseEnvelope {
+  /** Dot-path to the object holding access_token etc. */
+  dataPath: string;
+  /** Dot-path to a status code; any value other than 0 is a failure. */
+  errorCodePath?: string;
 }
 
 /** Declarative token operation (exchange/refresh) executed as a single GET request. */

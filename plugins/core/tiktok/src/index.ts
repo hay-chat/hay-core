@@ -18,9 +18,8 @@ import { webhookHandler } from "./webhook.js";
  * An organisation only clicks "Connect TikTok" and authorises the app.
  *
  * Core owns the OAuth flow, token renewal (TikTok tokens last one day) and the
- * single app-level webhook URL; this worker handles verified events and sends
- * replies. The README lists the Core support TikTok's non-standard OAuth and
- * webhook signature still need.
+ * single app-level webhook URL (signature check and routing); this worker
+ * handles verified events and sends replies.
  */
 
 function credential(credentials: Record<string, unknown>, key: string): string | null {
@@ -83,14 +82,8 @@ export default defineHayPlugin((globalCtx) => {
       // Authorize: https://business-api.tiktok.com/portal/docs?id=1832184159540418
       // Tokens:    https://business-api.tiktok.com/portal/docs?id=1832184175482945
       //
-      // TODO: TikTok's flow differs from OAuth 2.0 in ways Core's generic flow
-      // cannot express yet, so connecting does not work until Core supports
-      // them (exact contract in README.md, "Core support still needed"):
-      //   - the authorize URL names the app `client_key`, not `client_id`;
-      //   - the redirect URL must end with "/";
-      //   - the code exchange sends the code as `auth_code`;
-      //   - token responses are wrapped: `{ code, message, data: { access_token, … } }`;
-      //   - renewal is a JSON POST to /tt_user/oauth2/refresh_token/.
+      // TikTok's flow differs from OAuth 2.0 in five ways, each declared below
+      // (README.md, "How TikTok differs from OAuth 2.0").
       register.auth.oauth2({
         id: "tiktok-oauth",
         label: "Connect TikTok",
@@ -110,20 +103,37 @@ export default defineHayPlugin((globalCtx) => {
         // Without this TikTok skips the consent page for an account that already
         // authorised the app and redirects back with no code, so reconnecting fails.
         authorizationParams: { disable_auto_auth: "1" },
+        // 1. The authorize URL names the app `client_key`.
+        clientIdParam: "client_key",
+        // 2. The registered redirect URL must end with "/".
+        redirectUriTrailingSlash: true,
+        // 3. The code is exchanged as JSON, under `auth_code`.
         tokenRequestFormat: "json",
+        codeParam: "auth_code",
+        // 4. Answers are `{ code, message, data: { access_token, open_id, … } }`,
+        //    and an error is HTTP 200 with a non-zero `code`.
+        tokenResponse: { dataPath: "data", errorCodePath: "code" },
+        // 5. Renewal has its own endpoint (same JSON, same wrapped answer).
+        refreshTokenUrl:
+          "https://business-api.tiktok.com/open_api/v1.3/tt_user/oauth2/refresh_token/",
         clientId: config.field("clientId"),
         clientSecret: config.field("clientSecret"),
       });
 
-      // TODO: declare the shared webhook once Core can verify TikTok's signature
-      // (`TikTok-Signature: t=<unix seconds>,s=<hex HMAC-SHA256 of "{t}.{raw body}">`,
-      // keyed with the app secret). Until then Core answers 401 on the webhook
-      // URL and no message reaches this worker. The declaration to add:
-      //   register.webhookRouting({
-      //     signature: { header: "tiktok-signature", format: "tiktok", secretEnv: "TIKTOK_CLIENT_SECRET" },
-      //     routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
-      //     dedupe: { source: "raw-body", windowSeconds: 24 * 60 * 60 },
-      //   });
+      // One app-level webhook URL serves every organisation. TikTok signs each
+      // delivery `TikTok-Signature: t=<unix seconds>,s=<hex HMAC-SHA256 of
+      // "{t}.{raw body}">` with the app secret; Core verifies it and routes the
+      // event by the receiving account's open_id.
+      register.webhookRouting({
+        signature: {
+          header: "tiktok-signature",
+          format: "sha256-hmac-timestamped",
+          signatureKey: "s",
+          secretEnv: "TIKTOK_CLIENT_SECRET",
+        },
+        routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
+        dedupe: { source: "raw-body", windowSeconds: 24 * 60 * 60 },
+      });
 
       // Inbound: Core forwards verified, per-org events here.
       register.route("POST", "/webhook", { public: true }, async (req, res) => {

@@ -336,6 +336,13 @@ export class PluginHttpServer {
                 tokenRefresh: method.tokenRefresh,
                 connectFlow: method.connectFlow,
                 tokenRequestFormat: method.tokenRequestFormat,
+                clientIdParam: method.clientIdParam,
+                redirectUriTrailingSlash: method.redirectUriTrailingSlash,
+                codeParam: method.codeParam,
+                tokenResponse: method.tokenResponse,
+                refreshTokenUrl: method.refreshTokenUrl,
+                tokenEndpointAuth: method.tokenEndpointAuth,
+                tokenRequestHeaders: method.tokenRequestHeaders,
               };
             }
           }),

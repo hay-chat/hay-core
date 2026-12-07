@@ -448,10 +448,30 @@ function validateWebhookRouting(descriptor: WebhookRoutingDescriptor): void {
   if (!signature.header || typeof signature.header !== "string") {
     throw new Error("Webhook routing signature.header must be a non-empty string");
   }
-  if (!["sha256-hmac", "sha256-hmac-base64", "svix"].includes(signature.format)) {
+  if (
+    !["sha256-hmac", "sha256-hmac-base64", "svix", "sha256-hmac-timestamped"].includes(
+      signature.format,
+    )
+  ) {
     throw new Error(
-      'Webhook routing signature.format must be "sha256-hmac", "sha256-hmac-base64" or "svix"',
+      'Webhook routing signature.format must be "sha256-hmac", "sha256-hmac-base64", "svix" or "sha256-hmac-timestamped"',
     );
+  }
+  if (signature.signatureKey !== undefined) {
+    if (signature.format !== "sha256-hmac-timestamped") {
+      throw new Error(
+        'Webhook routing signature.signatureKey is only valid for the "sha256-hmac-timestamped" format',
+      );
+    }
+    if (
+      typeof signature.signatureKey !== "string" ||
+      !/^[a-zA-Z0-9_-]+$/.test(signature.signatureKey) ||
+      signature.signatureKey === "t"
+    ) {
+      throw new Error(
+        'Webhook routing signature.signatureKey must be letters, digits, "-" or "_" and not "t"',
+      );
+    }
   }
   if (signature.format === "svix" && signature.header.toLowerCase() !== "svix-signature") {
     throw new Error(
@@ -733,6 +753,32 @@ function validateApiKeyAuthOptions(options: ApiKeyAuthOptions, registry: PluginR
   }
 }
 
+/** Parameters the platform sets itself, which a renamed parameter must not collide with. */
+const RESERVED_OAUTH_PARAMS = {
+  // Authorize URL query.
+  clientIdParam: new Set([
+    "redirect_uri",
+    "response_type",
+    "state",
+    "scope",
+    "optional_scope",
+    "code_challenge",
+    "code_challenge_method",
+  ]),
+  // Code-exchange body.
+  codeParam: new Set(["grant_type", "redirect_uri", "client_id", "client_secret", "code_verifier"]),
+};
+
+/** Token-request headers the platform sets itself. */
+const RESERVED_TOKEN_REQUEST_HEADERS = new Set([
+  "authorization",
+  "content-type",
+  "content-length",
+  "accept",
+  "host",
+  "cookie",
+]);
+
 /**
  * Validate OAuth2 auth options.
  *
@@ -844,6 +890,73 @@ function validateOAuth2AuthOptions(options: OAuth2AuthOptions, registry: PluginR
     options.tokenRequestFormat !== "json"
   ) {
     throw new Error('OAuth2 auth tokenRequestFormat must be "form" or "json"');
+  }
+
+  // Validate the non-standard flow options (if provided)
+  for (const key of ["clientIdParam", "codeParam"] as const) {
+    const value = options[key];
+    if (value === undefined) continue;
+    if (typeof value !== "string" || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(value)) {
+      throw new Error(`OAuth2 auth ${key} must be a parameter name (letters, digits, "_")`);
+    }
+    if (RESERVED_OAUTH_PARAMS[key].has(value)) {
+      throw new Error(`OAuth2 auth ${key} cannot be "${value}": the platform sets that parameter`);
+    }
+  }
+
+  if (
+    options.redirectUriTrailingSlash !== undefined &&
+    typeof options.redirectUriTrailingSlash !== "boolean"
+  ) {
+    throw new Error("OAuth2 auth redirectUriTrailingSlash must be a boolean");
+  }
+
+  if (
+    options.refreshTokenUrl !== undefined &&
+    (typeof options.refreshTokenUrl !== "string" || !options.refreshTokenUrl)
+  ) {
+    throw new Error("OAuth2 auth refreshTokenUrl must be a non-empty string");
+  }
+
+  if (
+    options.tokenEndpointAuth !== undefined &&
+    options.tokenEndpointAuth !== "body" &&
+    options.tokenEndpointAuth !== "basic"
+  ) {
+    throw new Error('OAuth2 auth tokenEndpointAuth must be "body" or "basic"');
+  }
+
+  if (options.tokenRequestHeaders !== undefined) {
+    const headers = options.tokenRequestHeaders;
+    if (typeof headers !== "object" || headers === null || Array.isArray(headers)) {
+      throw new Error("OAuth2 auth tokenRequestHeaders must be a plain object");
+    }
+    for (const [name, value] of Object.entries(headers)) {
+      if (!/^[a-zA-Z0-9-]+$/.test(name) || typeof value !== "string" || /[\r\n]/.test(value)) {
+        throw new Error("OAuth2 auth tokenRequestHeaders must map header names to strings");
+      }
+      if (RESERVED_TOKEN_REQUEST_HEADERS.has(name.toLowerCase())) {
+        throw new Error(
+          `OAuth2 auth tokenRequestHeaders cannot set "${name}": the platform sets that header`,
+        );
+      }
+    }
+  }
+
+  if (options.tokenResponse !== undefined) {
+    const envelope = options.tokenResponse;
+    if (typeof envelope !== "object" || envelope === null) {
+      throw new Error("OAuth2 auth tokenResponse must be an object");
+    }
+    if (typeof envelope.dataPath !== "string" || !envelope.dataPath) {
+      throw new Error("OAuth2 auth tokenResponse.dataPath must be a non-empty string");
+    }
+    if (
+      envelope.errorCodePath !== undefined &&
+      (typeof envelope.errorCodePath !== "string" || !envelope.errorCodePath)
+    ) {
+      throw new Error("OAuth2 auth tokenResponse.errorCodePath must be a non-empty string");
+    }
   }
 
   // Validate scopeSeparator (if provided)

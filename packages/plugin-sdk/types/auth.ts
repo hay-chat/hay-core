@@ -218,10 +218,69 @@ export interface OAuth2AuthOptions {
   connectFlow?: "redirect" | "client";
 
   /**
-   * Body encoding of the authorization-code exchange POST (optional, defaults
-   * to `"form"`, i.e. `application/x-www-form-urlencoded` per OAuth 2.0).
-   * `"json"` sends the same fields as `application/json`, for providers that
-   * document a JSON exchange.
+   * Name of the authorize-URL query parameter carrying the client id
+   * (optional, defaults to `"client_id"`). Token requests always send
+   * `client_id`.
+   *
+   * @example "client_key"
+   */
+  clientIdParam?: string;
+
+  /**
+   * Send (and expect to be registered with the provider) the redirect URI with
+   * a trailing slash, `…/oauth/callback/`, for providers that require one
+   * (optional, defaults to `false`). The same value goes in the authorize URL
+   * and in the code exchange.
+   */
+  redirectUriTrailingSlash?: boolean;
+
+  /**
+   * Name of the code-exchange field carrying the authorization code
+   * (optional, defaults to `"code"`).
+   *
+   * @example "auth_code"
+   */
+  codeParam?: string;
+
+  /**
+   * Where the tokens are in the token endpoint's JSON response, for providers
+   * that wrap it (optional; by default `access_token` etc. are read from the
+   * top level). Applies to the code exchange and to the refresh.
+   *
+   * @example { dataPath: "data", errorCodePath: "code" }
+   */
+  tokenResponse?: OAuthTokenResponseEnvelope;
+
+  /**
+   * Endpoint for the `refresh_token` grant when it is not `tokenUrl`
+   * (optional, defaults to `tokenUrl`). Takes the same placeholders.
+   */
+  refreshTokenUrl?: string;
+
+  /**
+   * How the client credentials are sent to the token endpoint, on the code
+   * exchange and on the refresh (optional, defaults to `"body"`).
+   *
+   * - `"body"`: `client_id` and `client_secret` fields in the request body.
+   * - `"basic"`: an `Authorization: Basic base64(client_id:client_secret)`
+   *   header, and neither field in the body.
+   */
+  tokenEndpointAuth?: "body" | "basic";
+
+  /**
+   * Extra static headers sent with the code exchange and the refresh
+   * (optional). `Authorization`, `Content-Type`, `Content-Length`, `Accept`,
+   * `Host` and `Cookie` are set by the platform and cannot be declared.
+   *
+   * @example { "enable-jwt": "1" }
+   */
+  tokenRequestHeaders?: Record<string, string>;
+
+  /**
+   * Body encoding of the token-endpoint POSTs, i.e. the authorization-code
+   * exchange and the `refresh_token` grant (optional, defaults to `"form"`,
+   * `application/x-www-form-urlencoded` per OAuth 2.0). `"json"` sends the
+   * same fields as `application/json`, for providers that document JSON.
    *
    * @remarks
    * Non-standard scalar fields of the token response (e.g. a provider account
@@ -231,6 +290,21 @@ export interface OAuth2AuthOptions {
   tokenRequestFormat?: "form" | "json";
 
   // Future: PKCE, redirect paths, etc.
+}
+
+/**
+ * Shape of a wrapped token response, e.g.
+ * `{ code: 0, message: "OK", data: { access_token, refresh_token, … } }`.
+ */
+export interface OAuthTokenResponseEnvelope {
+  /** Dot-path to the object holding `access_token`, `refresh_token`, `expires_in`, … */
+  dataPath: string;
+
+  /**
+   * Dot-path to a status code. The response is a failure (whatever its HTTP
+   * status) when the value there is anything other than `0`.
+   */
+  errorCodePath?: string;
 }
 
 /**
