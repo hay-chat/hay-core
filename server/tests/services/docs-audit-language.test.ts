@@ -30,6 +30,9 @@ jest.mock("../../services/document-summary.service", () => ({
   documentSummaryService: { summarizeAllForOrg: jest.fn(async () => undefined) },
 }));
 
+// No capped website source here: nothing unread to tell the analysis about.
+jest.mock("../../services/docs-audit-unread", () => ({ listUnreadPages: async () => null }));
+
 jest.mock("../../database/data-source", () => ({
   AppDataSource: {
     getRepository: () => ({

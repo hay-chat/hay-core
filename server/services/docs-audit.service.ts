@@ -26,6 +26,8 @@ import {
   type DocsAuditCopy,
 } from "@server/services/docs-audit.copy";
 
+import { listUnreadPages, type UnreadPages } from "@server/services/docs-audit-unread";
+
 export { AUDIT_LANGUAGES, type AuditLanguage } from "@server/services/docs-audit.copy";
 
 const logger = createLogger("docs-audit");
@@ -55,6 +57,11 @@ export interface AuditResult {
   dimensions: DimensionResult[];
   summary: string;
   documentCount: number;
+  /**
+   * Pages the site's sitemap lists that this audit did not read (absent when it read them
+   * all, or the site has no sitemap). Coverage does not call their topics missing.
+   */
+  pagesNotRead?: number;
   companyContext?: CompanyContext;
   auditedAt: string;
   /** Language of every human-readable string in this result. */
@@ -199,9 +206,16 @@ class DocsAuditService {
         copy,
       );
 
+      // Pages the site lists but the audit did not read (page cap, failed fetches): their
+      // topics exist, so coverage must not report them as gaps.
+      const unread = await listUnreadPages(
+        organizationId,
+        documents.map((d) => d.sourceUrl),
+      );
+
       // Step 3: Run dimensions — coverage uses context, others run in parallel
       const [coverage, contentQuality, infoArch] = await Promise.all([
-        this.analyzeCoverage(organizationId, documents, companyContext, copy),
+        this.analyzeCoverage(organizationId, documents, companyContext, copy, unread),
         this.analyzeContentQuality(documents, copy),
         this.analyzeInformationArchitecture(documents, copy),
       ]);
@@ -219,6 +233,7 @@ class DocsAuditService {
         dimensions,
         summary: this.generateSummary(overallScore, dimensions, copy),
         documentCount: documents.length,
+        ...(unread ? { pagesNotRead: unread.total } : {}),
         companyContext,
         auditedAt: new Date().toISOString(),
         language,
@@ -231,7 +246,12 @@ class DocsAuditService {
       });
 
       logger.info(
-        { organizationId, overallScore, documentCount: documents.length },
+        {
+          organizationId,
+          overallScore,
+          documentCount: documents.length,
+          pagesNotRead: unread?.total ?? 0,
+        },
         "Audit completed",
       );
       return result;
@@ -338,6 +358,7 @@ Verticals: E_COMMERCE, SAAS, MANUFACTURING, INSURANCE, HEALTH, PROFESSIONAL_SERV
     documents: Document[],
     companyContext: CompanyContext,
     copy: DocsAuditCopy = docsAuditCopy(),
+    unread: UnreadPages | null = null,
   ): Promise<DimensionResult> {
     // Build required topics from vertical rules + universal rules
     const verticalTopics = VERTICAL_REQUIRED_TOPICS[companyContext.vertical] || [];
@@ -362,7 +383,18 @@ ${requiredTopics.map((t) => `- ${t}`).join("\n")}
 
 Existing documentation (${documents.length} pages):
 ${summaryList}
+${
+  unread
+    ? `
+Pages that exist on the site but were NOT read for this analysis (${unread.total} pages${
+        unread.total > unread.paths.length ? `, the first ${unread.paths.length} listed` : ""
+      }; URL paths only, their content is unknown):
+${unread.paths.join("\n")}
 
+A capability or topic that one of these unread pages clearly covers, judging by its path, is NOT missing: never list it in missingTopics. List it in coveredTopics with adequacy "not_read" and up to 3 matching paths in coveredBy. Use "not_read" only when no page from the existing documentation covers the topic. Do not lower the score for "not_read" topics.
+`
+    : ""
+}
 For each product capability, determine if there is adequate documentation covering it.
 For each required topic, determine if it is covered by any existing page. List at most 3 covering pages per topic.
 Also identify any additional topics that SHOULD be documented given this specific product's nature but are currently missing.
@@ -394,7 +426,9 @@ Score from 0-100 based on how well the documentation covers the product's featur
               },
               adequacy: {
                 type: "string" as const,
-                enum: ["well_covered", "partially_covered"],
+                enum: unread
+                  ? ["well_covered", "partially_covered", "not_read"]
+                  : ["well_covered", "partially_covered"],
               },
             },
             required: ["topic", "coveredBy", "adequacy"] as const,
@@ -443,19 +477,27 @@ Score from 0-100 based on how well the documentation covers the product's featur
       const findings: Finding[] = [
         // Covered topics
         ...response.coveredTopics.map(
-          (t: { topic: string; coveredBy: string[]; adequacy: string }) => ({
-            type: (t.adequacy === "well_covered" ? "positive" : "suggestion") as
-              "positive" | "suggestion",
-            title:
-              t.adequacy === "well_covered"
-                ? copy.coverage.wellCoveredTitle(t.topic)
-                : copy.coverage.partialTitle(t.topic),
-            detail:
-              t.adequacy === "well_covered"
-                ? copy.coverage.wellCoveredDetail(t.coveredBy.length)
-                : copy.coverage.partialDetail,
-            affectedDocs: t.coveredBy,
-          }),
+          (t: { topic: string; coveredBy: string[]; adequacy: string }) =>
+            t.adequacy === "not_read"
+              ? {
+                  type: "positive" as const,
+                  title: copy.coverage.wellCoveredTitle(t.topic),
+                  detail: copy.coverage.notReadDetail,
+                  affectedDocs: t.coveredBy,
+                }
+              : {
+                  type: (t.adequacy === "well_covered" ? "positive" : "suggestion") as
+                    "positive" | "suggestion",
+                  title:
+                    t.adequacy === "well_covered"
+                      ? copy.coverage.wellCoveredTitle(t.topic)
+                      : copy.coverage.partialTitle(t.topic),
+                  detail:
+                    t.adequacy === "well_covered"
+                      ? copy.coverage.wellCoveredDetail(t.coveredBy.length)
+                      : copy.coverage.partialDetail,
+                  affectedDocs: t.coveredBy,
+                },
         ),
         // Missing topics
         ...response.missingTopics.map(
