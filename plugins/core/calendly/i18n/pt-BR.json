@@ -1,0 +1,57 @@
+{
+  "name": "Calendly",
+  "description": "Conecte sua conta do Calendly para que o agente possa listar seus tipos de evento, encontrar horários livres, agendar reuniões ou enviar um link de agendamento de uso único, consultar as reuniões de um cliente e cancelá-las.",
+  "summary": "Encontre horários livres, agende ou envie um link, consulte e cancele reuniões.",
+  "tools": {
+    "list_event_types": {
+      "label": "Listar Tipos de Evento",
+      "description": "Lista os tipos de reunião que os clientes podem agendar, com a duração e a página de agendamento."
+    },
+    "get_available_slots": {
+      "label": "Verificar Disponibilidade",
+      "description": "Encontra horários livres para um tipo de reunião dentro de um período."
+    },
+    "create_booking": {
+      "label": "Agendar Reunião",
+      "description": "Agenda uma reunião para o cliente em um horário livre; o Calendly envia o convite por e-mail."
+    },
+    "create_scheduling_link": {
+      "label": "Enviar Link de Agendamento",
+      "description": "Cria um link de uso único para o próprio cliente escolher o horário."
+    },
+    "list_bookings": {
+      "label": "Listar Agendamentos",
+      "description": "Encontra as reuniões futuras, passadas ou canceladas do cliente verificado."
+    },
+    "get_booking": {
+      "label": "Obter Agendamento",
+      "description": "Mostra uma reunião do cliente, com o local e os links dele para remarcar ou cancelar."
+    },
+    "cancel_booking": {
+      "label": "Cancelar Agendamento",
+      "description": "Cancela uma reunião futura do cliente, informando o motivo."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Modo de conexão",
+      "description": "Conectar com o Calendly: autorize o Hay.chat na sua conta do Calendly com um clique. Token de acesso pessoal: cole um token criado no Calendly.",
+      "options": {
+        "oauth": "Conectar com o Calendly (recomendado)",
+        "token": "Token de acesso pessoal"
+      }
+    },
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "accessToken": {
+      "label": "Token de acesso pessoal",
+      "description": "Crie um no Calendly em Integrações e apps → API e webhooks → Tokens de acesso pessoal, com os escopos users:read, event_types:read, scheduled_events:read, scheduled_events:write e scheduling_links:write."
+    }
+  }
+}
