@@ -587,7 +587,7 @@
     },
     "aiLabel": {
       "title": "AI op je kanalen",
-      "description": "Laat klanten weten wanneer een antwoord van AI komt, en kies waar AI-antwoorden zelfstandig worden verstuurd. In Web Chat staat het label bij elk AI-antwoord; op andere kanalen staat het boven het eerste AI-antwoord.",
+      "description": "Laat klanten weten wanneer een antwoord van AI komt, en kies waar AI-antwoorden zelfstandig worden verstuurd. In Web Chat staat het label bij elk AI-antwoord; op andere kanalen staat het onder het eerste AI-antwoord.",
       "labelText": "Labeltekst",
       "labelPlaceholder": "AI-assistent",
       "labelHint": "Laat leeg om \"AI-assistent\" in de taal van de klant te gebruiken. Maak duidelijk dat antwoorden van AI komen.",

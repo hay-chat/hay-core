@@ -587,7 +587,7 @@
     },
     "aiLabel": {
       "title": "AI on your channels",
-      "description": "Tell shoppers when a reply comes from AI, and choose where AI replies go out on their own. In Web Chat the label sits on every AI reply; on other channels it opens the first AI reply.",
+      "description": "Tell shoppers when a reply comes from AI, and choose where AI replies go out on their own. In Web Chat the label sits on every AI reply; on other channels it goes at the end of the first AI reply.",
       "labelText": "Label text",
       "labelPlaceholder": "AI assistant",
       "labelHint": "Leave empty to use \"AI assistant\" in the shopper's language. Keep it clear that replies come from AI.",

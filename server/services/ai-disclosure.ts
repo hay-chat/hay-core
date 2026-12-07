@@ -52,7 +52,7 @@ const DEFAULT_AI_LABELS: Record<string, string> = {
 };
 
 /**
- * The line that opens the first AI reply on a non-widget channel (D14-7), e.g.
+ * The line that ends the first AI reply on a non-widget channel (D14-7), e.g.
  * "[AI assistant]". Null when the org hid the label on this channel.
  */
 export function aiDisclosureLine(

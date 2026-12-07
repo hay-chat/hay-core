@@ -533,14 +533,20 @@ describe("channelDeliveryService AI disclosure (D14-7)", () => {
     mockFetch.mockResolvedValue({ json: async () => ({ success: true }) });
   });
 
-  it("opens the first AI reply with the label in the shopper's language and records it", async () => {
+  it("ends the first AI reply with the label in the shopper's language and records it", async () => {
     mockConversationRepo.findById.mockResolvedValue(shown);
     await dispatch(outboundEvent({ metadata: { model: "m" } }));
 
-    expect(deliverBody()).toMatchObject({ content: "[Assistente de IA]\n\nhello" });
+    expect(deliverBody()).toMatchObject({ content: "hello\n\n[Assistente de IA]" });
     expect(mockMessageRepo.update).toHaveBeenCalledWith("msg-1", {
       metadata: { model: "m", aiDisclosureSent: true },
     });
+  });
+
+  it("sends the label alone when the first AI reply has only an attachment", async () => {
+    mockConversationRepo.findById.mockResolvedValue(shown);
+    await dispatch(outboundEvent({ content: "", attachments: [attachment] }));
+    expect(deliverBody()).toMatchObject({ content: "[Assistente de IA]" });
   });
 
   it("uses the org's own label", async () => {
@@ -549,7 +555,7 @@ describe("channelDeliveryService AI disclosure (D14-7)", () => {
       organization: { ...shown.organization, settings: { aiDisclosure: { label: "Aurora bot" } } },
     });
     await dispatch(outboundEvent({}));
-    expect(deliverBody()).toMatchObject({ content: "[Aurora bot]\n\nhello" });
+    expect(deliverBody()).toMatchObject({ content: "hello\n\n[Aurora bot]" });
   });
 
   it("does not repeat it once an earlier AI reply carried it", async () => {
@@ -579,7 +585,7 @@ describe("channelDeliveryService AI disclosure (D14-7)", () => {
       },
     });
     await dispatch(outboundEvent({}));
-    expect(deliverBody()).toMatchObject({ content: "[AI assistant]\n\nhello" });
+    expect(deliverBody()).toMatchObject({ content: "hello\n\n[AI assistant]" });
   });
 
   it("does not record it when the reply was not delivered", async () => {
