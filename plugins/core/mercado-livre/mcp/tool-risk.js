@@ -2,13 +2,15 @@
  * Risk class of every tool this server registers (see @hay/plugin-sdk/tool-risk).
  * tests/tool-risk.test.js keeps it complete.
  *
- * The two writes publish text to the buyer and move no money, so they are
- * `other_write`: they run without approval unless the org's action policy
- * holds them. Both enforce Mercado Livre's rules in code before posting (an
- * unanswered question only; a reply only in a buyer-started, unblocked
- * conversation whose latest message is the buyer's; length, characters,
- * contact data and links). An answer is public and cannot be edited; set the
- * tool to need approval if the seller wants to review answers first.
+ * mercadolivre_answer_question publishes a public, permanent answer as the
+ * seller: `destructive`, so core always holds it for a person's approval, and
+ * the tool itself runs only for the seller's own team (staff).
+ * mercadolivre_send_message replies to the buyer in the sale's private
+ * conversation and moves no money: `other_write`, gated in the tool by the
+ * sale number + buyer nickname (or staff). Both enforce Mercado Livre's rules
+ * in code before posting (an unanswered question only; a reply only in a
+ * buyer-started, unblocked conversation whose latest message is the buyer's;
+ * length, characters, contact data and links).
  *
  * mercadolivre_find_orders browses the seller's sales (buyer nicknames,
  * purchases): `customerData`, so core only runs it for a verified caller, and
@@ -26,7 +28,7 @@ module.exports = {
     "mercadolivre_get_messages",
   ],
   write: {
-    mercadolivre_answer_question: "other_write",
+    mercadolivre_answer_question: "destructive",
     mercadolivre_send_message: "other_write",
   },
   customerData: ["mercadolivre_find_orders"],

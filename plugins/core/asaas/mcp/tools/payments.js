@@ -7,9 +7,11 @@
  *   asaas_resend_payment  GET  /v3/payments/{id}, /v3/customers/{id},
  *                              /v3/payments/{id}/pixQrCode, /v3/payments/{id}/identificationField
  *                              (identity-gated second copy: Pix code, boleto line, invoice link)
- *   asaas_refund          POST /v3/payments/{id}/refund            (Pix, card; bounded)
+ *   asaas_refund          GET  /v3/payments/{id}, /v3/payments/{id}/refunds (the bound)
+ *                         POST /v3/payments/{id}/refund            (Pix, card; bounded)
  *                         POST /v3/payments/{id}/bankSlip/refund   (boleto: full only, the
- *                              customer fills in their bank details on the returned link)
+ *                              customer fills in their bank details on the returned link,
+ *                              so it runs only for staff or the verified customer of record)
  *   asaas_refund_status   GET  /v3/payments/{id}, /v3/payments/{id}/refunds
  *   asaas_create_charge   GET  /v3/customers, /v3/payments?externalReference=; POST /v3/payments
  *
@@ -36,7 +38,11 @@ const {
   findDuplicateRefund,
 } = require("@hay/plugin-sdk/payment-provider");
 const { asaasApi, AsaasApiError } = require("../lib/client");
-const { resolveCustomers, assertCustomerOfRecord } = require("../lib/customers");
+const {
+  resolveCustomers,
+  assertCustomerOfRecord,
+  isVerifiedCustomerOfRecord,
+} = require("../lib/customers");
 const {
   PROVIDER,
   CURRENCY,
@@ -51,6 +57,8 @@ const {
 } = require("../lib/payments");
 
 const MAX_LOOKUPS = 10;
+/** Charge description shown to the payer: a short label, not a message. */
+const DESCRIPTION_MAX = 100;
 const TIME_ZONE = "America/Sao_Paulo";
 
 const ok = (payload) => ({ content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] });
@@ -75,6 +83,19 @@ const PHONE = z
 
 async function getPayment(paymentId) {
   return asaasApi("GET", `/v3/payments/${encodeURIComponent(paymentId)}`);
+}
+
+/**
+ * The charge with its full refund list. The single-charge GET does not
+ * reliably carry every refund, so the list comes from /refunds (falling back
+ * to the charge's own when that list is empty).
+ */
+async function getPaymentWithRefunds(paymentId) {
+  const [payment, list] = await Promise.all([
+    getPayment(paymentId),
+    asaasApi("GET", `/v3/payments/${encodeURIComponent(paymentId)}/refunds`),
+  ]);
+  return { ...payment, refunds: list?.data?.length ? list.data : payment.refunds || [] };
 }
 
 /** A 4xx on an optional read (no Pix code on a boleto, …) is "nothing there", not a failure. */
@@ -312,7 +333,9 @@ function registerPaymentTools(server) {
         "still refundable; a repeated call does not refund twice. Pix and card refunds are " +
         "sent at once; a Pix refund often stays pending until the bank confirms, so tell the " +
         "customer it is being processed, not that the money arrived. A boleto can only be " +
-        "refunded in full: the customer gets a link to fill in their bank details. Asaas fees " +
+        "refunded in full and only for the verified customer of the charge (or staff): they " +
+        "get a link to fill in their bank details; for anyone else it is refused, hand off. " +
+        "Asaas fees " +
         "are not returned to the business. On an OUTCOME_UNKNOWN error, call " +
         "asaas_refund_status before retrying.",
       inputSchema: {
@@ -336,14 +359,14 @@ function registerPaymentTools(server) {
           .describe('Short reason, saved on the refund in Asaas (e.g. "Cancelled class").'),
       },
     },
-    async ({ payment_id, amount, currency, reason }) => {
+    async ({ payment_id, amount, currency, reason }, extra) => {
       try {
         if (currency.toUpperCase() !== CURRENCY) {
           throw toolError("BAD_INPUT", `Asaas charges are in ${CURRENCY}. Pass currency "${CURRENCY}".`, {
             details: { reason: "CURRENCY_MISMATCH", currency: CURRENCY },
           });
         }
-        const payment = await getPayment(payment_id);
+        const payment = await getPaymentWithRefunds(payment_id);
         const p = normalizePayment(payment);
         if (p.status === "in_dispute") {
           throw toolError(
@@ -412,6 +435,19 @@ function registerPaymentTools(server) {
               { details: { reason: "PARTIAL_NOT_SUPPORTED", refundable: p.refundableAmount } },
             );
           }
+          // Whoever opens the returned link chooses the bank account the money goes to, so it
+          // is only started for the verified customer of record (or staff), never for a chat
+          // participant who merely typed the payer's email.
+          if (!(await isVerifiedCustomerOfRecord(payment.customer, extra))) {
+            throw toolError(
+              "PRECONDITION",
+              "A boleto refund sends the payer a link where they enter the bank account for the " +
+                "money, so it can only be started here for the verified customer of this charge. " +
+                "Do not start it and do not promise a refund link; hand off to the team so they " +
+                "start it in Asaas and send the link to the payer themselves.",
+              { details: { reason: "IDENTITY_REQUIRED" } },
+            );
+          }
           const res = await asaasApi("POST", `/v3/payments/${encodeURIComponent(payment_id)}/bankSlip/refund`, {
             body: {},
           });
@@ -472,13 +508,7 @@ function registerPaymentTools(server) {
     },
     async ({ payment_id }) => {
       try {
-        const id = encodeURIComponent(payment_id);
-        const [payment, list] = await Promise.all([
-          getPayment(payment_id),
-          asaasApi("GET", `/v3/payments/${id}/refunds`),
-        ]);
-        const refundsRaw = list?.data?.length ? list.data : payment.refunds || [];
-        const p = normalizePayment({ ...payment, refunds: refundsRaw });
+        const p = normalizePayment(await getPaymentWithRefunds(payment_id));
         return ok({
           paymentId: p.paymentId,
           paymentStatus: p.status,
@@ -507,7 +537,8 @@ function registerPaymentTools(server) {
         "link: Pix, boleto, card, or let the customer choose. Find the customer by CPF/CNPJ " +
         "(plus the email or phone they registered with). Pass external_reference (your order " +
         "or booking id) so a repeated call returns the same charge instead of a second one. " +
-        "Confirm amount, due date and what it is for with the customer first. Then use " +
+        "Confirm amount, due date and what it is for with the customer first. A person on the " +
+        "team approves every new charge before it is created. Then use " +
         "asaas_resend_payment for the Pix code or boleto line.",
       inputSchema: {
         cpf_cnpj: z
@@ -527,8 +558,13 @@ function registerPaymentTools(server) {
           .describe('Due date, "2026-12-20" or "20/12/2026". Defaults to today (Brazil time).'),
         description: z
           .string()
-          .max(500)
-          .describe('What the charge is for, shown to the customer (e.g. "Aula avulsa 10/12").'),
+          .trim()
+          .min(1)
+          .max(DESCRIPTION_MAX)
+          .describe(
+            `What the charge is for, shown to the customer, at most ${DESCRIPTION_MAX} characters ` +
+              '(e.g. "Aula avulsa 10/12").',
+          ),
         external_reference: z
           .string()
           .max(100)

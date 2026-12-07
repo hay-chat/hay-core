@@ -176,9 +176,9 @@ function registerPurchaseTools(server) {
       "phone) they bought with; nothing is shared unless it matches the buyer.",
     { transaction: TRANSACTION, email: SHOPPER_EMAIL, phone: SHOPPER_PHONE },
     handle(async (args, extra) => {
-      const transaction = cleanTransaction(args.transaction);
       const now = new Date();
-      const item = await purchaseByTransaction(transaction, now);
+      const item = await purchaseByTransaction(cleanTransaction(args.transaction), now);
+      const transaction = item.purchase.transaction;
       await assertPurchaseAccess(extra, item, { email: args.email, phone: args.phone });
 
       const purchase = shapePurchase(item, now);
@@ -207,8 +207,8 @@ function registerPurchaseTools(server) {
       "not paid yet. For an unverified customer pass the email (or phone) they bought with.",
     { transaction: TRANSACTION, email: SHOPPER_EMAIL, phone: SHOPPER_PHONE },
     handle(async (args, extra) => {
-      const transaction = cleanTransaction(args.transaction);
-      const item = await purchaseByTransaction(transaction);
+      const item = await purchaseByTransaction(cleanTransaction(args.transaction));
+      const transaction = item.purchase.transaction;
       await assertPurchaseAccess(extra, item, { email: args.email, phone: args.phone });
       const p = shapePurchase(item);
 
@@ -260,9 +260,10 @@ function registerPurchaseTools(server) {
       phone: SHOPPER_PHONE,
     },
     handle(async (args, extra) => {
-      const transaction = cleanTransaction(args.transaction);
       const now = new Date();
-      const item = await purchaseByTransaction(transaction, now);
+      const item = await purchaseByTransaction(cleanTransaction(args.transaction), now);
+      // Every call below acts on the matched purchase's own code.
+      const transaction = item.purchase.transaction;
       await assertPurchaseAccess(extra, item, { email: args.email, phone: args.phone });
       const p = shapePurchase(item, now);
 

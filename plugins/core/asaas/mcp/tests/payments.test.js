@@ -30,6 +30,12 @@ afterEach(() => {
   }
 });
 
+/** GET /v3/payments/{id}/refunds, the list asaas_refund bounds against. */
+const refundsRoute = (id, refunds = () => []) => ({
+  path: `/v3/payments/${id}/refunds`,
+  reply: () => f.list(refunds() || []),
+});
+
 const customerRoute = (c = f.customer()) => ({
   path: `/v3/customers/${c.id}`,
   reply: () => c,
@@ -262,6 +268,7 @@ describe("asaas_refund", () => {
     let refunds = null;
     const { calls } = mockFetch([
       { path: "/v3/payments/pay_111", reply: () => f.paidPix({ refunds }) },
+      refundsRoute("pay_111", () => refunds),
       {
         method: "POST",
         path: "/v3/payments/pay_111/refund",
@@ -292,6 +299,7 @@ describe("asaas_refund", () => {
   it("sends a full card refund without a value", async () => {
     const { calls } = mockFetch([
       { path: "/v3/payments/pay_222", reply: () => f.paidCard() },
+      refundsRoute("pay_222"),
       {
         method: "POST",
         path: "/v3/payments/pay_222/refund",
@@ -305,21 +313,50 @@ describe("asaas_refund", () => {
     expect(calls.find((c) => c.method === "POST").body.value).toBeUndefined();
   });
 
-  it("starts a full boleto refund and returns the customer's link; refuses a partial one", async () => {
-    const { calls } = mockFetch([
-      { path: "/v3/payments/pay_333", reply: () => f.paidBoleto() },
-      {
-        method: "POST",
-        path: "/v3/payments/pay_333/bankSlip/refund",
-        reply: () => ({ requestUrl: "https://www.asaas.com/r/333" }),
-      },
-    ]);
-    const partial = await server.call("asaas_refund", { payment_id: "pay_333", amount: 50, currency: "BRL" });
+  const boletoRoutes = () => [
+    { path: "/v3/payments/pay_333", reply: () => f.paidBoleto() },
+    refundsRoute("pay_333"),
+    customerRoute(),
+    {
+      method: "POST",
+      path: "/v3/payments/pay_333/bankSlip/refund",
+      reply: () => ({ requestUrl: "https://www.asaas.com/r/333" }),
+    },
+  ];
+
+  it("starts a full boleto refund and returns the link to the verified payer; refuses a partial one", async () => {
+    const { calls } = mockFetch(boletoRoutes());
+    const verified = { trust: "verified", email: "ana@example.com" };
+    const partial = await server.call("asaas_refund", { payment_id: "pay_333", amount: 50, currency: "BRL" }, verified);
     expect(partial.error.details.reason).toBe("PARTIAL_NOT_SUPPORTED");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
 
-    const full = await server.call("asaas_refund", { payment_id: "pay_333", currency: "BRL" });
+    const full = await server.call("asaas_refund", { payment_id: "pay_333", currency: "BRL" }, verified);
     expect(full.data).toMatchObject({ customerActionUrl: "https://www.asaas.com/r/333", refund: { status: "pending" } });
+    const staff = await server.call("asaas_refund", { payment_id: "pay_333", currency: "BRL" }, { trust: "staff" });
+    expect(staff.data.customerActionUrl).toBe("https://www.asaas.com/r/333");
+  });
+
+  it("never starts a boleto refund or returns its bank-details link for an unverified or other caller", async () => {
+    const { calls } = mockFetch(boletoRoutes());
+    for (const caller of [undefined, { trust: "verified", email: "bob@example.com" }]) {
+      const res = await server.call("asaas_refund", { payment_id: "pay_333", currency: "BRL" }, caller);
+      expect(res.error.details.reason).toBe("IDENTITY_REQUIRED");
+      expect(res.text).not.toContain("asaas.com/r/333");
+    }
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("bounds the refund by the /refunds list, not the refunds on the charge GET", async () => {
+    // The single-charge GET shows no refunds, but the list has R$ 100 already refunded.
+    const { calls } = mockFetch([
+      { path: "/v3/payments/pay_111", reply: () => f.paidPix({ refunds: null }) },
+      refundsRoute("pay_111", () => [{ status: "DONE", value: 100, dateCreated: "2026-11-01 10:00:00", description: "x" }]),
+    ]);
+    const over = await server.call("asaas_refund", { payment_id: "pay_111", amount: 60, currency: "BRL" });
+    expect(over.error.details.reason).toBe("EXCEEDS_REFUNDABLE");
+    expect(calls.some((c) => c.path === "/v3/payments/pay_111/refunds")).toBe(true);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
   it("refuses over the refundable amount, unpaid, cash and disputed charges without posting", async () => {
@@ -328,6 +365,7 @@ describe("asaas_refund", () => {
       { path: "/v3/payments/pay_080225913252", reply: () => f.payment() },
       { path: "/v3/payments/pay_cash", reply: () => f.paidPix({ id: "pay_cash", status: "RECEIVED_IN_CASH" }) },
       { path: "/v3/payments/pay_cb", reply: () => f.paidCard({ id: "pay_cb", status: "CHARGEBACK_REQUESTED" }) },
+      { path: /^\/v3\/payments\/pay_\w+\/refunds$/, reply: () => f.list([]) },
     ]);
     const over = await server.call("asaas_refund", { payment_id: "pay_111", amount: 151, currency: "BRL" });
     expect(over.error.details.reason).toBe("EXCEEDS_REFUNDABLE");
@@ -345,6 +383,7 @@ describe("asaas_refund", () => {
   it("does not replay a refund POST after a 5xx: OUTCOME_UNKNOWN", async () => {
     const { calls } = mockFetch([
       { path: "/v3/payments/pay_111", reply: () => f.paidPix() },
+      refundsRoute("pay_111"),
       { method: "POST", path: "/v3/payments/pay_111/refund", reply: () => ({ status: 500, body: null }) },
     ]);
     const res = await server.call("asaas_refund", { payment_id: "pay_111", currency: "BRL" });
@@ -355,6 +394,7 @@ describe("asaas_refund", () => {
   it("passes the provider's reason through on a 400 (e.g. balance too low)", async () => {
     mockFetch([
       { path: "/v3/payments/pay_111", reply: () => f.paidPix() },
+      refundsRoute("pay_111"),
       {
         method: "POST",
         path: "/v3/payments/pay_111/refund",
@@ -432,6 +472,12 @@ describe("asaas_create_charge", () => {
       description: "Aula avulsa",
       externalReference: "BOOK-7",
     });
+  });
+
+  it("caps the charge description shown to the payer", async () => {
+    const { calls } = mockFetch([]);
+    await expect(server.call("asaas_create_charge", { ...args, description: "x".repeat(101) })).rejects.toThrow();
+    expect(calls).toHaveLength(0);
   });
 
   it("returns the existing charge for the same reference and amount instead of a second one", async () => {

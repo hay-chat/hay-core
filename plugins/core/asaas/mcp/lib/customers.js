@@ -3,10 +3,13 @@
  *
  * Who may see a customer's charges and subscriptions (see @hay/plugin-sdk/identity):
  *  - staff, or the customer Hay.chat core verified for the conversation when
- *    their email/phone matches the Asaas customer;
- *  - a shopper who gave their CPF/CNPJ (the lookup key) AND an email or phone
- *    that matches the Asaas customer. An email on its own is not enough: it is
- *    both the lookup key and the proof, so anyone who knows it would pass.
+ *    their email/phone matches the Asaas customer (a verified customer sees
+ *    only their own record, whatever they type);
+ *  - nobody verified (only asaas_create_charge, which core holds for approval,
+ *    gets here: the customerData reads never run for them): a CPF/CNPJ (the
+ *    lookup key) AND an email or phone that matches the Asaas customer. An
+ *    email on its own is not enough: it is both the lookup key and the proof,
+ *    so anyone who knows it would pass.
  *
  * @see https://docs.asaas.com/reference/list-customers  (filters: cpfCnpj, email)
  */
@@ -30,7 +33,7 @@ async function getCustomer(customerId) {
 /** True when this caller may see this customer (rules above). */
 function mayAccess(identity, customer, { document, email, phone }) {
   const contacts = customerContacts(customer);
-  if (ownsRecord(identity, contacts)) return true;
+  if (identity.trust !== "none") return ownsRecord(identity, contacts);
   return Boolean(document) && matchIdentity(contacts, { email, phone }) !== null;
 }
 
@@ -105,11 +108,20 @@ async function resolveCustomers(args, extra) {
 /**
  * Gate for one record (a charge or a subscription) through its customer: staff,
  * the verified customer, or a matching email/phone the shopper gave.
- * Mirrors the payment_provider contract's resend rule.
+ * Mirrors the payment_provider contract's resend rule. With `ownRecordOnly`
+ * (customerData reads) a typed email/phone never counts: only staff or the
+ * verified customer who is the record's customer.
  */
-async function assertCustomerOfRecord(customerId, extra, { email, phone } = {}) {
+async function assertCustomerOfRecord(customerId, extra, { email, phone } = {}, options = {}) {
   const identity = callerIdentity(extra);
   if (identity.trust === "staff") return { matchedBy: "staff" };
+  if (options.ownRecordOnly && identity.trust !== "verified") {
+    throw toolError(
+      "PRECONDITION",
+      "The customer in this conversation is not verified, so their billing cannot be opened here.",
+      { details: { reason: "IDENTITY_REQUIRED" } },
+    );
+  }
   if (!customerId) {
     throw toolError(
       "PRECONDITION",
@@ -120,6 +132,14 @@ async function assertCustomerOfRecord(customerId, extra, { email, phone } = {}) 
   const customer = await getCustomer(customerId);
   const contacts = customerContacts(customer);
   if (ownsRecord(identity, contacts)) return { matchedBy: "verified" };
+  if (options.ownRecordOnly) {
+    throw toolError(
+      "PRECONDITION",
+      "This record belongs to someone other than the verified customer in this conversation. " +
+        "Do not share any billing details.",
+      { details: { reason: "IDENTITY_MISMATCH" } },
+    );
+  }
   if (!hasIdentity({ email, phone })) {
     throw toolError(
       "BAD_INPUT",
@@ -147,4 +167,21 @@ async function assertCustomerOfRecord(customerId, extra, { email, phone } = {}) 
   return { matchedBy };
 }
 
-module.exports = { resolveCustomers, assertCustomerOfRecord, getCustomer };
+/**
+ * True only for staff or the customer core verified for this conversation when
+ * they are the Asaas customer on the record. An email or phone typed in the
+ * chat does not count: used before handing out a link that steers money.
+ */
+async function isVerifiedCustomerOfRecord(customerId, extra) {
+  const identity = callerIdentity(extra);
+  if (identity.trust === "staff") return true;
+  if (identity.trust !== "verified" || !customerId) return false;
+  return ownsRecord(identity, customerContacts(await getCustomer(customerId)));
+}
+
+module.exports = {
+  resolveCustomers,
+  assertCustomerOfRecord,
+  isVerifiedCustomerOfRecord,
+  getCustomer,
+};

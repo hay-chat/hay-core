@@ -30,6 +30,7 @@ const {
   loadSale,
   saleIdentity,
   documentMatches,
+  buyerPixKey,
   saleMatchesOrder,
   saleMatchesBuyer,
   statusGroup,
@@ -54,7 +55,10 @@ const ORDER = z
 const CPF = z
   .string()
   .optional()
-  .describe("CPF or CNPJ the buyer gave you, with or without punctuation (e.g. 123.456.789-09).");
+  .describe(
+    "CPF or CNPJ the buyer gave you, with or without punctuation (e.g. 123.456.789-09). " +
+      "Only narrows: it must match the sale, but the email or phone is what proves the buyer.",
+  );
 const DAYS = z
   .number()
   .int()
@@ -95,12 +99,16 @@ function buyerKeys(extra, { email, phone, cpf }) {
   };
 }
 
-/** Throws unless this caller may see or change this sale. */
+/**
+ * Throws unless this caller may see or change this sale: staff, the verified
+ * buyer, or a matching email/phone. A CPF/CNPJ is printed on invoices and
+ * receipts, so it never proves who the buyer is on its own: when given it only
+ * narrows (a CPF that does not match the sale refuses).
+ */
 function assertSaleAccess(identity, sale, { email, phone, cpf }) {
   const onRecord = saleIdentity(sale);
   if (ownsRecord(identity, onRecord)) return;
-  if (cpf && documentMatches(sale, cpf)) return;
-  if (cpf && !email && !phone) {
+  if (cpf && !documentMatches(sale, cpf)) {
     throw toolError(
       "PRECONDITION",
       "The CPF/CNPJ given does not match this order. Nothing about the order can be shared or " +
@@ -193,7 +201,7 @@ function registerSalesTools(server) {
         "link while unpaid, card brand/last 4 and installments), amount, whether the buyer " +
         "should have access to the product and with which email, Parcelado plan, and whether it " +
         "can be refunded. Unless the conversation is with the verified buyer, pass the email, " +
-        "phone or CPF/CNPJ the buyer gave you; it must match the sale.",
+        "phone the buyer gave you; it must match the sale (a CPF/CNPJ alone is not enough).",
       inputSchema: {
         order: ORDER,
         email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
@@ -303,9 +311,11 @@ function registerSalesTools(server) {
       description:
         "Refund a paid Kiwify sale in full (Kiwify refunds the whole sale; there are no partial " +
         "refunds). The buyer loses access to the product and Kiwify emails them. Boleto sales " +
-        "are refunded by Pix: pass the buyer's Pix key. Unless the conversation is with the " +
-        "verified buyer, pass the email, phone or CPF/CNPJ the buyer gave you; it must match " +
-        "the sale. On an OUTCOME_UNKNOWN error, call kiwify_get_sale before retrying.",
+        "are refunded by Pix to the buyer's own key: pass as pix_key the CPF/CNPJ, email or " +
+        "phone that is on the sale (no random keys, no one else's key; otherwise hand off). " +
+        "Unless the conversation is with the verified buyer, pass the email or phone the buyer " +
+        "gave you; it must match the sale (a CPF/CNPJ alone is not enough). On an " +
+        "OUTCOME_UNKNOWN error, call kiwify_get_sale before retrying.",
       inputSchema: {
         order: ORDER,
         email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
@@ -315,7 +325,8 @@ function registerSalesTools(server) {
           .string()
           .optional()
           .describe(
-            "Boleto sales only: the buyer's Pix key (CPF, email, phone or random key) to receive the refund.",
+            "Boleto sales only: the Pix key that receives the refund. Must be the buyer's own " +
+              "CPF/CNPJ, email or phone on the sale. The person approving the refund sees it.",
           ),
         days: DAYS,
       },
@@ -341,15 +352,28 @@ function registerSalesTools(server) {
             { details: { reason: reasonCode || "NOT_PAID", status: sale.status } },
           );
         }
-        const pixKey = String(pix_key || "").trim();
-        if (eligibility.needsPixKey && !pixKey) {
-          throw toolError(
-            "BAD_INPUT",
-            "This sale was paid by boleto, so Kiwify refunds it by Pix. Ask the buyer for their " +
-              "Pix key (CPF, email, phone or random key) and pass it as pix_key.",
-            { details: { field: "pix_key", reason: "PIX_KEY_REQUIRED" } },
-          );
+        let destination = null;
+        if (eligibility.needsPixKey) {
+          if (!String(pix_key || "").trim()) {
+            throw toolError(
+              "BAD_INPUT",
+              "This sale was paid by boleto, so Kiwify refunds it by Pix. Ask the buyer for the " +
+                "Pix key registered to the CPF/CNPJ, email or phone they bought with, and pass it " +
+                "as pix_key.",
+              { details: { field: "pix_key", reason: "PIX_KEY_REQUIRED" } },
+            );
+          }
+          destination = buyerPixKey(sale, pix_key);
+          if (!destination) {
+            throw toolError(
+              "PRECONDITION",
+              "That Pix key is not the buyer's CPF/CNPJ, email or phone on this sale, so the " +
+                "refund cannot be sent to it from here. Do not refund; hand off to the team.",
+              { details: { field: "pix_key", reason: "PIX_KEY_NOT_BUYERS" } },
+            );
+          }
         }
+        const pixKey = destination?.key;
 
         let res;
         try {
@@ -382,6 +406,7 @@ function registerSalesTools(server) {
           saleId: sale.id,
           orderCode: sale.reference || null,
           product: sale.product?.name || null,
+          ...(destination ? { refundPixKeyType: destination.type } : {}),
           amount,
           currency,
           paymentMethod: method,
@@ -392,7 +417,7 @@ function registerSalesTools(server) {
             (method === "credit_card"
               ? "The card issuer decides when it shows on the statement: do not promise a date. "
               : method === "boleto"
-                ? "Kiwify sends the money to the Pix key given. "
+                ? `Kiwify sends the money to the buyer's Pix key (their ${destination.type}). `
                 : "The money goes back to the account that paid. ") +
             "The buyer loses access to the product and Kiwify emails them. Do not say the money " +
             "has arrived; kiwify_get_sale shows the refund status.",

@@ -43,7 +43,8 @@ function normalizeTrackingNumber(input) {
  * `type` but not interpreted.
  */
 const STATUS_RULES = [
-  ["returned", /(devolvid|devolucao|retorno ao remetente|devolvendo)/],
+  // First: "Objeto entregue ao remetente" is a return, not a delivery to the customer.
+  ["returned", /(devolvid|devolucao|devolvendo|ao remetente)/],
   [
     "delivery_failed",
     /(nao entregue|nao foi possivel entregar|ausente|tentativa de entrega|endereco incorreto|recusad|extraviad|roubad)/,

@@ -59,6 +59,38 @@ describe("kiwify_refund_sale", () => {
     );
     expect(done.isError).toBe(false);
     expect(refundCalls(second.calls)[0].body).toEqual({ pixKey: "ana@example.com" });
+    expect(done.data.refundPixKeyType).toBe("email");
+  });
+
+  it.each([
+    ["123.456.789-09", "12345678909"],
+    ["(11) 98765-4321", "+5511987654321"],
+    ["+55 11 98765 4321", "+5511987654321"],
+  ])("refunds a boleto sale to the buyer's own key %s", async (given, sent) => {
+    const { calls } = mockFetch(kiwifyRoutes({ sales: [sale({ payment_method: "boleto" })] }));
+    const res = await server.call("kiwify_refund_sale", { order: "9dAQA5a", pix_key: given }, AS_ANA);
+    expect(res.isError).toBe(false);
+    expect(refundCalls(calls)[0].body).toEqual({ pixKey: sent });
+  });
+
+  it.each([
+    ["a random key", "7d9f2c1a-1111-4222-8333-444455556666"],
+    ["someone else's email", "bruno@example.com"],
+    ["someone else's CPF", "987.654.321-00"],
+    ["someone else's phone", "+55 21 91234-5678"],
+  ])("refuses to refund a boleto sale to %s", async (_label, key) => {
+    const { calls } = mockFetch(kiwifyRoutes({ sales: [sale({ payment_method: "boleto" })] }));
+    const res = await server.call("kiwify_refund_sale", { order: "9dAQA5a", pix_key: key }, AS_ANA);
+    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "PIX_KEY_NOT_BUYERS" } });
+    expect(res.error.message).toContain("hand off");
+    expect(refundCalls(calls)).toHaveLength(0);
+  });
+
+  it("does not refund on a matching CPF alone", async () => {
+    const { calls } = mockFetch(kiwifyRoutes());
+    const res = await server.call("kiwify_refund_sale", { order: "9dAQA5a", cpf: "12345678909" });
+    expect(res.error.details.reason).toBe("IDENTITY_REQUIRED");
+    expect(refundCalls(calls)).toHaveLength(0);
   });
 
   it.each([

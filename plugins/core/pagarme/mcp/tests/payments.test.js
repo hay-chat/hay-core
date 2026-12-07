@@ -540,6 +540,33 @@ describe("pagarme_refund (bounded, idempotent)", () => {
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 
+  it("refuses, without refunding, when another refund changed the total minutes ago", async () => {
+    // R$ 20 then R$ 10 were refunded in the last minutes: Pagar.me shows only R$ 30 in total,
+    // so a request for R$ 10 may be a retry of the second refund.
+    const { calls } = mockFetch([
+      {
+        path: `${BASE}/charges/ch_card333333333`,
+        reply: () =>
+          cardPaid({
+            canceled_amount: 3000,
+            canceled_at: iso(Date.now() - 60000),
+            last_transaction: { ...cardPaid().last_transaction, id: "tran_r8", status: "partial_refunded" },
+          }),
+      },
+    ]);
+    const res = await server.call("pagarme_refund", {
+      currency: "BRL",
+      payment_id: "ch_card333333333",
+      amount: 10,
+    });
+    expect(res.error).toMatchObject({
+      code: "PRECONDITION",
+      details: { reason: "RECENT_REFUND_UNCLEAR", refundedAmount: 30, requestedAmount: 10 },
+    });
+    expect(res.error.message).toContain("pagarme_refund_status");
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
   it("refuses unpaid and chargedback charges", async () => {
     mockFetch([
       { path: `${BASE}/charges/ch_pix1111111111`, reply: () => pixPending() },

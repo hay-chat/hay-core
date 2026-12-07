@@ -7,7 +7,12 @@ import { describe, it, expect } from "vitest";
 
 const require = createRequire(import.meta.url);
 const { createFakeServer } = require("./harness");
-const { riskFor, CATEGORY_META_KEY, normalizeToolRiskSpec } = require("@hay/plugin-sdk/tool-risk");
+const {
+  riskFor,
+  CATEGORY_META_KEY,
+  CUSTOMER_DATA_META_KEY,
+  normalizeToolRiskSpec,
+} = require("@hay/plugin-sdk/tool-risk");
 const { contractToolNames } = require("@hay/plugin-sdk/payment-provider");
 const { registerAll } = require("../index");
 const toolRisk = require("../tool-risk");
@@ -35,9 +40,18 @@ describe("tool risk", () => {
     const refund = riskFor("asaas_refund", toolRisk);
     expect(refund.annotations.destructiveHint).toBe(true);
     expect(refund._meta[CATEGORY_META_KEY]).toBe("refund");
-    expect(riskFor("asaas_create_charge", toolRisk)._meta[CATEGORY_META_KEY]).toBe("other_write");
+    // A classified other_write runs without approval; a new charge must always be held.
+    const charge = riskFor("asaas_create_charge", toolRisk);
+    expect(charge._meta[CATEGORY_META_KEY]).toBe("destructive");
+    expect(charge.annotations.destructiveHint).toBe(true);
     for (const read of ["asaas_resend_payment", "asaas_find_customer", "asaas_get_subscription"]) {
       expect(riskFor(read, toolRisk).annotations.readOnlyHint).toBe(true);
+    }
+  });
+
+  it("marks the customer billing reads as customer data (verified customer or staff only)", () => {
+    for (const name of ["asaas_find_customer", "asaas_get_subscription"]) {
+      expect(riskFor(name, toolRisk)._meta[CUSTOMER_DATA_META_KEY]).toBe(true);
     }
   });
 

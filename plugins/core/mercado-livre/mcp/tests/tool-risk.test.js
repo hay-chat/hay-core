@@ -28,11 +28,13 @@ describe("tool risk", () => {
   });
 
   it("marks the two writes and the sales search", () => {
-    for (const name of ["mercadolivre_answer_question", "mercadolivre_send_message"]) {
-      const risk = riskFor(name, toolRisk);
-      expect(risk.annotations.readOnlyHint).toBe(false);
-      expect(risk._meta[CATEGORY_META_KEY]).toBe("other_write");
-    }
+    // A public, permanent answer as the seller is always held for approval.
+    const answer = riskFor("mercadolivre_answer_question", toolRisk);
+    expect(answer.annotations.readOnlyHint).toBe(false);
+    expect(answer._meta[CATEGORY_META_KEY]).toBe("destructive");
+    const message = riskFor("mercadolivre_send_message", toolRisk);
+    expect(message.annotations.readOnlyHint).toBe(false);
+    expect(message._meta[CATEGORY_META_KEY]).toBe("other_write");
     expect(riskFor("mercadolivre_get_order", toolRisk).annotations.readOnlyHint).toBe(true);
     expect(riskFor("mercadolivre_find_orders", toolRisk)._meta["chat.hay/customerData"]).toBe(true);
   });

@@ -25,7 +25,7 @@
     },
     "mercadolivre_answer_question": {
       "label": "Answer Question",
-      "description": "Publish the seller's answer to a pre-sale question. Public and cannot be edited."
+      "description": "Publish the seller's answer to a pre-sale question. Public and cannot be edited, so only your team can use it and a person approves every answer."
     },
     "mercadolivre_get_item": {
       "label": "Get Listing",

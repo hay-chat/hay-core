@@ -6,9 +6,12 @@
  *   mercadolivre_answer_question   POST /answers                        (public, permanent)
  *
  * Questions are public on the listing and carry no buyer contact data, so
- * reading them needs no identity check. An answer is public and cannot be
- * edited: the tool refuses anything but an UNANSWERED question, contact data
- * and links (see lib/text-policy.js), and never retries a failed POST.
+ * reading them needs no identity check. An answer is public, published as the
+ * seller and cannot be edited: only the seller's own team (core's "staff"
+ * identity) may post one, core always holds it for approval (tool-risk
+ * `destructive`), and the tool refuses anything but an UNANSWERED question,
+ * contact data and links (see lib/text-policy.js), and never retries a failed
+ * POST.
  *
  * @see https://developers.mercadolivre.com.br/pt-br/gerenciamento-perguntas-respostas
  */
@@ -18,6 +21,7 @@ const { mlApi, MlApiError } = require("../lib/client");
 const { getSeller } = require("../lib/account");
 const { getItems, getDescription, summarizeItem } = require("../lib/items");
 const { checkAnswerText } = require("../lib/text-policy");
+const { isStaff } = require("../lib/sales");
 const { ok, fail, toolError, compact, numericId, itemId, READ, WRITE } = require("../lib/format");
 
 const QUESTION_STATUS = {
@@ -190,7 +194,8 @@ function registerQuestionTools(server) {
     {
       description:
         "Publish the seller's answer to a pre-sale question (WRITE, public on the listing, " +
-        "cannot be edited). Only for questions still waiting for an answer. Max 2,000 " +
+        "cannot be edited). Only the seller's own team can use it, and a person approves " +
+        "every answer before it is published. Only for questions still waiting for an answer. Max 2,000 " +
         "characters; no emails, phone numbers, links or other contact details. Base the answer " +
         "on mercadolivre_get_question; never guess stock, prices or delivery times.",
       inputSchema: {
@@ -199,8 +204,16 @@ function registerQuestionTools(server) {
       },
       annotations: WRITE,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
+        if (!isStaff(extra)) {
+          throw toolError(
+            "PRECONDITION",
+            "Only the seller's own team can publish answers on Mercado Livre listings. Nothing " +
+              "was posted; hand off to the team.",
+            { details: { reason: "STAFF_ONLY" } },
+          );
+        }
         const text = checkAnswerText(args.text);
         const { question } = await getOwnQuestion(args.question_id);
         if (question.status !== "UNANSWERED") {

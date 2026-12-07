@@ -151,6 +151,31 @@ describe("hotmart_get_purchase", () => {
   });
 });
 
+describe("a transaction code Hotmart does not return as such", () => {
+  // Hotmart answers the history search with someone else's purchase only.
+  const OTHER = sale({ transaction: "HP77777777777777" }, { buyer: { name: "Eve", ucode: "B-9", email: "eve@example.com" } });
+
+  it("is NOT_FOUND, never another purchase in its place", async () => {
+    mockFetch([TOKEN_ROUTE, historyRoute([OTHER])]);
+    const res = await server.call("hotmart_get_purchase", { transaction: TX }, AS_STAFF);
+    expect(res.error.code).toBe("NOT_FOUND");
+    expect(res.text).not.toContain("HP77777777777777");
+  });
+
+  it("refunds and reissues nothing", async () => {
+    const { calls } = mockFetch([
+      TOKEN_ROUTE,
+      historyRoute([OTHER]),
+      { method: "PUT", path: /\/payments\/api\/v1\/sales\/.+\/(refund|billet)$/, reply: () => ({}) },
+    ]);
+    const refund = await server.call("hotmart_request_refund", { transaction: TX }, AS_STAFF);
+    expect(refund.error.code).toBe("NOT_FOUND");
+    const boleto = await server.call("hotmart_send_boleto", { transaction: TX }, AS_STAFF);
+    expect(boleto.error.code).toBe("NOT_FOUND");
+    expect(writes(calls, "PUT")).toHaveLength(0);
+  });
+});
+
 describe("hotmart_send_boleto", () => {
   const BOLETO = sale({ status: "EXPIRED", payment: { type: "BILLET", method: "BILLET" } });
 

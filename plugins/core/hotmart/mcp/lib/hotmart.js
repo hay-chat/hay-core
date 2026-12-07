@@ -155,12 +155,18 @@ async function purchasesByEmail(email, { statuses, now = new Date() } = {}) {
   };
 }
 
-/** One purchase by transaction code, any status, or NOT_FOUND. */
+/**
+ * One purchase by transaction code, any status, or NOT_FOUND. Only an item whose
+ * own transaction code is the one asked for counts: if Hotmart answers with
+ * other purchases, none of them is taken in its place (the identity check and
+ * any refund would otherwise act on different purchases).
+ */
 async function purchaseByTransaction(transaction, now = new Date()) {
   const res = await hmApi("GET", "/payments/api/v1/sales/history", {
     query: { transaction, start_date: HISTORY_START_MS, end_date: now.getTime() },
   });
-  const item = itemsOf(res).find((i) => i.purchase?.transaction === transaction) ?? itemsOf(res)[0];
+  const wanted = String(transaction).toUpperCase();
+  const item = itemsOf(res).find((i) => String(i.purchase?.transaction || "").toUpperCase() === wanted);
   if (!item) {
     throw toolError(
       "NOT_FOUND",

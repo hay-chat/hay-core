@@ -21,7 +21,7 @@
     },
     "kiwify_refund_sale": {
       "label": "Reembolsar compra",
-      "description": "Reembolsa uma compra paga por inteiro. O cliente perde o acesso ao produto."
+      "description": "Reembolsa uma compra paga por inteiro. O cliente perde o acesso ao produto. Compra no boleto é reembolsada por Pix só para o CPF, e-mail ou telefone do próprio comprador na compra."
     }
   },
   "config": {

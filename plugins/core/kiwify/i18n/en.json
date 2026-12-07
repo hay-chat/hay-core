@@ -21,7 +21,7 @@
     },
     "kiwify_refund_sale": {
       "label": "Refund Purchase",
-      "description": "Refund a paid purchase in full. The buyer loses access to the product."
+      "description": "Refund a paid purchase in full. The buyer loses access to the product. A boleto purchase is refunded by Pix only to the buyer's own CPF, email or phone on the purchase."
     }
   },
   "config": {

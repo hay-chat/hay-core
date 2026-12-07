@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch } = require("./harness");
+const { createFakeServer, mockFetch, STAFF, ANON } = require("./harness");
 const F = require("./fixtures");
 const { registerQuestionTools } = require("../tools/questions");
 const { registerItemTools, titleMatches } = require("../tools/items");
@@ -116,6 +116,19 @@ describe("mercadolivre_get_question", () => {
 });
 
 describe("mercadolivre_answer_question", () => {
+  it("publishes nothing unless the seller's own team is asking", async () => {
+    const { calls } = mockFetch([
+      meRoute,
+      { path: `/questions/${QID}`, reply: () => F.question() },
+      { method: "POST", path: "/answers", reply: () => ({ id: Number(QID), status: "ANSWERED" }) },
+    ]);
+    for (const caller of [undefined, ANON, { _meta: { "chat.hay/customer": { trust: "verified", email: "a@b.c" } } }]) {
+      const res = await server.call("mercadolivre_answer_question", { question_id: QID, text: "Temos sim." }, caller);
+      expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "STAFF_ONLY" } });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
   it("posts the answer to an unanswered question", async () => {
     const { calls } = mockFetch([
       meRoute,
@@ -125,7 +138,7 @@ describe("mercadolivre_answer_question", () => {
     const res = await server.call("mercadolivre_answer_question", {
       question_id: QID,
       text: "  Olá! Temos sim no tamanho G — é só escolher na variação.  ",
-    });
+    }, STAFF);
     expect(res.isError).toBe(false);
     const post = calls.find((c) => c.method === "POST");
     expect(post.body).toEqual({
@@ -139,7 +152,7 @@ describe("mercadolivre_answer_question", () => {
       meRoute,
       { path: `/questions/${QID}`, reply: () => F.question({ status: "ANSWERED", answer: { text: "Sim" } }) },
     ]);
-    const res = await server.call("mercadolivre_answer_question", { question_id: QID, text: "Temos sim." });
+    const res = await server.call("mercadolivre_answer_question", { question_id: QID, text: "Temos sim." }, STAFF);
     expect(res.error).toMatchObject({ code: "PRECONDITION", details: { status: "ANSWERED" } });
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
@@ -147,10 +160,10 @@ describe("mercadolivre_answer_question", () => {
   it("refuses contact details and links before calling the API", async () => {
     const { calls } = mockFetch([]);
     for (const text of ["Chama no contato@loja.com.br", "Veja em www.loja.com.br/camisetas"]) {
-      const res = await server.call("mercadolivre_answer_question", { question_id: QID, text });
+      const res = await server.call("mercadolivre_answer_question", { question_id: QID, text }, STAFF);
       expect(res.error.code).toBe("BAD_INPUT");
     }
-    const long = await server.call("mercadolivre_answer_question", { question_id: QID, text: "a".repeat(2001) });
+    const long = await server.call("mercadolivre_answer_question", { question_id: QID, text: "a".repeat(2001) }, STAFF);
     expect(long.error).toMatchObject({ code: "BAD_INPUT", details: { max: 2000 } });
     expect(calls).toHaveLength(0);
   });
@@ -169,7 +182,7 @@ describe("mercadolivre_answer_question", () => {
         },
       },
     ]);
-    const res = await server.call("mercadolivre_answer_question", { question_id: QID, text: "Temos sim." });
+    const res = await server.call("mercadolivre_answer_question", { question_id: QID, text: "Temos sim." }, STAFF);
     expect(res.error.code).toBe("OUTCOME_UNKNOWN");
     expect(posts).toBe(1);
   });
@@ -180,7 +193,7 @@ describe("mercadolivre_answer_question", () => {
       { path: `/questions/${QID}`, reply: () => F.question() },
       { method: "POST", path: "/answers", reply: () => ({ status: 400, body: { error: "invalid_question", message: "A pergunta é inválida." } }) },
     ]);
-    const res = await server.call("mercadolivre_answer_question", { question_id: QID, text: "Temos sim." });
+    const res = await server.call("mercadolivre_answer_question", { question_id: QID, text: "Temos sim." }, STAFF);
     expect(res.error.code).toBe("PROVIDER_REFUSED");
     expect(res.error.message).toContain("A pergunta é inválida.");
   });

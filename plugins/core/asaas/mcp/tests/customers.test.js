@@ -95,6 +95,17 @@ describe("asaas_find_customer", () => {
     expect(other.error.details.reason).toBe("IDENTITY_MISMATCH");
   });
 
+  it("never opens someone else's billing for a verified customer who types their CPF and email", async () => {
+    const { calls } = mockFetch(billingRoutes());
+    const res = await server.call(
+      "asaas_find_customer",
+      { cpf_cnpj: "24971563792", email: "ana@example.com" },
+      { trust: "verified", email: "bob@example.com" },
+    );
+    expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
+    expect(calls.some((c) => c.path === "/v3/payments")).toBe(false);
+  });
+
   it("rejects an invalid CPF and reports an unknown one as found=false", async () => {
     mockFetch(billingRoutes());
     const bad = await server.call("asaas_find_customer", { cpf_cnpj: "123", email: "ana@example.com" });
@@ -125,26 +136,36 @@ describe("asaas_get_subscription", () => {
     },
   ];
 
-  it("returns status, next due date and the latest charges once the email matches", async () => {
+  it("returns status, next due date and the latest charges to the verified customer", async () => {
     mockFetch(routes());
-    const res = await server.call("asaas_get_subscription", {
-      subscription_id: "sub_VXJBYgP2u0eO",
-      email: "ana@example.com",
-    });
-    expect(res.data).toMatchObject({ active: true, status: "ACTIVE", value: 150, cycle: "monthly", matchedBy: "email" });
+    const res = await server.call(
+      "asaas_get_subscription",
+      { subscription_id: "sub_VXJBYgP2u0eO" },
+      { trust: "verified", email: "ana@example.com" },
+    );
+    expect(res.data).toMatchObject({ active: true, status: "ACTIVE", value: 150, cycle: "monthly", matchedBy: "verified" });
     expect(res.data.openCharges.map((p) => p.paymentId)).toEqual(["pay_s1"]);
     expect(res.data.recentCharges.map((p) => p.paymentId)).toEqual(["pay_s0"]);
     expect(res.data.summary).toMatch(/^Plano Mensal: active, R\$ 150\.00 monthly, next charge due .*; 1 unpaid charge\(s\)\.$/);
   });
 
-  it("refuses without a matching email/phone and never lists charges", async () => {
+  it("refuses another verified customer, and an unverified caller, without listing charges", async () => {
     const { calls } = mockFetch(routes());
-    const res = await server.call("asaas_get_subscription", {
-      subscription_id: "sub_VXJBYgP2u0eO",
-      phone: "21 99999-0000",
-    });
-    expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
+    const other = await server.call(
+      "asaas_get_subscription",
+      { subscription_id: "sub_VXJBYgP2u0eO" },
+      { trust: "verified", email: "bob@example.com" },
+    );
+    expect(other.error.details.reason).toBe("IDENTITY_MISMATCH");
+    const anonymous = await server.call("asaas_get_subscription", { subscription_id: "sub_VXJBYgP2u0eO" });
+    expect(anonymous.error.details.reason).toBe("IDENTITY_REQUIRED");
     expect(calls.some((c) => c.path.endsWith("/payments"))).toBe(false);
+  });
+
+  it("lets staff open any subscription", async () => {
+    mockFetch(routes());
+    const res = await server.call("asaas_get_subscription", { subscription_id: "sub_VXJBYgP2u0eO" }, { trust: "staff" });
+    expect(res.data.matchedBy).toBe("staff");
   });
 
   it("reports a removed or unknown subscription as NOT_FOUND", async () => {
@@ -152,7 +173,7 @@ describe("asaas_get_subscription", () => {
       { path: "/v3/subscriptions/sub_gone", reply: () => f.subscription({ id: "sub_gone", deleted: true }) },
       { path: "/v3/subscriptions/sub_none", reply: () => ({ status: 404, body: null }) },
     ]);
-    expect((await server.call("asaas_get_subscription", { subscription_id: "sub_gone", email: "a@b.c" })).error.code).toBe("NOT_FOUND");
-    expect((await server.call("asaas_get_subscription", { subscription_id: "sub_none", email: "a@b.c" })).error.code).toBe("NOT_FOUND");
+    expect((await server.call("asaas_get_subscription", { subscription_id: "sub_gone" }, { trust: "staff" })).error.code).toBe("NOT_FOUND");
+    expect((await server.call("asaas_get_subscription", { subscription_id: "sub_none" }, { trust: "staff" })).error.code).toBe("NOT_FOUND");
   });
 });

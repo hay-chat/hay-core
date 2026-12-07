@@ -9,7 +9,10 @@
  *   pagarme_refund_status   GET    /charges/{id}
  *
  * A refund is a (partial) cancel of the charge: DELETE /charges/{id} with an
- * optional `amount` in cents, omitted = the whole charge.
+ * optional `amount` in cents, omitted = the whole charge. The same call refunds
+ * a boleto: the request takes only `amount` and `reason` (no payer bank account;
+ * the official client's CreateCancelChargeRequest has none either), and the docs'
+ * "Estorno de boleto" example answers with last_transaction pending_refund.
  * @see https://docs.pagar.me/reference/cancelar-cobrança
  * The idempotency header name (`idempotency-key`) is the one Pagar.me's own
  * API client sends on cancelCharge (github.com/pagarme/pagarme-core-api-php,
@@ -38,6 +41,8 @@ const {
 } = require("../lib/payments");
 
 const MAX_LOOKUPS = 10;
+/** How recent a refund must be to count as possibly this same request (the contract's window). */
+const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
 const ok = (payload) => ({ content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] });
 
@@ -284,7 +289,9 @@ function registerPaymentTools(server) {
         "Refund a paid Pagar.me charge, in full (no amount) or in part. Never more than what is " +
         "still refundable; a repeated call does not refund twice. A Pix or boleto refund often " +
         "comes back status=pending: tell the customer it is being processed, not that the money " +
-        "arrived. On an OUTCOME_UNKNOWN error, call pagarme_refund_status before retrying.",
+        "arrived. Within minutes of another refund on the same charge it refuses " +
+        "(RECENT_REFUND_UNCLEAR): check pagarme_refund_status first. On an OUTCOME_UNKNOWN " +
+        "error, call pagarme_refund_status before retrying.",
       inputSchema: {
         payment_id: PAYMENT_ID,
         amount: z
@@ -346,10 +353,35 @@ function registerPaymentTools(server) {
           requestedCents,
         });
 
-        const duplicate = findDuplicateRefund(
-          p.refunds.map((r) => ({ ...r, amountCents: toCents(r.amount) })),
-          bound.amountCents,
-        );
+        // Pagar.me reports one aggregated refund (the total refunded, latest date), not each
+        // refund. An aggregate equal to this amount is this request already made; any other
+        // refund inside the window cannot be told apart from a retry of this one.
+        const now = Date.now();
+        const refunds = p.refunds.map((r) => ({ ...r, amountCents: toCents(r.amount) }));
+        const duplicate = findDuplicateRefund(refunds, bound.amountCents, {
+          now,
+          windowMs: DUPLICATE_WINDOW_MS,
+        });
+        const recent = refunds.find((r) => {
+          const created = Date.parse(r.createdAt || "");
+          return r.status !== "failed" && Number.isFinite(created) && now - created <= DUPLICATE_WINDOW_MS;
+        });
+        if (!duplicate && recent) {
+          throw toolError(
+            "PRECONDITION",
+            "This charge was refunded in the last few minutes and Pagar.me only reports the " +
+              "refunded total, so it is not clear whether this request repeats that one. Nothing " +
+              "was refunded. Call pagarme_refund_status and check with the team before refunding " +
+              "again.",
+            {
+              details: {
+                reason: "RECENT_REFUND_UNCLEAR",
+                refundedAmount: p.refundedAmount,
+                requestedAmount: fromCents(bound.amountCents),
+              },
+            },
+          );
+        }
         if (duplicate) {
           return ok({
             paymentId: p.paymentId,

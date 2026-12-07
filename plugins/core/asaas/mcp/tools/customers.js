@@ -77,11 +77,11 @@ function registerCustomerTools(server) {
     "asaas_find_customer",
     {
       description:
-        "Find a customer in Asaas by CPF/CNPJ (or by email for a verified customer) and get " +
+        "Find the verified customer in Asaas (by their own email, or their CPF/CNPJ) and get " +
         "their billing at a glance: open and overdue charges with the total owed, recent paid " +
-        "or refunded charges, and subscriptions with status and next due date. Needs the " +
-        "CPF/CNPJ plus the email or phone the customer registered with; nothing is shared " +
-        "unless they match. found=false means no Asaas customer has that CPF/CNPJ or email.",
+        "or refunded charges, and subscriptions with status and next due date. Only runs for " +
+        "a verified customer, who sees only their own billing, or for staff. found=false " +
+        "means no Asaas customer has that CPF/CNPJ or email.",
       inputSchema: LOOKUP,
     },
     async (args, extra) => {
@@ -121,17 +121,15 @@ function registerCustomerTools(server) {
       description:
         "Get an Asaas subscription (assinatura): status (active, expired, inactive), value, " +
         "cycle, payment method, next due date, end date, and its latest charges with their " +
-        "status. Pass subscription_id from asaas_find_customer, plus the email or phone the " +
-        "customer gave you (must match the customer). Read only: it cannot change or cancel " +
-        "the subscription.",
+        "status. Pass subscription_id from asaas_find_customer. Only the verified customer " +
+        "who owns the subscription (or staff) can see it. Read only: it cannot change or " +
+        "cancel the subscription.",
       inputSchema: {
         subscription_id: z
           .string()
           .trim()
           .regex(/^sub_[A-Za-z0-9]+$/, 'An Asaas subscription id looks like "sub_VXJBYgP2u0eO"')
           .describe('Asaas subscription id, e.g. "sub_VXJBYgP2u0eO".'),
-        email: LOOKUP.email,
-        phone: LOOKUP.phone,
       },
     },
     async (args, extra) => {
@@ -143,7 +141,9 @@ function registerCustomerTools(server) {
             details: { reason: "REMOVED" },
           });
         }
-        const { matchedBy } = await assertCustomerOfRecord(subscription.customer, extra, args);
+        const { matchedBy } = await assertCustomerOfRecord(subscription.customer, extra, {}, {
+          ownRecordOnly: true,
+        });
         const payments = await asaasApi("GET", `/v3/subscriptions/${id}/payments`);
         const charges = (payments?.data || [])
           .filter((p) => !p.deleted)

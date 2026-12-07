@@ -46,6 +46,8 @@ describe("eventStatus", () => {
     ["Objeto não entregue - destinatário ausente", "delivery_failed"],
     ["Tentativa de entrega não efetuada", "delivery_failed"],
     ["Objeto devolvido ao remetente", "returned"],
+    ["Objeto entregue ao remetente", "returned"],
+    ["Objeto entregue ao REMETENTE em Curitiba / PR", "returned"],
     ["Objeto em trânsito - por favor aguarde", "in_transit"],
     ["Objeto postado", "in_transit"],
     [undefined, "in_transit"],

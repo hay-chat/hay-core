@@ -92,6 +92,32 @@ function documentMatches(sale, document) {
   return given.length >= 11 && given === saleDocument(sale);
 }
 
+/** A Brazilian phone without +55 and formatting: DDD + number (10–11 digits), else "". */
+function nationalPhone(phone) {
+  let d = digits(phone);
+  if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
+  return d.length === 10 || d.length === 11 ? d : "";
+}
+
+/**
+ * The Pix key a boleto refund may go to: only one that IS the buyer's own CPF/CNPJ,
+ * email or phone on this sale, returned as Kiwify should receive it (the sale's
+ * email, the document's digits, the phone as +55DDDNUMBER). null for any other key
+ * (a random key, someone else's CPF): the money would leave for an account nobody
+ * can tie to the buyer.
+ */
+function buyerPixKey(sale, pixKey) {
+  const key = String(pixKey || "").trim();
+  if (!key) return null;
+  const c = customerOf(sale);
+  if (key.includes("@")) return sameEmail(c.email, key) ? { type: "email", key: c.email } : null;
+  const document = saleDocument(sale);
+  if (document && digits(key) === document) return { type: "document", key: document };
+  const phone = nationalPhone(c.mobile);
+  if (phone && nationalPhone(key) === phone) return { type: "phone", key: `+55${phone}` };
+  return null;
+}
+
 /** True when `order` names this sale by id or by the reference the buyer sees. */
 function saleMatchesOrder(sale, order) {
   const q = String(order || "").trim().replace(/^#/, "");
@@ -312,6 +338,7 @@ module.exports = {
   loadSale,
   saleIdentity,
   documentMatches,
+  buyerPixKey,
   saleMatchesOrder,
   saleMatchesBuyer,
   statusGroup,

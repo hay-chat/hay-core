@@ -154,11 +154,12 @@ describe("kiwify_get_sale", () => {
     expect(res.data.next).toContain("members area");
   });
 
-  it("opens a sale by id with a matching CPF", async () => {
+  it("opens a sale by id with a matching CPF plus a matching phone", async () => {
     const { calls } = mockFetch(kiwifyRoutes());
     const res = await server.call("kiwify_get_sale", {
       order: "aaaaaaaa-0000-4000-8000-000000000001",
       cpf: "123.456.789-09",
+      phone: "(11) 98765-4321",
     });
     expect(res.isError).toBe(false);
     expect(calls.map((c) => c.path)).toEqual([
@@ -225,6 +226,29 @@ describe("kiwify_get_sale", () => {
     const res = await server.call("kiwify_get_sale", { order: "9dAQA5a", email: "bruno@example.com" });
     expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
     expect(res.text).not.toContain("Ana");
+  });
+
+  it("never opens a sale on a matching CPF alone (a CPF is not proof)", async () => {
+    mockFetch(kiwifyRoutes());
+    const res = await server.call("kiwify_get_sale", { order: "9dAQA5a", cpf: "123.456.789-09" });
+    expect(res.error.details.reason).toBe("IDENTITY_REQUIRED");
+    expect(res.text).not.toContain("Ana");
+    const wrongEmail = await server.call("kiwify_get_sale", {
+      order: "9dAQA5a",
+      cpf: "123.456.789-09",
+      email: "bruno@example.com",
+    });
+    expect(wrongEmail.error.details.reason).toBe("IDENTITY_MISMATCH");
+  });
+
+  it("refuses a wrong CPF even with the right email", async () => {
+    mockFetch(kiwifyRoutes());
+    const res = await server.call("kiwify_get_sale", {
+      order: "9dAQA5a",
+      cpf: "98765432100",
+      email: "ana@example.com",
+    });
+    expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
   });
 
   it("refuses a wrong CPF", async () => {

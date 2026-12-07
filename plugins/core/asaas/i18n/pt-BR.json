@@ -5,11 +5,11 @@
   "tools": {
     "asaas_find_customer": {
       "label": "Consultar cobranças do cliente",
-      "description": "Encontra o cliente pelo CPF/CNPJ e mostra as cobranças em aberto e vencidas, os pagamentos recentes e as assinaturas, depois que o e-mail ou telefone confere."
+      "description": "Encontra as cobranças do cliente verificado no Asaas e mostra as cobranças em aberto e vencidas, os pagamentos recentes e as assinaturas. Só funciona para cliente verificado ou para a sua equipe."
     },
     "asaas_get_subscription": {
       "label": "Consultar assinatura",
-      "description": "Mostra o status da assinatura, o valor, a periodicidade, o próximo vencimento e as últimas cobranças."
+      "description": "Mostra a assinatura do cliente verificado: status, valor, periodicidade, próximo vencimento e últimas cobranças."
     },
     "asaas_get_payment": {
       "label": "Consultar cobrança",
@@ -25,7 +25,7 @@
     },
     "asaas_refund": {
       "label": "Estornar cobrança",
-      "description": "Estorna o total ou parte de uma cobrança paga (boleto só no valor total), nunca mais do que ainda pode ser estornado. Movimenta dinheiro."
+      "description": "Estorna o total ou parte de uma cobrança paga (boleto só no valor total e só para o cliente verificado da cobrança), nunca mais do que ainda pode ser estornado. Movimenta dinheiro."
     },
     "asaas_refund_status": {
       "label": "Consultar status do estorno",
@@ -33,7 +33,7 @@
     },
     "asaas_create_charge": {
       "label": "Criar cobrança",
-      "description": "Cria uma cobrança por Pix, boleto ou cartão para um cliente já cadastrado e traz o link de pagamento."
+      "description": "Cria uma cobrança por Pix, boleto ou cartão para um cliente já cadastrado e traz o link de pagamento. Sempre aguarda a aprovação de uma pessoa."
     }
   },
   "config": {

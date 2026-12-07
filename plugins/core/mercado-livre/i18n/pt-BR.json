@@ -25,7 +25,7 @@
     },
     "mercadolivre_answer_question": {
       "label": "Responder pergunta",
-      "description": "Publica a resposta do vendedor a uma pergunta. A resposta é pública e não pode ser editada."
+      "description": "Publica a resposta do vendedor a uma pergunta. A resposta é pública e não pode ser editada, por isso só a sua equipe pode usar e uma pessoa aprova cada resposta."
     },
     "mercadolivre_get_item": {
       "label": "Consultar anúncio",
