@@ -16,7 +16,7 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, compact } = require("../lib/format");
-const { ownEmail } = require("../lib/access");
+const { ownEmail, consentEmail } = require("../lib/access");
 const { fold, matchByName } = require("../lib/input");
 const api = require("../lib/drip");
 
@@ -167,7 +167,8 @@ function registerEngagementTools(server) {
       '(e.g. "Welcome series"), when they ask for it. Only active campaigns and workflows the ' +
       "merchant allowed are used (see drip_list_sequences). Refuses a customer who unsubscribed " +
       "from all mailings. A campaign with double opt-in sends its confirmation email first. Works " +
-      "only for the verified customer of the conversation.",
+      "only for the verified customer of the conversation (not in the dashboard playground): it " +
+      "is their own consent.",
     {
       email: emailArg,
       name: z.string().describe('Campaign or workflow name (or id), e.g. "Welcome series".'),
@@ -177,7 +178,7 @@ function registerEngagementTools(server) {
         .describe('"campaign" (email series) or "workflow". Leave empty to search both.'),
     },
     handle(async (args, extra) => {
-      const { email } = ownEmail(args, extra, {
+      const { email } = consentEmail(args, extra, {
         unverifiedHint: "Use drip_capture_lead to capture them as a lead instead.",
       });
       const kind = parseKind(args.kind);

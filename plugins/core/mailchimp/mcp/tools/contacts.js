@@ -46,7 +46,13 @@ const {
   findMemberships,
   getMergeFields,
 } = require("../lib/mailchimp");
-const { contactEmailFor, mayChangeContact, verifiedEmailOrNull } = require("../lib/access");
+const {
+  contactEmailFor,
+  mayChangeContact,
+  isVerifiedOwner,
+  isStaff,
+  verifiedEmailOrNull,
+} = require("../lib/access");
 
 const emailArg = z
   .string()
@@ -238,7 +244,8 @@ function registerContactTools(server) {
             "with the customer, or sign them up with mailchimp_subscribe_contact.",
         );
       }
-      const contacts = found.map(({ audience, member }) => shapeMember(member, audience));
+      const staff = isStaff(extra);
+      const contacts = found.map(({ audience, member }) => shapeMember(member, audience, { staff }));
       return {
         email,
         contacts,
@@ -261,7 +268,8 @@ function registerContactTools(server) {
       "confirmation link and the contact stays pending until they click it. Never re-subscribes " +
       "someone who unsubscribed or whose address bounced: returns the audience's signup form " +
       "link for them to use instead (status SIGNUP_FORM). Only the verified customer's own " +
-      "existing contact is changed.",
+      "existing contact is changed. For any other address Mailchimp emails a confirmation link " +
+      "first (status CONFIRMATION_REQUESTED or PENDING_CONFIRMATION).",
     {
       email: emailArg,
       audience: audienceArg,
@@ -294,18 +302,35 @@ function registerContactTools(server) {
         ? ` (${audience.name} has no field for ${skipped.join(", ")}, so it was not saved.)`
         : "";
 
-      if (member && !mayChangeContact(extra, email)) {
-        // Say nothing about the existing contact to someone who is not its owner.
+      if (!mayChangeContact(extra, email)) {
+        // Not staff and not the address's verified owner: a new address is added
+        // as pending (Mailchimp asks its owner to confirm), an existing contact is
+        // left alone, and the answer is the same either way.
+        if (!member) {
+          try {
+            await mcApi("PUT", path, {
+              body: {
+                email_address: email,
+                status_if_new: "pending",
+                ...(Object.keys(values).length ? { merge_fields: values } : {}),
+              },
+            });
+          } catch (err) {
+            if (!isComplianceRefusal(err)) throw err;
+          }
+        }
         const url = signupUrlOf(audience);
         return {
-          status: "UNCHANGED",
+          status: "CONFIRMATION_REQUESTED",
           email,
           audience: audience.name,
           signupFormUrl: url,
           summary:
-            `${email} is already on ${audience.name}. Only the owner of that address can change ` +
-            "their subscription: with the link at the bottom of any Mailchimp email" +
-            (url ? `, or the signup form ${url}` : "") +
+            `Asked Mailchimp to sign up ${email} to ${audience.name}. If the address is not on it ` +
+            "yet, Mailchimp emails it a confirmation link and it is subscribed only once its owner " +
+            "clicks it (ask them to check spam); otherwise nothing was changed. The owner can " +
+            "manage their subscription with the link at the bottom of any Mailchimp email" +
+            (url ? ` or the signup form ${url}` : "") +
             ".",
         };
       }
@@ -347,8 +372,12 @@ function registerContactTools(server) {
       }
 
       // New contact, or one on the audience without a marketing subscription
-      // (transactional) or archived.
-      const confirm = Boolean(audience.double_optin) || member?.status === "archived";
+      // (transactional) or archived. Only the address's verified owner can opt in
+      // without confirming: staff typing an address is not the owner's consent.
+      const confirm =
+        Boolean(audience.double_optin) ||
+        member?.status === "archived" ||
+        !isVerifiedOwner(extra, email);
       const status = confirm ? "pending" : "subscribed";
       const body = {
         email_address: email,
@@ -404,7 +433,9 @@ function registerContactTools(server) {
         return {
           status: "NOT_SUBSCRIBED",
           email,
-          contacts: found.map(({ audience, member }) => shapeMember(member, audience)),
+          contacts: found.map(({ audience, member }) =>
+            shapeMember(member, audience, { staff: isStaff(extra) }),
+          ),
           summary:
             `${email} is not subscribed to marketing emails: ` +
             found
@@ -534,7 +565,19 @@ function registerContactTools(server) {
       const { email } = contactEmailFor(extra, args.email);
       const { audience, member } = await membershipFor(email, args.audience);
       const limit = args.limit || 10;
-      const filters = activityFilters(args.types);
+      const staff = isStaff(extra);
+      // Notes are the team's internal notes on the contact: never shown to the customer.
+      const asked = activityFilters(args.types);
+      const filters = staff ? asked : asked.filter((f) => f !== "note");
+      if (asked.length && !filters.length) {
+        return {
+          email,
+          audience: audience.name,
+          status: member.status,
+          activity: [],
+          summary: `No matching activity for ${email} on ${audience.name}.`,
+        };
+      }
       const res = await mcApi(
         "GET",
         `/lists/${audience.id}/members/${subscriberHash(email)}/activity-feed`,
@@ -546,7 +589,9 @@ function registerContactTools(server) {
           },
         },
       );
-      const activity = (res?.activity || []).map(shapeActivity);
+      const activity = (res?.activity || [])
+        .filter((item) => staff || item.activity_type !== "note")
+        .map((item) => shapeActivity(item, { staff }));
       const last = activity[0];
       return {
         email,

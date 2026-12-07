@@ -21,7 +21,7 @@
   "tools": {
     "brevo_get_contact": {
       "label": "Get Contact",
-      "description": "Find the customer's contact by email: attributes, lists and whether they are blocklisted."
+      "description": "Find the customer's contact by email: lists and whether they are blocklisted. Other attributes are shown to your team only."
     },
     "brevo_update_contact": {
       "label": "Update Contact",
@@ -29,7 +29,7 @@
     },
     "brevo_add_to_list": {
       "label": "Add to List",
-      "description": "Add the customer to a list they asked to receive, such as the newsletter."
+      "description": "Add the verified customer to a list they asked to receive, such as the newsletter."
     },
     "brevo_remove_from_list": {
       "label": "Remove from List",
@@ -41,7 +41,7 @@
     },
     "brevo_create_deal": {
       "label": "Create Deal",
-      "description": "Open a CRM deal for the customer, or return the one with the same name."
+      "description": "Open a CRM deal for the customer, or return the one with the same name. Customers' deals start at the first stage."
     },
     "brevo_add_note": {
       "label": "Add Note",

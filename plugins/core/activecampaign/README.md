@@ -51,8 +51,15 @@ Rules the tools enforce (not the prompt):
 - `create_deal` returns the customer's open deal with the same title instead of creating a
   duplicate; value is taken in normal units and sent in cents; the first stage of the only
   pipeline is the default. When the pipeline does not auto-assign, the API user owns the deal.
-- `move_deal_stage` only moves the customer's own (primary-contact) open deals, within the deal's
+- `create_deal` for a customer ignores `stage` and `value` (listed in `ignored`): their deal
+  starts at the first stage with no value; staff set those.
+- `move_deal_stage` is staff only (playground): a customer moving their own deal would change
+  business state. It moves the contact's own (primary-contact) open deals, within the deal's
   pipeline; won/lost deals are refused.
+- `get_contact` returns custom field values to staff only (they are the team's own data).
+- `subscribe_to_list` (an opt-in) runs only for the verified customer's own email: never for
+  staff or the model typing an address, since consent is the customer's own word.
+  `unsubscribe` also works for staff.
 - `unsubscribe` with no list leaves every list the contact is active or unconfirmed on, and
   reports which lists were done if one fails halfway. Already unsubscribed / not a contact is a
   success, not an error.

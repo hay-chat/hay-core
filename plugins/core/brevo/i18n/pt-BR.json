@@ -21,7 +21,7 @@
   "tools": {
     "brevo_get_contact": {
       "label": "Consultar Contato",
-      "description": "Encontra o contato do cliente pelo e-mail: atributos, listas e se ele está na lista de bloqueio."
+      "description": "Encontra o contato do cliente pelo e-mail: listas e se ele está na lista de bloqueio. Outros atributos só para o seu time."
     },
     "brevo_update_contact": {
       "label": "Atualizar Contato",
@@ -29,7 +29,7 @@
     },
     "brevo_add_to_list": {
       "label": "Adicionar à Lista",
-      "description": "Adiciona o cliente a uma lista que ele pediu para receber, como a newsletter."
+      "description": "Adiciona o cliente verificado a uma lista que ele pediu para receber, como a newsletter."
     },
     "brevo_remove_from_list": {
       "label": "Remover da Lista",
@@ -41,7 +41,7 @@
     },
     "brevo_create_deal": {
       "label": "Criar Negócio",
-      "description": "Abre um negócio no CRM para o cliente, ou devolve o que já existe com o mesmo nome."
+      "description": "Abre um negócio no CRM para o cliente, ou devolve o que já existe com o mesmo nome. O do cliente começa na primeira etapa."
     },
     "brevo_add_note": {
       "label": "Adicionar Nota",

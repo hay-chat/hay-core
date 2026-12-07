@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch, verified, NOBODY } = require("./harness");
+const { createFakeServer, mockFetch, verified, NOBODY, STAFF } = require("./harness");
 const { registerEngagementTools } = require("../tools/engagement");
 const {
   BASE,
@@ -255,6 +255,19 @@ describe("drip_start_sequence", () => {
     expect(
       error(await server.call("drip_start_sequence", { name: "Welcome series" }, ANA)).message,
     ).toMatch(/has not allowed/);
+    expect(calls).toEqual([]);
+  });
+
+  it("never starts a sequence on staff's word: it is the customer's own consent", async () => {
+    const { calls } = mockFetch([campaignsRoute, workflowsRoute, getAna()]);
+    for (const who of [STAFF, verified({ email: "bo@example.com" })]) {
+      const res = await server.call(
+        "drip_start_sequence",
+        { email: "ana@example.com", name: "Welcome series" },
+        who,
+      );
+      expect(error(res).code).toBe("PRECONDITION");
+    }
     expect(calls).toEqual([]);
   });
 

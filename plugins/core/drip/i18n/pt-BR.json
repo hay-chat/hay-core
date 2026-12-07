@@ -5,7 +5,7 @@
   "tools": {
     "drip_find_subscriber": {
       "label": "Buscar assinante",
-      "description": "Busca o cliente no Drip pelo e-mail: status de inscrição, tags, campos personalizados, valor vitalício, lead score e as sequências de e-mail em que está."
+      "description": "Busca o cliente no Drip pelo e-mail: status de inscrição, tags e as sequências de e-mail em que está. Campos personalizados, valor vitalício e lead score só para o seu time."
     },
     "drip_capture_lead": {
       "label": "Capturar lead",
@@ -33,7 +33,7 @@
     },
     "drip_start_sequence": {
       "label": "Iniciar campanha ou workflow",
-      "description": "Inscreve o cliente em uma campanha de sequência de e-mails permitida ou o coloca em um workflow permitido."
+      "description": "Inscreve o cliente verificado, a pedido dele, em uma sequência de e-mails ou workflow permitido."
     }
   },
   "config": {

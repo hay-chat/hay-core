@@ -15,7 +15,7 @@ const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { brevoApi } = require("../lib/client");
 const { handle, text } = require("../lib/format");
-const { contactEmailFor } = require("../lib/identity");
+const { contactEmailFor, consentEmailFor } = require("../lib/identity");
 const brevo = require("../lib/brevo");
 
 const EMAIL_ARG = z
@@ -36,7 +36,7 @@ function failures(res) {
 }
 
 async function addToList({ email, list }, extra) {
-  const address = contactEmailFor(extra, email);
+  const address = consentEmailFor(extra, email);
   const name = text(list);
   if (!name) throw toolError("BAD_INPUT", "Which list? Pass its name, e.g. Newsletter.");
   const target = await brevo.resolveList(name);
@@ -122,7 +122,8 @@ function registerListTools(server) {
   server.tool(
     "brevo_add_to_list",
     "Add the customer to one of your Brevo lists (e.g. Newsletter) when THEY ask to receive " +
-      "it. Creates the contact if the email is new. List names are matched leniently; " +
+      "it. Only for the verified customer's own email (not in the playground). Creates the " +
+      "contact if the email is new. List names are matched leniently; " +
       "ambiguous or unknown names return the available lists. Someone who unsubscribed from " +
       "all emails is refused (never re-subscribed here) and should sign up through your form.",
     {

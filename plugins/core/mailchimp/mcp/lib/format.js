@@ -115,7 +115,8 @@ const STATUS_MEANING = {
 };
 
 /** A list member as the agent reads it. */
-function shapeMember(member, audience) {
+/** `staff`: the merchant's own flags about the contact (VIP) are shown to staff only. */
+function shapeMember(member, audience, { staff = false } = {}) {
   return compact({
     audience: audience?.name,
     audienceId: audience?.id || member.list_id,
@@ -129,7 +130,7 @@ function shapeMember(member, audience) {
     tagsCount: member.tags_count > (member.tags || []).length ? member.tags_count : undefined,
     mergeFields: cleanMergeFields(member.merge_fields),
     language: member.language,
-    vip: member.vip || undefined,
+    vip: (staff && member.vip) || undefined,
     subscribedAt: member.timestamp_opt || member.timestamp_signup,
     lastChanged: member.last_changed,
     unsubscribeReason: member.status === "unsubscribed" ? member.unsubscribe_reason : undefined,
@@ -151,7 +152,7 @@ function shapeAudience(list) {
  * One activity-feed item. Types and fields per the activity schemas:
  * @see https://mailchimp.com/developer/marketing/api-concepts/alternative-schemas/
  */
-function shapeActivity(item) {
+function shapeActivity(item, { staff = false } = {}) {
   return compact({
     type: item.activity_type,
     at: item.created_at_timestamp,
@@ -160,7 +161,8 @@ function shapeActivity(item) {
     bounceType: item.bounce_type,
     unsubscribeReason: item.unsubscribe_reason,
     byAdmin: item.is_admin_unsubscribed || undefined,
-    note: typeof item.note_text === "string" ? item.note_text : undefined,
+    // Notes are the team's internal notes on the contact: staff only.
+    note: staff && typeof item.note_text === "string" ? item.note_text : undefined,
   });
 }
 

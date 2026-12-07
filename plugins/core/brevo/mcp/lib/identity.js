@@ -60,4 +60,21 @@ function contactEmailFor(extra, asked) {
   return verified;
 }
 
-module.exports = { contactEmailFor, NOT_VERIFIED };
+/** Whether this call comes from the org's own team (dashboard playground, simulations). */
+const isStaff = (extra) => callerIdentity(extra).trust === "staff";
+
+const NOT_OWN_CONSENT =
+  "NOT DONE. Adding someone to a list is their own consent to receive it, so it is only done " +
+  "for the verified customer in a live conversation, never for an email typed here. Add them " +
+  "through your sign-up form or in Brevo.";
+
+/**
+ * The email a list opt-in may be recorded for: only the verified customer's
+ * own. Consent is the customer's own word, not staff's or the model's.
+ */
+function consentEmailFor(extra, asked) {
+  if (isStaff(extra)) throw toolError("PRECONDITION", NOT_OWN_CONSENT);
+  return contactEmailFor(extra, asked);
+}
+
+module.exports = { contactEmailFor, consentEmailFor, isStaff, NOT_VERIFIED };

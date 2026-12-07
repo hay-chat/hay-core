@@ -41,7 +41,7 @@ function putRoute() {
 }
 
 describe("brevo_get_contact", () => {
-  it("returns name, blocklist state, list names and other attributes", async () => {
+  it("returns name, blocklist state and list names, without other attributes", async () => {
     const { calls } = mockFetch(accountRoutes(state));
     const res = await server.call("brevo_get_contact", {});
     expect(res.isError).toBe(false);
@@ -52,8 +52,9 @@ describe("brevo_get_contact", () => {
       smsBlocklisted: false,
       lists: ["Newsletter"],
       unsubscribedLists: ["Product updates"],
-      attributes: { COMPANY: "Acme" },
     });
+    // Other attributes are the team's own data: not shown to the customer.
+    expect(res.data).not.toHaveProperty("attributes");
     expect(res.data.summary).toContain("On lists: Newsletter");
     expect(calls[0].path).toBe("/contacts/ana@example.com");
     expect(calls.every((c) => c.init.headers["api-key"] === "xkeysib-test")).toBe(true);
@@ -95,6 +96,7 @@ describe("brevo_get_contact", () => {
     expect(err(missing).code).toBe("BAD_INPUT");
     const res = await server.call("brevo_get_contact", { email: " Ana@Example.com " }, AS_STAFF);
     expect(res.data.found).toBe(true);
+    expect(res.data.attributes).toEqual({ COMPANY: "Acme" });
   });
 
   it("maps a rejected key to AUTH_FAILED", async () => {

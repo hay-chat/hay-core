@@ -15,7 +15,7 @@ const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { acApi, ActiveCampaignApiError, networkFailure } = require("../lib/client");
 const { handle, text } = require("../lib/format");
-const { contactEmailFor } = require("../lib/identity");
+const { contactEmailFor, consentEmailFor } = require("../lib/identity");
 const ac = require("../lib/activecampaign");
 
 const EVENT_URL = "https://trackcmp.net/event";
@@ -79,7 +79,7 @@ async function removeTag({ email, tag }, extra) {
 }
 
 async function subscribe({ email, list }, extra) {
-  const address = contactEmailFor(extra, email);
+  const address = consentEmailFor(extra, email);
   const name = text(list);
   if (!name) throw toolError("BAD_INPUT", "Which list? Pass its name, e.g. Newsletter.");
   const target = await ac.resolveList(name);
@@ -263,7 +263,8 @@ function registerMarketingTools(server, { eventTracking = false } = {}) {
   server.tool(
     "activecampaign_subscribe_to_list",
     "Subscribe the customer to one of your ActiveCampaign lists (e.g. Newsletter) when THEY ask " +
-      "to receive it. Creates the contact if the email is new. List names are matched " +
+      "to receive it. Only for the verified customer's own email (not in the playground). " +
+      "Creates the contact if the email is new. List names are matched " +
       "leniently; ambiguous or unknown names return the available lists. Someone who " +
       "unsubscribed earlier may need to sign up again through your form.",
     {

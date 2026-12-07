@@ -37,7 +37,11 @@ function compact(object) {
 }
 
 /** A Drip subscriber as the agent needs it. */
-function shapeSubscriber(s) {
+/**
+ * A subscriber as tools return it. Custom fields, lifetime value, lead score and
+ * the prospect flag are the merchant's own data about the customer: staff only.
+ */
+function shapeSubscriber(s, { staff = false } = {}) {
   const name = [s.first_name, s.last_name].filter(Boolean).join(" ");
   const customFields = compact(
     Object.fromEntries(Object.entries(s.custom_fields || {}).filter(([, v]) => !isEmpty(v))),
@@ -55,13 +59,13 @@ function shapeSubscriber(s) {
     country: s.country,
     timeZone: s.time_zone,
     tags: s.tags,
-    customFields,
+    customFields: staff ? customFields : undefined,
     lifetimeValue:
-      s.lifetime_value === undefined || s.lifetime_value === null
+      !staff || s.lifetime_value === undefined || s.lifetime_value === null
         ? undefined
         : centsToAmount(s.lifetime_value),
-    leadScore: s.lead_score,
-    prospect: typeof s.prospect === "boolean" ? s.prospect : undefined,
+    leadScore: staff ? s.lead_score : undefined,
+    prospect: staff && typeof s.prospect === "boolean" ? s.prospect : undefined,
     euConsent: s.eu_consent,
     createdAt: s.created_at,
   });

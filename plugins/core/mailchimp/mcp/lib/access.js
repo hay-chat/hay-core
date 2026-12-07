@@ -15,8 +15,11 @@
  *  - none: refused, with what the agent can still do.
  *
  * Subscribing a new address works for anyone, as the audience's own signup
- * form does (double opt-in, when the audience has it, makes the owner confirm).
- * It changes an existing contact only for staff or the verified owner.
+ * form does, but only the verified owner of the address subscribes without
+ * confirming: for anyone else (staff included) the new contact is `pending`,
+ * so Mailchimp emails the address and its owner opts in. A caller who is not
+ * staff or the owner gets one answer whether or not the address is already on
+ * the audience, and an existing contact is changed only for staff or its owner.
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
@@ -74,6 +77,19 @@ function mayChangeContact(extra, email) {
   return identity.trust === "verified" && sameEmail(identity.email, email);
 }
 
+/**
+ * Is the caller the verified customer this email belongs to? Only then is a
+ * subscription their own consent; for anyone else (staff included) Mailchimp
+ * must ask the address's owner to confirm.
+ */
+function isVerifiedOwner(extra, email) {
+  const identity = callerIdentity(extra);
+  return identity.trust === "verified" && sameEmail(identity.email, email);
+}
+
+/** Is the caller the org's own team (dashboard playground, simulations)? */
+const isStaff = (extra) => callerIdentity(extra).trust === "staff";
+
 /** The verified customer's email, if any (the default address to subscribe). */
 function verifiedEmailOrNull(extra) {
   const identity = callerIdentity(extra);
@@ -82,4 +98,11 @@ function verifiedEmailOrNull(extra) {
     : null;
 }
 
-module.exports = { contactEmailFor, mayChangeContact, verifiedEmailOrNull, NOT_VERIFIED };
+module.exports = {
+  contactEmailFor,
+  mayChangeContact,
+  isVerifiedOwner,
+  isStaff,
+  verifiedEmailOrNull,
+  NOT_VERIFIED,
+};

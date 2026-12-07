@@ -161,15 +161,23 @@ describe("mailchimp_subscribe_contact", () => {
     expect(writes(calls)).toEqual([`PUT /lists/L1/members/${hash(ANA)}`]);
   });
 
-  it("subscribes straight away on a single opt-in audience", async () => {
+  it("subscribes the verified customer straight away on a single opt-in audience", async () => {
+    const state = {};
+    mockFetch(mailchimpRoutes(state));
+    const res = await server.call("mailchimp_subscribe_contact", { audience: "Customers" }, AS_ANA);
+    expect(res.data.status).toBe("SUBSCRIBED");
+    expect(state.puts[0].body).toEqual({ email_address: ANA, status_if_new: "subscribed" });
+  });
+
+  it("asks the address's owner to confirm when staff sign it up, even on single opt-in", async () => {
     const state = {};
     mockFetch(mailchimpRoutes(state));
     const res = await server.call("mailchimp_subscribe_contact", {
       email: ANA,
       audience: "Customers",
     });
-    expect(res.data.status).toBe("SUBSCRIBED");
-    expect(state.puts[0].body).toEqual({ email_address: ANA, status_if_new: "subscribed" });
+    expect(res.data.status).toBe("PENDING_CONFIRMATION");
+    expect(state.puts[0].body).toEqual({ email_address: ANA, status_if_new: "pending" });
   });
 
   it("never re-subscribes an unsubscribed contact: returns the signup form, writes nothing", async () => {
@@ -247,21 +255,45 @@ describe("mailchimp_subscribe_contact", () => {
       { email: ANA, audience: "Newsletter", firstName: "Eve" },
       NOBODY,
     );
-    expect(res.data.status).toBe("UNCHANGED");
-    expect(res.text).not.toContain("subscribed to");
+    expect(res.data.status).toBe("CONFIRMATION_REQUESTED");
     expect(res.text).not.toContain("Silva");
     expect(writes(calls)).toEqual([]);
   });
 
-  it("lets an unverified visitor sign up a new address, as the signup form would", async () => {
+  it("answers a caller who does not own the address the same whether or not it is on the audience", async () => {
+    const answer = async (status, who) => {
+      const state = {};
+      if (status) addMember(state, "L2", ANA, status);
+      mockFetch(mailchimpRoutes(state));
+      const res = await server.call(
+        "mailchimp_subscribe_contact",
+        { email: ANA, audience: "Customers" },
+        who,
+      );
+      return { text: res.text, puts: state.puts || [], patches: state.patches || [] };
+    };
+    for (const who of [NOBODY, verified({ email: "eve@example.com" })]) {
+      const results = [];
+      for (const status of [null, "subscribed", "unsubscribed", "pending", "cleaned", "archived"]) {
+        results.push(await answer(status, who));
+      }
+      expect(new Set(results.map((r) => r.text)).size).toBe(1);
+      // Only a new address is written, and only as pending: its owner must confirm.
+      expect(results[0].puts.map((p) => p.body)).toEqual([{ email_address: ANA, status_if_new: "pending" }]);
+      for (const r of results.slice(1)) expect([...r.puts, ...r.patches]).toEqual([]);
+    }
+  });
+
+  it("lets an unverified visitor sign up a new address, pending its owner's confirmation", async () => {
     const state = {};
     mockFetch(mailchimpRoutes(state));
     const res = await server.call(
       "mailchimp_subscribe_contact",
-      { email: "new@example.com", audience: "Newsletter" },
+      { email: "new@example.com", audience: "Customers" },
       NOBODY,
     );
-    expect(res.data.status).toBe("PENDING_CONFIRMATION");
+    expect(res.data.status).toBe("CONFIRMATION_REQUESTED");
+    expect(state.puts[0].body).toEqual({ email_address: "new@example.com", status_if_new: "pending" });
   });
 
   it("turns Mailchimp's compliance refusal into the signup form answer", async () => {
@@ -503,6 +535,26 @@ describe("mailchimp_get_contact_activity", () => {
     mockFetch(mailchimpRoutes({}));
     const res = await server.call("mailchimp_get_contact_activity", { email: ANA }, NOBODY);
     expect(res.error.code).toBe("PRECONDITION");
+  });
+
+  it("never shows the team's notes to the customer", async () => {
+    const state = {};
+    addMember(state, "L1", ANA, "subscribed", { vip: true });
+    const note = { activity_type: "note", created_at_timestamp: "2026-11-21T09:00:00+00:00", note_text: "Refund abuser" };
+    const routes = mailchimpRoutes(state).map((r) =>
+      String(r.path).includes("activity-feed") ? { ...r, reply: () => ({ activity: [note] }) } : r,
+    );
+    const { calls } = mockFetch(routes);
+    const all = await server.call("mailchimp_get_contact_activity", {}, AS_ANA);
+    expect(all.data.activity).toEqual([]);
+    expect(all.text).not.toContain("Refund abuser");
+    const notes = await server.call("mailchimp_get_contact_activity", { types: ["notes"] }, AS_ANA);
+    expect(notes.data.activity).toEqual([]);
+    expect(calls.filter((c) => c.path.endsWith("/activity-feed"))).toHaveLength(1);
+    const profile = await server.call("mailchimp_get_subscriber", {}, AS_ANA);
+    expect(profile.data.contacts[0]).not.toHaveProperty("vip");
+    const staff = await server.call("mailchimp_get_contact_activity", { email: ANA });
+    expect(staff.data.activity[0].note).toBe("Refund abuser");
   });
 });
 

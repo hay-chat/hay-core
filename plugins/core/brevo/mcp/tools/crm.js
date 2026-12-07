@@ -18,7 +18,7 @@ const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { brevoApi } = require("../lib/client");
 const { handle, text, noteHtml, parseAmount, matchByName } = require("../lib/format");
-const { contactEmailFor } = require("../lib/identity");
+const { contactEmailFor, isStaff } = require("../lib/identity");
 const brevo = require("../lib/brevo");
 
 const EMAIL_ARG = z
@@ -106,10 +106,14 @@ async function createDeal({ email, name, amount, pipeline, stage, note }, extra)
   if (!dealName) {
     throw toolError("BAD_INPUT", "Give the deal a name, e.g. 'Annual plan, 20 seats'.");
   }
+  // What a deal is worth and how far it has got are the sales team's call: a
+  // customer's deal starts at the first stage with no amount.
+  const staff = isStaff(extra);
+  const hasAmount = amount !== undefined && amount !== null && amount !== "";
+  const ignored = staff ? [] : [text(stage) && "stage", hasAmount && "amount"].filter(Boolean);
   const chosenPipeline = await resolvePipeline(pipeline);
-  const chosenStage = resolveStage(chosenPipeline, stage);
-  const value =
-    amount === undefined || amount === null || amount === "" ? undefined : parseAmount(amount);
+  const chosenStage = resolveStage(chosenPipeline, staff ? stage : undefined);
+  const value = staff && hasAmount ? parseAmount(amount) : undefined;
   const noteText = text(note);
   if (noteText && noteText.length > MAX_NOTE) {
     throw toolError("BAD_INPUT", `Keep the note under ${MAX_NOTE} characters.`);
@@ -149,18 +153,29 @@ async function createDeal({ email, name, amount, pipeline, stage, note }, extra)
     pipeline: chosenPipeline.name,
     stage: chosenStage.name,
   };
-  const summary = `Opened the deal "${dealName}" for ${address} in ${chosenPipeline.name} → ${chosenStage.name}.`;
+  const summary =
+    `Opened the deal "${dealName}" for ${address} in ${chosenPipeline.name} → ${chosenStage.name}.` +
+    (ignored.length ? ` The ${ignored.join(" and ")} asked for were not used: the sales team sets those.` : "");
+  const extraFields = ignored.length ? { ignored } : {};
 
-  if (!noteText) return { deal, created: true, contactCreated, summary };
+  if (!noteText) return { deal, created: true, contactCreated, ...extraFields, summary };
   // The deal exists now; a failed note must not read as a failed deal (no retry of the deal).
   try {
     const noteId = await createNote(noteText, { contactId, dealId });
-    return { deal, created: true, contactCreated, noteId, summary: `${summary} Added the note.` };
+    return {
+      deal,
+      created: true,
+      contactCreated,
+      noteId,
+      ...extraFields,
+      summary: `${summary} Added the note.`,
+    };
   } catch (err) {
     return {
       deal,
       created: true,
       contactCreated,
+      ...extraFields,
       noteAdded: false,
       summary: `${summary} The note was not saved (${err.message}).`,
       next:
@@ -232,19 +247,20 @@ function registerCrmTools(server) {
       "to their contact. Finds before it creates: if they already have a deal with the same " +
       "name it is returned instead. Pipeline and stage are matched by name; the only pipeline " +
       "and its first stage are used when not given. Creates the contact if the email is new. " +
-      "Optionally adds a note to the new deal.",
+      "Optionally adds a note to the new deal. For a customer the deal always starts at the " +
+      "first stage with no amount (staff set those).",
     {
       email: EMAIL_ARG,
       name: z.string().describe("Deal name, e.g. 'Annual plan, 20 seats'."),
       amount: z
         .union([z.number(), z.string()])
         .optional()
-        .describe("Estimated value in normal units, e.g. 1200.50 or '1.200,50'."),
+        .describe("Estimated value in normal units, e.g. 1200.50 or '1.200,50'. Staff only."),
       pipeline: z.string().optional().describe("Pipeline name or id. Optional when there is one."),
       stage: z
         .string()
         .optional()
-        .describe("Stage name or id. Defaults to the pipeline's first stage."),
+        .describe("Stage name or id, staff only. Defaults to (and for customers is) the first stage."),
       note: z
         .string()
         .optional()

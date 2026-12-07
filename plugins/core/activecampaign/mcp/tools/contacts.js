@@ -14,7 +14,7 @@ const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { acApi } = require("../lib/client");
 const { handle, text, matchByName, formatCents } = require("../lib/format");
-const { contactEmailFor } = require("../lib/identity");
+const { contactEmailFor, isStaff } = require("../lib/identity");
 const ac = require("../lib/activecampaign");
 
 const EMAIL_ARG = z
@@ -89,7 +89,8 @@ async function getContact({ email }, extra) {
     list: lists.find((l) => String(l.id) === String(cl.list))?.name ?? `List ${cl.list}`,
     status: ac.LIST_STATUS[Number(cl.status)] ?? String(cl.status),
   }));
-  const customFields = (detail?.fieldValues ?? [])
+  // Custom fields are the team's own data (lead score, plan, flags…): staff only.
+  const customFields = (isStaff(extra) ? (detail?.fieldValues ?? []) : [])
     .filter((fv) => text(fv.value) !== undefined)
     .slice(0, MAX_FIELDS)
     .map((fv) => ({
@@ -115,7 +116,7 @@ async function getContact({ email }, extra) {
     },
     lists: memberships,
     tags,
-    customFields,
+    customFields: isStaff(extra) ? customFields : undefined,
     deals: dealList,
     summary:
       `${name || contact.email} is in ActiveCampaign. ` +
@@ -194,7 +195,7 @@ function registerContactTools(server) {
     "activecampaign_get_contact",
     "Find the customer's ActiveCampaign contact by email and show what a reply needs: name, " +
       "phone, the lists they are subscribed or unsubscribed from, their tags, filled-in custom " +
-      "fields and their deals (value, pipeline, stage, open/won/lost). Use it before answering " +
+      "fields (staff only) and their deals (value, pipeline, stage, open/won/lost). Use it before answering " +
       "'am I subscribed?', 'what do you have on me?' or before changing anything. Reports " +
       "found:false when the email is not a contact.",
     { email: EMAIL_ARG },

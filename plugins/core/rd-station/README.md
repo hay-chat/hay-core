@@ -59,7 +59,7 @@ One tool per support step, not per endpoint. Names are prefixed `rdstation_`.
 | `rdstation_save_contact`      | `customer_update`   | Creates or updates the customer's Marketing contact (name, job title, company, phone, city, state, country, website, custom fields by label). Never touches tags.                                                                |
 | `rdstation_tag_contact`       | `customer_update`   | Adds and/or removes tags. Add-only uses `POST …/tag`; removal reads the contact and PATCHes the merged list.                                                                                                                     |
 | `rdstation_crm_create_deal`   | `customer_update`   | Opens a deal in the configured or named pipeline and stage, creating the contact or linking the existing one, with an optional first note. Returns the open deal with the same name instead of duplicating it.                  |
-| `rdstation_crm_add_note`      | `note`              | Adds a note to the customer's one open deal (or a deal id: staff, or the verified customer's own deal).                                                                                                                         |
+| `rdstation_crm_add_note`      | `note`              | Adds a note to the customer's one open deal (or a deal id). Staff, or the verified customer on their own deal only.                                                                                                             |
 | `rdstation_crm_create_task`   | `note`              | Creates a call/email/meeting/task/lunch/visit/WhatsApp task on the deal with date and time (Brasília), assigned to the deal owner, else the token's user.                                                                       |
 
 Access rules (`mcp/lib/access.js`, `@hay/plugin-sdk/identity`): reads and changes to an existing
@@ -75,8 +75,11 @@ the verified customer with that email/phone:
   the verified customer with that email/phone, never on staff's or the model's word.
 - CRM deal: one answer whether or not a contact or deal existed, with no deal ids or names. A
   matching open deal is not duplicated; the note goes on it.
-- CRM notes and tasks: a `deal_id` is taken only from staff or the verified customer on that deal
-  (checked with `GET /deals/{id}/contacts`); deal ids are returned only to them.
+- CRM notes and tasks: only for staff or the verified customer on the deal (a `deal_id` is checked
+  with `GET /deals/{id}/contacts`). Anyone else gets one `PRECONDITION` refusal before any request,
+  the same whether or not a contact or deal exists, pointing to `rdstation_crm_create_deal` (the
+  hand-off for unverified visitors). A verified customer naming someone else's email or deal gets
+  that same refusal, also for an unknown deal id.
 
 Linking a new CRM deal to an existing contact: `POST /deals` cannot reference an existing contact
 (its `contacts` items carry no id and create new people), so the plugin reads the contact

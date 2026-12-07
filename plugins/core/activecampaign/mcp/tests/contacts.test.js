@@ -22,7 +22,7 @@ beforeEach(() => {
 const writes = (calls) => calls.filter((c) => c.method !== "GET");
 
 describe("activecampaign_get_contact", () => {
-  it("returns lists, tag names, filled custom fields and deals with names", async () => {
+  it("returns lists, tag names and deals with names, without custom fields", async () => {
     const { calls } = mockFetch(accountRoutes(state));
     const res = await server.call("activecampaign_get_contact", {});
     expect(res.isError).toBe(false);
@@ -33,7 +33,8 @@ describe("activecampaign_get_contact", () => {
       { list: "Product updates", status: "unsubscribed" },
     ]);
     expect(res.data.tags).toEqual(["vip"]);
-    expect(res.data.customFields).toEqual([{ field: "Company", value: "Acme" }]);
+    // Custom fields are the team's own data: not shown to the customer.
+    expect(res.data.customFields).toBeUndefined();
     expect(res.data.deals[0]).toEqual({
       id: "50",
       title: "Annual plan",
@@ -85,6 +86,7 @@ describe("activecampaign_get_contact", () => {
       AS_STAFF,
     );
     expect(res.data.found).toBe(true);
+    expect(res.data.customFields).toEqual([{ field: "Company", value: "Acme" }]);
   });
 
   it("maps a rejected key to AUTH_FAILED", async () => {

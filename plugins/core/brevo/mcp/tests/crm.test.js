@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch, asVerified, ANONYMOUS } = require("./harness");
+const { createFakeServer, mockFetch, asVerified, ANONYMOUS, AS_STAFF } = require("./harness");
 const { account, accountRoutes } = require("./fixtures");
 const { registerCrmTools, eventName } = require("../tools/crm");
 const { resetCaches } = require("../lib/brevo");
@@ -35,12 +35,17 @@ const noteRoute = (reply = () => ({ status: 200, body: { id: "n1" } })) => ({
 describe("brevo_create_deal", () => {
   it("creates a deal in the named stage, linked to the contact, with a note", async () => {
     const { calls } = mockFetch([...accountRoutes(state), dealRoute(), noteRoute()]);
-    const res = await server.call("brevo_create_deal", {
-      name: "Team plan, 20 seats",
-      amount: "1.200,50",
-      stage: "demo",
-      note: "Wants <b>annual</b> billing",
-    });
+    const res = await server.call(
+      "brevo_create_deal",
+      {
+        email: "ana@example.com",
+        name: "Team plan, 20 seats",
+        amount: "1.200,50",
+        stage: "demo",
+        note: "Wants <b>annual</b> billing",
+      },
+      AS_STAFF,
+    );
     expect(res.isError).toBe(false);
     const [deal, note] = writes(calls);
     expect(deal.body).toEqual({
@@ -100,7 +105,11 @@ describe("brevo_create_deal", () => {
 
   it("refuses an unknown stage with the available ones", async () => {
     const { calls } = mockFetch([...accountRoutes(state), dealRoute()]);
-    const res = await server.call("brevo_create_deal", { name: "Demo", stage: "Negotiation" });
+    const res = await server.call(
+      "brevo_create_deal",
+      { email: "ana@example.com", name: "Demo", stage: "Negotiation" },
+      AS_STAFF,
+    );
     expect(err(res).code).toBe("NOT_FOUND");
     expect(err(res).message).toContain("Demo scheduled");
     expect(writes(calls)).toHaveLength(0);
@@ -141,8 +150,20 @@ describe("brevo_create_deal", () => {
 
   it("rejects an amount that is not a number", async () => {
     mockFetch(accountRoutes(state));
-    const res = await server.call("brevo_create_deal", { name: "x", amount: "lots" });
+    const res = await server.call(
+      "brevo_create_deal",
+      { email: "ana@example.com", name: "x", amount: "lots" },
+      AS_STAFF,
+    );
     expect(err(res).code).toBe("BAD_INPUT");
+  });
+
+  it("starts a customer's deal at the first stage with no amount, whatever they ask", async () => {
+    const { calls } = mockFetch([...accountRoutes(state), dealRoute()]);
+    const res = await server.call("brevo_create_deal", { name: "Demo", stage: "demo", amount: 1 });
+    expect(writes(calls)[0].body.attributes).toEqual({ pipeline: "p1", deal_stage: "s1" });
+    expect(res.data.ignored).toEqual(["stage", "amount"]);
+    expect(res.data.summary).toContain("the sales team sets those");
   });
 });
 

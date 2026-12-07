@@ -12,7 +12,7 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, compact, shapeSubscriber } = require("../lib/format");
-const { ownEmail, owns, callerIdentity } = require("../lib/access");
+const { ownEmail, owns, isVerifiedOwner, callerIdentity } = require("../lib/access");
 const { requireEmail, parseTags, normalizeEmail, fold } = require("../lib/input");
 const api = require("../lib/drip");
 
@@ -104,9 +104,9 @@ function registerSubscriberTools(server) {
   server.tool(
     "drip_find_subscriber",
     "Find the customer in Drip by email. Returns their subscriber status (active, or unsubscribed " +
-      "from all mailings), whether email can be delivered, name, tags, custom fields, lifetime " +
-      "value (in the store's currency), lead score, the email series campaigns they are on, and " +
-      "a summary. Works only for the verified customer of the conversation (their own record). " +
+      "from all mailings), whether email can be delivered, name, tags, the email series campaigns " +
+      "they are on, and a summary; for staff also custom fields, lifetime value and lead score. " +
+      "Works only for the verified customer of the conversation (their own record). " +
       "If nothing is found, capture them with drip_capture_lead.",
     { email: emailArg },
     handle(async (args, extra) => {
@@ -118,7 +118,7 @@ function registerSubscriberTools(server) {
           "Check the spelling with the customer, or capture them with drip_capture_lead.",
         );
       }
-      const shaped = shapeSubscriber(subscriber);
+      const shaped = shapeSubscriber(subscriber, { staff: callerIdentity(extra).trust === "staff" });
       const campaigns = subscriber.id ? await activeCampaigns(subscriber.id) : [];
       const who = shaped.name ? `${shaped.name} (${shaped.email})` : shaped.email;
       const summary = [
@@ -148,7 +148,7 @@ function registerSubscriberTools(server) {
       "belongs to a subscriber, only the verified customer's own details are updated; for anyone " +
       "else only the lead event is recorded. Never resubscribes someone who unsubscribed. Set " +
       "consent_to_marketing only when the visitor explicitly said yes (true) or no (false) to " +
-      "marketing emails.",
+      "marketing emails; a yes is only recorded for the verified customer's own email.",
     {
       email: z.string().describe("Visitor's email, e.g. ana@example.com."),
       ...profileShape,
@@ -175,8 +175,11 @@ function registerSubscriberTools(server) {
       // An existing subscriber is changed only by staff or its verified owner.
       if (!existing || owns(identity, existing)) {
         const tags = parseTags(args.tags);
+        // Consent is the customer's own word: granted only for the verified
+        // customer with this email. A decline is always kept.
         const consent =
-          typeof args.consent_to_marketing === "boolean"
+          args.consent_to_marketing === false ||
+          (args.consent_to_marketing === true && isVerifiedOwner(identity, email))
             ? {
                 eu_consent: args.consent_to_marketing ? "granted" : "denied",
                 eu_consent_message: args.consent_to_marketing

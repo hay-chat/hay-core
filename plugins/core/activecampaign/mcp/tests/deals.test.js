@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch, asVerified } = require("./harness");
+const { createFakeServer, mockFetch, asVerified, AS_STAFF } = require("./harness");
 const { account, accountRoutes, PIPELINES } = require("./fixtures");
 const { registerDealTools } = require("../tools/deals");
 const { resetCaches } = require("../lib/activecampaign");
@@ -26,6 +26,8 @@ const createRoute = {
   path: "/deals",
   reply: () => ({ status: 201, body: { deal: { id: "77" } } }),
 };
+/** The dashboard playground, acting on Ana's contact. */
+const staffCall = (name, args) => server.call(name, { email: "ana@example.com", ...args }, AS_STAFF);
 const updateRoute = {
   method: "PUT",
   path: /^\/deals\/\d+$/,
@@ -35,7 +37,7 @@ const updateRoute = {
 describe("activecampaign_create_deal", () => {
   it("opens a deal in the only pipeline's first stage, value in cents", async () => {
     const { calls } = mockFetch([...accountRoutes(state), createRoute]);
-    const res = await server.call("activecampaign_create_deal", {
+    const res = await staffCall("activecampaign_create_deal", {
       title: "Team plan, 20 seats",
       value: "1.200,50",
     });
@@ -65,7 +67,7 @@ describe("activecampaign_create_deal", () => {
 
   it("puts the deal in the named stage, with a currency code", async () => {
     const { calls } = mockFetch([...accountRoutes(state), createRoute]);
-    await server.call("activecampaign_create_deal", {
+    await staffCall("activecampaign_create_deal", {
       title: "Demo",
       stage: "demo",
       currency: "brl",
@@ -76,7 +78,7 @@ describe("activecampaign_create_deal", () => {
 
   it("refuses an unknown stage and lists the pipeline's stages", async () => {
     const { calls } = mockFetch([...accountRoutes(state), createRoute]);
-    const res = await server.call("activecampaign_create_deal", { title: "Demo", stage: "Won" });
+    const res = await staffCall("activecampaign_create_deal", { title: "Demo", stage: "Won" });
     expect(err(res).code).toBe("NOT_FOUND");
     expect(err(res).message).toContain("Lead, Demo scheduled, Proposal");
     expect(writes(calls)).toHaveLength(0);
@@ -111,9 +113,21 @@ describe("activecampaign_create_deal", () => {
 
   it("rejects an amount it cannot read", async () => {
     const { calls } = mockFetch([...accountRoutes(state), createRoute]);
-    const res = await server.call("activecampaign_create_deal", { title: "X", value: "lots" });
+    const res = await staffCall("activecampaign_create_deal", { title: "X", value: "lots" });
     expect(err(res).code).toBe("BAD_INPUT");
     expect(writes(calls)).toHaveLength(0);
+  });
+
+  it("starts a customer's deal at the first stage with no value, whatever they ask", async () => {
+    const { calls } = mockFetch([...accountRoutes(state), createRoute]);
+    const res = await server.call("activecampaign_create_deal", {
+      title: "Demo",
+      stage: "Proposal",
+      value: 1,
+    });
+    expect(writes(calls)[0].body.deal).toMatchObject({ stage: "1", value: 0 });
+    expect(res.data.ignored).toEqual(["stage", "value"]);
+    expect(res.data.summary).toContain("the sales team sets those");
   });
 
   it("relays a missing required custom field", async () => {
@@ -139,7 +153,7 @@ describe("activecampaign_create_deal", () => {
 describe("activecampaign_move_deal_stage", () => {
   it("moves the only open deal, sending pipeline and stage", async () => {
     const { calls } = mockFetch([...accountRoutes(state), updateRoute]);
-    const res = await server.call("activecampaign_move_deal_stage", { stage: "Demo scheduled" });
+    const res = await staffCall("activecampaign_move_deal_stage", { stage: "Demo scheduled" });
     const put = writes(calls)[0];
     expect(put.path).toBe("/deals/50");
     expect(put.body).toEqual({ deal: { group: "1", stage: "2" } });
@@ -150,7 +164,7 @@ describe("activecampaign_move_deal_stage", () => {
 
   it("does nothing when the deal is already in that stage", async () => {
     const { calls } = mockFetch([...accountRoutes(state), updateRoute]);
-    const res = await server.call("activecampaign_move_deal_stage", {
+    const res = await staffCall("activecampaign_move_deal_stage", {
       deal: "Annual plan",
       stage: "lead",
     });
@@ -160,7 +174,7 @@ describe("activecampaign_move_deal_stage", () => {
 
   it("does not move a won deal", async () => {
     const { calls } = mockFetch([...accountRoutes(state), updateRoute]);
-    const res = await server.call("activecampaign_move_deal_stage", {
+    const res = await staffCall("activecampaign_move_deal_stage", {
       deal: "Pilot",
       stage: "Lead",
     });
@@ -168,9 +182,17 @@ describe("activecampaign_move_deal_stage", () => {
     expect(writes(calls)).toHaveLength(0);
   });
 
-  it("only moves the customer's own deals", async () => {
+  it("refuses a customer before any request: moving a deal is the sales team's call", async () => {
     const { calls } = mockFetch([...accountRoutes(state), updateRoute]);
-    const res = await server.call("activecampaign_move_deal_stage", { deal: "123", stage: "Lead" });
+    const res = await server.call("activecampaign_move_deal_stage", { stage: "Proposal" });
+    expect(err(res).code).toBe("PRECONDITION");
+    expect(err(res).message).toContain("activecampaign_add_note");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("only moves the contact's own deals", async () => {
+    const { calls } = mockFetch([...accountRoutes(state), updateRoute]);
+    const res = await staffCall("activecampaign_move_deal_stage", { deal: "123", stage: "Lead" });
     expect(err(res).code).toBe("NOT_FOUND");
     expect(writes(calls)).toHaveLength(0);
   });
@@ -186,7 +208,7 @@ describe("activecampaign_move_deal_stage", () => {
       status: "0",
     });
     mockFetch([...accountRoutes(state), updateRoute]);
-    const res = await server.call("activecampaign_move_deal_stage", { stage: "Proposal" });
+    const res = await staffCall("activecampaign_move_deal_stage", { stage: "Proposal" });
     expect(err(res).code).toBe("BAD_INPUT");
     expect(err(res).message).toContain("Annual plan, Add-on");
   });
@@ -196,7 +218,7 @@ describe("activecampaign_move_deal_stage", () => {
       ...accountRoutes(state),
       { method: "PUT", path: /^\/deals\/\d+$/, reply: () => ({ status: 403, body: {} }) },
     ]);
-    const res = await server.call("activecampaign_move_deal_stage", { stage: "Proposal" });
+    const res = await staffCall("activecampaign_move_deal_stage", { stage: "Proposal" });
     expect(err(res).code).toBe("SCOPE_MISSING");
   });
 });

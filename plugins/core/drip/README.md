@@ -51,7 +51,7 @@ One tool per support step, not per endpoint. Names are prefixed `drip_`.
 | `drip_record_event`    | `other_write`       | Records a custom event (default `Contacted support`) with properties on an existing subscriber.                                                                                                                               |
 | `drip_unsubscribe`     | `customer_update`   | `POST /subscribers/:email/unsubscribe_all`. Idempotent: already-unsubscribed is a success with no write.                                                                                                                       |
 | `drip_list_sequences`  | read                | Active email series campaigns and workflows the merchant allowed.                                                                                                                                                               |
-| `drip_start_sequence`  | `other_write`       | Subscribes to an allowed active email series campaign or starts an allowed active workflow, by name (ambiguous → candidates). Refuses unsubscribed customers.                                                                    |
+| `drip_start_sequence`  | `other_write`       | Verified customer only (not staff): subscribes to an allowed active email series campaign or starts an allowed active workflow, by name (ambiguous → candidates). Refuses unsubscribed customers.                               |
 
 Why `drip_unsubscribe` is `customer_update` and not `destructive`: it is the customer's own request
 to stop email and must take effect at once; `destructive` is always held for approval, which would
@@ -63,6 +63,11 @@ an existing subscriber runs only for staff or the verified customer, on their ow
 `drip_capture_lead` is open (it is a signup form); for an email that already belongs to someone
 else it only records the lead event, changes nothing else and answers exactly as for a new lead,
 so nothing about the subscriber leaks. No tool sends `status`, so nothing resubscribes anyone.
+Consent is the customer's own word: `consent_to_marketing: true` is saved (`eu_consent: granted`)
+only when the caller is the verified customer with that email, never for staff or an unverified
+visitor (a `false` is always kept), and `drip_start_sequence` runs only for the verified customer,
+not staff. `drip_find_subscriber` returns custom fields, lifetime value, lead score and the
+prospect flag to staff only: they are the merchant's own data about the customer.
 Custom fields are matched against `GET /custom_field_identifiers` and unknown ones are refused, so
 the agent never creates stray fields.
 

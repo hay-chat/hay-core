@@ -268,22 +268,75 @@ describe("rdstation_crm_add_note", () => {
     expect(writes(calls)).toHaveLength(1);
   });
 
-  it("adds an unverified caller's note to the customer's open deal without returning its id", async () => {
-    mockFetch([
-      anaContact(),
-      { path: `${V1}/deals/d1`, reply: () => crmDeal() },
-      me,
-      { method: "POST", path: `${V1}/activities`, reply: () => ({}) },
-    ]);
-    const res = await server.call("rdstation_crm_add_note", { email: "ana@example.com", text: "x" }, NOBODY);
-    expect(res.data).toEqual({ summary: "Added the note to the customer's deal in RD Station CRM." });
+  it("gives an unverified caller one refusal whatever the CRM holds, writing nothing", async () => {
+    // Several open deals, one open deal, a closed deal, no contact: no request is made at all.
+    for (const contacts of [
+      [crmContact({ deals: [{ id: "d1", name: "A", win: "" }, { id: "d2", name: "B", win: "" }] })],
+      [crmContact()],
+      [crmContact({ deals: [{ id: "d0", name: "Old", win: true }] })],
+      [],
+    ]) {
+      const { calls } = mockFetch([
+        { path: `${V1}/contacts`, reply: () => ({ contacts, total: contacts.length }) },
+        { path: `${V1}/deals/d1`, reply: () => crmDeal() },
+        me,
+        { method: "POST", path: `${V1}/activities`, reply: () => ({}) },
+        { method: "POST", path: `${V1}/tasks`, reply: () => ({}) },
+      ]);
+      const note = await server.call("rdstation_crm_add_note", { email: "ana@example.com", text: "x" }, NOBODY);
+      const task = await server.call("rdstation_crm_create_task", { email: "ana@example.com", subject: "x" }, NOBODY);
+      for (const res of [note, task]) {
+        expect(error(res).code).toBe("PRECONDITION");
+        expect(error(res).message).toMatch(/rdstation_crm_create_deal/);
+        expect(res.text).not.toMatch(/d0|d1|d2|Plano|NOT_FOUND/);
+      }
+      expect(note.text).toBe(task.text);
+      expect(calls).toEqual([]);
+    }
   });
 
-  it("does not list a contact's deals to an unverified caller", async () => {
-    mockFetch([anaContact({ deals: [{ id: "d1", name: "A", win: "" }, { id: "d2", name: "B", win: "" }] })]);
-    const res = await server.call("rdstation_crm_add_note", { email: "ana@example.com", text: "x" }, NOBODY);
-    expect(error(res).code).toBe("PRECONDITION");
-    expect(res.text).not.toMatch(/d1|d2/);
+  it("gives a verified customer the same refusal for someone else's email, whether or not it exists", async () => {
+    const answers = [];
+    for (const contacts of [[crmContact()], []]) {
+      const { calls } = mockFetch([
+        { path: `${V1}/contacts`, reply: () => ({ contacts, total: contacts.length }) },
+        { path: `${V1}/deals/d1`, reply: () => crmDeal() },
+        me,
+        { method: "POST", path: `${V1}/activities`, reply: () => ({}) },
+      ]);
+      const res = await server.call(
+        "rdstation_crm_add_note",
+        { email: "ana@example.com", text: "x" },
+        verified({ email: "bo@example.com" }),
+      );
+      expect(error(res).code).toBe("PRECONDITION");
+      expect(writes(calls)).toEqual([]);
+      answers.push(res.text);
+    }
+    expect(answers[0]).toBe(answers[1]);
+  });
+
+  it("gives a verified customer the same refusal for an unknown deal id as for someone else's", async () => {
+    mockFetch([
+      { path: `${V1}/deals/nope`, reply: () => ({ status: 404, body: {} }) },
+      { path: `${V1}/deals/d1`, reply: () => crmDeal() },
+      { path: `${V1}/deals/d1/contacts`, reply: () => ({ contacts: [crmContact({ emails: [{ email: "bo@example.com" }] })] }) },
+    ]);
+    const who = verified({ email: "ana@example.com" });
+    const unknown = await server.call("rdstation_crm_add_note", { deal_id: "nope", text: "x" }, who);
+    const other = await server.call("rdstation_crm_add_note", { deal_id: "d1", text: "x" }, who);
+    expect(error(unknown).code).toBe("PRECONDITION");
+    expect(unknown.text).toBe(other.text);
+  });
+
+  it("tells the verified customer when they have no CRM contact of their own", async () => {
+    mockFetch([noContacts]);
+    const res = await server.call(
+      "rdstation_crm_add_note",
+      { email: "ana@example.com", text: "x" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(error(res).code).toBe("NOT_FOUND");
   });
 
   it("asks which deal when the customer has several open ones", async () => {

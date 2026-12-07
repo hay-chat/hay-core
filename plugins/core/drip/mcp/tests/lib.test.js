@@ -72,7 +72,7 @@ describe("input", () => {
 
 describe("shapeSubscriber", () => {
   it("keeps what a reply needs and drops tracking data, links and empties", () => {
-    const shaped = shapeSubscriber(subscriber());
+    const shaped = shapeSubscriber(subscriber(), { staff: true });
     expect(shaped).toMatchObject({
       name: "Ana Souza",
       status: "active",
@@ -84,6 +84,14 @@ describe("shapeSubscriber", () => {
     });
     expect(shaped).not.toHaveProperty("ipAddress");
     expect(JSON.stringify(shaped)).not.toMatch(/111\.111|Chrome|href|empty_field/);
+  });
+
+  it("keeps the merchant's own data (custom fields, value, lead score) from a customer", () => {
+    const shaped = shapeSubscriber(subscriber());
+    expect(shaped).toMatchObject({ name: "Ana Souza", tags: ["Customer", "SEO"] });
+    for (const key of ["customFields", "lifetimeValue", "leadScore", "prospect"]) {
+      expect(shaped).not.toHaveProperty(key);
+    }
   });
 });
 

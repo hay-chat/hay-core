@@ -5,7 +5,7 @@
   "tools": {
     "drip_find_subscriber": {
       "label": "Find subscriber",
-      "description": "Looks up the customer in Drip by email: subscription status, tags, custom fields, lifetime value, lead score and the email series they are on."
+      "description": "Looks up the customer in Drip by email: subscription status, tags and the email series they are on. Custom fields, lifetime value and lead score are shown to your team only."
     },
     "drip_capture_lead": {
       "label": "Capture lead",
@@ -33,7 +33,7 @@
     },
     "drip_start_sequence": {
       "label": "Start campaign or workflow",
-      "description": "Puts the customer on an allowed email series campaign or starts them on an allowed workflow."
+      "description": "Puts the verified customer, at their request, on an allowed email series campaign or workflow."
     }
   },
   "config": {

@@ -58,6 +58,11 @@ Rules the tools enforce (not the prompt):
 - Attribute values are checked against the attribute's type (date `YYYY-MM-DD`, number, yes/no,
   category label → its numeric value, multiple-choice options, phone with country code), because
   Brevo silently ignores a wrongly typed value. Calculated and global attributes are refused.
+- `get_contact` returns attributes other than name and phone to staff only (the team's own data).
+- `add_to_list` (an opt-in) runs only for the verified customer's own email, never for staff or
+  an address the model typed: consent is the customer's own word. Leaving a list works for staff.
+- `create_deal` for a customer ignores `stage` and `amount` (listed in `ignored`): the deal starts
+  at the first stage with no amount; staff set those.
 - `create_deal` returns the customer's deal with the same name instead of creating a duplicate;
   the only pipeline and its first stage are the defaults. If the optional note fails after the
   deal was created, the result says so and tells the agent not to create the deal again.

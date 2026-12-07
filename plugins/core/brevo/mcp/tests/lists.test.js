@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch, asVerified, ANONYMOUS } = require("./harness");
+const { createFakeServer, mockFetch, asVerified, ANONYMOUS, AS_STAFF } = require("./harness");
 const { account, accountRoutes } = require("./fixtures");
 const { registerListTools } = require("../tools/lists");
 const { resetCaches } = require("../lib/brevo");
@@ -108,6 +108,19 @@ describe("brevo_add_to_list", () => {
     const { calls } = mockFetch(accountRoutes(state));
     const res = await server.call("brevo_add_to_list", { list: "Partners" }, ANONYMOUS);
     expect(err(res).code).toBe("PRECONDITION");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("adds to a list only on the verified customer's own word, never staff's", async () => {
+    const { calls } = mockFetch([...accountRoutes(state), listRoute("add")]);
+    for (const extra of [AS_STAFF, asVerified("bob@example.com")]) {
+      const res = await server.call(
+        "brevo_add_to_list",
+        { email: "ana@example.com", list: "Partners" },
+        extra,
+      );
+      expect(err(res).code).toBe("PRECONDITION");
+    }
     expect(calls).toHaveLength(0);
   });
 

@@ -37,7 +37,7 @@
   "tools": {
     "activecampaign_get_contact": {
       "label": "Consultar Contato",
-      "description": "Encontra o contato do cliente pelo e-mail: listas, tags, campos personalizados e negócios."
+      "description": "Encontra o contato do cliente pelo e-mail: listas, tags e negócios. Campos personalizados só para o seu time."
     },
     "activecampaign_update_contact": {
       "label": "Atualizar Contato",
@@ -53,7 +53,7 @@
     },
     "activecampaign_subscribe_to_list": {
       "label": "Inscrever em Lista",
-      "description": "Inscreve o cliente em uma lista que ele pediu para receber, como a newsletter."
+      "description": "Inscreve o cliente verificado em uma lista que ele pediu para receber, como a newsletter."
     },
     "activecampaign_unsubscribe": {
       "label": "Cancelar Inscrição",
@@ -69,11 +69,11 @@
     },
     "activecampaign_create_deal": {
       "label": "Criar Negócio",
-      "description": "Abre um negócio para o cliente ou devolve o que já está aberto com o mesmo título."
+      "description": "Abre um negócio para o cliente ou devolve o que já está aberto com o mesmo título. O do cliente começa na primeira etapa."
     },
     "activecampaign_move_deal_stage": {
       "label": "Mover Etapa do Negócio",
-      "description": "Move um negócio aberto do cliente para outra etapa do funil."
+      "description": "Move um negócio aberto de um contato para outra etapa do funil. Só para o seu time, pelo painel."
     }
   }
 }

@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch, verified, NOBODY } = require("./harness");
+const { createFakeServer, mockFetch, verified, NOBODY, STAFF } = require("./harness");
 const { registerSubscriberTools } = require("../tools/subscribers");
 const {
   BASE,
@@ -67,15 +67,14 @@ describe("drip_find_subscriber", () => {
     const res = await server.call("drip_find_subscriber", {}, ANA);
     expect(res.isError).toBe(false);
     expect(calls[0].path).toBe(ANA_PATH);
-    expect(res.data.subscriber).toMatchObject({
-      email: "ana@example.com",
-      status: "active",
-      lifetimeValue: 100.5,
-    });
+    expect(res.data.subscriber).toMatchObject({ email: "ana@example.com", status: "active" });
+    expect(res.data.subscriber).not.toHaveProperty("lifetimeValue");
+    expect(res.data.subscriber).not.toHaveProperty("customFields");
+    expect(res.data.subscriber).not.toHaveProperty("leadScore");
     expect(res.data.campaigns).toEqual([{ campaign: "Welcome series", complete: false }]);
     expect(res.data.summary).toBe(
-      "Ana Souza (ana@example.com) is an active Drip subscriber. Tags: Customer, SEO. Lifetime value: " +
-        "100.50. On campaigns: Welcome series.",
+      "Ana Souza (ana@example.com) is an active Drip subscriber. Tags: Customer, SEO. On campaigns: " +
+        "Welcome series.",
     );
   });
 
@@ -101,7 +100,8 @@ describe("drip_find_subscriber", () => {
       { path: `${BASE}/campaigns`, reply: () => CAMPAIGNS },
     ]);
     const res = await server.call("drip_find_subscriber", { email: " Bo@Example.com " });
-    expect(res.data.subscriber.email).toBe("bo@example.com");
+    expect(res.data.subscriber).toMatchObject({ email: "bo@example.com", lifetimeValue: 100.5 });
+    expect(res.data.summary).toContain("Lifetime value: 100.50.");
   });
 
   it("refuses someone else's email and unverified callers without calling Drip", async () => {
@@ -138,7 +138,7 @@ describe("drip_find_subscriber", () => {
 });
 
 describe("drip_capture_lead", () => {
-  it("creates a new lead with details, tags, custom fields and consent, then records the lead event", async () => {
+  it("creates a new lead with details, tags and custom fields, then records the lead event", async () => {
     process.env.DRIP_LEAD_EVENT = "Chat lead";
     const { calls } = mockFetch([
       FIELDS_ROUTE,
@@ -169,8 +169,6 @@ describe("drip_capture_lead", () => {
           last_name: "Maria Souza",
           tags: ["chat-lead", "summer-sale"],
           custom_fields: { shirt_size: "M" },
-          eu_consent: "granted",
-          eu_consent_message: "Agreed in the support chat to receive marketing emails.",
         },
       ],
     });
@@ -206,6 +204,23 @@ describe("drip_capture_lead", () => {
       'Captured ana@example.com as a lead in Drip and recorded the "Lead captured in chat" event.',
     );
     expect(res.text).not.toMatch(/Souza|Customer|SEO/);
+  });
+
+  it("records a yes to marketing only on the verified customer's own word", async () => {
+    const consentOf = async (who) => {
+      const { calls } = mockFetch([
+        FIELDS_ROUTE,
+        { path: ANA_PATH, reply: () => NOT_FOUND },
+        echoUpsert,
+        eventOk,
+      ]);
+      await server.call("drip_capture_lead", { email: "ana@example.com", consent_to_marketing: true }, who);
+      return writes(calls)[0].body.subscribers[0].eu_consent;
+    };
+    expect(await consentOf(NOBODY)).toBeUndefined();
+    expect(await consentOf(STAFF)).toBeUndefined();
+    expect(await consentOf(verified({ email: "bo@example.com" }))).toBeUndefined();
+    expect(await consentOf(ANA)).toBe("granted");
   });
 
   it("updates the verified customer's own existing subscriber, recording a declined consent", async () => {

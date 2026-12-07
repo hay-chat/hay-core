@@ -37,7 +37,7 @@
   "tools": {
     "activecampaign_get_contact": {
       "label": "Get Contact",
-      "description": "Find the customer's contact by email: lists, tags, custom fields and deals."
+      "description": "Find the customer's contact by email: lists, tags and deals. Custom fields are shown to your team only."
     },
     "activecampaign_update_contact": {
       "label": "Update Contact",
@@ -53,7 +53,7 @@
     },
     "activecampaign_subscribe_to_list": {
       "label": "Subscribe to List",
-      "description": "Subscribe the customer to a list they asked to receive, such as the newsletter."
+      "description": "Subscribe the verified customer to a list they asked to receive, such as the newsletter."
     },
     "activecampaign_unsubscribe": {
       "label": "Unsubscribe",
@@ -69,11 +69,11 @@
     },
     "activecampaign_create_deal": {
       "label": "Create Deal",
-      "description": "Open a deal for the customer, or return the open one with the same title."
+      "description": "Open a deal for the customer, or return the open one with the same title. Customers' deals start at the first stage."
     },
     "activecampaign_move_deal_stage": {
       "label": "Move Deal Stage",
-      "description": "Move one of the customer's open deals to another stage of its pipeline."
+      "description": "Move a contact's open deal to another stage of its pipeline. Your team only, from the dashboard."
     }
   }
 }

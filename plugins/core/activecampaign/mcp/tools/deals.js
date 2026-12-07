@@ -16,7 +16,7 @@ const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { acApi } = require("../lib/client");
 const { handle, text, norm, parseAmount, formatCents } = require("../lib/format");
-const { contactEmailFor } = require("../lib/identity");
+const { contactEmailFor, isStaff } = require("../lib/identity");
 const ac = require("../lib/activecampaign");
 const { dealView, pickDeal } = require("./contacts");
 
@@ -59,10 +59,16 @@ async function createDeal({ email, title, value, currency, pipeline, stage, desc
   const dealTitle = text(title);
   if (!dealTitle)
     throw toolError("BAD_INPUT", "Give the deal a title, e.g. 'Annual plan, 20 seats'.");
+  // What a deal is worth and how far it has got are the sales team's call: a
+  // customer's deal starts at the first stage with no value.
+  const staff = isStaff(extra);
+  const ignored = staff
+    ? []
+    : [text(stage) && "stage", value !== undefined && value !== null && value !== "" && "value"].filter(Boolean);
   const chosenPipeline = await resolvePipeline(pipeline);
-  const chosenStage = resolveStage(chosenPipeline, stage);
+  const chosenStage = resolveStage(chosenPipeline, staff ? stage : undefined);
   const cents =
-    value === undefined || value === null || value === ""
+    !staff || value === undefined || value === null || value === ""
       ? 0
       : Math.round(parseAmount(value) * 100);
   const code = (text(currency) || chosenPipeline.currency || "usd").toLowerCase();
@@ -115,11 +121,19 @@ async function createDeal({ email, title, value, currency, pipeline, stage, desc
       stage: chosenStage.title,
     },
     created: true,
-    summary: `Opened the deal "${dealTitle}" (${formatCents(cents, code)}) for ${address} in ${chosenPipeline.title} → ${chosenStage.title}.`,
+    ...(ignored.length ? { ignored } : {}),
+    summary:
+      `Opened the deal "${dealTitle}" (${formatCents(cents, code)}) for ${address} in ${chosenPipeline.title} → ${chosenStage.title}.` +
+      (ignored.length ? ` The ${ignored.join(" and ")} asked for were not used: the sales team sets those.` : ""),
   };
 }
 
+const STAFF_ONLY_MOVE =
+  "NOT DONE. Moving a deal to another stage is the sales team's call, so it is not done from a " +
+  "customer conversation. Leave the team a note with activecampaign_add_note instead.";
+
 async function moveDealStage({ email, deal, stage }, extra) {
+  if (!isStaff(extra)) throw toolError("PRECONDITION", STAFF_ONLY_MOVE);
   const address = contactEmailFor(extra, email);
   if (!text(stage)) throw toolError("BAD_INPUT", "Which stage should the deal move to?");
   const contact = await ac.requireContact(address);
@@ -179,14 +193,15 @@ function registerDealTools(server) {
       "it creates: if they already have an open deal with the same title it is returned " +
       "instead. Pipeline and stage are matched by name; the only pipeline and its first stage " +
       "are used when not given. Creates the contact if the email is new. Value is in normal " +
-      "units (1200.50), not cents.",
+      "units (1200.50), not cents. For a customer the deal always starts at the first stage " +
+      "with no value (staff set those).",
     {
       email: EMAIL_ARG,
       title: z.string().describe("Deal title, e.g. 'Annual plan, 20 seats'."),
       value: z
         .union([z.number(), z.string()])
         .optional()
-        .describe("Estimated value in normal units, e.g. 1200.50 or '1.200,50'. Defaults to 0."),
+        .describe("Estimated value in normal units, e.g. 1200.50 or '1.200,50'. Staff only; defaults to 0."),
       currency: z
         .string()
         .optional()
@@ -213,8 +228,8 @@ function registerDealTools(server) {
     "activecampaign_move_deal_stage",
     "Move one of the customer's open deals to another stage of its pipeline, e.g. from " +
       "'Contacted' to 'Demo scheduled'. The deal is picked by title or id (optional when they " +
-      "have exactly one open deal); only the customer's own deals can be moved. Won or lost " +
-      "deals are not changed.",
+      "have exactly one open deal). Staff only (dashboard playground): a customer cannot move " +
+      "their deal. Won or lost deals are not changed.",
     {
       email: EMAIL_ARG,
       deal: z

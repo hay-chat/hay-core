@@ -60,4 +60,22 @@ function contactEmailFor(extra, asked) {
   return verified;
 }
 
-module.exports = { contactEmailFor, NOT_VERIFIED };
+/** Whether this call comes from the org's own team (dashboard playground, simulations). */
+const isStaff = (extra) => callerIdentity(extra).trust === "staff";
+
+/**
+ * The email a subscription (an opt-in) may be recorded for: only the verified
+ * customer's own. Consent is the customer's own word; a staff member or the
+ * model typing an address is not it, so staff are refused too.
+ */
+function consentEmailFor(extra, asked) {
+  if (isStaff(extra)) throw toolError("PRECONDITION", NOT_OWN_CONSENT);
+  return contactEmailFor(extra, asked);
+}
+
+const NOT_OWN_CONSENT =
+  "NOT DONE. A list subscription is the customer's own consent, so it is only recorded for the " +
+  "verified customer in a live conversation, never for an email typed here. Add them through " +
+  "your sign-up form or in ActiveCampaign.";
+
+module.exports = { contactEmailFor, consentEmailFor, isStaff, NOT_VERIFIED };

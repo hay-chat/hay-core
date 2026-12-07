@@ -8,10 +8,19 @@
  * - Capturing a lead: anyone, as a signup form would. For an existing
  *   subscriber the caller does not own it only records the lead event, changes
  *   nothing else and returns nothing about the subscriber.
+ * - Consent to marketing (a granted eu_consent, starting a campaign or
+ *   workflow): only the verified customer for their own email. Not staff, and
+ *   never on the model's word for an unverified visitor.
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { callerIdentity, lookupFor, ownsRecord, NOT_VERIFIED } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  lookupFor,
+  ownsRecord,
+  sameEmail,
+  NOT_VERIFIED,
+} = require("@hay/plugin-sdk/identity");
 const { requireEmail, normalizeEmail } = require("./input");
 
 /**
@@ -48,4 +57,23 @@ function owns(identity, subscriber) {
   });
 }
 
-module.exports = { ownEmail, owns, callerIdentity };
+/**
+ * Whether the caller is the verified customer whose email this is. Staff are
+ * not "the customer": a marketing opt-in is the customer's own word, never
+ * staff's or the model's.
+ */
+function isVerifiedOwner(identity, email) {
+  return identity.trust === "verified" && sameEmail(email, identity.email);
+}
+
+const NOT_OWN_CONSENT =
+  "NOT DONE. Signing someone up for marketing email is their own consent, so it is only done for " +
+  "the verified customer of a live conversation, never for an email typed here.";
+
+/** ownEmail, for an opt-in: only the verified customer, never staff. */
+function consentEmail(args, extra, options) {
+  if (callerIdentity(extra).trust === "staff") throw toolError("PRECONDITION", NOT_OWN_CONSENT);
+  return ownEmail(args, extra, options);
+}
+
+module.exports = { ownEmail, consentEmail, owns, isVerifiedOwner, callerIdentity };

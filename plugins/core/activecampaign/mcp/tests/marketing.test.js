@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch, asVerified, ANONYMOUS } = require("./harness");
+const { createFakeServer, mockFetch, asVerified, ANONYMOUS, AS_STAFF } = require("./harness");
 const { account, accountRoutes } = require("./fixtures");
 const { registerMarketingTools } = require("../tools/marketing");
 const { resetCaches } = require("../lib/activecampaign");
@@ -182,6 +182,30 @@ describe("list subscriptions", () => {
     ]);
     const res = await server.call("activecampaign_unsubscribe", {});
     expect(err(res).details).toEqual({ unsubscribedFrom: ["Newsletter"], failedOn: "Partners" });
+  });
+
+  it("records a subscription only on the verified customer's own word, not staff's or a visitor's", async () => {
+    const { calls } = mockFetch([...accountRoutes(state), listRoute()]);
+    for (const extra of [AS_STAFF, ANONYMOUS, asVerified("bo@example.com")]) {
+      const res = await server.call(
+        "activecampaign_subscribe_to_list",
+        { email: "ana@example.com", list: "Partners" },
+        extra,
+      );
+      expect(err(res).code).toBe("PRECONDITION");
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("lets staff unsubscribe a contact", async () => {
+    const { calls } = mockFetch([...accountRoutes(state), listRoute()]);
+    const res = await server.call(
+      "activecampaign_unsubscribe",
+      { email: "ana@example.com", list: "Newsletter" },
+      AS_STAFF,
+    );
+    expect(res.data.unsubscribedFrom).toEqual(["Newsletter"]);
+    expect(writes(calls)).toHaveLength(1);
   });
 
   it("refuses an anonymous visitor and points to the email's unsubscribe link", async () => {

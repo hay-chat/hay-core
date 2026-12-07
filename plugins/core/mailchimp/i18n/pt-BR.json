@@ -13,7 +13,7 @@
     },
     "mailchimp_subscribe_contact": {
       "label": "Inscrever Contato",
-      "description": "Inscreve o cliente (com e-mail de confirmação quando há confirmação dupla) ou atualiza seus dados. Nunca reinscreve quem cancelou: envia o link do formulário de inscrição."
+      "description": "Inscreve o cliente ou atualiza seus dados. Quem não é o dono verificado do e-mail precisa confirmar por e-mail. Nunca reinscreve quem cancelou."
     },
     "mailchimp_unsubscribe_contact": {
       "label": "Cancelar Inscrição",

@@ -13,7 +13,7 @@
     },
     "mailchimp_subscribe_contact": {
       "label": "Subscribe Contact",
-      "description": "Sign the customer up (with a confirmation email under double opt-in) or update their details. Never re-subscribes someone who opted out: sends the signup form link instead."
+      "description": "Sign the customer up or update their details. Anyone but the verified owner of the address must confirm by email. Never re-subscribes someone who opted out."
     },
     "mailchimp_unsubscribe_contact": {
       "label": "Unsubscribe Contact",

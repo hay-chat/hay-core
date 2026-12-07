@@ -25,11 +25,11 @@
     },
     "rdstation_crm_add_note": {
       "label": "Add note to deal",
-      "description": "Adds a note to the customer's open deal in RD Station CRM so the sales team sees what was said in the chat. A deal is only named by id for your team or the verified customer."
+      "description": "Adds a note to the customer's open deal in RD Station CRM so the sales team sees what was said in the chat. Only on the verified customer's own deal, or any deal for your team."
     },
     "rdstation_crm_create_task": {
       "label": "Create follow-up task",
-      "description": "Creates a follow-up task (call, email, WhatsApp, meeting…) on the customer's deal in RD Station CRM, assigned to the deal's owner. A deal is only named by id for your team or the verified customer."
+      "description": "Creates a follow-up task (call, email, WhatsApp, meeting…) on the customer's deal in RD Station CRM, assigned to the deal's owner. Only on the verified customer's own deal, or any deal for your team."
     }
   },
   "config": {

@@ -25,11 +25,11 @@
     },
     "rdstation_crm_add_note": {
       "label": "Adicionar anotação",
-      "description": "Adiciona uma anotação à negociação aberta do cliente no RD Station CRM, para o time de vendas ver o que foi dito no chat. Só o seu time ou o cliente verificado podem indicar a negociação pelo ID."
+      "description": "Adiciona uma anotação à negociação aberta do cliente no RD Station CRM, para o time de vendas ver o que foi dito no chat. Só na negociação do próprio cliente verificado, ou em qualquer uma a pedido do seu time."
     },
     "rdstation_crm_create_task": {
       "label": "Criar tarefa de follow-up",
-      "description": "Cria uma tarefa de follow-up (ligação, e-mail, WhatsApp, reunião…) na negociação do cliente no RD Station CRM, atribuída ao responsável pela negociação. Só o seu time ou o cliente verificado podem indicar a negociação pelo ID."
+      "description": "Cria uma tarefa de follow-up (ligação, e-mail, WhatsApp, reunião…) na negociação do cliente no RD Station CRM, atribuída ao responsável pela negociação. Só na negociação do próprio cliente verificado, ou em qualquer uma a pedido do seu time."
     }
   },
   "config": {

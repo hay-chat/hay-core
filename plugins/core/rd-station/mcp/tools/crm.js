@@ -9,8 +9,10 @@
  *
  * In the CRM, notes and tasks belong to a deal, not to a contact; given a
  * customer's email or phone these tools use that customer's one open deal.
- * A deal id is taken only from staff or the verified customer on the deal, and
- * deal ids and names are returned only to them.
+ * Notes and tasks are written only for staff or the verified customer on the
+ * deal; anyone else gets one refusal whatever the CRM holds. create_deal is the
+ * hand-off for an unverified visitor: it answers the same whether or not a
+ * contact or deal existed and returns no ids or names to them.
  * https://developers.rdstation.com/reference/crm-v1-create-deal
  * https://developers.rdstation.com/reference/crm-v1-create-activity
  * https://developers.rdstation.com/reference/crm-v1-create-task
@@ -62,33 +64,40 @@ const seesAny = (identity, contacts) =>
   contacts.some((c) => maySee(identity, crm.emailsOf(c), crm.phonesOf(c)));
 
 /**
+ * Refusal for a caller who may not use a contact's deals (not staff, not the
+ * verified customer on them). The same whatever the CRM holds, so it says
+ * nothing about whether a contact or deal exists.
+ */
+const notTheirDeal = () =>
+  toolError(
+    "PRECONDITION",
+    "NOT DONE. Notes and tasks go only on a verified customer's own deal. To pass this " +
+      "customer's request to the sales team, use rdstation_crm_create_deal with a note.",
+  );
+
+/**
  * The deal a note or task goes on: the given id (staff, or the verified customer
- * on the deal), or the customer's one open deal. `visible` says whether the
- * caller may be told the deal's id, name and stage.
+ * on the deal), or the customer's one open deal. Only staff and the verified
+ * customer on the contact get this far; anyone else gets notTheirDeal() whether
+ * or not a contact or deal exists, so these tools are not an existence oracle
+ * and never write a visitor's unverified words onto someone's deal.
  */
 async function resolveDeal(args, identity) {
+  if (identity.trust !== "staff" && identity.trust !== "verified") throw notTheirDeal();
   if (args.deal_id) {
-    if (identity.trust !== "staff" && identity.trust !== "verified") {
-      throw toolError(
-        "PRECONDITION",
-        "NOT DONE. A deal id is only taken from a verified customer. Give the customer's email " +
-          "or phone instead.",
-      );
-    }
     const deal = await crm.getDeal(args.deal_id.trim());
-    if (!deal) {
-      throw toolError("NOT_FOUND", `No RD Station CRM deal has the id ${args.deal_id}. Check the id.`);
+    if (identity.trust === "staff") {
+      if (!deal) throw toolError("NOT_FOUND", `No RD Station CRM deal has the id ${args.deal_id}. Check the id.`);
+      return deal;
     }
-    if (identity.trust !== "staff" && !seesAny(identity, await crm.getDealContacts(dealIdOf(deal)))) {
-      throw toolError(
-        "PRECONDITION",
-        "NOT DONE. That deal is not the verified customer's. Only their own deals can be used.",
-      );
-    }
-    return { deal, visible: true };
+    if (!deal || !seesAny(identity, await crm.getDealContacts(dealIdOf(deal)))) throw notTheirDeal();
+    return deal;
   }
   const keys = contactKeys(args);
   const contacts = await crm.findContacts(keys);
+  if (identity.trust !== "staff" && !isVerifiedOwner(identity, keys) && !seesAny(identity, contacts)) {
+    throw notTheirDeal();
+  }
   if (!contacts.length) {
     throw toolError(
       "NOT_FOUND",
@@ -96,7 +105,6 @@ async function resolveDeal(args, identity) {
         "rdstation_crm_create_deal first.",
     );
   }
-  const visible = seesAny(identity, contacts);
   const open = contacts.flatMap((c) => (c.deals || []).filter(isOpen));
   if (!open.length) {
     throw toolError(
@@ -106,21 +114,13 @@ async function resolveDeal(args, identity) {
     );
   }
   if (open.length > 1) {
-    if (!visible) {
-      throw toolError(
-        "PRECONDITION",
-        "NOT DONE. This contact has several open deals and the customer is not verified, so the " +
-          "right one cannot be picked here. Hand the request to the team.",
-      );
-    }
     throw toolError(
       "BAD_INPUT",
       `This customer has ${open.length} open deals. Ask which one and pass its deal_id.`,
       { details: { deals: open.map((d) => ({ id: dealIdOf(d), name: d.name?.trim() })) } },
     );
   }
-  const deal = (await crm.getDeal(dealIdOf(open[0]))) || open[0];
-  return { deal, visible };
+  return (await crm.getDeal(dealIdOf(open[0]))) || open[0];
 }
 
 /**
@@ -136,7 +136,7 @@ const passedOn = (warnings) =>
     summary: "Passed the request to the sales team in RD Station CRM.",
   });
 
-const dealLabel = (deal, visible) => (visible && deal.name ? `"${deal.name.trim()}"` : "the customer's deal");
+const dealLabel = (deal) => (deal.name ? `"${deal.name.trim()}"` : "the customer's deal");
 
 function registerCrmTools(server) {
   server.tool(
@@ -265,7 +265,8 @@ function registerCrmTools(server) {
     "rdstation_crm_add_note",
     "Add a note to a deal in RD Station CRM so the sales team sees what the customer said in the " +
       "chat. Give the customer's email or phone to use their one open deal (if they have several, " +
-      "you are asked which), or a deal_id (staff, or the verified customer's own deal).",
+      "you are asked which), or a deal_id. Staff, or the verified customer on their own deal " +
+      "only; for anyone else use rdstation_crm_create_deal with a note.",
     {
       deal_id: dealIdArg,
       email: emailArg,
@@ -275,12 +276,12 @@ function registerCrmTools(server) {
     handle(async (args, extra) => {
       const text = args.text?.trim();
       if (!text) throw toolError("BAD_INPUT", "The note is empty.");
-      const { deal, visible } = await resolveDeal(args, callerIdentity(extra));
+      const deal = await resolveDeal(args, callerIdentity(extra));
       const user = await crm.me();
       await crm.createNote({ deal_id: dealIdOf(deal), text, user_id: user?.id });
       return compact({
-        dealId: visible ? dealIdOf(deal) : undefined,
-        summary: `Added the note to ${dealLabel(deal, visible)} in RD Station CRM.`,
+        dealId: dealIdOf(deal),
+        summary: `Added the note to ${dealLabel(deal)} in RD Station CRM.`,
       });
     }),
   );
@@ -289,8 +290,9 @@ function registerCrmTools(server) {
     "rdstation_crm_create_task",
     "Create a follow-up task (call back, send a proposal, WhatsApp) on a deal in RD Station CRM, " +
       "assigned to the deal's owner. Give the customer's email or phone to use their one open " +
-      "deal, or a deal_id (staff, or the verified customer's own deal). Dates are Brasília " +
-      "time; default: tomorrow at 09:00.",
+      "deal, or a deal_id. Staff, or the verified customer on their own deal only; for anyone " +
+      "else use rdstation_crm_create_deal with a note. Dates are Brasília time; default: " +
+      "tomorrow at 09:00.",
     {
       deal_id: dealIdArg,
       email: emailArg,
@@ -310,7 +312,7 @@ function registerCrmTools(server) {
       const date = parseDueDate(args.date);
       const hour = parseTime(args.time);
       const type = taskType(args.type);
-      const { deal, visible } = await resolveDeal(args, callerIdentity(extra));
+      const deal = await resolveDeal(args, callerIdentity(extra));
       const ownerId = deal.user?.id || deal.user?._id || (await crm.me())?.id;
       const task = await crm.createTask(
         compact({
@@ -326,12 +328,12 @@ function registerCrmTools(server) {
       );
       return compact({
         taskId: task?.id || task?._id,
-        dealId: visible ? dealIdOf(deal) : undefined,
+        dealId: dealIdOf(deal),
         due: `${date} ${hour} (America/Sao_Paulo)`,
         type,
         summary:
-          `Created the ${type} task "${subject}" on ${dealLabel(deal, visible)} for ${date} at ${hour}` +
-          (visible && deal.user?.name ? `, assigned to ${deal.user.name}` : "") +
+          `Created the ${type} task "${subject}" on ${dealLabel(deal)} for ${date} at ${hour}` +
+          (deal.user?.name ? `, assigned to ${deal.user.name}` : "") +
           ".",
       });
     }),

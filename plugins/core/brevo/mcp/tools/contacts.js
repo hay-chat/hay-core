@@ -20,7 +20,7 @@ const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { brevoApi } = require("../lib/client");
 const { handle, text, norm, matchByName } = require("../lib/format");
-const { contactEmailFor } = require("../lib/identity");
+const { contactEmailFor, isStaff } = require("../lib/identity");
 const brevo = require("../lib/brevo");
 
 const EMAIL_ARG = z
@@ -220,7 +220,8 @@ async function getContact({ email }, extra) {
     smsBlocklisted: Boolean(contact.smsBlacklisted),
     lists: onLists,
     unsubscribedLists: leftLists,
-    attributes: otherAttributes,
+    // Other attributes are the team's own data (plan, score, flags…): staff only.
+    attributes: isStaff(extra) ? otherAttributes : undefined,
     summary:
       `${name || address} is in Brevo. ` +
       (emailBlocklisted
@@ -294,7 +295,7 @@ function registerContactTools(server) {
     "brevo_get_contact",
     "Find the customer's Brevo contact by email and show what a reply needs: name, phone, " +
       "whether they are blocklisted for email or SMS (unsubscribed from all marketing), the " +
-      "lists they are on or left, and their other filled-in attributes. Use it before " +
+      "lists they are on or left, and (staff only) their other filled-in attributes. Use it before " +
       "answering 'am I subscribed?' or 'what do you have on me?', and before changing " +
       "anything. Reports found:false when the email is not a contact.",
     { email: EMAIL_ARG },
