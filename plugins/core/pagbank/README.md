@@ -26,13 +26,27 @@ was accepted, 401/403 that it was rejected. No server env vars are needed.
 PagBank Connect is an OAuth2 authorization-code flow (authorize at
 `connect.pagbank.com.br/oauth2/authorize`, scopes `payments.read`,
 `payments.refund`, …), and the payment-provider contract asks for OAuth where
-offered. It is not used yet because its token exchange
-(`POST /oauth2/token`) takes the application's `X_CLIENT_ID` /
-`X_CLIENT_SECRET` as **headers**, plus the application owner's own Bearer token,
-and returns `expires_in` as a string. Core's generic OAuth exchange sends
-`client_id` / `client_secret` in the body and no extra headers, so the flow
-would fail at the exchange. Switching to Connect needs that support in core
-first (see the hay-core PR notes).
+offered. Its token exchange (`POST /oauth2/token`) takes the application's
+`X_CLIENT_ID` / `X_CLIENT_SECRET` as **headers**, plus the application owner's
+own Bearer token, and returns `expires_in` as a string.
+
+Core can now make that exchange (and the refresh); the plugin still ships with
+the pasted token and has not been moved to Connect. Moving it means registering
+a PagBank application, then declaring on `register.auth.oauth2`:
+
+```ts
+tokenRequestFormat: "json",
+tokenEndpointAuth: { type: "headers", idHeader: "X_CLIENT_ID", secretHeader: "X_CLIENT_SECRET" },
+// The application owner's token stays on the Hay server; the plugin never reads it.
+tokenRequestEnvHeaders: { Authorization: { env: "PAGBANK_CONNECT_OWNER_TOKEN", prefix: "Bearer " } },
+```
+
+with `PAGBANK_CONNECT_OWNER_TOKEN` (and the client id / secret variables) in
+`hay-plugin.env`, and the token host in `hay-plugin.oauthHosts`. Core reads a
+string `expires_in` as a number. Not tried against PagBank: the body encoding
+and the sandbox hosts must be checked against a real application first, and the
+MCP server would have to take the per-merchant access token instead of the
+pasted one.
 
 ## Tools
 
