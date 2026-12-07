@@ -36,6 +36,8 @@ export interface DocsAuditCopy {
     partialTitle: (topic: string) => string;
     wellCoveredDetail: (pages: number) => string;
     partialDetail: string;
+    /** A topic found only on a page the audit did not read (see docs-audit-unread). */
+    notReadDetail: string;
     missingTitle: (topic: string) => string;
     missingDetail: (reason: string, importance: string) => string;
   };
@@ -107,6 +109,7 @@ const en: DocsAuditCopy = {
     partialTitle: (topic) => `${topic} (partial)`,
     wellCoveredDetail: (pages) => `Well documented across ${pages} page(s).`,
     partialDetail: `Partially covered. Consider expanding coverage.`,
+    notReadDetail: `Found on your site, on a page this report did not read. Not counted as a gap.`,
     missingTitle: (topic) => `${MISSING_PREFIX}${topic}`,
     missingDetail: (reason, importance) => `${reason} (${importance})`,
   },
@@ -265,6 +268,8 @@ const pt: DocsAuditCopy = {
     partialTitle: (topic) => `${topic} (parcial)`,
     wellCoveredDetail: (pages) => `Bem documentado em ${ptPages(pages)}.`,
     partialDetail: "Coberto só em parte. Vale ampliar a cobertura.",
+    notReadDetail:
+      "Existe no seu site, em uma página que este relatório não leu. Não conta como lacuna.",
     missingTitle: (topic) => `${MISSING_PREFIX}${topic}`,
     missingDetail: (reason, importance) => `${reason} (${importance})`,
   },
