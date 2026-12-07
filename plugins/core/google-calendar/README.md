@@ -86,6 +86,10 @@ Privacy rules, enforced in the tools:
   cancelled; any other event id answers the same NOT_FOUND, with no details.
 - Listing, reading, moving and cancelling need the verified customer (or staff in the playground),
   and only their own appointments (`@hay/plugin-sdk/identity`). Booking does not need verification.
+- Because anyone can book and booking runs without approval, `create_booking` is capped per plugin
+  process (`mcp/lib/booking-cap.js`): at most 3 bookings per customer email per hour, and at most
+  30 per hour in total from unverified callers. Staff are not capped. Over the cap it refuses with
+  `PRECONDITION` / `BOOKING_LIMIT`.
 
 Known limits: the free/busy check and the insert are two requests, so two bookings landing in the
 same second can still collide (Google has no conditional insert). Recurring appointments, booking

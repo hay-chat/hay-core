@@ -34,6 +34,10 @@ Rules enforced in the tools, not the prompt:
   the playground may give any email. Other attendees of a group meeting are never shown.
 - `cancel_booking` refuses cancelled or past meetings, and group meetings with other attendees
   (Calendly cancels the whole event); it hands the customer their own cancel link instead.
+- `create_booking` runs without approval and for anyone, so it is capped per plugin process
+  (`mcp/lib/booking-cap.js`): at most 3 bookings per invited email (attendee or guest) per hour,
+  and at most 30 bookings per hour in total from callers Hay.chat did not verify. Staff are not
+  capped. Over the cap it refuses with `PRECONDITION` / `BOOKING_LIMIT`.
 - Writes are never replayed after a timeout or 5xx (`OUTCOME_UNKNOWN`); 429 is retried with
   `Retry-After`.
 

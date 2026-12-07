@@ -71,16 +71,17 @@ describe("mews_find_reservation", () => {
     expect(calls[1].body).toMatchObject({ ChannelNumbers: ["TW48ZP"] });
   });
 
-  it("asks for the last name or email when none was given", async () => {
-    mockFetch(mewsRoutes());
+  it("asks for the last name or email before looking anything up", async () => {
+    const { calls } = mockFetch(mewsRoutes());
     const res = await server().call("mews_find_reservation", { reservation_number: "4821" }, NOBODY);
     expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    expect(calls).toHaveLength(0);
   });
 
   it("refuses a last name that does not match, without leaking anything", async () => {
     const { calls } = mockFetch(mewsRoutes());
     const res = await server().call("mews_find_reservation", { reservation_number: "4821", last_name: "Smith" }, NOBODY);
-    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
+    expect(res.error).toMatchObject({ code: "NOT_FOUND", details: { reason: "NO_MATCH" } });
     expect(res.text).not.toMatch(/Souza|Ana|ana@example|2030/);
     // No balance was read for a guest who did not match.
     expect(calls.some((c) => c.path === OP("orderItems/getAll"))).toBe(false);
@@ -95,7 +96,9 @@ describe("mews_find_reservation", () => {
   it("keeps company reservations for the hotel team", async () => {
     mockFetch(mewsRoutes({ reservations: [reservation({ AccountType: "Company" })] }));
     const res = await server().call("mews_find_reservation", { reservation_number: "4821", last_name: "Souza" }, NOBODY);
-    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "COMPANY_RESERVATION" } });
+    expect(res.error).toMatchObject({ code: "NOT_FOUND", details: { reason: "NO_MATCH" } });
+    const staff = await server().call("mews_find_reservation", { reservation_number: "4821" }, STAFF);
+    expect(staff.isError).toBe(false);
   });
 
   it("answers NOT_FOUND with guidance when no reservation has that number", async () => {
@@ -103,6 +106,26 @@ describe("mews_find_reservation", () => {
     const res = await server().call("mews_find_reservation", { reservation_number: "9999", last_name: "Souza" }, NOBODY);
     expect(res.error.code).toBe("NOT_FOUND");
     expect(res.error.message).toMatch(/confirmation/);
+  });
+
+  // Regression: a wrong name and an unknown number used to get different answers, which told
+  // a stranger which reservation numbers exist.
+  it("gives the same answer for a wrong name, a company stay and an unknown number", async () => {
+    const answer = async (routes, args, who = NOBODY) => {
+      mockFetch(mewsRoutes(routes));
+      const res = await server().call("mews_find_reservation", args, who);
+      return { code: res.error.code, message: res.error.message.replace(/\d+/g, "N"), details: res.error.details };
+    };
+    const unknown = await answer({ reservations: [] }, { reservation_number: "9999", last_name: "Smith" });
+    const wrongName = await answer({}, { reservation_number: "4821", last_name: "Smith" });
+    const company = await answer({ reservations: [reservation({ AccountType: "Company" })] }, { reservation_number: "4821", last_name: "Souza" });
+    expect(wrongName).toEqual(unknown);
+    expect(company).toEqual(unknown);
+    // A verified guest asking for a number that is not theirs, or that does not exist.
+    const notTheirs = await answer({}, { reservation_number: "4821" }, verified({ email: "other@example.com" }));
+    const missing = await answer({ reservations: [] }, { reservation_number: "9999" }, verified({ email: "other@example.com" }));
+    expect(notTheirs).toEqual(missing);
+    expect(notTheirs.details.reason).toBe("IDENTITY_REQUIRED");
   });
 
   it("rejects something that is not a reservation number", async () => {

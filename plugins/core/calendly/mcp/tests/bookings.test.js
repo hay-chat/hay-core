@@ -21,6 +21,7 @@ const {
 } = require("./fixtures");
 const { registerBookingTools } = require("../tools/bookings");
 const { resetCaches } = require("../lib/calendly");
+const { resetBookingCaps, MAX_PER_EMAIL, MAX_PER_PROCESS } = require("../lib/booking-cap");
 
 process.env.CALENDLY_ACCESS_TOKEN = "test-token";
 
@@ -34,6 +35,7 @@ const BOOK = {
 let server;
 beforeEach(() => {
   resetCaches();
+  resetBookingCaps();
   server = createFakeServer();
   registerBookingTools(server);
 });
@@ -176,6 +178,55 @@ describe("create_booking", () => {
       const res = await server.call("create_booking", { ...VISIT_SLOT, location: "their place" });
       expect(res.data.code).toBe("BAD_INPUT");
       expect(res.data.details.field).toBe("locationDetails");
+    });
+  });
+
+  // Regression: create_booking runs without approval for anyone in the chat, so one
+  // conversation could fill the calendar and flood an inbox with invitations.
+  describe("booking caps", () => {
+    const anon = { ...BOOK, attendeeEmail: "someone@example.com" };
+
+    it(`stops after ${MAX_PER_EMAIL} bookings for one email in an hour`, async () => {
+      const state = {};
+      mockFetch(calendlyRoutes(state));
+      for (let i = 0; i < MAX_PER_EMAIL; i += 1) {
+        expect((await server.call("create_booking", anon, ANONYMOUS)).isError).toBe(false);
+      }
+      const res = await server.call("create_booking", anon, ANONYMOUS);
+      expect(res.data).toMatchObject({ code: "PRECONDITION", details: { reason: "BOOKING_LIMIT" } });
+      expect(state.created).toHaveLength(MAX_PER_EMAIL);
+    });
+
+    it("counts guests as invited emails too", async () => {
+      const state = {};
+      mockFetch(calendlyRoutes(state));
+      for (let i = 0; i < MAX_PER_EMAIL; i += 1) {
+        const res = await server.call(
+          "create_booking",
+          { ...anon, attendeeEmail: `p${i}@example.com`, guests: ["victim@example.com"] },
+          ANONYMOUS,
+        );
+        expect(res.isError).toBe(false);
+      }
+      const res = await server.call(
+        "create_booking",
+        { ...anon, attendeeEmail: "p9@example.com", guests: ["victim@example.com"] },
+        ANONYMOUS,
+      );
+      expect(res.data.details.reason).toBe("BOOKING_LIMIT");
+    });
+
+    it(`stops unverified callers after ${MAX_PER_PROCESS} bookings an hour, whatever the email`, async () => {
+      const state = {};
+      mockFetch(calendlyRoutes(state));
+      for (let i = 0; i < MAX_PER_PROCESS; i += 1) {
+        const res = await server.call("create_booking", { ...anon, attendeeEmail: `u${i}@example.com` }, ANONYMOUS);
+        expect(res.isError).toBe(false);
+      }
+      const res = await server.call("create_booking", { ...anon, attendeeEmail: "fresh@example.com" }, ANONYMOUS);
+      expect(res.data.details.reason).toBe("BOOKING_LIMIT");
+      // The team is never capped.
+      expect((await server.call("create_booking", anon, AS_STAFF)).isError).toBe(false);
     });
   });
 

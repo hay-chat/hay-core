@@ -43,6 +43,7 @@ const {
   meetLinkOf,
 } = require("../lib/calendar");
 const { parseInstant, validTimeZone } = require("../lib/time");
+const { takeBookingSlot } = require("../lib/booking-cap");
 
 const MAX_LISTED = 20;
 
@@ -206,6 +207,8 @@ function registerBookingTools(server) {
           },
         };
       }
+      // Anyone may book (it runs without approval), so cap bookings per email and per hour.
+      takeBookingSlot(identity, [email]);
       const event = await gcal("POST", `/calendars/${enc(calendar.ref)}/events`, {
         query: { sendUpdates: "all", conferenceDataVersion: settings.addMeet ? 1 : undefined },
         body,

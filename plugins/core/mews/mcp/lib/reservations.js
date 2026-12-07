@@ -9,7 +9,9 @@
  *
  * A reservation is opened only for staff, the verified customer core sent (matching the owner's
  * email/phone), or a guest who gives the confirmation number AND the owner's last name, email
- * or phone. Errors never echo anything from the reservation.
+ * or phone. An unknown number, details that do not match and a company reservation all get the
+ * same NOT_FOUND, so the gate is not an oracle for which numbers exist. Errors never echo
+ * anything from the reservation.
  */
 
 const { mews, mewsAll } = require("./client");
@@ -46,24 +48,14 @@ function reservationNumberFrom(ref) {
 
 /**
  * Reservations with this confirmation number; when none, those with this channel number
- * (a Booking.com or other OTA reference). NOT_FOUND with guidance otherwise.
+ * (a Booking.com or other OTA reference). An empty list when neither matches.
  */
-async function findReservations(ref) {
-  const number = reservationNumberFrom(ref);
+async function findReservations(number) {
   const byNumber = await mews(RESERVATIONS_OP, { Numbers: [number], Limitation: { Count: 10 } });
-  let reservations = byNumber?.Reservations || [];
-  if (!reservations.length) {
-    const byChannel = await mews(RESERVATIONS_OP, { ChannelNumbers: [number], Limitation: { Count: 10 } });
-    reservations = byChannel?.Reservations || [];
-  }
-  if (!reservations.length) {
-    throw toolError(
-      "NOT_FOUND",
-      `No reservation with number ${number}. Ask the guest to check the number in their confirmation ` +
-        "email; if they booked through a travel site, that site's booking reference works too.",
-    );
-  }
-  return reservations;
+  const reservations = byNumber?.Reservations || [];
+  if (reservations.length) return reservations;
+  const byChannel = await mews(RESERVATIONS_OP, { ChannelNumbers: [number], Limitation: { Count: 10 } });
+  return byChannel?.Reservations || [];
 }
 
 async function getCustomers(ids) {
@@ -88,61 +80,69 @@ function lastNamesOf(customer) {
   return names.map(fold).filter(Boolean);
 }
 
-/**
- * Gate for a tool that reads or acts on one reservation. Throws a PII-free PRECONDITION
- * unless the caller may see it.
- */
-function assertReservationAccess(reservation, customer, args, extra) {
-  const identity = callerIdentity(extra);
-  if (identity.trust === "staff") return;
-  if (reservation.AccountType !== "Customer" || !customer) {
-    throw toolError(
-      "PRECONDITION",
-      "This reservation belongs to a company account, so its details can only be shared by the " +
-        "hotel team. Offer to hand off.",
-      { details: { reason: "COMPANY_RESERVATION" } },
-    );
-  }
-  if (ownsRecord(identity, contactsOf(customer))) return;
-  const lastName = fold(args.last_name);
-  if (lastName && lastNamesOf(customer).includes(lastName)) return;
-  if (!lastName && !hasIdentity(args)) {
-    throw toolError(
-      "PRECONDITION",
-      "Ask the guest for the last name (or the email) the reservation is under first; the " +
-        "reservation can only be opened after it matches.",
-      { details: { reason: "IDENTITY_REQUIRED" } },
-    );
-  }
-  if (hasIdentity(args) && matchIdentity(contactsOf(customer), args)) return;
-  throw toolError(
+const IDENTITY_REQUIRED = () =>
+  toolError(
     "PRECONDITION",
-    "The details given do not match this reservation. Nothing about it can be shared or changed; " +
-      "do not reveal or hint at any name, email or date on it. Ask the guest to check the " +
-      "confirmation number and the name it was booked under, or hand off to the hotel team.",
-    { details: { reason: "IDENTITY_MISMATCH" } },
+    "Ask the guest for the last name (or the email) the reservation is under first; the " +
+      "reservation can only be opened after it matches.",
+    { details: { reason: "IDENTITY_REQUIRED" } },
   );
+
+/**
+ * One answer for an unknown number, details that do not match, and a company reservation,
+ * so the tool cannot be used to learn whether a number exists or whose it is.
+ */
+const noMatch = (number) =>
+  toolError(
+    "NOT_FOUND",
+    `No reservation matches number ${number} with the details given. Nothing about any ` +
+      "reservation can be shared or changed; do not guess or hint at any name, email or date. " +
+      "Ask the guest to check the number in their confirmation email (a travel site's booking " +
+      "reference works too) and the last name or email it is under. If it still does not match " +
+      "(for example a stay booked by a company), hand off to the hotel team.",
+    { details: { reason: "NO_MATCH" } },
+  );
+
+/** May this non-staff caller open this reservation? Company reservations are staff-only. */
+function guestMayOpen(identity, reservation, customer, args) {
+  if (reservation.AccountType !== "Customer" || !customer) return false;
+  if (ownsRecord(identity, contactsOf(customer))) return true;
+  const lastName = fold(args.last_name);
+  if (lastName && lastNamesOf(customer).includes(lastName)) return true;
+  return hasIdentity(args) && matchIdentity(contactsOf(customer), args) !== null;
 }
 
 /**
- * Resolve the reservation(s) for a confirmation number and keep those the caller may see.
- * Several reservations can share one OTA reference (a multi-room booking).
+ * Resolve the reservation(s) for a confirmation number and keep those the caller may see:
+ * staff see any; others only those whose owner is the verified customer or matches the last
+ * name, email or phone given. Several reservations can share one OTA reference (a multi-room
+ * booking). Errors never echo anything from a reservation.
  */
 async function resolveReservationsFor(args, extra) {
-  const reservations = await findReservations(args.reservation_number);
+  const identity = callerIdentity(extra);
+  const number = reservationNumberFrom(args.reservation_number);
+  const hasProof = Boolean(fold(args.last_name)) || hasIdentity(args);
+  // Nobody to recognise and nothing to match: ask before looking anything up.
+  if (identity.trust === "none" && !hasProof) throw IDENTITY_REQUIRED();
+
+  const reservations = await findReservations(number);
   const customers = await getCustomers(reservations.map((r) => (r.AccountType === "Customer" ? r.AccountId : null)));
-  const allowed = [];
-  let lastError = null;
-  for (const r of reservations) {
-    try {
-      assertReservationAccess(r, customers.get(r.AccountId), args, extra);
-      allowed.push({ reservation: r, customer: customers.get(r.AccountId) || null });
-    } catch (err) {
-      lastError = err;
-    }
+  const withCustomer = reservations.map((r) => ({ reservation: r, customer: customers.get(r.AccountId) || null }));
+
+  if (identity.trust === "staff") {
+    if (withCustomer.length) return withCustomer;
+    throw toolError(
+      "NOT_FOUND",
+      `No reservation with number ${number}. Check the number in the confirmation email; if the ` +
+        "guest booked through a travel site, that site's booking reference works too.",
+    );
   }
-  if (!allowed.length) throw lastError;
-  return allowed;
+
+  const allowed = withCustomer.filter(({ reservation, customer }) => guestMayOpen(identity, reservation, customer, args));
+  if (allowed.length) return allowed;
+  // A verified guest gave a number that is not theirs (or none exists): same answer either way.
+  if (!hasProof) throw IDENTITY_REQUIRED();
+  throw noMatch(number);
 }
 
 /** Charges, payments and what is left to pay on one reservation, in the property's currency. */
@@ -223,7 +223,6 @@ module.exports = {
   findReservations,
   getCustomers,
   contactsOf,
-  assertReservationAccess,
   resolveReservationsFor,
   getBalance,
   summarizeReservation,

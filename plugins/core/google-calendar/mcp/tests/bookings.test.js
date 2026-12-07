@@ -19,12 +19,14 @@ const {
 const { CAL, BASE, calendarEntry, freeBusyReply, ourEvent, setSettings } = require("./fixtures");
 const { registerBookingTools } = require("../tools/bookings");
 const { timing } = require("../lib/client");
+const { resetBookingCaps, MAX_PER_EMAIL, MAX_PER_PROCESS } = require("../lib/booking-cap");
 
 let server;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-07T09:00:00Z"));
   timing.baseMs = 0;
+  resetBookingCaps();
   setSettings();
   server = createFakeServer();
   registerBookingTools(server);
@@ -179,6 +181,34 @@ describe("create_booking", () => {
     );
     expect(res.data.code).toBe("BAD_INPUT");
     expect(calls).toHaveLength(0);
+  });
+
+  // Regression: create_booking runs without approval for anyone in the chat, so one
+  // conversation could fill the calendar and flood an inbox with invitations.
+  it(`stops after ${MAX_PER_EMAIL} bookings for one email in an hour`, async () => {
+    const calls = mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    for (let i = 0; i < MAX_PER_EMAIL; i += 1) {
+      expect((await server.call("create_booking", args, ANONYMOUS)).isError).toBe(false);
+    }
+    const res = await server.call("create_booking", args, ANONYMOUS);
+    expect(res.data).toMatchObject({ code: "PRECONDITION", details: { reason: "BOOKING_LIMIT" } });
+    expect(calls.filter((c) => c.method === "POST" && c.path === EVENTS)).toHaveLength(MAX_PER_EMAIL);
+    // An hour later the email may book again.
+    vi.setSystemTime(new Date("2026-12-07T10:01:00Z"));
+    expect((await server.call("create_booking", args, ANONYMOUS)).isError).toBe(false);
+  });
+
+  it(`stops unverified callers after ${MAX_PER_PROCESS} bookings an hour, whatever the email`, async () => {
+    mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    for (let i = 0; i < MAX_PER_PROCESS; i += 1) {
+      const res = await server.call("create_booking", { ...args, attendeeEmail: `u${i}@example.com` }, ANONYMOUS);
+      expect(res.isError).toBe(false);
+    }
+    const res = await server.call("create_booking", { ...args, attendeeEmail: "fresh@example.com" }, ANONYMOUS);
+    expect(res.data.details.reason).toBe("BOOKING_LIMIT");
+    // A verified customer and the team are not held by the unverified ceiling.
+    expect((await server.call("create_booking", { ...args, attendeeEmail: undefined }, AS_ANA)).isError).toBe(false);
+    expect((await server.call("create_booking", args, AS_STAFF)).isError).toBe(false);
   });
 
   it("reports an unconfirmed insert as OUTCOME_UNKNOWN and does not retry it", async () => {

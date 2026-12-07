@@ -54,12 +54,12 @@ way returns `OUTCOME_UNKNOWN` (never replayed). Mews status meanings
 
 | Tool | Risk | What it does |
 | --- | --- | --- |
-| `mews_find_reservation` | read | Reservation by confirmation number or OTA reference (`ChannelNumbers`), gated on the owner's last name, email or phone (or a verified customer): dates in hotel time, check-in/out, state and meaning, room type, rate, guests, balance (charges − payments) |
+| `mews_find_reservation` | read | Reservation by confirmation number or OTA reference (`ChannelNumbers`), gated on the owner's last name, email or phone (or a verified customer). An unknown number, a wrong name and a company reservation all answer the same `NOT_FOUND` (`NO_MATCH`), so the tool is not an oracle for which numbers exist: dates in hotel time, check-in/out, state and meaning, room type, rate, guests, balance (charges − payments) |
 | `mews_list_guest_reservations` | read (customerData) | The verified guest's current and upcoming stays, by email |
 | `mews_get_property_info` | read | Name, address, phone, email, website, time zone, check-in from / check-out by, currencies, tax-inclusive pricing, room types. Never bank details |
 | `mews_check_availability` | read | Room types free every night of the stay for the party size, priced on up to three public rates (default first) |
-| `mews_add_staff_note` | note | `tasks/add` for the hotel team, linked to the reservation (`ServiceOrderId`) after the identity gate |
-| `mews_request_booking` | destructive (always held) | Re-checks availability and capacity, finds or creates the guest profile (never overwrites; a different name on the same email is refused), then `reservations/add` with `State: "Enquired"`, `SendConfirmationEmail: false`, `CheckOverbooking` and `CheckRateApplicability` on |
+| `mews_add_staff_note` | note | `tasks/add` for the hotel team, linked to the reservation (`ServiceOrderId`) after the identity gate; a task from an unverified caller says the contact details were typed in chat and not verified |
+| `mews_request_booking` | destructive (always held) | Re-checks availability and capacity, finds or creates the guest profile (never overwrites; a different name on the same email is refused with a neutral hand-off message, and the answer never says whether the email already had a profile), then `reservations/add` with `State: "Enquired"`, `SendConfirmationEmail: false`, `CheckOverbooking` and `CheckRateApplicability` on |
 
 Operations used (each must be requested in the Mews certification form):
 `configuration/get`, `services/getAll`, `services/getAvailability`, `resourceCategories/getAll`,

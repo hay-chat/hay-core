@@ -41,7 +41,8 @@ const {
   shapeInvitee,
 } = require("../lib/calendly");
 const { inviteeEmailFor, assertInviteeOf, verifiedEmailOrNull } = require("../lib/identity");
-const { sameEmail } = require("@hay/plugin-sdk/identity");
+const { sameEmail, callerIdentity } = require("@hay/plugin-sdk/identity");
+const { takeBookingSlot } = require("../lib/booking-cap");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_LISTED = 10;
@@ -369,6 +370,8 @@ function registerBookingTools(server) {
       if (questionsAndAnswers.length) body.questions_and_answers = questionsAndAnswers;
       if (guests.length) body.event_guests = guests;
 
+      // Anyone may book (it runs without approval), so cap bookings per email and per hour.
+      takeBookingSlot(callerIdentity(extra), [email, ...guests]);
       let res;
       try {
         res = await calApi("POST", "/invitees", { body });

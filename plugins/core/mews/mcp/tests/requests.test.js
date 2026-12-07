@@ -61,6 +61,8 @@ describe("mews_add_staff_note", () => {
     const task = calls.find((c) => c.path === OP("tasks/add"));
     expect(task.body.ServiceOrderId).toBeUndefined();
     expect(task.body.Description).toMatch(/Guest contact: Rui · rui@example.com/);
+    // Regression: a hand-off from an unverified caller says so.
+    expect(task.body.Description).toMatch(/Identity not verified/);
     expect(Date.parse(task.body.DeadlineUtc)).toBeGreaterThan(Date.now());
   });
 
@@ -71,7 +73,7 @@ describe("mews_add_staff_note", () => {
       { message: "Change my dates", reservation_number: "4821", last_name: "Smith" },
       NOBODY,
     );
-    expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
+    expect(res.error.details.reason).toBe("NO_MATCH");
     expect(calls.some((c) => c.path === OP("tasks/add"))).toBe(false);
   });
 
@@ -124,8 +126,8 @@ describe("mews_request_booking", () => {
       rate: "Flexible",
       quotedTotal: "380.00",
       currency: "GBP",
-      newGuestProfile: true,
     });
+    expect(res.data).not.toHaveProperty("newGuestProfile");
     expect(res.data.next).toMatch(/not a confirmed booking/);
 
     const added = calls.find((c) => c.path === OP("customers/add"));
@@ -160,7 +162,9 @@ describe("mews_request_booking", () => {
       NOBODY,
     );
     expect(res.isError).toBe(false);
-    expect(res.data).toMatchObject({ newGuestProfile: false, rate: "Non-refundable", quotedTotal: "310.00" });
+    expect(res.data).toMatchObject({ rate: "Non-refundable", quotedTotal: "310.00" });
+    // Regression: the answer must not say the email already had a profile at the hotel.
+    expect(res.text).not.toMatch(/profile/i);
     expect(calls.some((c) => c.path === OP("customers/add"))).toBe(false);
     expect(calls.find((c) => c.path === OP("reservations/add")).body.Reservations[0].CustomerId).toBe(IDS.customer);
   });
@@ -168,8 +172,8 @@ describe("mews_request_booking", () => {
   it("refuses to attach the request to a profile with the same email but another name", async () => {
     const { calls } = mockFetch(mewsRoutes({ extra: [ADD_CUSTOMER, ADD_RESERVATION] }));
     const res = await server().call("mews_request_booking", { ...REQUEST, email: "ana@example.com" }, NOBODY);
-    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "PROFILE_NAME_MISMATCH" } });
-    expect(res.text).not.toMatch(/Souza/);
+    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "NEEDS_TEAM" } });
+    expect(res.text).not.toMatch(/Souza|profile|exists/i);
     expect(calls.some((c) => c.path === OP("customers/add") || c.path === OP("reservations/add"))).toBe(false);
   });
 

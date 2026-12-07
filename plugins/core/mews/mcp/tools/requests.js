@@ -15,6 +15,7 @@
  */
 
 const { z } = require("zod");
+const { callerIdentity } = require("@hay/plugin-sdk/identity");
 const { mews, mewsAll } = require("../lib/client");
 const { ok, fail, toolError, fold, money, localMidnightUtc, parseDate, WRITE } = require("../lib/format");
 const {
@@ -71,7 +72,8 @@ function pickRate(rates, wanted) {
 
 /**
  * The guest profile to book under: an existing one with this email (its last name must match),
- * otherwise a new one. Never overwrites an existing profile.
+ * otherwise a new one. Never overwrites an existing profile, and the answer does not say
+ * whether a profile existed (that would tell a stranger who stays at the hotel).
  */
 async function guestProfile(args) {
   const email = args.email.trim();
@@ -86,10 +88,9 @@ async function guestProfile(args) {
     if (!match) {
       throw toolError(
         "PRECONDITION",
-        "A guest profile with this email already exists under a different name, so the request " +
-          "cannot be filed automatically. Do not reveal anything about that profile; hand off to " +
-          "the hotel team.",
-        { details: { reason: "PROFILE_NAME_MISMATCH" } },
+        "This booking request cannot be filed automatically. Tell the guest the hotel team will " +
+          "take it from here and hand off with the dates, room type and guest details.",
+        { details: { reason: "NEEDS_TEAM" } },
       );
     }
     return { id: match.Id, created: false };
@@ -142,8 +143,14 @@ function registerRequestTools(server) {
           NOTE_TITLE_MAX,
         );
         const contact = [args.guest_name, args.email, args.phone].filter((x) => x && String(x).trim()).join(" · ");
+        const unverified = callerIdentity(extra).trust === "none";
         const description = clip(
-          [args.message, contact ? `Guest contact: ${contact}` : null, "Filed by the AI support agent from a guest conversation."]
+          [
+            args.message,
+            contact ? `Guest contact: ${contact}` : null,
+            "Filed by the AI support agent from a guest conversation." +
+              (unverified ? " Identity not verified: the name and contact details were typed in the chat." : ""),
+          ]
             .filter(Boolean)
             .join("\n\n"),
           NOTE_TEXT_MAX,
@@ -290,7 +297,6 @@ function registerRequestTools(server) {
           quotedTotal: total,
           currency: price.currency,
           taxes: showNet ? "excluded" : "included",
-          newGuestProfile: profile.created,
           summary:
             `Booking request ${created.Number} filed for ${stay.arrival} to ${stay.departure} ` +
             `(${stay.nights} nights), ${roomType.name}, ${rate.name}, quoted ${total} ${price.currency}. ` +
