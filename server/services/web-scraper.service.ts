@@ -752,19 +752,8 @@ export class WebScraperService extends EventEmitter {
           const absoluteUrl = new URL(href, baseUrl).href;
 
           // Only include URLs from the same domain, inside the crawl scope
-          if (this.inScope(absoluteUrl, this.pathPrefix)) {
-            // Skip anchors and common non-content pages (files, attachments and
-            // sort/filter variants are already dropped by inScope; listing pages
-            // like ?page=2 are kept so their links are followed)
-            if (
-              !absoluteUrl.includes("#") &&
-              !absoluteUrl.includes("/login") &&
-              !absoluteUrl.includes("/register") &&
-              !absoluteUrl.includes("/signup") &&
-              !absoluteUrl.includes("/signin")
-            ) {
-              urls.push(absoluteUrl);
-            }
+          if (this.shouldQueue(absoluteUrl)) {
+            urls.push(absoluteUrl);
           }
         } catch {
           // Invalid URL, skip
@@ -773,6 +762,36 @@ export class WebScraperService extends EventEmitter {
     });
 
     return urls;
+  }
+
+  /**
+   * In the crawl scope, and not an anchor or a common non-content page (files, attachments and
+   * sort/filter variants are already dropped by inScope; listing pages like ?page=2 are kept so
+   * their links are followed).
+   */
+  private shouldQueue(url: string): boolean {
+    return (
+      this.inScope(url, this.pathPrefix) &&
+      !url.includes("#") &&
+      !url.includes("/login") &&
+      !url.includes("/register") &&
+      !url.includes("/signup") &&
+      !url.includes("/signin")
+    );
+  }
+
+  /** Where an unfollowed redirect points, when the crawl may go there; else null. */
+  private redirectTarget(url: string, response: AxiosResponse): string | null {
+    const location: unknown = response.headers["location"];
+    if (response.status < 300 || response.status >= 400 || typeof location !== "string") {
+      return null;
+    }
+    try {
+      const target = new URL(location, url).href;
+      return this.shouldQueue(target) ? target : null;
+    } catch {
+      return null;
+    }
   }
 
   private isSameDomain(url: string): boolean {
@@ -818,6 +837,9 @@ export class WebScraperService extends EventEmitter {
     // Listing pages (?page=2) are fetched only to follow their links and do not count as
     // discovered pages; this bounds how many of them one crawl fetches.
     let listingPagesLeft = this.maxPages;
+    // The page a crawl starts from, and where it redirects to ("/" → "/en/").
+    let entryUrl = this.hasSitemap ? null : this.urlQueue[0];
+    let entryRedirectsLeft = MAX_REDIRECTS;
 
     // Emit initial progress with total URLs found from sitemap or initial crawl
     this.emitProgress("discovering", initialQueueSize, 0, this.baseUrl.href);
@@ -882,7 +904,17 @@ export class WebScraperService extends EventEmitter {
           continue;
         }
 
-        // A redirect to a different page comes back as its 3xx and is skipped here.
+        // A redirect to a different page comes back as its 3xx and is skipped, except from the
+        // page the crawl starts at: help centers send "/" to "/en/", and with the only queued
+        // URL skipped the whole site would come back empty.
+        if (url === entryUrl) {
+          const target = this.redirectTarget(url, response);
+          if (target && entryRedirectsLeft-- > 0) {
+            entryUrl = target;
+            this.urlQueue.push(target);
+          }
+        }
+
         if (response.status === 200) {
           const html = response.data;
           const kind = responseKind(response);

@@ -513,6 +513,40 @@ describe("WebScraperService scoped crawl", () => {
     ]);
   });
 
+  it("starts from where the start page redirects to on the same site", async () => {
+    serve({
+      "https://help.example/": reply(302, "", { location: "/en/" }),
+      "https://help.example/en/": page(["/en/articles/1", "/en/articles/moved"]),
+      "https://help.example/en/articles/1": page([]),
+      // Only the start page's redirect is followed.
+      "https://help.example/en/articles/moved": reply(301, "", { location: "/en/other" }),
+      "https://help.example/en/other": page([]),
+    });
+
+    const pages = await new WebScraperService().discoverUrls("https://help.example/", {
+      skipSitemap: true,
+    });
+    expect(pages.map((p) => p.url)).toEqual([
+      "https://help.example/en/",
+      "https://help.example/en/articles/1",
+    ]);
+  });
+
+  it.each([
+    ["another host", "https://evil.example/en/"],
+    ["a login page", "/docs/login"],
+    ["a page out of scope", "/marketing"],
+  ])("does not follow the start page's redirect to %s", async (_name, location) => {
+    serve({ "https://help.example/docs": reply(302, "", { location }) });
+
+    const pages = await new WebScraperService().discoverUrls("https://help.example/docs", {
+      pathPrefix: "/docs",
+      skipSitemap: true,
+    });
+    expect(pages).toEqual([]);
+    expect(mockAxiosGet.mock.calls.map(([url]) => url)).toEqual(["https://help.example/docs"]);
+  });
+
   it("imports a ?page= route like index.php?page=faq", async () => {
     serve({
       "https://php.example/": page(["/index.php?page=faq", "/index.php?page=contact"]),
