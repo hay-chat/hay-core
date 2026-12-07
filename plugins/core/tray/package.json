@@ -1,0 +1,87 @@
+{
+  "name": "hay-plugin-tray",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Tray store so the agent can find a customer's orders by number, email or CPF, track shipments, cancel orders that have not shipped, move orders between your statuses, note orders and answer product and stock questions",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/tray/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Tray",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "state",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders",
+        "order_changes"
+      ]
+    },
+    "env": [
+      "TRAY_CLIENT_ID",
+      "TRAY_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        {
+          "fromConfig": "storeUrl"
+        }
+      ]
+    },
+    "credentials": [
+      {
+        "name": "authCode",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "storeUrl"
+          }
+        ]
+      },
+      {
+        "name": "consumerSecret",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "storeUrl"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "storeUrl"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

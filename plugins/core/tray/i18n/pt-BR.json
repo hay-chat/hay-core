@@ -1,0 +1,61 @@
+{
+  "name": "Tray",
+  "description": "Conecte sua loja Tray para o agente encontrar os pedidos de um cliente pelo número, e-mail ou CPF/CNPJ, rastrear entregas, cancelar pedidos que ainda não foram enviados, mudar o status dos pedidos, adicionar observações e responder sobre produtos e estoque.",
+  "summary": "Encontre pedidos, rastreie entregas, cancele pedidos não enviados e responda sobre estoque.",
+  "tools": {
+    "tray_find_customer": {
+      "label": "Buscar Cliente",
+      "description": "Encontra um cliente pelo e-mail ou CPF/CNPJ, com os pedidos mais recentes."
+    },
+    "tray_list_customer_orders": {
+      "label": "Listar Pedidos do Cliente",
+      "description": "Lista os pedidos de um cliente, do mais recente ao mais antigo, pelo e-mail ou CPF/CNPJ."
+    },
+    "tray_get_order": {
+      "label": "Ver Pedido",
+      "description": "Mostra um pedido pelo número: status, itens, valores, pagamento, frete, rastreio e o que pode ser feito."
+    },
+    "tray_get_order_tracking": {
+      "label": "Ver Rastreio do Pedido",
+      "description": "Mostra a transportadora, o código e o link de rastreio, a data de envio e a previsão de entrega."
+    },
+    "tray_cancel_order": {
+      "label": "Cancelar Pedido",
+      "description": "Cancela um pedido que ainda não foi enviado. Não faz o estorno sozinho."
+    },
+    "tray_update_order_status": {
+      "label": "Alterar Status do Pedido",
+      "description": "Muda o pedido para outro status da loja, pelo nome."
+    },
+    "tray_add_order_note": {
+      "label": "Adicionar Observação ao Pedido",
+      "description": "Adiciona uma observação interna ao pedido para a equipe da loja. As anteriores são mantidas."
+    },
+    "tray_search_products": {
+      "label": "Buscar Produtos",
+      "description": "Busca produtos pelo nome, referência ou EAN, com preço, promoção e estoque."
+    },
+    "tray_get_product": {
+      "label": "Ver Produto",
+      "description": "Mostra um produto com preço, estoque e disponibilidade de cada variação."
+    }
+  },
+  "config": {
+    "storeUrl": {
+      "label": "Endereço da loja",
+      "description": "O endereço da sua loja, por exemplo https://www.minhaloja.com.br (ou o endereço da API terminado em /web_api)."
+    },
+    "authCode": {
+      "label": "Código de autorização",
+      "description": "No painel da Tray, abra Meus aplicativos, encontre o Hay.chat, clique em Acessar e copie o código exibido."
+    },
+    "consumerKey": {
+      "label": "Consumer key",
+      "description": "Chave do aplicativo Hay.chat na Tray. Definida pelo servidor do Hay.chat; deixe em branco."
+    },
+    "consumerSecret": {
+      "label": "Consumer secret",
+      "description": "Segredo do aplicativo Hay.chat na Tray. Definido pelo servidor do Hay.chat; deixe em branco."
+    }
+  }
+}

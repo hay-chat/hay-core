@@ -1,0 +1,274 @@
+/**
+ * Tray Commerce access keys.
+ *
+ * Tray's flow (https://developers.tray.com.br/#autorizacao):
+ *  1. The merchant installs the Hay.chat app in their store admin
+ *     (Meus aplicativos). The app's page then shows a `code`, unique per store.
+ *  2. POST {api_address}/auth with consumer_key, consumer_secret and code
+ *     (form-encoded) returns access_token (about 3 hours), refresh_token
+ *     (about 30 days), their expiry dates, api_host and store_id.
+ *  3. GET {api_address}/auth?refresh_token=… issues a new access token.
+ *
+ * `api_address` is the store's own address + "/web_api"; every store has its
+ * own host. The worker keeps the tokens in `ctx.state` (encrypted at rest by
+ * core), keyed to the store address and code, so a restart reuses or
+ * refreshes them instead of spending the code again.
+ */
+
+import { createHash } from "node:crypto";
+import type { HayGlobalContext } from "@hay/plugin-sdk";
+
+/** The worker's persisted key/value store (`state` capability). */
+export type TrayState = NonNullable<HayGlobalContext["state"]>;
+
+export interface TrayTokens {
+  apiAddress: string;
+  accessToken: string;
+  refreshToken: string | null;
+  /** ISO time; null when Tray did not say. */
+  accessExpiresAt: string | null;
+  refreshExpiresAt: string | null;
+  storeId: string | null;
+  /** Which store address + code these tokens came from. */
+  fingerprint: string;
+}
+
+export interface TrayStoreInfo {
+  id?: string;
+  name?: string;
+}
+
+const STATE_KEY = "tokens";
+const TIMEOUT_MS = 20_000;
+/** Refresh an access token this close to its stated expiry. */
+const ACCESS_MARGIN_MS = 10 * 60 * 1000;
+const MAX_STATE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Tray's own error codes on POST /auth. */
+const AUTH_ERRORS: Record<number, string> = {
+  1000: "the store is active but its access key expired",
+  1001: "the store is blocked",
+  1002: "the store is inactive",
+  1003: "the store is cancelled",
+  1099: "Tray gave no reason",
+};
+
+export class TrayAuthError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "TrayAuthError";
+  }
+}
+
+/**
+ * "minhaloja.com.br", "https://www.minhaloja.com.br/" or
+ * "https://www.minhaloja.com.br/web_api" → "https://www.minhaloja.com.br/web_api".
+ * Null when the value is not a usable https address.
+ */
+export function normalizeApiAddress(raw: string | undefined | null): string | null {
+  const value = (raw ?? "").trim();
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || !url.hostname.includes(".")) {
+    return null;
+  }
+  const path = url.pathname.replace(/\/+$/, "").replace(/\/web_api$/i, "");
+  return `https://${url.host.toLowerCase()}${path}/web_api`;
+}
+
+/** Tray dates ("2026-12-07 14:58:21") carry no zone; they are Brasília time (UTC-3). */
+export function trayDateToIso(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim() || value.startsWith("0000-00-00")) return null;
+  const ms = Date.parse(`${value.trim().replace(" ", "T")}-03:00`);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+export function tokenFingerprint(apiAddress: string, code: string): string {
+  return createHash("sha256").update(`${apiAddress}\n${code.trim()}`).digest("hex");
+}
+
+interface AuthResponse {
+  access_token?: string;
+  refresh_token?: string;
+  date_expiration_access_token?: string;
+  date_expiration_refresh_token?: string;
+  store_id?: string | number;
+  code?: string | number;
+  message?: string;
+  causes?: unknown;
+}
+
+async function readJson(res: Response): Promise<AuthResponse | null> {
+  const text = await res.text().catch(() => "");
+  try {
+    return text ? (JSON.parse(text) as AuthResponse) : null;
+  } catch {
+    return null;
+  }
+}
+
+function authFailure(status: number, body: AuthResponse | null, action: string): TrayAuthError {
+  const trayCode = Number(body?.code);
+  const reason = AUTH_ERRORS[trayCode];
+  if (reason) {
+    return new TrayAuthError(`Tray refused to ${action}: ${reason} (error ${trayCode}).`, status);
+  }
+  if (status === 404) {
+    return new TrayAuthError(
+      "Tray's API was not found at this address. Use your store's address, e.g. " +
+        "https://www.minhaloja.com.br (or its …/web_api API address).",
+      status,
+    );
+  }
+  if (status === 429) {
+    return new TrayAuthError("Tray is throttling requests. Try again in a minute.", status);
+  }
+  if (status >= 500) {
+    return new TrayAuthError(`Tray did not respond (HTTP ${status}). Try again shortly.`, status);
+  }
+  return new TrayAuthError(
+    `Tray refused to ${action} (HTTP ${status}). In your Tray admin open Meus aplicativos → ` +
+      "Hay.chat → Acessar, copy the code shown there and paste it again.",
+    status,
+  );
+}
+
+function toTokens(body: AuthResponse, apiAddress: string, fingerprint: string): TrayTokens {
+  return {
+    apiAddress,
+    accessToken: String(body.access_token),
+    refreshToken: body.refresh_token ? String(body.refresh_token) : null,
+    accessExpiresAt: trayDateToIso(body.date_expiration_access_token),
+    refreshExpiresAt: trayDateToIso(body.date_expiration_refresh_token),
+    storeId: body.store_id === undefined || body.store_id === null ? null : String(body.store_id),
+    fingerprint,
+  };
+}
+
+/** POST {api}/auth: spend the store's code for a fresh pair of tokens. */
+export async function exchangeCode(
+  apiAddress: string,
+  consumerKey: string,
+  consumerSecret: string,
+  code: string,
+): Promise<TrayTokens> {
+  const res = await fetch(`${apiAddress}/auth`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      consumer_key: consumerKey,
+      consumer_secret: consumerSecret,
+      code: code.trim(),
+    }).toString(),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const body = await readJson(res);
+  if (!res.ok || !body?.access_token) {
+    throw authFailure(res.status, body, "accept the authorization code");
+  }
+  return toTokens(body, apiAddress, tokenFingerprint(apiAddress, code));
+}
+
+/** GET {api}/auth?refresh_token=…: a new access token for the same store. */
+export async function refreshTokens(current: TrayTokens): Promise<TrayTokens> {
+  if (!current.refreshToken) {
+    throw new TrayAuthError("No refresh token stored for this store.", 401);
+  }
+  const url = new URL(`${current.apiAddress}/auth`);
+  url.searchParams.set("refresh_token", current.refreshToken);
+  const res = await fetch(url, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const body = await readJson(res);
+  if (!res.ok || !body?.access_token) {
+    throw authFailure(res.status, body, "renew the access key");
+  }
+  const next = toTokens(body, current.apiAddress, current.fingerprint);
+  return {
+    ...next,
+    refreshToken: next.refreshToken ?? current.refreshToken,
+    refreshExpiresAt: next.refreshExpiresAt ?? current.refreshExpiresAt,
+    storeId: next.storeId ?? current.storeId,
+  };
+}
+
+/** GET {api}/info: proves the token works and names the store. */
+export async function fetchStoreInfo(tokens: TrayTokens): Promise<TrayStoreInfo> {
+  const url = new URL(`${tokens.apiAddress}/info`);
+  url.searchParams.set("access_token", tokens.accessToken);
+  const res = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw authFailure(res.status, await readJson(res), "read the store");
+  const body = (await res.json()) as { id?: string | number; name?: string };
+  return {
+    id: body.id === undefined ? undefined : String(body.id),
+    name: typeof body.name === "string" ? body.name : undefined,
+  };
+}
+
+const stillValid = (iso: string | null, marginMs: number, now: number) =>
+  iso === null || Date.parse(iso) - marginMs > now;
+
+export interface EnsureTokensInput {
+  state: TrayState | undefined;
+  apiAddress: string;
+  code: string;
+  consumerKey: string;
+  consumerSecret: string;
+  logger: { info: (msg: string, ctx?: Record<string, unknown>) => void };
+  now?: number;
+}
+
+/**
+ * Tokens ready to use: the stored ones while the access token is valid, else
+ * refreshed, else a fresh exchange of the code (a new store address or code
+ * always starts with an exchange). Whatever is used is saved back.
+ */
+export async function ensureTokens(input: EnsureTokensInput): Promise<TrayTokens> {
+  const { state, apiAddress, code, consumerKey, consumerSecret, logger } = input;
+  const now = input.now ?? Date.now();
+  const fingerprint = tokenFingerprint(apiAddress, code);
+  const stored = state ? await state.get<TrayTokens>(STATE_KEY) : null;
+
+  let tokens: TrayTokens | null = null;
+  if (stored && stored.fingerprint === fingerprint) {
+    if (stillValid(stored.accessExpiresAt, ACCESS_MARGIN_MS, now)) return stored;
+    if (stored.refreshToken && stillValid(stored.refreshExpiresAt, 0, now)) {
+      try {
+        tokens = await refreshTokens(stored);
+        logger.info("Tray access key renewed");
+      } catch (error) {
+        // Fall back to the code below; if that fails too, its error explains what to do.
+        logger.info("Tray refresh failed, exchanging the code again", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+  if (!tokens) {
+    tokens = await exchangeCode(apiAddress, consumerKey, consumerSecret, code);
+    logger.info("Tray authorization code exchanged", { storeId: tokens.storeId });
+  }
+  if (state) {
+    const until = tokens.refreshExpiresAt ? Date.parse(tokens.refreshExpiresAt) - now : NaN;
+    const ttlMs =
+      Number.isFinite(until) && until > 0 ? Math.min(until, MAX_STATE_TTL_MS) : undefined;
+    await state.set(STATE_KEY, tokens, ttlMs ? { ttlMs } : undefined);
+  }
+  return tokens;
+}
