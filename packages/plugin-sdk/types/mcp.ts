@@ -311,12 +311,20 @@ export interface StdioMcpOptions {
    * Environment variables to pass to the process
    *
    * @remarks
-   * These are merged with the current process.env.
+   * The process gets these plus the basics it needs to run (PATH, HOME, ...),
+   * not the worker's own environment.
    * Use this to pass credentials and configuration to the MCP server.
    *
+   * Pass a function when a value can change while the worker runs, which is
+   * always the case for an OAuth access token: the SDK calls it before every
+   * request and, when the result differs from what the running process was
+   * started with, starts a new process (the old one finishes its in-flight
+   * calls first). An object is read once, when the server starts.
+   *
    * @example { API_KEY: "secret", BASE_URL: "https://api.example.com" }
+   * @example () => ({ ACCESS_TOKEN: String(ctx.auth.get()?.credentials.accessToken ?? "") })
    */
-  env?: Record<string, string>;
+  env?: Record<string, string> | (() => Record<string, string>);
 
   /**
    * Request timeout in milliseconds (default: 30000)
@@ -377,11 +385,15 @@ export interface ExternalMcpOptions {
    * Optional auth headers for external MCP server.
    *
    * @remarks
-   * Headers are typically derived from config/auth.
+   * Headers are typically derived from config/auth. Pass a function when a
+   * header can change while the worker runs, which is always the case for an
+   * OAuth access token: it is called for every request to the server. An
+   * object is read once, when the server is registered.
    *
    * @example { Authorization: "Bearer token123" }
+   * @example () => ({ Authorization: `Bearer ${ctx.auth.get()?.credentials.accessToken}` })
    */
-  authHeaders?: Record<string, string>;
+  authHeaders?: Record<string, string> | (() => Record<string, string>);
 
   /**
    * Risk class of the hosted server's tools (see {@link ToolRiskSpec}).

@@ -1,4 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { spawn, type ChildProcess } from "child_process";
+import { once } from "events";
+import { mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import { createMcpRuntimeAPI, stdioServerEnv, stopAllMcpServers } from "./mcp-runtime.js";
 import type {
   HayLogger,
@@ -6,6 +11,31 @@ import type {
   HayAuthRuntimeAPI,
   McpServerInstance,
 } from "../types/index.js";
+
+// The real spawn, wrapped so tests can count children and reach their processes.
+vi.mock("child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("child_process")>();
+  return { ...actual, spawn: vi.fn(actual.spawn) };
+});
+
+/**
+ * A minimal stdio MCP server. Its `whoami` tool answers with the TOKEN it was
+ * spawned with and its pid; `slow_whoami` answers the same after 150 ms.
+ */
+const STDIO_SERVER_SOURCE = `
+const rl = require("readline").createInterface({ input: process.stdin });
+rl.on("line", (line) => {
+  const message = JSON.parse(line);
+  if (message.id === undefined) return;
+  const reply = (result) =>
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n");
+  if (message.method === "tools/list") return reply({ tools: [{ name: "whoami" }] });
+  if (message.method !== "tools/call") return reply({});
+  const whoami = { token: process.env.TOKEN ?? null, pid: process.pid };
+  if (message.params.name === "slow_whoami") setTimeout(() => reply(whoami), 150);
+  else reply(whoami);
+});
+`;
 
 describe("stdioServerEnv", () => {
   it("passes the basics and explicit values, not the worker credentials", () => {
@@ -194,6 +224,186 @@ describe("MCP Runtime API", () => {
     });
   });
 
+  describe("Stdio MCP Server", () => {
+    const spawnMock = vi.mocked(spawn);
+    let pluginDir: string;
+    let instance: Required<McpServerInstance> | undefined;
+
+    const children = (): ChildProcess[] =>
+      spawnMock.mock.results.map((result) => result.value as ChildProcess);
+    const hasExited = (child: ChildProcess): boolean =>
+      child.exitCode !== null || child.signalCode !== null;
+    const server = (): Required<McpServerInstance> => {
+      if (!instance) throw new Error("The stdio MCP server was not started");
+      return instance;
+    };
+    const whoami = (tool = "whoami"): Promise<{ token: string | null; pid: number }> =>
+      server().callTool(tool);
+
+    async function start(
+      env?: Record<string, string> | (() => Record<string, string>),
+    ): Promise<void> {
+      const api = createMcpRuntimeAPI({
+        config,
+        auth,
+        logger,
+        pluginDir,
+        onMcpServerStarted: (registered) => {
+          instance = registered.instance as Required<McpServerInstance>;
+        },
+      });
+      await api.startLocalStdio({
+        id: "stdio-mcp",
+        command: "node",
+        args: ["server.js"],
+        cwd: ".",
+        env,
+        timeout: 5000,
+      });
+    }
+
+    beforeEach(() => {
+      spawnMock.mockClear();
+      instance = undefined;
+      pluginDir = mkdtempSync(join(tmpdir(), "hay-stdio-mcp-"));
+      writeFileSync(join(pluginDir, "server.js"), STDIO_SERVER_SOURCE);
+    });
+
+    afterEach(async () => {
+      vi.useRealTimers();
+      await instance?.stop();
+      rmSync(pluginDir, { recursive: true, force: true });
+    });
+
+    it("spawns once for a static env", async () => {
+      await start({ TOKEN: "static" });
+
+      expect(await server().listTools()).toEqual([{ name: "whoami" }]);
+      expect((await whoami()).token).toBe("static");
+      expect((await whoami()).token).toBe("static");
+
+      expect(spawnMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads an env function before every call and reuses the child while it is unchanged", async () => {
+      const env = vi.fn(() => ({ TOKEN: "first" }));
+      await start(env);
+      expect(env).toHaveBeenCalledTimes(1);
+
+      const first = await whoami();
+      await server().listTools();
+      const second = await whoami();
+
+      expect(env).toHaveBeenCalledTimes(4);
+      expect(first.token).toBe("first");
+      expect(second.pid).toBe(first.pid);
+      expect(spawnMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("spawns a new child when the env changed and stops the old one after the grace period", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      let token = "first";
+      await start(() => ({ TOKEN: token }));
+
+      const inFlight = whoami("slow_whoami");
+      token = "second";
+      const after = await whoami();
+
+      expect(after.token).toBe("second");
+      expect(spawnMock).toHaveBeenCalledTimes(2);
+      const [oldChild, newChild] = children();
+      // The call already sent to the old child still gets its answer.
+      expect((await inFlight).token).toBe("first");
+      expect(hasExited(oldChild)).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(hasExited(oldChild)).toBe(false);
+
+      const oldExit = once(oldChild, "exit");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await oldExit;
+      expect(hasExited(newChild)).toBe(false);
+      expect((await whoami()).pid).toBe(after.pid);
+    });
+
+    it("spawns a new child when the running one exited", async () => {
+      await start({ TOKEN: "static" });
+      const before = await whoami();
+
+      const [firstChild] = children();
+      const exit = once(firstChild, "exit");
+      firstChild.kill("SIGKILL");
+      await exit;
+
+      const after = await whoami();
+      expect(after.token).toBe("static");
+      expect(after.pid).not.toBe(before.pid);
+      expect(spawnMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("spawns one child for concurrent calls after a change", async () => {
+      let token = "first";
+      await start(() => ({ TOKEN: token }));
+      const before = await whoami();
+
+      token = "second";
+      const results = await Promise.all([whoami(), whoami(), whoami()]);
+
+      expect(spawnMock).toHaveBeenCalledTimes(2);
+      expect(results.map((result) => result.token)).toEqual(["second", "second", "second"]);
+      expect(new Set(results.map((result) => result.pid)).size).toBe(1);
+      expect(results[0].pid).not.toBe(before.pid);
+    });
+
+    it("stops the current and the retiring children, and refuses calls afterwards", async () => {
+      let token = "first";
+      await start(() => ({ TOKEN: token }));
+      token = "second";
+      await whoami();
+      const [oldChild, newChild] = children();
+      expect(hasExited(oldChild)).toBe(false);
+
+      await server().stop();
+
+      expect(hasExited(oldChild)).toBe(true);
+      expect(hasExited(newChild)).toBe(true);
+      await expect(whoami()).rejects.toThrow('Stdio MCP server "stdio-mcp" is stopped');
+      expect(spawnMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("never logs the env", async () => {
+      let token = "secret-one";
+      await start(() => ({ TOKEN: token }));
+      token = "secret-two";
+      await whoami();
+
+      const logged = JSON.stringify(
+        [logger.debug, logger.info, logger.warn, logger.error].flatMap(
+          (log) => vi.mocked(log).mock.calls,
+        ),
+      );
+      expect(logged).toContain("environment changed");
+      expect(logged).not.toContain("secret-");
+    });
+
+    it("fails the start when the env function throws", async () => {
+      const api = createMcpRuntimeAPI({ config, auth, logger, pluginDir });
+
+      await expect(
+        api.startLocalStdio({
+          id: "stdio-mcp",
+          command: "node",
+          args: ["server.js"],
+          cwd: ".",
+          env: () => {
+            throw new Error("not connected");
+          },
+        }),
+      ).rejects.toThrow("not connected");
+      expect(spawnMock).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Tool risk declarations", () => {
     const toolRisk = { read: ["list_things"], write: { create_thing: "note" as const } };
 
@@ -333,6 +543,18 @@ describe("MCP Runtime API", () => {
           },
         },
       });
+    });
+
+    it("should accept authHeaders as a function and leave calling it to the runner", async () => {
+      const api = createMcpRuntimeAPI({ config, auth, logger, onMcpServerStarted });
+      const authHeaders = vi.fn(() => ({ Authorization: "Bearer token123" }));
+
+      await api.startExternal({ id: "auth-server", url: "http://localhost:3000", authHeaders });
+
+      expect(onMcpServerStarted).toHaveBeenCalledWith(
+        expect.objectContaining({ options: expect.objectContaining({ authHeaders }) }),
+      );
+      expect(authHeaders).not.toHaveBeenCalled();
     });
 
     it("should validate authHeaders is an object", async () => {
