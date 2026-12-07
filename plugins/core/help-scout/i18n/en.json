@@ -1,0 +1,85 @@
+{
+  "name": "Help Scout",
+  "description": "Connect your Help Scout account so the agent can look up customers and their conversations, hand a conversation to your team with a summary, add notes, reply, assign, tag and change status, and search your Docs articles.",
+  "summary": "Hand conversations to your Help Scout team with a summary, and follow up on existing ones.",
+  "tools": {
+    "helpscout_find_customer": {
+      "label": "Find customer",
+      "description": "Looks up a verified customer by email: their Help Scout profile and their most recent conversations."
+    },
+    "helpscout_get_conversation": {
+      "label": "Get conversation",
+      "description": "Opens a conversation by its number or link: status, assignee, tags and the latest messages."
+    },
+    "helpscout_create_conversation": {
+      "label": "Hand off to the team",
+      "description": "Creates a Help Scout conversation for the customer with their request and an internal note summarising the case."
+    },
+    "helpscout_add_note": {
+      "label": "Add internal note",
+      "description": "Adds a note to a conversation that only the team sees."
+    },
+    "helpscout_reply_to_customer": {
+      "label": "Reply to customer",
+      "description": "Sends a reply on a conversation, emailed to the customer from the inbox, or saves it as a draft."
+    },
+    "helpscout_assign_conversation": {
+      "label": "Assign conversation",
+      "description": "Assigns a conversation to a teammate or team, or unassigns it."
+    },
+    "helpscout_tag_conversation": {
+      "label": "Tag conversation",
+      "description": "Adds or removes tags on a conversation, keeping the others."
+    },
+    "helpscout_set_conversation_status": {
+      "label": "Change conversation status",
+      "description": "Sets a conversation to active, pending or closed."
+    },
+    "helpscout_list_mailboxes": {
+      "label": "List inboxes",
+      "description": "Lists the Help Scout inboxes a hand-off can go to."
+    },
+    "helpscout_search_docs": {
+      "label": "Search Docs articles",
+      "description": "Searches your Help Scout Docs help center and returns the best articles with their text and link."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with Help Scout: approve Hay.chat in your Help Scout account in one click. Your own app: paste the App ID and App Secret of an app you created in Help Scout.",
+      "options": {
+        "oauth": "Connect with Help Scout (recommended)",
+        "app": "Your own Help Scout app"
+      }
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "appId": {
+      "label": "App ID",
+      "description": "App ID of the app you created in Help Scout (Your Profile → My Apps → Create My App)."
+    },
+    "appSecret": {
+      "label": "App Secret",
+      "description": "App Secret of the same app. Stored encrypted."
+    },
+    "defaultMailbox": {
+      "label": "Inbox for hand-offs",
+      "description": "Name or ID of the Help Scout inbox new conversations go to. Leave empty if you have only one inbox."
+    },
+    "docsApiKey": {
+      "label": "Docs API key (optional)",
+      "description": "Lets the agent search your Help Scout Docs articles. Find it in Help Scout under Your Profile → Security and Access → Docs API. Leave empty to turn Docs search off."
+    },
+    "docsSiteId": {
+      "label": "Docs site ID",
+      "description": "Only search this Docs site. Leave empty to search all your sites."
+    }
+  }
+}

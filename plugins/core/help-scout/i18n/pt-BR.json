@@ -1,0 +1,85 @@
+{
+  "name": "Help Scout",
+  "description": "Conecte sua conta do Help Scout para que o agente consulte clientes e suas conversas, passe uma conversa para a sua equipe com um resumo, adicione notas, responda, atribua, aplique tags e mude o status, e pesquise seus artigos do Docs.",
+  "summary": "Passe conversas para a sua equipe no Help Scout com um resumo e acompanhe as que já existem.",
+  "tools": {
+    "helpscout_find_customer": {
+      "label": "Localizar cliente",
+      "description": "Consulta um cliente verificado pelo e-mail: o perfil no Help Scout e as conversas mais recentes."
+    },
+    "helpscout_get_conversation": {
+      "label": "Ver conversa",
+      "description": "Abre uma conversa pelo número ou link: status, responsável, tags e as últimas mensagens."
+    },
+    "helpscout_create_conversation": {
+      "label": "Passar para a equipe",
+      "description": "Cria uma conversa no Help Scout para o cliente com o pedido dele e uma nota interna resumindo o caso."
+    },
+    "helpscout_add_note": {
+      "label": "Adicionar nota interna",
+      "description": "Adiciona a uma conversa uma nota que só a equipe vê."
+    },
+    "helpscout_reply_to_customer": {
+      "label": "Responder ao cliente",
+      "description": "Envia uma resposta na conversa, que chega ao cliente por e-mail pela caixa de entrada, ou salva como rascunho."
+    },
+    "helpscout_assign_conversation": {
+      "label": "Atribuir conversa",
+      "description": "Atribui uma conversa a uma pessoa ou equipe, ou remove o responsável."
+    },
+    "helpscout_tag_conversation": {
+      "label": "Aplicar tags na conversa",
+      "description": "Adiciona ou remove tags de uma conversa, mantendo as demais."
+    },
+    "helpscout_set_conversation_status": {
+      "label": "Mudar status da conversa",
+      "description": "Define a conversa como ativa, pendente ou fechada."
+    },
+    "helpscout_list_mailboxes": {
+      "label": "Listar caixas de entrada",
+      "description": "Lista as caixas de entrada do Help Scout para onde uma conversa pode ser passada."
+    },
+    "helpscout_search_docs": {
+      "label": "Pesquisar artigos do Docs",
+      "description": "Pesquisa a sua central de ajuda no Help Scout Docs e traz os melhores artigos com o texto e o link."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Forma de conexão",
+      "description": "Conectar com o Help Scout: aprove o Hay.chat na sua conta do Help Scout com um clique. Seu próprio app: cole o App ID e o App Secret de um app que você criou no Help Scout.",
+      "options": {
+        "oauth": "Conectar com o Help Scout (recomendado)",
+        "app": "Seu próprio app do Help Scout"
+      }
+    },
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "appId": {
+      "label": "App ID",
+      "description": "App ID do app que você criou no Help Scout (Your Profile → My Apps → Create My App)."
+    },
+    "appSecret": {
+      "label": "App Secret",
+      "description": "App Secret do mesmo app. Guardado de forma criptografada."
+    },
+    "defaultMailbox": {
+      "label": "Caixa de entrada para repasses",
+      "description": "Nome ou ID da caixa de entrada do Help Scout que recebe as novas conversas. Deixe em branco se você tem só uma."
+    },
+    "docsApiKey": {
+      "label": "Chave da API do Docs (opcional)",
+      "description": "Permite que o agente pesquise seus artigos do Help Scout Docs. Ela fica no Help Scout em Your Profile → Security and Access → Docs API. Deixe em branco para desativar a pesquisa no Docs."
+    },
+    "docsSiteId": {
+      "label": "ID do site do Docs",
+      "description": "Pesquisa só neste site do Docs. Deixe em branco para pesquisar em todos os seus sites."
+    }
+  }
+}
