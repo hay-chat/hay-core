@@ -1,0 +1,55 @@
+{
+  "name": "Brevo",
+  "description": "Conecte o Brevo (antigo Sendinblue) para que o assistente consulte o contato do cliente, atualize os atributos dele, adicione ou remova o cliente de listas, cancele a inscrição dele nos e-mails de marketing, abra negócios no CRM, deixe notas e registre eventos personalizados.",
+  "summary": "Consulte contatos, gerencie listas e descadastros, abra negócios, deixe notas e registre eventos.",
+  "config": {
+    "apiKey": {
+      "label": "Chave da API",
+      "description": "Uma chave da API v3 do Brevo, em Configurações → SMTP & API → Chaves de API (ela começa com xkeysib-). Fica guardada com criptografia."
+    }
+  },
+  "setupSteps": {
+    "account": {
+      "title": "Conecte sua conta",
+      "description": "Crie uma chave de API no Brevo em Configurações → SMTP & API → Chaves de API e cole aqui."
+    },
+    "verify": {
+      "title": "Teste a conexão",
+      "description": "O Hay chama sua conta do Brevo para confirmar que a chave funciona."
+    }
+  },
+  "tools": {
+    "brevo_get_contact": {
+      "label": "Consultar Contato",
+      "description": "Encontra o contato do cliente pelo e-mail: atributos, listas e se ele está na lista de bloqueio."
+    },
+    "brevo_update_contact": {
+      "label": "Atualizar Contato",
+      "description": "Cria ou atualiza o nome, o telefone e outros atributos do contato do cliente."
+    },
+    "brevo_add_to_list": {
+      "label": "Adicionar à Lista",
+      "description": "Adiciona o cliente a uma lista que ele pediu para receber, como a newsletter."
+    },
+    "brevo_remove_from_list": {
+      "label": "Remover da Lista",
+      "description": "Tira o cliente de uma lista; as outras listas dele continuam enviando."
+    },
+    "brevo_unsubscribe": {
+      "label": "Descadastrar de Todos os E-mails",
+      "description": "Bloqueia o e-mail do cliente para que ele não receba mais e-mails de marketing, na hora."
+    },
+    "brevo_create_deal": {
+      "label": "Criar Negócio",
+      "description": "Abre um negócio no CRM para o cliente, ou devolve o que já existe com o mesmo nome."
+    },
+    "brevo_add_note": {
+      "label": "Adicionar Nota",
+      "description": "Deixa uma nota no contato do cliente ou em um dos negócios dele."
+    },
+    "brevo_track_event": {
+      "label": "Registrar Evento",
+      "description": "Registra um evento personalizado no contato do cliente para as automações reagirem."
+    }
+  }
+}
