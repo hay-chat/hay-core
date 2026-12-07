@@ -151,14 +151,12 @@ export default defineHayPlugin((globalCtx) => ({
 
   async onStart(ctx) {
     const mode = getAuthMode(ctx.config);
-    const env: Record<string, string> = {};
+    const credentials: Record<string, string> = {};
     if (mode === "oauth") {
-      const token = readAccessToken(ctx.config);
-      if (!token) {
+      if (!readAccessToken(ctx.config)) {
         ctx.logger.info("Help Scout: not connected yet. Click Connect in the plugin settings.");
         return;
       }
-      env.HELPSCOUT_ACCESS_TOKEN = token;
     } else {
       const appId = readString(ctx.config, "appId");
       const appSecret = readString(ctx.config, "appSecret");
@@ -166,8 +164,8 @@ export default defineHayPlugin((globalCtx) => ({
         ctx.logger.info("Help Scout: App ID or App Secret not configured, MCP not started.");
         return;
       }
-      env.HELPSCOUT_APP_ID = appId;
-      env.HELPSCOUT_APP_SECRET = appSecret;
+      credentials.HELPSCOUT_APP_ID = appId;
+      credentials.HELPSCOUT_APP_SECRET = appSecret;
     }
 
     const optional: Record<string, string> = {
@@ -175,19 +173,19 @@ export default defineHayPlugin((globalCtx) => ({
       HELPSCOUT_DOCS_API_KEY: readString(ctx.config, "docsApiKey"),
       HELPSCOUT_DOCS_SITE_ID: readString(ctx.config, "docsSiteId"),
     };
-    for (const [key, value] of Object.entries(optional)) if (value) env[key] = value;
+    for (const [key, value] of Object.entries(optional)) if (value) credentials[key] = value;
 
-    // TODO: the stdio server keeps the OAuth access token it was started with,
-    // while Help Scout tokens last 2 days and a busy worker may live 20 hours.
-    // A worker started late in a token's life can outlive it; the tools then
-    // answer AUTH_FAILED until the worker is replaced. Needs an SDK way to hand
-    // a refreshed token to a running stdio server (app mode re-mints itself).
     await ctx.mcp.startLocalStdio({
       id: "help-scout-mcp",
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env,
+      // Read before every call: the OAuth access token (2 days) changes while
+      // the worker runs. App mode mints and renews its own tokens in the server.
+      env: () =>
+        mode === "oauth"
+          ? { ...credentials, HELPSCOUT_ACCESS_TOKEN: readAccessToken(ctx.config) }
+          : credentials,
     });
     ctx.logger.info("Help Scout MCP server started", {
       orgId: ctx.org.id,

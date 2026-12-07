@@ -43,11 +43,6 @@ one sales order (`GET /pedidos/vendas?limite=1`), the permission every order too
   are deprecated). Core's OAuth needs a per-plugin option for both (e.g. `tokenEndpointAuth:
   "basic"` and `tokenRequestHeaders`), applied to the exchange and to refresh. Until then Connect
   fails at the code exchange.
-- **Token rotation in a long-running worker.** The stdio MCP server receives the access token when
-  it starts. Core refreshes it every ~4.8 h and the worker pulls the new one, but the running MCP
-  server keeps the old one; a worker that stays busy past the token's 6 h (workers are recycled
-  after at most 20 h) answers `AUTH_FAILED` until it restarts. Fix in the SDK: restart stdio servers
-  when the pulled access token changes.
 
 ## Tools
 

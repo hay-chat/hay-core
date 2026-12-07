@@ -124,21 +124,19 @@ export default defineHayPlugin((globalCtx) => ({
         hasAccessToken: !!authState.credentials.accessToken,
       });
 
-      // Build auth headers
-      const authHeaders: Record<string, string> = {};
-      if (authState.credentials.accessToken) {
-        const token = authState.credentials.accessToken as string;
-        authHeaders["Authorization"] = `Bearer ${token}`;
-        ctx.logger.info("Authorization header added");
-      } else {
+      if (!authState.credentials.accessToken) {
         ctx.logger.error("No access token found in auth state - MCP server connection will fail");
       }
 
-      // Connect to external MCP server
+      // Connect to external MCP server. The headers are read for every request:
+      // HubSpot access tokens last about 30 minutes and change while the worker runs.
       await ctx.mcp.startExternal({
         id: "hubspot-mcp",
         url: "https://mcp.hubspot.com",
-        authHeaders,
+        authHeaders: (): Record<string, string> => {
+          const token = ctx.auth.get()?.credentials.accessToken;
+          return typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {};
+        },
       });
 
       ctx.logger.info("HubSpot MCP server connected successfully");

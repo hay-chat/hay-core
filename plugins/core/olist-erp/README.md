@@ -25,9 +25,8 @@ their own account and gives Hay.chat its keys.
    then click **Connect with Olist ERP** and log in to the ERP.
 
 Access tokens last 4 hours and refresh tokens 1 day; core's refresh job renews them at 80% of their
-lifetime. The worker pulls the fresh token before each request, but `startLocalStdio` passes env
-only at spawn, so `src/mcp-process.ts` runs the MCP server itself (registered with
-`ctx.mcp.startLocal`) and respawns it when the token changes.
+lifetime. The worker pulls the fresh token before each request and `src/index.ts` passes the MCP
+server's env as a function, so the SDK restarts the server when the token changes.
 
 Self-hosters with a single account can set `OLIST_ERP_CLIENT_ID` / `OLIST_ERP_CLIENT_SECRET`.
 
