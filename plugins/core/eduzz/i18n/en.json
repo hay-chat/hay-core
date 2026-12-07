@@ -1,0 +1,41 @@
+{
+  "name": "Eduzz",
+  "description": "Connect your Eduzz account so the assistant can find a buyer's purchases, explain their payment (Pix, boleto, card) and refund status, check subscriptions and the next charge, send the change-card email, cancel a subscription and answer product questions.",
+  "summary": "Find purchases, check payments and subscriptions, and cancel Eduzz subscriptions.",
+  "tools": {
+    "eduzz_find_purchases": {
+      "label": "Find Purchases",
+      "description": "Find the buyer's purchases by email or CPF/CNPJ: product, status, payment method, amount and refund state."
+    },
+    "eduzz_get_purchase": {
+      "label": "Get Purchase",
+      "description": "Open one purchase by its sale number: payment, payment link while unpaid and refund state."
+    },
+    "eduzz_get_subscription": {
+      "label": "Check Subscription",
+      "description": "See the buyer's subscriptions: status, price, next charge, access end date and latest invoices."
+    },
+    "eduzz_send_card_update_email": {
+      "label": "Send Card Update Email",
+      "description": "Send the subscriber Eduzz's email to change the card their subscription is charged to."
+    },
+    "eduzz_cancel_subscription": {
+      "label": "Cancel Subscription",
+      "description": "Cancel a subscription so it is not charged again. Refunds nothing."
+    },
+    "eduzz_list_products": {
+      "label": "List Products",
+      "description": "The producer's products with prices, payment methods, offers and checkout links."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "From console.eduzz.com: Meus Aplicativos → Novo Aplicativo. Copy the app's Client ID."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "The Client Secret shown when you created the same app. Stored encrypted."
+    }
+  }
+}
