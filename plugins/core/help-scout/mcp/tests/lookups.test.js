@@ -47,7 +47,7 @@ describe("helpscout_find_customer", () => {
       { email: "bear@acme.test" },
       verified({ email: "Bear@Acme.test" }),
     );
-    expect(calls[0].query.get("query")).toBe('email:"Bear@Acme.test"');
+    expect(calls[0].query.get("query")).toBe("email:(Bear@Acme.test)");
     const list = calls.find((c) => c.path === "/v2/conversations");
     expect(list.query.get("query")).toBe("(customerIds:100)");
     expect(list.query.get("status")).toBe("all");

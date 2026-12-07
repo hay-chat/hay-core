@@ -15,7 +15,7 @@ module.exports = {
     freshdesk_assign_ticket: "other_write",
     freshdesk_update_ticket: "other_write",
   },
-  // Returns a customer's profile and ticket history: core runs it only for a
-  // verified customer, and it returns only that customer's contact.
-  customerData: ["freshdesk_find_contact"],
+  // Return a customer's profile, ticket history or ticket thread: core runs
+  // them only for a verified customer, and they return only that customer's own.
+  customerData: ["freshdesk_find_contact", "freshdesk_get_ticket"],
 };

@@ -61,22 +61,48 @@ describe("freshdesk_get_ticket", () => {
     expect(res.data.summary).toMatch(/not assigned/);
   });
 
-  it("asks for the requester's email when nobody is verified, and shows nothing", async () => {
+  it("shows nothing to an unverified visitor, even one who knows the requester's email", async () => {
     const { calls } = mockFetch([ticketRoute()]);
-    const res = await server.call("freshdesk_get_ticket", { ticket_id: 42 }, ANONYMOUS);
+    const res = await server.call(
+      "freshdesk_get_ticket",
+      { ticket_id: 42, email: "ana@example.com" },
+      ANONYMOUS,
+    );
     expect(res.error.code).toBe("PRECONDITION");
-    expect(res.error.details.reason).toBe("IDENTITY_REQUIRED");
     expect(calls.map((c) => c.path)).toEqual(["/tickets/42"]);
   });
 
-  it("opens it for an anonymous visitor who gives the requester's email", async () => {
-    mockFetch([ticketRoute(), { path: "/tickets/42/conversations", reply: () => [] }]);
-    const res = await server.call(
-      "freshdesk_get_ticket",
-      { ticket_id: 42, email: "ANA@example.com" },
-      ANONYMOUS,
-    );
-    expect(res.isError).toBe(false);
+  it("reads every page so the latest public messages are the newest, not page 1's", async () => {
+    const entry = (n, extra = {}) => ({
+      id: n,
+      private: false,
+      incoming: true,
+      body_text: `message ${n}`,
+      created_at: `t${n}`,
+      ...extra,
+    });
+    const page1 = Array.from({ length: 100 }, (_, i) => entry(i + 1));
+    const page2 = [entry(101), entry(102, { private: true }), entry(103)];
+    const { calls } = mockFetch([
+      ticketRoute(),
+      {
+        path: "/tickets/42/conversations",
+        reply: ({ query }) => {
+          expect(query.get("per_page")).toBe("100");
+          return query.get("page") === "1" ? page1 : page2;
+        },
+      },
+    ]);
+    const res = await server.call("freshdesk_get_ticket", { ticket_id: 42 });
+    expect(res.data.latestPublicMessages.map((m) => m.text)).toEqual([
+      "message 98",
+      "message 99",
+      "message 100",
+      "message 101",
+      "message 103",
+    ]);
+    expect(res.data.privateNotes).toBe(1);
+    expect(calls.filter((c) => c.path.endsWith("/conversations"))).toHaveLength(2);
   });
 
   it("refuses a verified customer who is not the requester", async () => {
@@ -112,6 +138,7 @@ describe("freshdesk_create_ticket", () => {
         path: "/tickets",
         reply: ({ body }) => ({ id: 77, status: body.status, priority: body.priority }),
       },
+      { method: "POST", path: "/tickets/77/notes", reply: () => ({ id: 1 }) },
     ]);
     const res = await server.call("freshdesk_create_ticket", {
       subject: "Refund for broken mug",
@@ -132,10 +159,53 @@ describe("freshdesk_create_ticket", () => {
       group_id: 7,
       tags: ["hay_chat_handoff", "refund", "VIP"],
     });
-    expect(post.body.description).toContain("Customer wants a refund &lt;now&gt;.");
-    expect(post.body.description).toContain("Ana: my mug broke<br>Agent: sorry!");
-    expect(res.data).toMatchObject({ ticketId: 77, priority: "high" });
+    // The customer-visible description is neutral; the summary and transcript are a private note.
+    expect(post.body.description).not.toContain("refund");
+    const note = calls.find((c) => c.path === "/tickets/77/notes");
+    expect(note.body.private).toBe(true);
+    expect(note.body.body).toContain("Customer wants a refund &lt;now&gt;.");
+    expect(note.body.body).toContain("Ana: my mug broke<br>Agent: sorry!");
+    expect(note.body.body).not.toContain("Identity not verified");
+    expect(res.data).toMatchObject({
+      ticketId: 77,
+      priority: "high",
+      identityVerified: true,
+      noteAdded: true,
+    });
     expect(res.data.summary).toMatch(/#77/);
+  });
+
+  it("marks a ticket for an unverified caller and keeps their text out of the description", async () => {
+    const { calls } = mockFetch([
+      { method: "POST", path: "/tickets", reply: () => ({ id: 78, status: 2, priority: 2 }) },
+      { method: "POST", path: "/tickets/78/notes", reply: () => ({ id: 2 }) },
+    ]);
+    const res = await server.call(
+      "freshdesk_create_ticket",
+      {
+        subject: "Change my address",
+        summary: "Ship order 1001 elsewhere.",
+        email: "ana@example.com",
+      },
+      ANONYMOUS,
+    );
+    const post = calls.find((c) => c.path === "/tickets");
+    expect(post.body.tags).toEqual(["hay_chat_handoff", "hay_identity_unverified"]);
+    expect(post.body.description).not.toContain("Ship order");
+    const note = calls.find((c) => c.path === "/tickets/78/notes");
+    expect(note.body).toMatchObject({ private: true });
+    expect(note.body.body).toMatch(/^Identity not verified/);
+    expect(res.data.identityVerified).toBe(false);
+  });
+
+  it("still reports the ticket when the note fails", async () => {
+    mockFetch([
+      { method: "POST", path: "/tickets", reply: () => ({ id: 79, status: 2, priority: 2 }) },
+      { method: "POST", path: "/tickets/79/notes", reply: () => ({ status: 500, body: {} }) },
+    ]);
+    const res = await server.call("freshdesk_create_ticket", { subject: "x", summary: "y" });
+    expect(res.data).toMatchObject({ created: true, ticketId: 79, noteAdded: false });
+    expect(res.data.summary).toMatch(/freshdesk_add_note/);
   });
 
   it("refuses to open a ticket for someone other than the verified customer", async () => {
@@ -213,6 +283,19 @@ describe("freshdesk_add_note", () => {
     expect(res.data).toMatchObject({ added: true, noteId: 900 });
   });
 
+  it("accepts an unverified visitor who gives the requester's email", async () => {
+    mockFetch([
+      ticketRoute(),
+      { method: "POST", path: "/tickets/42/notes", reply: () => ({ id: 901 }) },
+    ]);
+    const res = await server.call(
+      "freshdesk_add_note",
+      { ticket_id: 42, note: "x", email: "ANA@example.com" },
+      ANONYMOUS,
+    );
+    expect(res.data.added).toBe(true);
+  });
+
   it("never writes on someone else's ticket", async () => {
     const { writes } = mockFetch([ticketRoute()]);
     const res = await server.call(
@@ -237,6 +320,17 @@ describe("freshdesk_reply_to_ticket", () => {
     });
     expect(calls[1].body).toEqual({ body: "Your refund is on its way." });
     expect(res.data.sent).toBe(true);
+  });
+
+  it("refuses an unverified visitor who types the requester's email", async () => {
+    const { writes } = mockFetch([ticketRoute()]);
+    const res = await server.call(
+      "freshdesk_reply_to_ticket",
+      { ticket_id: 42, message: "hi", email: "ana@example.com" },
+      ANONYMOUS,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(writes()).toHaveLength(0);
   });
 
   it("refuses an empty reply before loading the ticket", async () => {
@@ -276,7 +370,11 @@ describe("freshdesk_assign_ticket", () => {
       AS_STAFF,
     );
     expect(res.error.code).toBe("BAD_INPUT");
-    expect(res.error.details.matches.map((m) => m.id)).toEqual([11, 12]);
+    expect(res.error.details.matches).toEqual([
+      { id: 11, name: "Maria Lima" },
+      { id: 12, name: "Mario Rossi" },
+    ]);
+    expect(res.text).not.toContain("@acme.test");
     expect(writes()).toHaveLength(0);
   });
 
@@ -288,6 +386,17 @@ describe("freshdesk_assign_ticket", () => {
       AS_STAFF,
     );
     expect(res.error.code).toBe("NOT_FOUND");
+    expect(writes()).toHaveLength(0);
+  });
+
+  it("refuses an unverified visitor who types the requester's email", async () => {
+    const { writes } = mockFetch([ticketRoute()]);
+    const res = await server.call(
+      "freshdesk_assign_ticket",
+      { ticket_id: 42, group: "Billing", email: "ana@example.com" },
+      ANONYMOUS,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
     expect(writes()).toHaveLength(0);
   });
 
@@ -303,17 +412,42 @@ describe("freshdesk_update_ticket", () => {
       ticketRoute({ ...TICKET, tags: ["damaged", "Urgent-Review"] }),
       { method: "PUT", path: "/tickets/42", reply: ({ body }) => ({ ...TICKET, ...body }) },
     ]);
-    const res = await server.call("freshdesk_update_ticket", {
-      ticket_id: 42,
-      status: "resolvido",
-      priority: "low",
-      add_tags: ["refund", "damaged"],
-      remove_tags: "urgent-review",
-    });
+    const res = await server.call(
+      "freshdesk_update_ticket",
+      {
+        ticket_id: 42,
+        status: "resolvido",
+        priority: "low",
+        add_tags: ["refund", "damaged"],
+        remove_tags: "urgent-review",
+      },
+      AS_STAFF,
+    );
     const put = calls.find((c) => c.method === "PUT");
     expect(put.body).toEqual({ status: 4, priority: 1, tags: ["damaged", "refund"] });
     expect(res.data).toMatchObject({ status: "resolved", priority: "low" });
     expect(res.data.summary).toMatch(/status resolved; priority low; tags damaged, refund/);
+  });
+
+  it("lets a customer add tags but not remove them", async () => {
+    const { calls } = mockFetch([]);
+    const res = await server.call("freshdesk_update_ticket", {
+      ticket_id: 42,
+      remove_tags: "vip",
+    });
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("refuses an unverified visitor who types the requester's email", async () => {
+    const { writes } = mockFetch([ticketRoute()]);
+    const res = await server.call(
+      "freshdesk_update_ticket",
+      { ticket_id: 42, status: "closed", email: "ana@example.com" },
+      ANONYMOUS,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(writes()).toHaveLength(0);
   });
 
   it("rejects an unknown status before touching the ticket", async () => {

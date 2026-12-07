@@ -39,6 +39,17 @@ describe("tool risk classification", () => {
     expect(listed.filter((name) => !names.includes(name))).toEqual([]);
   });
 
+  it("classes only internal notes and the hand-off as note; routing, tags, status and replies as other_write", () => {
+    expect(toolRisk.write).toEqual({
+      helpscout_create_conversation: "note",
+      helpscout_add_note: "note",
+      helpscout_assign_conversation: "other_write",
+      helpscout_tag_conversation: "other_write",
+      helpscout_set_conversation_status: "other_write",
+      helpscout_reply_to_customer: "other_write",
+    });
+  });
+
   it("marks writes with a category and reads as read-only", () => {
     for (const name of names) {
       const risk = riskFor(name, toolRisk);

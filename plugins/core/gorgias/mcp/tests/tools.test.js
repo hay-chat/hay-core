@@ -43,7 +43,7 @@ describe("gorgias_find_customer", () => {
 
     expect(calls.map((c) => `${c.path}?${c.query}`)).toEqual([
       "/api/customers?email=ana%40example.com&limit=2",
-      "/api/tickets?customer_id=3924&limit=5&order_by=updated_datetime%3Adesc",
+      "/api/tickets?customer_id=3924&trashed=false&limit=5&order_by=updated_datetime%3Adesc",
     ]);
     expect(res.isError).toBe(false);
     expect(res.data.customer).toMatchObject({
@@ -85,6 +85,27 @@ describe("gorgias_find_customer", () => {
     const res = await server.call("gorgias_find_customer", { email: "nobody@example.com" });
     expect(res.data).toMatchObject({ found: false });
     expect(res.data.next).toMatch(/gorgias_create_ticket/);
+  });
+
+  it("shows the team's note on the customer to staff only", async () => {
+    const routes = [
+      {
+        path: "/api/customers",
+        reply: () => page([customer({ note: "Refund abuser, be firm." })]),
+      },
+      { path: "/api/tickets", reply: () => page([]) },
+    ];
+    mockFetch(routes);
+    const staff = await server.call("gorgias_find_customer", { email: "ana@example.com" });
+    expect(staff.data.customer.note).toBe("Refund abuser, be firm.");
+    mockFetch(routes);
+    const ana = await server.call(
+      "gorgias_find_customer",
+      { email: "ana@example.com" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(ana.data.customer.note).toBeUndefined();
+    expect(ana.text).not.toContain("Refund abuser");
   });
 
   it("looks up only the verified customer's own email", async () => {
@@ -258,7 +279,7 @@ describe("gorgias_create_ticket", () => {
     );
   });
 
-  it("marks the email as unverified for an unverified caller", async () => {
+  it("tags and marks the ticket as unverified for an unverified caller", async () => {
     let posted;
     mockFetch([
       ME,
@@ -273,7 +294,14 @@ describe("gorgias_create_ticket", () => {
       { ...args, team: undefined, priority: undefined },
       NOBODY,
     );
-    expect(posted.messages[0].body_text).toContain("(email not verified by Hay.chat)");
+    expect(posted.messages[0].body_text).toMatch(/^Identity not verified/);
+    expect(posted.messages[0]).toMatchObject({ channel: "internal-note", public: false });
+    expect(posted.tags.map((t) => t.name)).toEqual([
+      "hay-handoff",
+      "hay-identity-unverified",
+      "refund",
+      "damaged",
+    ]);
     expect(posted.priority).toBeUndefined();
   });
 
@@ -475,6 +503,39 @@ describe("gorgias_reply_to_ticket", () => {
     expect(posted.subject).toBeUndefined();
   });
 
+  it("refuses an unverified caller even with the ticket's email, and sends nothing", async () => {
+    const { calls } = mockFetch([
+      TICKET,
+      { path: "/api/customers/3924", reply: () => customer() },
+      ME,
+    ]);
+    const res = await server.call(
+      "gorgias_reply_to_ticket",
+      { ticket_id: 123, message: "Hi", customer_email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("tells the agent to hand off when the channel gives no address to reply from", async () => {
+    const sms = message({
+      id: 6,
+      channel: "sms",
+      source: { type: "sms", from: { address: "+5511912345678" }, to: [] },
+      created_datetime: "2026-12-01T09:00:00",
+    });
+    const { calls } = mockFetch([
+      { path: "/api/tickets/123", reply: () => ticket({ messages: [message(), sms] }) },
+      ME,
+    ]);
+    const res = await server.call("gorgias_reply_to_ticket", { ticket_id: 123, message: "Hi" });
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(error(res).message).toMatch(/hand the conversation off/);
+    expect(error(res).details).toMatchObject({ reason: "CHANNEL_NOT_REPLYABLE", channel: "sms" });
+    expect(writes(calls)).toEqual([]);
+  });
+
   it("refuses a ticket the customer never wrote on (e.g. a hand-off) and sends nothing", async () => {
     const handoff = ticket({
       channel: "api",
@@ -547,6 +608,35 @@ describe("gorgias_assign_ticket", () => {
     expect(res.data.summary).toBe("Ticket #123 is no longer assigned.");
   });
 
+  it("refuses an unverified caller, whatever email they give", async () => {
+    const { calls } = mockFetch([TICKET, { path: "/api/customers/3924", reply: () => customer() }]);
+    const res = await server.call(
+      "gorgias_assign_ticket",
+      { ticket_id: 123, unassign: true, customer_email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("names an agent without a name neutrally, never by email", async () => {
+    mockFetch([
+      TICKET,
+      {
+        path: "/api/users",
+        reply: () =>
+          page([user({ name: "", firstname: "", lastname: "", email: "ops@acme.test" })]),
+      },
+      { method: "PUT", path: "/api/tickets/123", reply: () => ticket() },
+    ]);
+    const res = await server.call("gorgias_assign_ticket", {
+      ticket_id: 123,
+      agent: "ops@acme.test",
+    });
+    expect(res.data.summary).toBe("Assigned ticket #123 to an agent.");
+    expect(res.text).not.toContain("ops@acme.test");
+  });
+
   it("needs someone to assign", async () => {
     const { calls } = mockFetch([]);
     const res = await server.call("gorgias_assign_ticket", { ticket_id: 123 });
@@ -587,6 +677,17 @@ describe("gorgias_tag_ticket", () => {
     expect(res.data.summary).toBe("Tagged ticket #123: refund, VIP.");
   });
 
+  it("refuses an unverified caller, whatever email they give", async () => {
+    const { calls } = mockFetch([TICKET, { path: "/api/customers/3924", reply: () => customer() }]);
+    const res = await server.call(
+      "gorgias_tag_ticket",
+      { ticket_id: 123, tags: "vip", customer_email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+  });
+
   it("rejects an empty tag list", async () => {
     const { calls } = mockFetch([]);
     const res = await server.call("gorgias_tag_ticket", { ticket_id: 123, tags: [" "] });
@@ -596,6 +697,17 @@ describe("gorgias_tag_ticket", () => {
 });
 
 describe("gorgias_set_ticket_status", () => {
+  it("refuses an unverified caller, whatever email they give", async () => {
+    const { calls } = mockFetch([TICKET, { path: "/api/customers/3924", reply: () => customer() }]);
+    const res = await server.call(
+      "gorgias_set_ticket_status",
+      { ticket_id: 123, status: "closed", customer_email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(error(res).code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+  });
+
   it("closes a resolved ticket", async () => {
     let put;
     mockFetch([

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { TicketCreateRequest } from "@hay/plugin-sdk";
-import { createTicket, HAY_HANDOFF_TAG, handoffNote, readTicketForm } from "./tickets";
+import {
+  conversationUrl,
+  createTicket,
+  HAY_HANDOFF_TAG,
+  handoffNote,
+  readTicketForm,
+} from "./tickets";
 
 const creds = { accessToken: "tok", region: "us" as const };
 
@@ -212,6 +218,40 @@ describe("createTicket", () => {
 
     const down = intercomStub({ ...happy, "POST /conversations": () => reply(503, {}) });
     expect(await createTicket(creds, request(), down.fetchImpl)).toMatchObject({
+      ok: false,
+      code: "PROVIDER_ERROR",
+    });
+  });
+
+  it("returns the inbox link when Intercom names the workspace", async () => {
+    const { fetchImpl } = intercomStub({
+      ...happy,
+      "GET /me": () => reply(200, { type: "admin", id: "991", app: { id_code: "abc123" } }),
+    });
+    expect(await createTicket(creds, request(), fetchImpl)).toEqual({
+      ok: true,
+      ticketId: "777",
+      ticketUrl: "https://app.intercom.com/a/inbox/abc123/inbox/shared/all/conversation/777",
+    });
+    expect(conversationUrl("eu", "abc123", "1")).toMatch(/^https:\/\/app\.eu\.intercom\.com\//);
+    expect(conversationUrl("us", null, "1")).toBeNull();
+  });
+
+  it("sends every request with a timeout, so a hung Intercom fails instead of stalling", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const { fetchImpl } = intercomStub(happy);
+    const spy = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return fetchImpl(url, init);
+    });
+    await createTicket(creds, request(), spy as unknown as typeof fetch);
+    expect(signals.length).toBeGreaterThan(0);
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+
+    const hung = vi.fn(async () => {
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    });
+    expect(await createTicket(creds, request(), hung as unknown as typeof fetch)).toMatchObject({
       ok: false,
       code: "PROVIDER_ERROR",
     });

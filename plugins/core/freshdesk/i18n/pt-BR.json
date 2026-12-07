@@ -9,11 +9,11 @@
     },
     "freshdesk_get_ticket": {
       "label": "Ver ticket",
-      "description": "Abre um ticket pelo número: status, prioridade, responsável e as últimas respostas públicas."
+      "description": "Abre um ticket do cliente verificado: status, prioridade, responsável e as últimas respostas públicas."
     },
     "freshdesk_create_ticket": {
       "label": "Criar ticket",
-      "description": "Abre um ticket para sua equipe com um resumo do que o cliente precisa."
+      "description": "Abre um ticket para sua equipe; o resumo vai numa nota privada, e tickets de clientes não verificados ficam marcados."
     },
     "freshdesk_add_note": {
       "label": "Adicionar nota interna",
@@ -21,15 +21,15 @@
     },
     "freshdesk_reply_to_ticket": {
       "label": "Responder ticket",
-      "description": "Envia uma resposta pública no ticket; o Freshdesk manda por e-mail para o cliente."
+      "description": "Envia uma resposta pública no ticket do cliente verificado; o Freshdesk manda por e-mail para ele."
     },
     "freshdesk_assign_ticket": {
       "label": "Atribuir ticket",
-      "description": "Atribui o ticket a um agente ou a um grupo."
+      "description": "Atribui o ticket do cliente verificado a um agente ou a um grupo."
     },
     "freshdesk_update_ticket": {
       "label": "Atualizar ticket",
-      "description": "Altera o status, a prioridade ou as tags de um ticket."
+      "description": "Altera o status ou a prioridade do ticket do cliente verificado, ou adiciona tags."
     },
     "freshdesk_search_articles": {
       "label": "Buscar artigos de ajuda",

@@ -27,8 +27,8 @@ const RECENT_TICKETS = 5;
 function registerCustomerTools(server) {
   server.tool(
     "gorgias_find_customer",
-    "Find a customer in Gorgias by email and show their profile (name, emails, phones, language, " +
-      "the team's note) with their 5 most recently updated tickets (number, subject, status, " +
+    "Find a customer in Gorgias by email and show their profile (name, emails, phones, language; " +
+      "the team's note only in the dashboard) with their 5 most recently updated tickets (number, subject, status, " +
       "assignee, tags). Use it to see whether the customer already has an open ticket before " +
       "creating one. Read a ticket's messages with gorgias_get_ticket.",
     {
@@ -36,7 +36,8 @@ function registerCustomerTools(server) {
     },
     handle(async ({ email: asked }, extra) => {
       // Customer data: only the verified customer's own (see @hay/plugin-sdk/identity).
-      const email = normalizeEmail(verifiedEmail(callerIdentity(extra), asked));
+      const identity = callerIdentity(extra);
+      const email = normalizeEmail(verifiedEmail(identity, asked));
       if (!email)
         throw toolError(
           "BAD_INPUT",
@@ -55,13 +56,15 @@ function registerCustomerTools(server) {
       const page = await gorgias("GET", "/api/tickets", {
         query: {
           customer_id: customer.id,
+          // The API includes trashed tickets unless told not to.
+          trashed: false,
           limit: RECENT_TICKETS,
           order_by: "updated_datetime:desc",
         },
       });
       const tickets = list(page).map(summarizeTicket);
       const open = tickets.filter((t) => t.status !== "closed");
-      const profile = summarizeCustomer(customer);
+      const profile = summarizeCustomer(customer, { staff: identity.trust === "staff" });
       return {
         found: true,
         customer: profile,

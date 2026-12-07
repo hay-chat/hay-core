@@ -33,6 +33,33 @@ type Json = Record<string, unknown>;
 /** Every conversation Hay.chat hands off carries this tag, so teams can build views and rules on it. */
 export const HAY_HANDOFF_TAG = "hay_chat_handoff";
 
+/** Each Intercom call gives up after this long, so a hung request cannot stall core's hand-off. */
+const REQUEST_TIMEOUT_MS = 15000;
+
+/** The Intercom web app per region (the API hosts are in connection.ts). */
+const APP_HOSTS: Record<Region, string> = {
+  us: "app.intercom.com",
+  eu: "app.eu.intercom.com",
+  au: "app.au.intercom.com",
+};
+
+/**
+ * The conversation in the team's Intercom inbox, from the workspace id GET /me
+ * returns (`app.id_code`); null when Intercom did not send it.
+ * TODO(verify): the inbox path is from Intercom's community forum, not the API docs.
+ */
+export function conversationUrl(
+  region: Region,
+  appId: unknown,
+  conversationId: string,
+): string | null {
+  if (typeof appId !== "string" || !appId) return null;
+  return (
+    `https://${APP_HOSTS[region]}/a/inbox/${encodeURIComponent(appId)}` +
+    `/inbox/shared/all/conversation/${encodeURIComponent(conversationId)}`
+  );
+}
+
 class IntercomError extends Error {
   constructor(
     readonly status: number,
@@ -58,6 +85,7 @@ async function intercom(
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) {
     const text = await response.text().catch(() => "");
@@ -235,12 +263,14 @@ export async function createTicket(
   }
   let conversationId: string;
   let adminId: string;
+  let appId: unknown;
   try {
     const [me, contact] = await Promise.all([
       intercom(creds, fetchImpl, "GET", "/me"),
       requesterContact(creds, fetchImpl, request.requester),
     ]);
     adminId = String(me.id);
+    appId = (me.app as Json | null | undefined)?.id_code;
     const opened = await intercom(creds, fetchImpl, "POST", "/conversations", {
       from: { type: contact.role === "user" ? "user" : "lead", id: String(contact.id) },
       // The opening message reads as the customer's; the subject is in their language.
@@ -304,5 +334,6 @@ export async function createTicket(
     }
   });
 
-  return { ok: true, ticketId: conversationId };
+  const ticketUrl = conversationUrl(creds.region, appId, conversationId);
+  return { ok: true, ticketId: conversationId, ...(ticketUrl ? { ticketUrl } : {}) };
 }

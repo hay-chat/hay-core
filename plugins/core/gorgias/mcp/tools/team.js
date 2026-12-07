@@ -31,7 +31,7 @@ function registerTeamTools(server) {
             name: team.name,
             description: team.description,
             members: (Array.isArray(team.members) ? team.members : [])
-              .map(personName)
+              .map((member) => personName(member))
               .filter(Boolean),
           }),
         ),

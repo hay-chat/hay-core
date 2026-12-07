@@ -47,9 +47,9 @@ One tool per support step, not per endpoint. Names are prefixed `gorgias_`.
 
 | Tool                            | Risk                | What it does                                                                                                                                                      |
 | ------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gorgias_find_customer`         | read, customer data | Email → profile (name, other emails, phones, language, the team's note) + 5 most recently updated tickets. Falls back to secondary email channels.                |
+| `gorgias_find_customer`         | read, customer data | Email → profile (name, other emails, phones, language; the team's note for staff only) + 5 most recently updated tickets, trashed ones left out.                  |
 | `gorgias_get_ticket`            | read, customer data | Ticket number (`1234`, `#1234`, a link) → status (open / closed / snoozed), assignee, team, tags, last 10 messages. Internal notes only for staff.                |
-| `gorgias_create_ticket`         | note                | Hand-off: ticket for the customer's email with the summary (and transcript) as an internal note, tagged `hay-handoff`; optional priority, team and agent by name. |
+| `gorgias_create_ticket`         | note                | Hand-off: ticket for the customer's email with the summary (and transcript) as an internal note, tagged `hay-handoff` (+ `hay-identity-unverified`, see below).  |
 | `gorgias_add_note`              | note                | Internal note on a ticket.                                                                                                                                        |
 | `gorgias_reply_to_ticket`       | other_write         | Public reply on the channel and integration of the customer's last message (addresses swapped). Refuses tickets the customer never wrote on.                      |
 | `gorgias_assign_ticket`         | other_write         | Team and/or agent by name (agents also by email), or unassign.                                                                                                    |
@@ -57,11 +57,21 @@ One tool per support step, not per endpoint. Names are prefixed `gorgias_`.
 | `gorgias_set_ticket_status`     | other_write         | open / closed / snoozed (synonyms understood). Snooze = closed + `snooze_datetime` (a date, an ISO time or a number of days).                                     |
 | `gorgias_list_teams_and_agents` | read                | Teams with members and active agents (no staff emails), to pick an assignee.                                                                                      |
 
-Who may act on a ticket (`assertTicketAccess` in `mcp/lib/gorgias.js`, same rule as the SDK's
-`assertRecordAccess`): staff always; the verified customer when the ticket's customer has their email
-or phone; otherwise the customer must give the email on the ticket (`customer_email`). Writes check
+Who may act on a ticket (`assertTicketAccess` in `mcp/lib/gorgias.js`): staff always; the verified
+customer when the ticket's customer has their email or phone. Replies, assignments, tags and status
+changes stop there. Only `gorgias_add_note` also accepts an unverified customer who gives the email on
+the ticket (`customer_email`): ticket numbers are sequential and an email is easy to know. Writes check
 first and never run when the check fails. Names that match several teams or agents are returned as
-candidates, never guessed.
+candidates (names only, never agent emails), never guessed.
+
+A ticket `gorgias_create_ticket` opens for a caller nobody verified owns the email (an anonymous
+visitor, or a verified customer without that email) is tagged `hay-identity-unverified` and its
+internal note starts with "Identity not verified". The text is always an internal note from the
+connected user, never a message posted as the customer.
+
+Replies need the address the customer's message came in on (`source.to[0].address`). When Gorgias
+gives none, the tool refuses with `PRECONDITION` (`details.reason: CHANNEL_NOT_REPLYABLE`) and tells the
+agent to hand off; it does not guess another payload.
 
 Deliberately absent: deleting tickets or customers, editing customer profiles, macros, rules, views
 (views are the team's queues, not a support step) and store-wide ticket search.

@@ -5,7 +5,7 @@
   "tools": {
     "intercom_find_customer": {
       "label": "Buscar cliente",
-      "description": "Busca um cliente no Intercom por e-mail ou telefone e mostra o perfil e as conversas mais recentes com a equipe."
+      "description": "Busca o cliente verificado no Intercom por e-mail ou telefone e mostra o perfil e as conversas mais recentes com a equipe."
     },
     "intercom_get_conversation": {
       "label": "Ler conversa",
@@ -13,7 +13,7 @@
     },
     "intercom_hand_off_to_team": {
       "label": "Transferir para a equipe",
-      "description": "Abre uma conversa do cliente no Intercom com uma nota de resumo para a equipe, atribui e marca com tags."
+      "description": "Abre uma conversa do cliente no Intercom com uma nota de resumo para a equipe, atribui e marca com tags. Clientes não verificados viram um novo lead e recebem uma tag."
     },
     "intercom_add_note": {
       "label": "Adicionar nota interna",

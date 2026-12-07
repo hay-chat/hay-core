@@ -74,6 +74,24 @@ describe("intercom_find_customer", () => {
     );
   });
 
+  it("shows the contact's custom attributes to staff only", async () => {
+    const routes = [
+      { method: "POST", path: "/contacts/search", reply: () => ({ data: [contact()] }) },
+      { method: "POST", path: "/conversations/search", reply: () => ({ conversations: [] }) },
+      ...lookups,
+    ];
+    mockFetch(routes);
+    const staff = await server.call("intercom_find_customer", { email: "ana@example.com" });
+    expect(staff.data.contact.customAttributes).toEqual({ plan: "pro" });
+    mockFetch(routes);
+    const ana = await server.call(
+      "intercom_find_customer",
+      { email: "ana@example.com" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(ana.data.contact.customAttributes).toBeUndefined();
+  });
+
   it("searches by phone when there is no email", async () => {
     const { calls } = mockFetch([
       { method: "POST", path: "/contacts/search", reply: () => ({ data: [contact()] }) },

@@ -9,11 +9,11 @@
     },
     "freshdesk_get_ticket": {
       "label": "Get Ticket",
-      "description": "Open a ticket by number: status, priority, assignment and the latest public replies."
+      "description": "Open one of the verified customer's tickets: status, priority, assignment and the latest public replies."
     },
     "freshdesk_create_ticket": {
       "label": "Create Ticket",
-      "description": "Open a ticket for your team with a summary of what the customer needs."
+      "description": "Open a ticket for your team; the summary goes in a private note, and tickets for unverified customers are marked."
     },
     "freshdesk_add_note": {
       "label": "Add Private Note",
@@ -21,15 +21,15 @@
     },
     "freshdesk_reply_to_ticket": {
       "label": "Reply to Ticket",
-      "description": "Send a public reply on a ticket; Freshdesk emails it to the customer."
+      "description": "Send a public reply on the verified customer's ticket; Freshdesk emails it to them."
     },
     "freshdesk_assign_ticket": {
       "label": "Assign Ticket",
-      "description": "Assign a ticket to an agent or a group."
+      "description": "Assign the verified customer's ticket to an agent or a group."
     },
     "freshdesk_update_ticket": {
       "label": "Update Ticket",
-      "description": "Change a ticket's status, priority or tags."
+      "description": "Change the status or priority of the verified customer's ticket, or add tags."
     },
     "freshdesk_search_articles": {
       "label": "Search Help Articles",

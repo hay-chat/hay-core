@@ -66,6 +66,39 @@ describe("intercom_get_conversation", () => {
     expect(asCustomer.data.conversation.messages.map((m) => m.kind)).toEqual([undefined]);
   });
 
+  it("shows a customer only the part types they saw, never notes or unknown types", async () => {
+    const parts = (types) => ({
+      type: "conversation_part.list",
+      conversation_parts: types.map((part_type, i) => ({
+        id: String(i),
+        part_type,
+        body: `${part_type} body`,
+        author: { type: "admin", name: "Maria" },
+        created_at: 1734600000 + i,
+      })),
+    });
+    const conv = conversation({
+      conversation_parts: parts([
+        "comment",
+        "note",
+        "note_and_reopen",
+        "assignment",
+        "unknown",
+        "close",
+      ]),
+    });
+    mockFetch(routes([], conv));
+    const res = await server.call(
+      "intercom_get_conversation",
+      { conversation_id: "215467893" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(res.data.conversation.messages.map((m) => m.text)).toEqual([
+      "comment body",
+      "close body",
+    ]);
+  });
+
   it("accepts an inbox link and maps 404 to NOT_FOUND", async () => {
     mockFetch([
       { path: "/conversations/999", reply: () => ({ status: 404, body: { errors: [] } }) },
@@ -202,6 +235,42 @@ describe("intercom_hand_off_to_team", () => {
       id: "newlead",
     });
     expect(res.data).toMatchObject({ createdContact: true, assignedTo: "Support (team)" });
+  });
+
+  it("hands an unverified caller off as a new lead, never as the existing contact, and marks it", async () => {
+    const { calls } = mockFetch(
+      routes([
+        { method: "POST", path: "/contacts/search", reply: () => ({ data: [contact()] }) },
+        {
+          method: "POST",
+          path: "/contacts",
+          reply: (ctx) => ({ ...contact({ id: "newlead", role: "lead" }), ...ctx.body }),
+        },
+        { method: "POST", path: "/conversations", reply: () => ({ conversation_id: "215467893" }) },
+      ]),
+    );
+    const res = await server.call(
+      "intercom_hand_off_to_team",
+      { ...args, team: undefined },
+      NOBODY,
+    );
+    expect(calls.some((c) => c.path === "/contacts/search")).toBe(false);
+    expect(calls.find((c) => c.path === "/contacts" && c.method === "POST").body).toEqual({
+      role: "lead",
+      email: "ana@example.com",
+    });
+    expect(calls.find((c) => c.path === "/conversations").body.from).toEqual({
+      type: "lead",
+      id: "newlead",
+    });
+    expect(calls.find((c) => c.path === `${CONV}/reply`).body.body).toMatch(
+      /^<p>Identity not verified/,
+    );
+    const tagNames = calls
+      .filter((c) => c.path === "/tags" && c.method === "POST")
+      .map((c) => c.body.name);
+    expect(tagNames).toContain("hay_identity_unverified");
+    expect(res.data).toMatchObject({ createdContact: true, identityVerified: false });
   });
 
   it("refuses before writing when the team is unknown or ambiguous, or no contact detail is given", async () => {

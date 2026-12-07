@@ -30,8 +30,8 @@ Outbound traffic is limited to `<subdomain>.freshdesk.com` (`network.egress`, fr
 | Tool                        | Risk                  | What it does                                                                                                      |
 | --------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `freshdesk_find_contact`    | read, customer data   | Email or phone → contact + 5 most recently updated tickets                                                        |
-| `freshdesk_get_ticket`      | read                  | Ticket by number: status, priority, assignment, tags, description, last 5 public messages                         |
-| `freshdesk_create_ticket`   | write (`note`)        | Open a chat ticket with a summary (+ transcript), priority, group by name, tags; always tagged `hay_chat_handoff` |
+| `freshdesk_get_ticket`      | read, customer data   | Ticket by number: status, priority, assignment, tags, description, last 5 public messages                         |
+| `freshdesk_create_ticket`   | write (`note`)        | Open a chat ticket (neutral description; summary + transcript as a private note), priority, group, tags           |
 | `freshdesk_add_note`        | write (`note`)        | Private note on a ticket                                                                                          |
 | `freshdesk_reply_to_ticket` | write (`other_write`) | Public reply (Freshdesk emails the customer)                                                                      |
 | `freshdesk_assign_ticket`   | write (`other_write`) | Assign to an agent (email, name or id) and/or a group (name or id); ambiguous names return candidates             |
@@ -43,22 +43,29 @@ tool names are global in an organisation, and core already has a `create_ticket`
 
 Identity rules (`@hay/plugin-sdk/identity`):
 
-- `freshdesk_find_contact` is customer data: a customer can only look themselves up.
-- Every tool that opens or changes an existing ticket loads it with its requester first and
-  continues only for staff, the verified requester, or a customer who gave the requester's email
-  or phone. Nothing is written otherwise.
-- A verified customer can only open a ticket as themselves.
+- `freshdesk_find_contact` and `freshdesk_get_ticket` are customer data: core runs them only for a
+  verified customer (or staff), and they return only that customer's own records.
+- Reply, assign and update load the ticket with its requester first and continue only for staff or
+  the verified requester. A typed email/phone is not enough (ticket numbers are sequential).
+- `freshdesk_add_note` also accepts the requester's email or phone typed by the customer.
+- Removing tags (`remove_tags`) is staff only.
+- A verified customer can only open a ticket as themselves. A ticket opened for an unverified
+  caller is tagged `hay_identity_unverified` and its private note starts with "Identity not
+  verified". The customer-visible description is always a neutral line, never model-written text.
+- Ambiguous agent names return ids and names only, never agent emails.
 
-Private notes are never returned by `freshdesk_get_ticket`.
+Private notes are never returned by `freshdesk_get_ticket`. Conversations are listed oldest first,
+100 per page, so it reads every page (up to 10) to show the latest five.
 
 ## Hand-off tickets
 
 - `POST /tickets/form`: groups (`GET /groups`), priority, ticket type and custom fields (dropdown,
   checkbox, number, text, paragraph) from `GET /ticket_fields`.
 - `POST /tickets/create`: creates a ticket (source Chat, status Open, tag `hay_chat_handoff`)
-  whose description is the conversation, then adds the team summary, contact details and the
-  Hay.chat link as a **private note**. If the note fails the ticket is still reported (so core
-  does not raise a second one) and the worker logs a warning.
+  whose description is a short neutral line, then adds the team summary, contact details, the
+  Hay.chat link and the transcript as a **private note**. It returns the agent link
+  (`https://<subdomain>.freshdesk.com/a/tickets/<id>`). If the note fails the ticket is still
+  reported (so core does not raise a second one) and the worker logs a warning.
 
 ## API reference used
 

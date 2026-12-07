@@ -106,7 +106,7 @@ function registerCustomerTools(server) {
       const who = contact.name || contact.email || contact.phone || contact.id;
 
       return {
-        contact: shapeContact(contact),
+        contact: shapeContact(contact, { staff: identity.trust === "staff" }),
         ...(others.length
           ? {
               otherMatches: others.map((c) => ({ id: c.id, name: c.name, role: c.role })),

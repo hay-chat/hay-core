@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { TicketCreateRequest } from "@hay/plugin-sdk";
-import { createTicket, HAY_TICKET_TAG, readTicketForm, toFreshdeskTicket } from "./tickets";
+import {
+  createTicket,
+  HANDOFF_DESCRIPTION,
+  HAY_TICKET_TAG,
+  readTicketForm,
+  toFreshdeskTicket,
+} from "./tickets";
 
 const creds = { subdomain: "acme", apiKey: "key" };
 
@@ -21,7 +27,7 @@ function reply(status: number, body: unknown): Response {
 }
 
 describe("toFreshdeskTicket", () => {
-  it("opens a chat ticket whose description is the conversation", () => {
+  it("opens a chat ticket whose customer-visible description is a neutral line", () => {
     const ticket = toFreshdeskTicket(request());
     expect(ticket).toMatchObject({
       subject: "Refund for order #1001",
@@ -32,7 +38,8 @@ describe("toFreshdeskTicket", () => {
       source: 7,
       tags: [HAY_TICKET_TAG],
     });
-    expect(ticket.description).toBe("Ana: my mug arrived broken<br>Agent: I'm sorry to hear that");
+    expect(ticket.description).toBe(HANDOFF_DESCRIPTION);
+    expect(ticket.description).not.toContain("mug");
   });
 
   it("maps the prefilled fields and drops values Freshdesk would refuse", () => {
@@ -109,7 +116,7 @@ describe("readTicketForm", () => {
 });
 
 describe("createTicket", () => {
-  it("creates the ticket, then adds the summary as a private note", async () => {
+  it("creates the ticket, then adds the summary and transcript as a private note", async () => {
     const calls: { url: string; body: unknown }[] = [];
     const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
@@ -121,13 +128,18 @@ describe("createTicket", () => {
       undefined,
       fetchImpl as unknown as typeof fetch,
     );
-    expect(result).toEqual({ ok: true, ticketId: "77" });
+    expect(result).toEqual({
+      ok: true,
+      ticketId: "77",
+      ticketUrl: "https://acme.freshdesk.com/a/tickets/77",
+    });
     expect(calls[1].url).toBe("https://acme.freshdesk.com/api/v2/tickets/77/notes");
     const note = calls[1].body as { body: string; private: boolean };
     expect(note.private).toBe(true);
     expect(note.body).toContain("The customer wants a refund");
     expect(note.body).toContain("Email: ana@example.com");
     expect(note.body).toContain("https://app.hay.chat/conversations/c1");
+    expect(note.body).toContain("Ana: my mug arrived broken<br>Agent: I'm sorry to hear that");
   });
 
   it("still reports the ticket when the note fails, and says so", async () => {
@@ -141,7 +153,7 @@ describe("createTicket", () => {
       onNoteFailed,
       fetchImpl as unknown as typeof fetch,
     );
-    expect(result).toEqual({ ok: true, ticketId: "77" });
+    expect(result).toMatchObject({ ok: true, ticketId: "77" });
     expect(onNoteFailed).toHaveBeenCalledWith("77", expect.any(Error));
   });
 

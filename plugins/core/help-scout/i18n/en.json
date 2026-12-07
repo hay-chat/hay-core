@@ -13,7 +13,7 @@
     },
     "helpscout_create_conversation": {
       "label": "Hand off to the team",
-      "description": "Creates a Help Scout conversation for the customer with their request and an internal note summarising the case."
+      "description": "Creates a Help Scout conversation for the customer with an internal note summarising the case. Conversations for unverified customers are tagged."
     },
     "helpscout_add_note": {
       "label": "Add internal note",
@@ -21,19 +21,19 @@
     },
     "helpscout_reply_to_customer": {
       "label": "Reply to customer",
-      "description": "Sends a reply on a conversation, emailed to the customer from the inbox, or saves it as a draft."
+      "description": "Sends a reply on the verified customer's conversation, emailed to them from the inbox, or saves it as a draft."
     },
     "helpscout_assign_conversation": {
       "label": "Assign conversation",
-      "description": "Assigns a conversation to a teammate or team, or unassigns it."
+      "description": "Assigns the verified customer's conversation to a teammate or team, or unassigns it."
     },
     "helpscout_tag_conversation": {
       "label": "Tag conversation",
-      "description": "Adds or removes tags on a conversation, keeping the others."
+      "description": "Adds or removes tags on the verified customer's conversation, keeping the others."
     },
     "helpscout_set_conversation_status": {
       "label": "Change conversation status",
-      "description": "Sets a conversation to active, pending or closed."
+      "description": "Sets the verified customer's conversation to active, pending or closed."
     },
     "helpscout_list_mailboxes": {
       "label": "List inboxes",

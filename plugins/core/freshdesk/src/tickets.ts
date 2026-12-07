@@ -3,9 +3,10 @@
  * merchant's Freshdesk account, and raising one ticket for a conversation the
  * team could not take. Core decides when; this file only talks to Freshdesk.
  *
- * The ticket's description is the conversation (the customer's own words,
- * visible to them in the portal); the summary written for the team goes in a
- * private note on the same ticket.
+ * The ticket's description is a short neutral line (the requester sees it in
+ * the portal and in Freshdesk's emails); the summary and the transcript go in
+ * a private note on the same ticket, for the team only (as the Zendesk plugin
+ * does with its internal comment).
  *
  * Docs: https://developers.freshdesk.com/api/#create_ticket,
  *       https://developers.freshdesk.com/api/#add_note_to_a_ticket,
@@ -48,6 +49,15 @@ const CUSTOM_FIELD_TYPES: Record<string, TicketFormField["type"]> = {
 };
 
 const CUSTOM_PREFIX = "custom_";
+
+/** The customer-visible description; everything written for the team is in the private note. */
+export const HANDOFF_DESCRIPTION =
+  "We received your request from our chat. Our team will reply here.";
+
+/** The ticket in the agent's Freshdesk (the /a/ agent portal). */
+export function ticketUrl(creds: FreshdeskCredentials, id: unknown): string {
+  return `https://${creds.subdomain}.freshdesk.com/a/tickets/${String(id)}`;
+}
 
 function failure(error: unknown): {
   ok: false;
@@ -177,7 +187,7 @@ export function toFreshdeskTicket(request: TicketCreateRequest): Json {
 
   const ticket: Json = {
     subject: request.subject.trim().slice(0, 255),
-    description: toHtml(request.transcript.trim() || request.summary),
+    description: toHtml(HANDOFF_DESCRIPTION),
     status: STATUS_OPEN,
     priority: 2,
     source: SOURCE_CHAT,
@@ -206,7 +216,7 @@ export function toFreshdeskTicket(request: TicketCreateRequest): Json {
   return ticket;
 }
 
-/** The private note for the team: the summary, how to reach the customer, the Hay.chat link. */
+/** The private note for the team: the summary, how to reach the customer, the Hay.chat link, the transcript. */
 export function handoffNote(request: TicketCreateRequest): string {
   const { requester } = request;
   const reachBy = [
@@ -220,6 +230,7 @@ export function handoffNote(request: TicketCreateRequest): string {
         ? `Customer: ${[requester.name, ...reachBy].filter(Boolean).join(" · ")}`
         : null,
       request.conversation.url ? `Conversation in Hay.chat: ${request.conversation.url}` : null,
+      request.transcript.trim() ? `--- Conversation ---\n${request.transcript.trim()}` : null,
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -256,5 +267,5 @@ export async function createTicket(
     { body: handoffNote(request), private: true },
     fetchImpl,
   ).catch((error: unknown) => onNoteFailed(String(id), error));
-  return { ok: true, ticketId: String(id) };
+  return { ok: true, ticketId: String(id), ticketUrl: ticketUrl(creds, id) };
 }

@@ -13,7 +13,7 @@
     },
     "helpscout_create_conversation": {
       "label": "Passar para a equipe",
-      "description": "Cria uma conversa no Help Scout para o cliente com o pedido dele e uma nota interna resumindo o caso."
+      "description": "Cria uma conversa no Help Scout para o cliente com uma nota interna resumindo o caso. Conversas de clientes não verificados recebem uma tag."
     },
     "helpscout_add_note": {
       "label": "Adicionar nota interna",
@@ -21,19 +21,19 @@
     },
     "helpscout_reply_to_customer": {
       "label": "Responder ao cliente",
-      "description": "Envia uma resposta na conversa, que chega ao cliente por e-mail pela caixa de entrada, ou salva como rascunho."
+      "description": "Envia uma resposta na conversa do cliente verificado, que chega a ele por e-mail pela caixa de entrada, ou salva como rascunho."
     },
     "helpscout_assign_conversation": {
       "label": "Atribuir conversa",
-      "description": "Atribui uma conversa a uma pessoa ou equipe, ou remove o responsável."
+      "description": "Atribui a conversa do cliente verificado a uma pessoa ou equipe, ou remove o responsável."
     },
     "helpscout_tag_conversation": {
       "label": "Aplicar tags na conversa",
-      "description": "Adiciona ou remove tags de uma conversa, mantendo as demais."
+      "description": "Adiciona ou remove tags da conversa do cliente verificado, mantendo as demais."
     },
     "helpscout_set_conversation_status": {
       "label": "Mudar status da conversa",
-      "description": "Define a conversa como ativa, pendente ou fechada."
+      "description": "Define a conversa do cliente verificado como ativa, pendente ou fechada."
     },
     "helpscout_list_mailboxes": {
       "label": "Listar caixas de entrada",

@@ -70,8 +70,8 @@ One tool per support step, not per endpoint. All prefixed `intercom_`.
 
 | Tool                               | Risk                 | What it does                                                                                                                                                                                                                                                                                                          |
 | ---------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `intercom_find_customer`           | read (customer data) | Email, phone or contact id → profile and the 5 most recent conversations (status, assignee, tags, ticket state)                                                                                                                                                                                                       |
-| `intercom_get_conversation`        | read (customer data) | Conversation id or inbox link → status, assignee, tags and the last 15 messages in plain text. Internal notes only for staff                                                                                                                                                                                          |
+| `intercom_find_customer`           | read (customer data) | Email, phone or contact id → profile (custom attributes for staff only) and the 5 most recent conversations (status, assignee, tags, ticket state)                                                                                                                                                                    |
+| `intercom_get_conversation`        | read (customer data) | Conversation id or inbox link → status, assignee, tags and the last 15 messages in plain text. Customers see only `comment`, `open`, `close` and `assign_and_reopen` parts; notes and other parts for staff only         |
 | `intercom_hand_off_to_team`        | other_write          | Finds the contact (or creates a lead), opens a conversation from the customer, adds the summary as an internal note, assigns it to a team (or the configured hand-off team), tags it `hay_chat_handoff`. Steps after the conversation exists report `warnings` instead of failing, so a retry never opens a duplicate |
 | `intercom_add_note`                | note                 | Internal note on a conversation                                                                                                                                                                                                                                                                                       |
 | `intercom_reply_to_customer`       | other_write          | Public reply on a conversation, as the connected teammate                                                                                                                                                                                                                                                             |
@@ -84,7 +84,13 @@ One tool per support step, not per endpoint. All prefixed `intercom_`.
 Who may act on what: staff (dashboard playground) on anything; a verified customer only on their own
 contact and conversations (email or phone match, via `@hay/plugin-sdk/identity`); an unverified
 customer on nothing that takes a conversation id. Hand-off works for an unverified customer (they
-give their email), but a verified customer can only hand off as themselves.
+give their email), but a verified customer can only hand off as themselves. An unverified hand-off
+always opens from a **new lead** (never the existing contact with that email, so nothing is posted in
+their name), is tagged `hay_identity_unverified`, and its internal note starts with "Identity not
+verified".
+
+The part types shown to customers are an allow-list (Intercom publishes no full list of
+`part_type` values): a type Intercom adds later stays hidden until it is added here.
 
 Errors are `{ code, retryable, message }` from `@hay/plugin-sdk/tool-errors`. GETs retry network
 errors, 429 and 5xx; writes retry only 429 (Intercom refused them) and turn a 5xx or a timeout into
@@ -98,7 +104,10 @@ minute per app, 25,000 per workspace, enforced in 10-second windows.
 a conversation from them with the subject as the opening message, adds an internal note (summary,
 contact details, Hay.chat link, transcript), assigns the team and/or teammate, and tags it
 `hay_chat_handoff` plus the prefilled tags. The ticket id core stores is the Intercom conversation
-id. A hand-off is a conversation, not an Intercom ticket: conversations work on every plan with no
+id; `ticketUrl` is the inbox link
+(`https://app[.eu|.au].intercom.com/a/inbox/<app id_code>/inbox/shared/all/conversation/<id>`) when
+`GET /me` returns the workspace's `app.id_code`. Every request has a 15 s timeout. A hand-off is a
+conversation, not an Intercom ticket: conversations work on every plan with no
 ticket type to set up. TODO: offer Customer ticket types (`GET /ticket_types`, `POST /tickets`).
 
 ## Two-way channel (not in v1)
@@ -135,5 +144,7 @@ and developers.intercom.com. There was no workspace to test against. Marked `TOD
 - Contact search by `email`/`phone` with `=` matches the stored value exactly; emails are sent
   lowercased, phones as typed.
 - Assigning a teammate after a team keeps the team assignee.
+- Intercom accepts a new lead whose email an existing user already has (unverified hand-offs).
+- The inbox link shape for `ticketUrl` (from Intercom's community forum, not the API docs).
 - Whether the token exchange accepts core's form-encoded body with the extra `grant_type`,
   `redirect_uri` and `code_verifier` fields (the docs list only `code`, `client_id`, `client_secret`).

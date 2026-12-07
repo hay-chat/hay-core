@@ -48,9 +48,9 @@ describe("tool risk classification", () => {
     }
   });
 
-  it("marks the contact lookup as customer data, so core runs it only for a verified customer", () => {
+  it("marks the contact lookup and ticket read as customer data, so core runs them only for a verified customer", () => {
     const flagged = tools.filter((t) => t._meta?.[CUSTOMER_DATA_META_KEY] === true);
-    expect(flagged.map((t) => t.name)).toEqual(["freshdesk_find_contact"]);
+    expect(flagged.map((t) => t.name)).toEqual(["freshdesk_find_contact", "freshdesk_get_ticket"]);
   });
 
   it("has an en and pt-BR label for every tool", () => {

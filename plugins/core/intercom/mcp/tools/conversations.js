@@ -22,6 +22,7 @@ const { handle, textToNoteHtml, isoTime, truncate } = require("../lib/format");
 const { intercom } = require("../lib/client");
 const {
   HAY_HANDOFF_TAG,
+  UNVERIFIED_TAG,
   currentAdmin,
   listTeams,
   listAdmins,
@@ -93,10 +94,17 @@ async function assign(conversationId, assignee, adminId) {
   });
 }
 
-/** The contact to hand off as: the best existing match, or a new lead. */
-async function handoffContact({ email, phone, name }) {
-  const matches = (await searchContacts(email ? { email } : { phone })).sort(byBestMatch);
-  if (matches.length) return { contact: matches[0], created: false };
+/**
+ * The contact to hand off as: the best existing match, or a new lead. For a
+ * caller nobody verified (`newLead`) always a new lead, so the opening message
+ * is never posted as an existing customer's own words.
+ */
+async function handoffContact({ email, phone, name }, { newLead = false } = {}) {
+  if (!newLead) {
+    const matches = (await searchContacts(email ? { email } : { phone })).sort(byBestMatch);
+    if (matches.length) return { contact: matches[0], created: false };
+  }
+  // TODO(verify): Intercom accepts a lead whose email an existing user already has.
   const contact = await intercom("POST", "/contacts", {
     body: {
       role: "lead",
@@ -183,7 +191,8 @@ function registerConversationTools(server) {
       "internal note with your summary for the team, assigns it to a team (or the configured " +
       "hand-off team) and tags it hay_chat_handoff. The team replies to the customer from " +
       "Intercom. Check intercom_find_customer first: if the customer already has an open " +
-      "conversation, add a note to it instead of opening a second one.",
+      "conversation, add a note to it instead of opening a second one. When the customer is " +
+      `not verified, it is opened from a new lead and tagged ${UNVERIFIED_TAG}.`,
     {
       email: z
         .string()
@@ -230,6 +239,9 @@ function registerConversationTools(server) {
       }
       // A verified customer can only hand off as themselves.
       if (identity.trust === "verified") lookupFor(identity, asked);
+      // Nobody vouched for the email/phone typed here: never write as the
+      // existing contact who owns it, and tell the team.
+      const unverified = identity.trust === "none";
       const customerMessage = requiredText(
         args.customer_message,
         "customer message",
@@ -244,7 +256,10 @@ function registerConversationTools(server) {
         teamName ? resolveAssignee(teamName) : null,
       ]);
 
-      const { contact, created } = await handoffContact({ ...asked, name: args.name?.trim() });
+      const { contact, created } = await handoffContact(
+        { ...asked, name: args.name?.trim() },
+        { newLead: unverified },
+      );
       const opened = await intercom("POST", "/conversations", {
         body: {
           from: { type: contact.role === "user" ? "user" : "lead", id: contact.id },
@@ -272,14 +287,23 @@ function registerConversationTools(server) {
           return false;
         }
       };
-      await attempt("internal note", () => addNote(conversationId, summary, admin.id));
+      const note = unverified
+        ? "Identity not verified: Hay.chat could not confirm that the person in the chat owns " +
+          "this email/phone, so this conversation is from a new lead. Check before sharing " +
+          `account details.\n\n${summary}`
+        : summary;
+      await attempt("internal note", () => addNote(conversationId, note, admin.id));
       const assigned = assignee
         ? await attempt("assignment", () => assign(conversationId, assignee, admin.id))
         : false;
       await attempt("tags", async () =>
         tagConversation(
           conversationId,
-          await resolveTags([HAY_HANDOFF_TAG, ...splitTags(args.tags)]),
+          await resolveTags([
+            HAY_HANDOFF_TAG,
+            ...(unverified ? [UNVERIFIED_TAG] : []),
+            ...splitTags(args.tags),
+          ]),
           admin.id,
         ),
       );
@@ -288,6 +312,7 @@ function registerConversationTools(server) {
         conversationId,
         contactId: contact.id,
         createdContact: created,
+        identityVerified: !unverified,
         ...(assigned ? { assignedTo: `${assignee.name} (${assignee.type})` } : {}),
         ...(warnings.length ? { warnings } : {}),
         summary:

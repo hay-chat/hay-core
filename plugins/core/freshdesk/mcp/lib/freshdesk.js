@@ -9,12 +9,14 @@
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { assertRecordAccess, digits } = require("@hay/plugin-sdk/identity");
+const { assertRecordAccess, assertOwnsRecord, digits } = require("@hay/plugin-sdk/identity");
 const { fdApi } = require("./client");
 const { norm, matchByName, htmlToText, truncate } = require("./format");
 
 /** Every ticket Hay.chat raises carries this tag, so the team can build views and automations on it. */
 const HAY_TICKET_TAG = "hay_chat_handoff";
+/** Added when nobody verified who the chat customer is: the email/phone on the ticket was only typed. */
+const UNVERIFIED_TAG = "hay_identity_unverified";
 
 const SOURCE_CHAT = 7;
 
@@ -150,16 +152,13 @@ async function recentTickets(contactId, limit = 5) {
 }
 
 /**
- * Load a ticket with its requester and check the caller may see or change it:
- * staff, the verified customer who requested it, or someone who gave the
- * requester's email/phone (see @hay/plugin-sdk/identity).
+ * A ticket with its requester, or a NOT_FOUND the agent can act on.
  * Docs: https://developers.freshdesk.com/api/#view_a_ticket (include=requester)
  */
-async function loadTicket(ticketId, identity, given = {}) {
+async function fetchTicket(ticketId) {
   const id = parseTicketId(ticketId);
-  let ticket;
   try {
-    ticket = await fdApi("GET", `/tickets/${id}`, { query: { include: "requester" } });
+    return await fdApi("GET", `/tickets/${id}`, { query: { include: "requester" } });
   } catch (err) {
     if (err?.code === "NOT_FOUND") {
       throw toolError(
@@ -170,16 +169,65 @@ async function loadTicket(ticketId, identity, given = {}) {
     }
     throw err;
   }
+}
+
+function requesterContact(ticket) {
   const requester = ticket.requester || {};
-  assertRecordAccess(
-    identity,
-    {
-      emails: [requester.email].filter(Boolean),
-      phones: [requester.phone, requester.mobile].filter(Boolean),
-    },
-    { email: given.email, phone: given.phone },
-  );
+  return {
+    emails: [requester.email].filter(Boolean),
+    phones: [requester.phone, requester.mobile].filter(Boolean),
+  };
+}
+
+/**
+ * Load a ticket and check the caller may add a private note to it: staff, the
+ * verified customer who requested it, or someone who gave the requester's
+ * email/phone (see @hay/plugin-sdk/identity).
+ */
+async function loadTicket(ticketId, identity, given = {}) {
+  const ticket = await fetchTicket(ticketId);
+  assertRecordAccess(identity, requesterContact(ticket), {
+    email: given.email,
+    phone: given.phone,
+  });
   return ticket;
+}
+
+/**
+ * Load a ticket only staff or its verified requester may read or change.
+ * A typed email/phone is not enough here: ticket numbers are sequential and
+ * an email is easy to know, so reading the thread, replying, reassigning or
+ * changing the status needs the customer core verified.
+ */
+async function loadOwnTicket(ticketId, identity) {
+  const ticket = await fetchTicket(ticketId);
+  assertOwnsRecord(identity, requesterContact(ticket));
+  return ticket;
+}
+
+/** Conversations per page (Freshdesk's maximum) and how many pages a ticket is read for. */
+const CONVERSATIONS_PER_PAGE = 100;
+const MAX_CONVERSATION_PAGES = 10;
+
+/**
+ * The newest `keep` public entries of a ticket's conversation and how many
+ * private notes it has. Freshdesk lists conversations oldest first, a page at
+ * a time, so every page is read (up to MAX_CONVERSATION_PAGES) to reach the latest.
+ * Docs: https://developers.freshdesk.com/api/#conversations and #pagination (page, per_page ≤ 100)
+ */
+async function latestConversations(ticketId, keep = 5) {
+  let latest = [];
+  let privateNotes = 0;
+  for (let page = 1; page <= MAX_CONVERSATION_PAGES; page += 1) {
+    const res = await fdApi("GET", `/tickets/${ticketId}/conversations`, {
+      query: { page, per_page: CONVERSATIONS_PER_PAGE },
+    });
+    const entries = Array.isArray(res) ? res : [];
+    privateNotes += entries.filter((c) => c.private).length;
+    latest = [...latest, ...entries.filter((c) => !c.private)].slice(-keep);
+    if (entries.length < CONVERSATIONS_PER_PAGE) break;
+  }
+  return { latest, privateNotes };
 }
 
 // ───────────────────────────── agents & groups ─────────────────────────────
@@ -204,7 +252,8 @@ function candidatesError(kind, query, candidates, describe) {
  */
 async function resolveAgent(query) {
   const q = String(query).trim();
-  const describe = (a) => ({ id: a.id, name: a.contact?.name, email: a.contact?.email });
+  // Ids and names only: the candidates reach the customer-facing model.
+  const describe = (a) => ({ id: a.id, name: a.contact?.name ?? `agent ${a.id}` });
   if (q.includes("@")) {
     const res = await fdApi("GET", "/agents", { query: { email: q.toLowerCase() } });
     const found = Array.isArray(res) ? res : [];
@@ -233,6 +282,7 @@ async function resolveGroup(query) {
 
 module.exports = {
   HAY_TICKET_TAG,
+  UNVERIFIED_TAG,
   SOURCE_CHAT,
   parseStatus,
   parsePriority,
@@ -245,6 +295,8 @@ module.exports = {
   summarizeTicket,
   recentTickets,
   loadTicket,
+  loadOwnTicket,
+  latestConversations,
   resolveAgent,
   resolveGroup,
   htmlToText,

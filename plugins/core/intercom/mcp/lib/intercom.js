@@ -20,6 +20,17 @@ const { compact, htmlToText, isoTime, normalizeName, truncate } = require("./for
 
 /** Every conversation Hay.chat hands off carries this tag, so teams can build views and rules on it. */
 const HAY_HANDOFF_TAG = "hay_chat_handoff";
+/** Added to a hand-off for a caller nobody verified (their contact is a new lead). */
+const UNVERIFIED_TAG = "hay_identity_unverified";
+
+/**
+ * Conversation part types the customer saw: messages (`comment`) and replies
+ * that also opened, closed or reassigned the conversation. Everything else
+ * (notes, note_and_reopen, assignment, events, and types this API version does
+ * not know, returned as `unknown`) is shown to staff only. Intercom publishes
+ * no full list of part types, so this is an allow-list: a new type stays hidden.
+ */
+const CUSTOMER_VISIBLE_PARTS = new Set(["comment", "open", "close", "assign_and_reopen"]);
 const MAX_PARTS = 15;
 const MAX_PART_CHARS = 1500;
 
@@ -304,13 +315,14 @@ function shapeConversationSummary(conversation, names) {
 }
 
 /**
- * A conversation with its latest message parts, oldest first. Internal notes
- * are only shown to staff: a customer-facing agent must not read them out.
+ * A conversation with its latest message parts, oldest first. Staff see every
+ * part; a customer-facing agent only the part types the customer saw
+ * (CUSTOMER_VISIBLE_PARTS), so internal notes are never read out.
  */
 function shapeConversation(conversation, names, { includeNotes }) {
   const source = conversation.source || {};
   const parts = (conversation.conversation_parts?.conversation_parts || [])
-    .filter((p) => p.body && (p.part_type !== "note" || includeNotes))
+    .filter((p) => p.body && (includeNotes || CUSTOMER_VISIBLE_PARTS.has(p.part_type)))
     .slice(-MAX_PARTS)
     .map((p) =>
       compact({
@@ -335,7 +347,8 @@ function shapeConversation(conversation, names, { includeNotes }) {
   };
 }
 
-function shapeContact(contact) {
+/** A contact's profile. Custom attributes are the team's own data (plan, risk flags…): staff only. */
+function shapeContact(contact, { staff = false } = {}) {
   const location = contact.location || {};
   return compact({
     id: contact.id,
@@ -348,7 +361,7 @@ function shapeContact(contact) {
     // contact.tags / contact.companies are id+url references only; their names
     // would cost one request each, and no playbook step needs them.
     customAttributes:
-      contact.custom_attributes && Object.keys(contact.custom_attributes).length
+      staff && contact.custom_attributes && Object.keys(contact.custom_attributes).length
         ? contact.custom_attributes
         : null,
     signedUpAt: isoTime(contact.signed_up_at),
@@ -359,6 +372,7 @@ function shapeContact(contact) {
 
 module.exports = {
   HAY_HANDOFF_TAG,
+  UNVERIFIED_TAG,
   resetCache,
   currentAdmin,
   listTeams,

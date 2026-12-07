@@ -2,10 +2,11 @@
  * Risk class of every tool this server registers (see @hay/plugin-sdk/tool-risk).
  * tests/tool-risk.test.js keeps the list complete.
  *
- * Notes, assignment, tags and status are the team's own bookkeeping and can be
- * undone (like Zendesk's ticket updates): `note`. The hand-off creates a
- * conversation the team sees: `note`. A reply is emailed to the customer in the
- * team's name and cannot be unsent: `other_write`.
+ * Internal notes are the team's own record: `note`. The hand-off creates a
+ * conversation the team sees: `note`. Assignment, tags and status change how the
+ * team works the conversation (who owns it, which queue, whether it is closed),
+ * and a reply is emailed to the customer in the team's name and cannot be
+ * unsent: `other_write`, so a merchant can hold them for approval.
  */
 module.exports = {
   read: [
@@ -17,9 +18,9 @@ module.exports = {
   write: {
     helpscout_create_conversation: "note",
     helpscout_add_note: "note",
-    helpscout_assign_conversation: "note",
-    helpscout_tag_conversation: "note",
-    helpscout_set_conversation_status: "note",
+    helpscout_assign_conversation: "other_write",
+    helpscout_tag_conversation: "other_write",
+    helpscout_set_conversation_status: "other_write",
     helpscout_reply_to_customer: "other_write",
   },
   // Returns a customer's profile and history by email: core runs it only for a

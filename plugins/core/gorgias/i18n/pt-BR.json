@@ -5,7 +5,7 @@
   "tools": {
     "gorgias_find_customer": {
       "label": "Buscar cliente",
-      "description": "Busca um cliente pelo e-mail e mostra o perfil com os tickets mais recentes."
+      "description": "Busca o cliente verificado pelo e-mail e mostra o perfil com os tickets mais recentes."
     },
     "gorgias_get_ticket": {
       "label": "Ver ticket",
@@ -13,7 +13,7 @@
     },
     "gorgias_create_ticket": {
       "label": "Criar ticket",
-      "description": "Transfere a conversa para a sua equipe como um novo ticket, com um resumo em nota interna."
+      "description": "Transfere a conversa para a sua equipe como um novo ticket, com um resumo em nota interna. Tickets de clientes não verificados recebem uma etiqueta."
     },
     "gorgias_add_note": {
       "label": "Adicionar nota interna",
@@ -21,19 +21,19 @@
     },
     "gorgias_reply_to_ticket": {
       "label": "Responder ticket",
-      "description": "Envia uma resposta pública no ticket, pelo canal em que o cliente escreveu por último."
+      "description": "Envia uma resposta pública no ticket do cliente verificado, pelo canal em que ele escreveu por último."
     },
     "gorgias_assign_ticket": {
       "label": "Atribuir ticket",
-      "description": "Atribui o ticket a uma equipe ou a um agente pelo nome, ou remove a atribuição."
+      "description": "Atribui o ticket do cliente verificado a uma equipe ou a um agente pelo nome, ou remove a atribuição."
     },
     "gorgias_tag_ticket": {
       "label": "Etiquetar ticket",
-      "description": "Adiciona etiquetas ao ticket."
+      "description": "Adiciona etiquetas ao ticket do cliente verificado."
     },
     "gorgias_set_ticket_status": {
       "label": "Mudar status do ticket",
-      "description": "Abre, fecha ou adia um ticket até uma data."
+      "description": "Abre, fecha ou adia o ticket do cliente verificado até uma data."
     },
     "gorgias_list_teams_and_agents": {
       "label": "Listar equipes e agentes",

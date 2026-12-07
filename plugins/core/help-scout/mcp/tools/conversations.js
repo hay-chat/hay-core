@@ -10,8 +10,12 @@
  *   helpscout_set_conversation_status  resolve → PATCH /v2/conversations/{id} (/status)
  *
  * Every tool on an existing conversation checks it belongs to the customer
- * asking (core's verified customer, or the email they typed) before reading or
- * changing anything; staff (the dashboard) may act on any conversation.
+ * asking before reading or changing anything; staff (the dashboard) may act on
+ * any conversation. Reading and internal notes accept core's verified customer
+ * or the email the customer typed; replies, assignment, tags and status need
+ * the verified customer. A conversation opened for an unverified caller gets a
+ * neutral customer thread (never model-written text as the customer's own
+ * words), UNVERIFIED_TAG, and an "Identity not verified" note.
  *
  * @see https://developer.helpscout.com/mailbox-api/endpoints/conversations/create/
  * @see https://developer.helpscout.com/mailbox-api/endpoints/conversations/update/
@@ -27,9 +31,11 @@ const { handle, compact, textToHtml, fold } = require("../lib/format");
 const { hsWrite } = require("../lib/client");
 const {
   HANDOFF_TAG,
+  UNVERIFIED_TAG,
   getConversation,
   findConversation,
   assertConversationAccess,
+  assertConversationOwner,
   shapeConversation,
   conversationSummary,
   normaliseStatus,
@@ -54,13 +60,28 @@ const customerEmailArg = z
       "is only opened or changed when it matches the conversation's customer.",
   );
 
-/** Resolve a conversation and check the caller may act on it. */
+/** Resolve a conversation and check the caller may read it or add a note. */
 async function conversationFor(reference, customerEmail, extra, options) {
   const identity = callerIdentity(extra);
   const conversation = await findConversation(reference, options);
   assertConversationAccess(identity, conversation, customerEmail);
   return { identity, conversation };
 }
+
+/** Resolve a conversation only staff or its verified customer may change. */
+async function ownConversation(reference, extra) {
+  const identity = callerIdentity(extra);
+  const conversation = await findConversation(reference);
+  assertConversationOwner(identity, conversation);
+  return { identity, conversation };
+}
+
+/** Appended to the descriptions of tools that need the verified customer. */
+const ONLY_VERIFIED = " Only on the verified customer's own conversations.";
+
+/** The customer thread of a conversation opened for someone nobody verified. */
+const UNVERIFIED_REQUEST =
+  "Request received through the website chat. Our team will reply to this email.";
 
 function requireText(value, what) {
   const text = String(value ?? "").trim();
@@ -111,7 +132,9 @@ function registerConversationTools(server) {
       "their request, and an internal note with your summary of the case (what they want, what " +
       "you already checked or tried, order numbers). The team replies from Help Scout to the " +
       "customer's email. Check helpscout_find_customer first when the customer is verified: " +
-      `if they already have an open conversation, add a note to it instead. Tagged "${HANDOFF_TAG}".`,
+      `if they already have an open conversation, add a note to it instead. Tagged "${HANDOFF_TAG}". ` +
+      "When the customer is not verified, the conversation is tagged " +
+      `"${UNVERIFIED_TAG}" and their message goes in the internal note, not in their name.`,
     {
       customer_email: z.string().describe("The customer's email, where the team will reply."),
       customer_name: z.string().optional().describe("The customer's name, e.g. Ana Lima."),
@@ -157,6 +180,12 @@ function registerConversationTools(server) {
               "they are verified with.",
           );
         }
+        // Help Scout files the conversation under the existing customer with
+        // this email; when nobody confirmed the caller owns it, nothing
+        // model-written is posted in that customer's name.
+        const unverified =
+          identity.trust !== "staff" &&
+          !(identity.trust === "verified" && sameEmail(identity.email, email));
         const title = requireText(subject, "subject").slice(0, 200);
         const note = requireText(summary, "summary");
         const message = customer_message?.trim() ? requireText(customer_message, "message") : note;
@@ -169,8 +198,14 @@ function registerConversationTools(server) {
           mailboxId: mailbox.id,
           status: "active",
           customer: compact({ email, ...name }),
-          threads: [{ type: "customer", customer: { email }, text: textToHtml(message) }],
-          tags: cleanTags([HANDOFF_TAG, ...(tags || [])]),
+          threads: [
+            {
+              type: "customer",
+              customer: { email },
+              text: textToHtml(unverified ? UNVERIFIED_REQUEST : message),
+            },
+          ],
+          tags: cleanTags([HANDOFF_TAG, ...(unverified ? [UNVERIFIED_TAG] : []), ...(tags || [])]),
         });
         const id = created.resourceId;
         if (!id) {
@@ -183,11 +218,20 @@ function registerConversationTools(server) {
 
         // The summary goes in as a note after the customer's message, so the
         // team reads it first and the customer never sees it.
+        const noteText = [
+          "Handed off by the Hay.chat AI agent.",
+          unverified
+            ? "Identity not verified: Hay.chat could not confirm that the person in the chat " +
+              "owns this email. Check before sharing account details."
+            : null,
+          note,
+          unverified && message !== note ? `Customer's request:\n${message}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n\n");
         let noteAdded = true;
         try {
-          await hsWrite("POST", `/v2/conversations/${id}/notes`, {
-            text: textToHtml(`Handed off by the Hay.chat AI agent.\n\n${note}`),
-          });
+          await hsWrite("POST", `/v2/conversations/${id}/notes`, { text: textToHtml(noteText) });
         } catch (err) {
           noteAdded = false;
           console.error("[help-scout] hand-off note failed", { code: err?.code, status: err?.status });
@@ -209,6 +253,7 @@ function registerConversationTools(server) {
           number,
           inbox: mailbox.name,
           webUrl: identity.trust === "staff" ? webUrl : undefined,
+          identityVerified: !unverified,
           noteAdded,
           summary:
             `Created Help Scout conversation ${ref} in ${mailbox.name} for ${email}. The team ` +
@@ -248,7 +293,8 @@ function registerConversationTools(server) {
     "Send a reply to the customer on a Help Scout conversation: Help Scout emails it to them " +
       "from the inbox, in the team's name. It cannot be unsent. Use it only for an answer the " +
       "customer should get by email (e.g. a follow-up on their request); answer in the chat " +
-      "otherwise. Set draft to true to leave it for a teammate to review and send.",
+      "otherwise. Set draft to true to leave it for a teammate to review and send." +
+      ONLY_VERIFIED,
     {
       conversation: conversationArg,
       text: z.string().describe("The reply, in plain text."),
@@ -263,12 +309,11 @@ function registerConversationTools(server) {
           "Conversation status after the reply: active, pending or closed. Default: Help Scout " +
             "reopens it (active).",
         ),
-      customer_email: customerEmailArg,
     },
-    handle(async ({ conversation, text, draft, status_after, customer_email }, extra) => {
+    handle(async ({ conversation, text, draft, status_after }, extra) => {
       const body = requireText(text, "reply");
       const status = status_after ? normaliseStatus(status_after) : undefined;
-      const { conversation: found } = await conversationFor(conversation, customer_email, extra);
+      const { conversation: found } = await ownConversation(conversation, extra);
       const customerId = found.primaryCustomer?.id;
       if (!customerId) {
         throw toolError(
@@ -295,7 +340,8 @@ function registerConversationTools(server) {
   server.tool(
     "helpscout_assign_conversation",
     "Assign a Help Scout conversation to a teammate (by email or name) or a team (by id), or " +
-      'unassign it ("nobody").',
+      'unassign it ("nobody").' +
+      ONLY_VERIFIED,
     {
       conversation: conversationArg,
       assignee: z
@@ -304,10 +350,9 @@ function registerConversationTools(server) {
           'Teammate\'s email (e.g. ana@store.com) or name (e.g. "Ana"), a user or team id, or ' +
             '"nobody" to unassign.',
         ),
-      customer_email: customerEmailArg,
     },
-    handle(async ({ conversation, assignee, customer_email }, extra) => {
-      const { conversation: found } = await conversationFor(conversation, customer_email, extra);
+    handle(async ({ conversation, assignee }, extra) => {
+      const { identity, conversation: found } = await ownConversation(conversation, extra);
       const unassign = ["nobody", "none", "no one", "unassign", "unassigned", "ninguem"].includes(
         fold(assignee),
       );
@@ -319,7 +364,7 @@ function registerConversationTools(server) {
           summary: `Conversation #${found.number} is now unassigned.`,
         };
       }
-      const person = await resolveAssignee(assignee);
+      const person = await resolveAssignee(assignee, { staff: identity.trust === "staff" });
       await hsWrite("PATCH", `/v2/conversations/${found.id}`, {
         op: "replace",
         path: "/assignTo",
@@ -337,20 +382,20 @@ function registerConversationTools(server) {
   server.tool(
     "helpscout_tag_conversation",
     "Add or remove tags on a Help Scout conversation (e.g. refund, vip, bug). Tags that do not " +
-      "exist yet are created. Other tags on the conversation are kept.",
+      "exist yet are created. Other tags on the conversation are kept." +
+      ONLY_VERIFIED,
     {
       conversation: conversationArg,
       add: z.array(z.string()).optional().describe('Tags to add, e.g. ["refund"].'),
       remove: z.array(z.string()).optional().describe('Tags to remove, e.g. ["urgent"].'),
-      customer_email: customerEmailArg,
     },
-    handle(async ({ conversation, add, remove, customer_email }, extra) => {
+    handle(async ({ conversation, add, remove }, extra) => {
       const toAdd = cleanTags(add);
       const toRemove = cleanTags(remove);
       if (!toAdd.length && !toRemove.length) {
         throw toolError("BAD_INPUT", "Give at least one tag to add or remove.");
       }
-      const { conversation: found } = await conversationFor(conversation, customer_email, extra);
+      const { conversation: found } = await ownConversation(conversation, extra);
       const current = (found.tags || []).map((t) => String(t.tag).toLowerCase());
       // Help Scout replaces the whole list, so send the merged one.
       const next = [...new Set([...current, ...toAdd])].filter((t) => !toRemove.includes(t));
@@ -368,15 +413,15 @@ function registerConversationTools(server) {
     "helpscout_set_conversation_status",
     "Change a Help Scout conversation's status: active (open, needs the team), pending " +
       "(waiting on something) or closed (resolved). Synonyms such as open, waiting or solved " +
-      "are accepted.",
+      "are accepted." +
+      ONLY_VERIFIED,
     {
       conversation: conversationArg,
       status: z.string().describe("active, pending or closed (open, waiting, solved also work)."),
-      customer_email: customerEmailArg,
     },
-    handle(async ({ conversation, status, customer_email }, extra) => {
+    handle(async ({ conversation, status }, extra) => {
       const next = normaliseStatus(status);
-      const { conversation: found } = await conversationFor(conversation, customer_email, extra);
+      const { conversation: found } = await ownConversation(conversation, extra);
       if (found.status === next) {
         return {
           conversationId: found.id,

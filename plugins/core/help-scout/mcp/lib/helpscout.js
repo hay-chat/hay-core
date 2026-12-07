@@ -12,12 +12,14 @@
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { assertRecordAccess } = require("@hay/plugin-sdk/identity");
+const { assertRecordAccess, assertOwnsRecord } = require("@hay/plugin-sdk/identity");
 const { hsGet } = require("./client");
 const { compact, htmlToText, truncate, fold } = require("./format");
 
 /** Tag every hand-off carries, so the team can build a view or workflow on it. */
 const HANDOFF_TAG = "hay-handoff";
+/** Added when nobody verified that the caller owns the email the conversation is opened for. */
+const UNVERIFIED_TAG = "hay-identity-unverified";
 const MAX_THREADS = 8;
 const MAX_THREAD_CHARS = 1500;
 const USER_PAGES = 5;
@@ -72,23 +74,36 @@ async function getConversationOrNotFound(id, reference, options) {
   }
 }
 
+const conversationContact = (conversation) => ({
+  emails: [conversation?.primaryCustomer?.email].filter(Boolean),
+  phones: [],
+});
+
 /**
- * Only the conversation's own customer (or staff) may read or change it. Core's
- * verified customer is checked first; otherwise the email the customer typed
- * must match the conversation's customer.
+ * Only the conversation's own customer (or staff) may read it or add a note.
+ * Core's verified customer is checked first; otherwise the email the customer
+ * typed must match the conversation's customer.
  */
 function assertConversationAccess(identity, conversation, customerEmail) {
-  assertRecordAccess(
-    identity,
-    { emails: [conversation?.primaryCustomer?.email], phones: [] },
-    { email: customerEmail },
-  );
+  assertRecordAccess(identity, conversationContact(conversation), { email: customerEmail });
+}
+
+/**
+ * Replies, assignment, tags and status: staff or the conversation's verified
+ * customer only. A typed email is not enough: conversation numbers are
+ * sequential and an email is easy to know.
+ */
+function assertConversationOwner(identity, conversation) {
+  assertOwnsRecord(identity, conversationContact(conversation));
 }
 
 const personName = (p) => [p?.first, p?.last].filter(Boolean).join(" ").trim() || null;
 
-/** Thread types the customer saw; notes, line items and forwards are internal. */
-const CUSTOMER_VISIBLE_THREADS = new Set(["customer", "message", "chat", "beaconchat", "phone"]);
+/**
+ * Thread types the customer saw. Notes, line items and forwards are internal,
+ * and `phone` threads are the team's own call logs.
+ */
+const CUSTOMER_VISIBLE_THREADS = new Set(["customer", "message", "chat", "beaconchat"]);
 
 function shapeThread(thread) {
   return compact({
@@ -228,13 +243,15 @@ async function resolveMailbox(asked) {
 
 // ── Users ────────────────────────────────────────────────────────────────────
 
-const userName = (u) => [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email;
+/** A teammate's name; `user <id>` when they have none (never their email). */
+const userName = (u) => [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || `user ${u.id}`;
 
 /**
  * The person (or team) to assign: a numeric user/team id, a user's email
  * (exact) or a user's name (full or first name, accents and case ignored).
+ * Teammates' emails are listed among ambiguous matches for staff only.
  */
-async function resolveAssignee(asked) {
+async function resolveAssignee(asked, { staff = false } = {}) {
   const wanted = String(asked ?? "").trim();
   if (/^\d+$/.test(wanted)) return { id: Number(wanted), name: `user or team ${wanted}` };
 
@@ -259,12 +276,14 @@ async function resolveAssignee(asked) {
   const partial = users.filter((u) => fold(userName(u)).includes(key));
   const matches = [full, first, partial].find((list) => list.length) || [];
   if (matches.length === 1) return { id: matches[0].id, name: userName(matches[0]) };
-  const candidates = matches.map((u) => ({ id: u.id, name: userName(u), email: u.email }));
+  const candidates = matches.map((u) =>
+    compact({ id: u.id, name: userName(u), email: staff ? u.email : undefined }),
+  );
   throw toolError(
     matches.length ? "PRECONDITION" : "NOT_FOUND",
     matches.length
       ? `Several Help Scout users match "${wanted}": ${candidates.map((c) => c.name).join(", ")}. ` +
-          "Pass their email instead."
+          (staff ? "Pass their email instead." : "Ask which one is meant and pass their id.")
       : `No Help Scout user matches "${wanted}". Pass the teammate's email or user id.`,
     { details: { matches: candidates } },
   );
@@ -272,9 +291,13 @@ async function resolveAssignee(asked) {
 
 // ── Customers ────────────────────────────────────────────────────────────────
 
-/** Customers whose email is exactly this one (v3 search is exact and case-insensitive). */
+/**
+ * Customers whose email is exactly this one (v3 search matches the whole
+ * address, case-insensitively). Syntax as documented: `email:(a@b.com)`.
+ * cleanEmail already refused parentheses, quotes and spaces in the address.
+ */
 async function searchCustomersByEmail(email) {
-  const body = await hsGet("/v3/customers/search", { query: `email:"${email}"` });
+  const body = await hsGet("/v3/customers/search", { query: `email:(${email})` });
   return body?._embedded?.customers || [];
 }
 
@@ -289,10 +312,12 @@ function cleanEmail(value, label = "email") {
 
 module.exports = {
   HANDOFF_TAG,
+  UNVERIFIED_TAG,
   parseConversationRef,
   getConversation,
   findConversation,
   assertConversationAccess,
+  assertConversationOwner,
   shapeConversation,
   conversationSummary,
   normaliseStatus,

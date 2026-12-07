@@ -8,9 +8,15 @@
  *   freshdesk_assign_ticket      GET ticket → resolve agent/group → PUT ticket
  *   freshdesk_update_ticket      GET ticket → PUT ticket (status, priority, tags merged)
  *
- * Every tool that opens or changes an existing ticket checks first that the
- * caller may see it (staff, the verified requester, or the requester's
- * email/phone given by the customer), before anything is returned or written.
+ * Every tool that opens or changes an existing ticket checks the caller first,
+ * before anything is returned or written. Reading the thread, replying,
+ * assigning and changing status/priority/tags need staff or the verified
+ * requester (ticket numbers are sequential and an email is easy to know); a
+ * private note also accepts the requester's email/phone typed by the customer.
+ *
+ * A ticket opened for a customer nobody verified is tagged UNVERIFIED_TAG and
+ * says so in a private note; the customer-visible description is a neutral
+ * line, never model-written text posted as the requester's own words.
  *
  * Docs: https://developers.freshdesk.com/api/#tickets, #conversations
  */
@@ -22,6 +28,7 @@ const { fdApi } = require("../lib/client");
 const { handle, textToHtml } = require("../lib/format");
 const {
   HAY_TICKET_TAG,
+  UNVERIFIED_TAG,
   SOURCE_CHAT,
   parseStatus,
   parsePriority,
@@ -29,6 +36,8 @@ const {
   priorityName,
   splitTags,
   loadTicket,
+  loadOwnTicket,
+  latestConversations,
   resolveAgent,
   resolveGroup,
   htmlToText,
@@ -42,12 +51,22 @@ const PHONE_HINT =
   "Phone the customer gave you, matched against the ticket's requester. Not needed for a " +
   "verified customer.";
 
-/** The ticket id + the requester's email/phone the customer gave (for the access check). */
+const ticketId = z.union([z.string(), z.number()]).describe("The ticket number, e.g. 123 or #123.");
+
+/** The ticket id + the requester's email/phone the customer gave (for the note's access check). */
 const ticketRef = {
-  ticket_id: z.union([z.string(), z.number()]).describe("The ticket number, e.g. 123 or #123."),
+  ticket_id: ticketId,
   email: z.string().optional().describe(EMAIL_HINT),
   phone: z.string().optional().describe(PHONE_HINT),
 };
+
+/** The customer-visible description of a ticket Hay.chat opens; the details go in a private note. */
+const NEUTRAL_DESCRIPTION =
+  "Hay.chat opened this request from a chat conversation. Our team will reply here.";
+
+/** Refused for anyone but staff: removing tags can undo the team's own triage. */
+const STAFF_ONLY_REMOVE_TAGS =
+  "Tags can only be added from a customer conversation, not removed. Leave remove_tags out.";
 
 const given = ({ email, phone }) => ({
   email: email?.trim() || undefined,
@@ -59,14 +78,13 @@ function registerTicketTools(server) {
     "freshdesk_get_ticket",
     "Open a Freshdesk ticket by number: subject, status, priority, assignment, tags, the " +
       "customer's original message and the latest public replies (private notes are left out). " +
-      "Use it when a customer asks about the status of a request.",
-    ticketRef,
+      "Only the verified customer's own tickets. Use it when a customer asks about the status " +
+      "of a request.",
+    { ticket_id: ticketId },
     handle(async (args, extra) => {
-      const ticket = await loadTicket(args.ticket_id, callerIdentity(extra), given(args));
-      const conversations = await fdApi("GET", `/tickets/${ticket.id}/conversations`);
-      const entries = Array.isArray(conversations) ? conversations : [];
-      const publicEntries = entries.filter((c) => !c.private);
-      const latest = publicEntries.slice(-5).map((c) => ({
+      const ticket = await loadOwnTicket(args.ticket_id, callerIdentity(extra));
+      const { latest: entries, privateNotes } = await latestConversations(ticket.id);
+      const latest = entries.map((c) => ({
         from: c.incoming ? "customer" : "team",
         at: c.created_at,
         text: truncate(c.body_text ?? htmlToText(c.body), 1500),
@@ -88,7 +106,7 @@ function registerTicketTools(server) {
           description: truncate(ticket.description_text ?? htmlToText(ticket.description), 2000),
         },
         latestPublicMessages: latest,
-        privateNotes: entries.length - publicEntries.length,
+        privateNotes,
         summary:
           `Ticket #${ticket.id} "${ticket.subject ?? ""}" is ${statusName(ticket.status)} ` +
           `(${priorityName(ticket.priority)} priority)` +
@@ -101,8 +119,10 @@ function registerTicketTools(server) {
     "freshdesk_create_ticket",
     "Open a Freshdesk ticket so the team can take over: a subject, a summary of what the " +
       "customer needs (written for the team), and how to reach the customer (email, or phone " +
-      "with a name). Optionally the transcript, a priority, a group and tags. The ticket is " +
-      `tagged "${HAY_TICKET_TAG}". Returns the ticket number to give the customer.`,
+      "with a name). Optionally the transcript, a priority, a group and tags. The summary and " +
+      "transcript go in a private note; the customer only sees a neutral line. The ticket is " +
+      `tagged "${HAY_TICKET_TAG}", and "${UNVERIFIED_TAG}" when the customer is not verified. ` +
+      "Returns the ticket number to give the customer.",
     {
       subject: z.string().describe("One line, e.g. 'Refund for damaged mug, order #1001'."),
       summary: z
@@ -160,18 +180,20 @@ function registerTicketTools(server) {
         throw toolError("BAD_INPUT", "Freshdesk needs the customer's name with a phone number.");
       }
 
+      // Nobody verified who typed this email/phone: Freshdesk files the ticket
+      // under that contact, so the team must see it was not confirmed.
+      const unverified = identity.trust === "none";
       const ticket = {
         subject: subject.slice(0, 255),
-        description: [
-          textToHtml(summary),
-          args.transcript?.trim()
-            ? `<br><br><b>Conversation</b><br>${textToHtml(args.transcript)}`
-            : "",
-        ].join(""),
+        description: textToHtml(NEUTRAL_DESCRIPTION),
         status: 2,
         priority: args.priority ? parsePriority(args.priority) : 2,
         source: SOURCE_CHAT,
-        tags: splitTags([HAY_TICKET_TAG, ...splitTags(args.tags ?? [])]),
+        tags: splitTags([
+          HAY_TICKET_TAG,
+          ...(unverified ? [UNVERIFIED_TAG] : []),
+          ...splitTags(args.tags ?? []),
+        ]),
       };
       if (email) ticket.email = email.toLowerCase();
       if (phone) ticket.phone = phone;
@@ -179,14 +201,38 @@ function registerTicketTools(server) {
       if (args.group) ticket.group_id = (await resolveGroup(args.group)).id;
 
       const created = await fdApi("POST", "/tickets", { body: ticket });
+      const note = [
+        unverified
+          ? "Identity not verified: Hay.chat could not confirm that the person in the chat owns " +
+            "this email/phone. Check before sharing account details."
+          : null,
+        summary,
+        args.transcript?.trim() ? `--- Conversation ---\n${args.transcript.trim()}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      // The ticket exists from here on: a failed note is reported, never retried as a new ticket.
+      let noteAdded = true;
+      try {
+        await fdApi("POST", `/tickets/${created.id}/notes`, {
+          body: { body: textToHtml(note), private: true },
+        });
+      } catch {
+        noteAdded = false;
+      }
       return {
         created: true,
         ticketId: created.id,
         status: statusName(created.status),
         priority: priorityName(created.priority),
+        identityVerified: !unverified,
+        noteAdded,
         summary:
           `Opened ticket #${created.id}. The team will follow up` +
-          (email ? ` by email at ${email}.` : ` by phone at ${phone}.`),
+          (email ? ` by email at ${email}.` : ` by phone at ${phone}.`) +
+          (noteAdded
+            ? ""
+            : " The summary could not be saved as a note; add it with freshdesk_add_note."),
       };
     }),
   );
@@ -218,15 +264,16 @@ function registerTicketTools(server) {
   server.tool(
     "freshdesk_reply_to_ticket",
     "Send a public reply on a Freshdesk ticket. Freshdesk emails it to the customer and it " +
-      "shows in the ticket history. Write it as the message the customer will read.",
+      "shows in the ticket history. Write it as the message the customer will read. Only on " +
+      "the verified customer's own tickets.",
     {
-      ...ticketRef,
+      ticket_id: ticketId,
       message: z.string().describe("The reply the customer will receive."),
     },
     handle(async (args, extra) => {
       const message = args.message.trim();
       if (!message) throw toolError("BAD_INPUT", "The reply is empty.");
-      const ticket = await loadTicket(args.ticket_id, callerIdentity(extra), given(args));
+      const ticket = await loadOwnTicket(args.ticket_id, callerIdentity(extra));
       const created = await fdApi("POST", `/tickets/${ticket.id}/reply`, {
         body: { body: textToHtml(message) },
       });
@@ -243,9 +290,9 @@ function registerTicketTools(server) {
     "freshdesk_assign_ticket",
     "Assign a Freshdesk ticket to an agent and/or a group (team). Agents by email, name or id; " +
       "groups by name or id, matched leniently. When a name matches several, returns the " +
-      "candidates to ask about.",
+      "candidates to ask about. Only on the verified customer's own tickets.",
     {
-      ...ticketRef,
+      ticket_id: ticketId,
       agent: z
         .string()
         .optional()
@@ -256,7 +303,7 @@ function registerTicketTools(server) {
       if (!args.agent?.trim() && !args.group?.trim()) {
         throw toolError("BAD_INPUT", "Say which agent or group to assign the ticket to.");
       }
-      const ticket = await loadTicket(args.ticket_id, callerIdentity(extra), given(args));
+      const ticket = await loadOwnTicket(args.ticket_id, callerIdentity(extra));
       const [agent, group] = await Promise.all([
         args.agent?.trim() ? resolveAgent(args.agent) : null,
         args.group?.trim() ? resolveGroup(args.group) : null,
@@ -266,7 +313,7 @@ function registerTicketTools(server) {
       if (group) change.group_id = group.id;
       await fdApi("PUT", `/tickets/${ticket.id}`, { body: change });
       const to = [
-        agent ? agent.contact?.name || agent.contact?.email || `agent ${agent.id}` : null,
+        agent ? agent.contact?.name || `agent ${agent.id}` : null,
         group ? `the ${group.name} group` : null,
       ]
         .filter(Boolean)
@@ -285,9 +332,10 @@ function registerTicketTools(server) {
     "freshdesk_update_ticket",
     "Change a Freshdesk ticket's status (open, pending, resolved, closed), priority (low, " +
       "medium, high, urgent) and tags. Tags are added to or removed from the ones already on " +
-      "the ticket, never replaced.",
+      "the ticket, never replaced. Only on the verified customer's own tickets; removing tags " +
+      "is for the team only.",
     {
-      ...ticketRef,
+      ticket_id: ticketId,
       status: z.string().optional().describe("open, pending, resolved or closed."),
       priority: z.string().optional().describe("low, medium, high or urgent."),
       add_tags: z
@@ -297,7 +345,7 @@ function registerTicketTools(server) {
       remove_tags: z
         .union([z.array(z.string()), z.string()])
         .optional()
-        .describe("Tags to remove."),
+        .describe("Tags to remove. Team only (dashboard); refused in a customer conversation."),
     },
     handle(async (args, extra) => {
       const status = args.status?.trim() ? parseStatus(args.status) : undefined;
@@ -307,7 +355,11 @@ function registerTicketTools(server) {
       if (status === undefined && priority === undefined && !add.length && !remove.length) {
         throw toolError("BAD_INPUT", "Say what to change: status, priority or tags.");
       }
-      const ticket = await loadTicket(args.ticket_id, callerIdentity(extra), given(args));
+      const identity = callerIdentity(extra);
+      if (remove.length && identity.trust !== "staff") {
+        throw toolError("PRECONDITION", STAFF_ONLY_REMOVE_TAGS);
+      }
+      const ticket = await loadOwnTicket(args.ticket_id, identity);
 
       const change = {};
       if (status !== undefined) change.status = status;

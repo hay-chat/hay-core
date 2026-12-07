@@ -5,7 +5,7 @@
   "tools": {
     "intercom_find_customer": {
       "label": "Find customer",
-      "description": "Finds a customer in Intercom by email or phone and shows their profile and most recent conversations with the team."
+      "description": "Finds the verified customer in Intercom by email or phone and shows their profile and most recent conversations with the team."
     },
     "intercom_get_conversation": {
       "label": "Read conversation",
@@ -13,7 +13,7 @@
     },
     "intercom_hand_off_to_team": {
       "label": "Hand off to team",
-      "description": "Opens a conversation for the customer in Intercom with a summary note for the team, assigns it and tags it."
+      "description": "Opens a conversation for the customer in Intercom with a summary note for the team, assigns it and tags it. Unverified customers get a new lead and a tag."
     },
     "intercom_add_note": {
       "label": "Add internal note",

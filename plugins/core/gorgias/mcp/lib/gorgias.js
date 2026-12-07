@@ -9,7 +9,7 @@
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { matchIdentity, ownsRecord } = require("@hay/plugin-sdk/identity");
+const { matchIdentity, ownsRecord, NOT_VERIFIED } = require("@hay/plugin-sdk/identity");
 const { gorgias, baseUrl } = require("./client");
 const { compact, clip } = require("./format");
 
@@ -97,7 +97,11 @@ function customerName(customer) {
   );
 }
 
-function summarizeCustomer(customer) {
+/**
+ * The customer's profile. `customer.note` is the team's internal note about
+ * them (e.g. "VIP", "refund abuse"): only staff see it.
+ */
+function summarizeCustomer(customer, { staff = false } = {}) {
   const { emails, phones } = customerContact(customer);
   return compact({
     id: customer.id,
@@ -107,7 +111,7 @@ function summarizeCustomer(customer) {
     phones,
     language: customer.language,
     timezone: customer.timezone,
-    note: clip(customer.note, 500),
+    note: staff ? clip(customer.note, 500) : null,
     customerSince: customer.created_datetime,
   });
 }
@@ -116,14 +120,13 @@ function summarizeCustomer(customer) {
 // Tickets
 // ---------------------------------------------------------------------------
 
-function personName(person) {
+/**
+ * A person's name, or `fallback` when Gorgias has none. Never their email: for
+ * an agent that would hand a staff address to the customer-facing model.
+ */
+function personName(person, fallback = null) {
   if (!person) return null;
-  return (
-    person.name ||
-    [person.firstname, person.lastname].filter(Boolean).join(" ") ||
-    person.email ||
-    null
-  );
+  return person.name || [person.firstname, person.lastname].filter(Boolean).join(" ") || fallback;
 }
 
 /** Gorgias keeps snoozed tickets closed with a snooze_datetime in the future. */
@@ -144,7 +147,7 @@ function summarizeTicket(ticket) {
     snoozedUntil: ticketState(ticket) === "snoozed" ? ticket.snooze_datetime : null,
     channel: ticket.channel,
     priority: ticket.priority,
-    assignedAgent: personName(ticket.assignee_user),
+    assignedAgent: personName(ticket.assignee_user, "an agent"),
     assignedTeam: ticket.assignee_team
       ? ticket.assignee_team.name || `team ${ticket.assignee_team.id}`
       : null,
@@ -170,7 +173,7 @@ function summarizeMessage(message) {
       : message.from_agent
         ? "agent_reply"
         : "customer_message",
-    author: personName(message.sender),
+    author: personName(message.sender, message.from_agent ? "an agent" : "the customer"),
     channel: message.channel,
     text: clip(message.stripped_text || message.body_text, 1500),
   });
@@ -206,22 +209,31 @@ async function ticketCustomerMatches(ticket, check) {
 
 const NOT_VERIFIED_WRITE =
   "This conversation's customer is not verified. Ask for the email address on the ticket and pass it as customer_email.";
+const NOT_VERIFIED_CHANGE = `${NOT_VERIFIED} Replies, assignments, tags and status changes need the verified customer of the ticket. Add an internal note with gorgias_add_note or hand off to the team.`;
 const NOT_THEIR_TICKET =
   "That ticket belongs to a different customer. Only the customer's own tickets can be changed. Check the ticket number with them.";
 
 /**
- * May this caller act on this ticket? Same rule as the SDK's assertRecordAccess:
- * staff may; so may the verified customer when the ticket's customer has their
- * email or phone; otherwise the email the customer gave (customer_email) must be
- * the ticket customer's. Errors never echo the ticket's contact details.
+ * May this caller act on this ticket? Staff may; so may the verified customer
+ * when the ticket's customer has their email or phone. With `allowTypedEmail`
+ * (internal notes only), an unverified caller may too when the email they gave
+ * (customer_email) is the ticket customer's: ticket numbers are sequential and
+ * an email is easy to know, so nothing the customer sees or the team's routing
+ * is changed on a typed email. Errors never echo the ticket's contact details.
  */
-async function assertTicketAccess(identity, ticket, givenEmail) {
+async function assertTicketAccess(identity, ticket, givenEmail, { allowTypedEmail = false } = {}) {
   if (identity.trust === "staff") return;
   if (
     identity.trust === "verified" &&
     (await ticketCustomerMatches(ticket, (c) => ownsRecord(identity, c)))
   ) {
     return;
+  }
+  if (!allowTypedEmail) {
+    throw toolError(
+      "PRECONDITION",
+      identity.trust === "verified" ? NOT_THEIR_TICKET : NOT_VERIFIED_CHANGE,
+    );
   }
   const email = normalizeEmail(givenEmail);
   if (!email) {
@@ -308,7 +320,8 @@ async function resolveAgent(nameOrEmail) {
   ).filter((u) => u.active !== false);
   return pickByName(users, nameOrEmail, {
     kind: "agent",
-    label: (u) => [personName(u), u.email].filter(Boolean),
+    // The first label is what an error lists: a name, never the agent's email.
+    label: (u) => [personName(u, `agent ${u.id}`), u.email].filter(Boolean),
     nextTool: "gorgias_list_teams_and_agents lists them.",
   });
 }

@@ -59,6 +59,25 @@ describe("helpscout_get_conversation", () => {
     );
   });
 
+  it("hides phone threads (the team's call logs) from a customer", async () => {
+    const withCall = conversation();
+    withCall._embedded.threads.push({
+      id: 9,
+      type: "phone",
+      body: "Called Vernon, he sounded upset; offered 10% off",
+      createdBy: { id: 4, type: "user", first: "Ana", last: "Lima" },
+      createdAt: "2026-12-02T10:00:00Z",
+    });
+    mockFetch([byNumber(withCall), getOne(withCall)]);
+    const res = await server.call(
+      "helpscout_get_conversation",
+      { conversation: "#1234" },
+      verified({ email: "bear@acme.test" }),
+    );
+    expect(res.data.conversation.threads.map((t) => t.type)).not.toContain("phone");
+    expect(res.text).not.toContain("offered 10% off");
+  });
+
   it("shows staff the internal notes and the Help Scout link", async () => {
     mockFetch([byNumber(), getOne()]);
     const res = await server.call("helpscout_get_conversation", { conversation: "1234" });
@@ -216,11 +235,29 @@ describe("helpscout_create_conversation", () => {
     expect(calls).toEqual([]);
   });
 
-  it("lets an unverified visitor hand off with the email they gave", async () => {
-    mockFetch(routes());
+  it("lets an unverified visitor hand off, without posting in the email owner's name", async () => {
+    const { calls } = mockFetch(routes());
     const res = await server.call("helpscout_create_conversation", handoff, NOBODY);
     expect(res.isError).toBe(false);
     expect(res.data.webUrl).toBeUndefined();
+    expect(res.data.identityVerified).toBe(false);
+    const created = calls[1].body;
+    expect(created.tags).toEqual(["hay-handoff", "hay-identity-unverified", "refund"]);
+    expect(created.threads[0].type).toBe("customer");
+    expect(created.threads[0].text).not.toContain("money back");
+    expect(calls[2].body.text).toContain("Identity not verified");
+    expect(calls[2].body.text).toContain("I want my money back");
+  });
+
+  it("marks a hand-off as unverified when the verified customer has no email on file", async () => {
+    const { calls } = mockFetch(routes());
+    const res = await server.call(
+      "helpscout_create_conversation",
+      handoff,
+      verified({ phone: "+55 11 91234-5678" }),
+    );
+    expect(res.data.identityVerified).toBe(false);
+    expect(calls[1].body.tags).toContain("hay-identity-unverified");
   });
 
   it("still reports the conversation when the note fails, and says how to add it", async () => {
@@ -261,6 +298,19 @@ describe("helpscout_add_note", () => {
     expect(writes(calls)).toEqual([]);
   });
 
+  it("accepts an unverified visitor who gives the conversation's email", async () => {
+    mockFetch([
+      byNumber(),
+      { method: "POST", path: `${ONE}/notes`, reply: () => ({ status: 201, body: null }) },
+    ]);
+    const res = await server.call(
+      "helpscout_add_note",
+      { conversation: "1234", text: "x", customer_email: "BEAR@acme.test" },
+      NOBODY,
+    );
+    expect(res.isError).toBe(false);
+  });
+
   it("refuses an empty note", async () => {
     const res = await server.call("helpscout_add_note", { conversation: "1234", text: "  " });
     expect(res.error.code).toBe("BAD_INPUT");
@@ -286,6 +336,17 @@ describe("helpscout_reply_to_customer", () => {
     expect(res.data.summary).toBe(
       "Sent the reply on conversation #1234 to bear@acme.test; the conversation is now closed.",
     );
+  });
+
+  it("refuses an unverified visitor even with the conversation's email, sending nothing", async () => {
+    const { calls } = mockFetch([byNumber()]);
+    const res = await server.call(
+      "helpscout_reply_to_customer",
+      { conversation: "1234", text: "x", customer_email: "bear@acme.test" },
+      NOBODY,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
   });
 
   it("saves a draft when asked", async () => {
@@ -355,6 +416,32 @@ describe("helpscout_assign_conversation", () => {
     expect(writes(calls)).toEqual([]);
   });
 
+  it("lists ambiguous teammates without their emails to a customer", async () => {
+    const { calls } = mockFetch([byNumber(), { path: "/v2/users", reply: () => team }, patch]);
+    const res = await server.call(
+      "helpscout_assign_conversation",
+      { conversation: "1234", assignee: "Ana" },
+      verified({ email: "bear@acme.test" }),
+    );
+    expect(res.error.details.matches).toEqual([
+      { id: 4, name: "Ana Lima" },
+      { id: 5, name: "Ana Souza" },
+    ]);
+    expect(res.text).not.toContain("@store.test");
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("refuses an unverified visitor, whatever email they give", async () => {
+    const { calls } = mockFetch([byNumber(), patch]);
+    const res = await server.call(
+      "helpscout_assign_conversation",
+      { conversation: "1234", assignee: "nobody", customer_email: "bear@acme.test" },
+      NOBODY,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+  });
+
   it("unassigns", async () => {
     const { calls } = mockFetch([byNumber(), patch]);
     await server.call("helpscout_assign_conversation", { conversation: "1234", assignee: "nobody" });
@@ -377,6 +464,17 @@ describe("helpscout_tag_conversation", () => {
     expect(res.data.summary).toBe("Conversation #1234 tags: refund, vip.");
   });
 
+  it("refuses an unverified visitor, whatever email they give", async () => {
+    const { calls } = mockFetch([byNumber()]);
+    const res = await server.call(
+      "helpscout_tag_conversation",
+      { conversation: "1234", add: ["vip"], customer_email: "bear@acme.test" },
+      NOBODY,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
+  });
+
   it("asks for at least one tag", async () => {
     const res = await server.call("helpscout_tag_conversation", { conversation: "1234" });
     expect(res.error.code).toBe("BAD_INPUT");
@@ -395,6 +493,17 @@ describe("helpscout_set_conversation_status", () => {
     });
     expect(calls.at(-1).body).toEqual({ op: "replace", path: "/status", value: "pending" });
     expect(res.data.summary).toBe("Conversation #1234 is now pending (was active).");
+  });
+
+  it("refuses an unverified visitor, whatever email they give", async () => {
+    const { calls } = mockFetch([byNumber()]);
+    const res = await server.call(
+      "helpscout_set_conversation_status",
+      { conversation: "1234", status: "closed", customer_email: "bear@acme.test" },
+      NOBODY,
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(writes(calls)).toEqual([]);
   });
 
   it("does nothing when the status is already right", async () => {

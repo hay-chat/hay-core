@@ -5,7 +5,7 @@
   "tools": {
     "gorgias_find_customer": {
       "label": "Find customer",
-      "description": "Finds a customer by email and shows their profile with their most recent tickets."
+      "description": "Finds the verified customer by email and shows their profile with their most recent tickets."
     },
     "gorgias_get_ticket": {
       "label": "Get ticket",
@@ -13,7 +13,7 @@
     },
     "gorgias_create_ticket": {
       "label": "Create ticket",
-      "description": "Hands the conversation to your team as a new ticket, with a summary as an internal note."
+      "description": "Hands the conversation to your team as a new ticket, with a summary as an internal note. Tickets for unverified customers are tagged."
     },
     "gorgias_add_note": {
       "label": "Add internal note",
@@ -21,19 +21,19 @@
     },
     "gorgias_reply_to_ticket": {
       "label": "Reply to ticket",
-      "description": "Sends a public reply on a ticket, on the channel the customer last wrote from."
+      "description": "Sends a public reply on the verified customer's ticket, on the channel they last wrote from."
     },
     "gorgias_assign_ticket": {
       "label": "Assign ticket",
-      "description": "Assigns a ticket to a team or an agent by name, or unassigns it."
+      "description": "Assigns the verified customer's ticket to a team or an agent by name, or unassigns it."
     },
     "gorgias_tag_ticket": {
       "label": "Tag ticket",
-      "description": "Adds tags to a ticket."
+      "description": "Adds tags to the verified customer's ticket."
     },
     "gorgias_set_ticket_status": {
       "label": "Set ticket status",
-      "description": "Opens, closes or snoozes a ticket until a date."
+      "description": "Opens, closes or snoozes the verified customer's ticket until a date."
     },
     "gorgias_list_teams_and_agents": {
       "label": "List teams and agents",
