@@ -1,0 +1,37 @@
+{
+  "name": "Pagar.me",
+  "description": "Conecte o Pagar.me para que o agente encontre a cobrança Pix, boleto ou cartão de um pedido, reenvie o código Pix ou o boleto de uma cobrança não paga a um cliente verificado, faça reembolsos dentro do valor pago e informe o status do reembolso com honestidade.",
+  "summary": "Encontre a cobrança de um pedido, reenvie o código Pix ou o boleto e reembolse dentro do valor pago.",
+  "tools": {
+    "pagarme_get_payment": {
+      "label": "Consultar cobrança",
+      "description": "Consulta uma cobrança do Pagar.me: status, meio de pagamento, valor, validade do Pix ou vencimento do boleto, reembolsos e datas. Nunca inclui o código Pix nem a linha digitável."
+    },
+    "pagarme_find_payments": {
+      "label": "Encontrar cobranças de um pedido",
+      "description": "Encontra as cobranças do Pagar.me de um pedido da loja, pelo ID da cobrança, pelo ID do pedido no Pagar.me ou pelo código do pedido."
+    },
+    "pagarme_resend_payment": {
+      "label": "Reenviar código Pix ou boleto",
+      "description": "Obtém o código Pix ou a linha digitável do boleto de uma cobrança pendente, somente depois que o e-mail ou telefone do cliente confere com o da cobrança."
+    },
+    "pagarme_refund": {
+      "label": "Estornar cobrança",
+      "description": "Estorna toda ou parte de uma cobrança paga, nunca mais do que ainda pode ser estornado. Movimenta dinheiro."
+    },
+    "pagarme_refund_status": {
+      "label": "Consultar status do estorno",
+      "description": "Consulta o estorno de uma cobrança: em processamento, concluído ou recusado, com valor e data."
+    },
+    "pagarme_find_customer": {
+      "label": "Encontrar cliente",
+      "description": "Encontra o cliente verificado no Pagar.me pelo e-mail ou CPF/CNPJ, com as cobranças mais recentes."
+    }
+  },
+  "config": {
+    "secretKey": {
+      "label": "Chave secreta",
+      "description": "Sua chave secreta do Pagar.me (começa com sk_). No painel do Pagar.me, acesse Desenvolvimento → Chaves."
+    }
+  }
+}
