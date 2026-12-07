@@ -17,11 +17,11 @@
     },
     "zoho_crm_find_or_create_deal": {
       "label": "Buscar ou criar negócio",
-      "description": "Abre um negócio para o contato do cliente verificado, ou retorna o negócio aberto dele com o mesmo nome."
+      "description": "Abre um negócio para o contato do cliente verificado, ou retorna o negócio aberto dele com o mesmo nome. Só a equipe define etapa e valor."
     },
     "zoho_crm_update_deal_stage": {
       "label": "Mudar etapa do negócio",
-      "description": "Move um dos negócios do cliente verificado para outra etapa."
+      "description": "Move um dos negócios do cliente para outra etapa. Só para a equipe."
     },
     "zoho_crm_add_note": {
       "label": "Adicionar nota",

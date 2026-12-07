@@ -73,7 +73,7 @@ install link.
 | `monday_get_item`      | read          | One item (by id, link, or a unique column match) with its columns and latest updates            |
 | `monday_create_item`   | `other_write` | Item in a group with column values by title (text, long text, numbers, status, dropdown, date, email, phone, link, checkbox) |
 | `monday_add_update`    | `note`        | Update (comment) on an item; plain text, HTML-escaped, line breaks kept                         |
-| `monday_change_status` | `other_write` | Status column (named, the only one, or the one called "Status") to an existing label; returns before/after |
+| `monday_change_status` | `other_write` | Staff only: status column (named, the only one, or the one called "Status") to an existing label; returns before/after |
 
 Status and dropdown values must be existing labels (lenient match); labels are never created.
 Status labels are set by their stable `id` from the column settings, as monday's docs require.
@@ -84,9 +84,14 @@ With `customerEmailColumn` set, boards that have that column hold customers' ite
 customer (`_meta["chat.hay/customer"]`, `@hay/plugin-sdk/identity`) only finds, reads or changes
 items whose email column holds their email (the search adds that column as a second filter and the
 code checks every result); an unverified customer gets `PRECONDITION`; staff (playground) see all.
-New items on those boards get the verified customer's email. Boards without the column are shared
-reference data any caller can read. Items on boards that are not enabled are refused without
-revealing their content.
+New items on those boards get the verified customer's email. An email anyone else puts in that
+column (an unverified caller, or one verified by phone only) is not written there, since the item
+would then belong to that customer; it goes into an update labelled `[Unverified chat input …]` on
+the new item instead (staff may fill the column). Items an unverified caller creates are named
+`[Unverified] …`. Boards without the column are shared reference data any caller can read; an
+update a non-staff caller adds to one of their items is labelled `[Unverified chat input …]`.
+Changing a status is staff only: the state of a request or lead is the team's call. Items on
+boards that are not enabled are refused without revealing their content.
 
 ## Rate limits and errors
 

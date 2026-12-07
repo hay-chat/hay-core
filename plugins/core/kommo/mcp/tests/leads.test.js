@@ -95,7 +95,6 @@ describe("kommo_create_lead", () => {
         name: "João Souza – chat",
         pipeline_id: F.PIPELINE_ID,
         status_id: F.STAGE.initial,
-        price: 5000,
         _embedded: { contacts: [{ id: 2, is_main: true }] },
       },
     ]);
@@ -114,6 +113,32 @@ describe("kommo_create_lead", () => {
     });
   });
 
+  it("takes the stage and price of a new lead from staff", async () => {
+    const { calls } = mockFetch(F.accountRoutes());
+    await server.call("kommo_create_lead", {
+      email: "new@visitor.com",
+      summary: "Quote for 20 seats.",
+      stage: "proposal",
+      price: 5000.4,
+    });
+    expect(writes(calls).find((c) => c.path === "/api/v4/leads").body[0]).toMatchObject({
+      status_id: F.STAGE.proposal,
+      price: 5000,
+    });
+  });
+
+  it("starts a verified customer's lead in the first stage, ignoring stage and price", async () => {
+    const { calls } = mockFetch(F.accountRoutes());
+    await server.call(
+      "kommo_create_lead",
+      { email: "ana@acme.com", title: "Big order", summary: "x", stage: "proposal", price: 1 },
+      verified({ email: "ana@acme.com" }),
+    );
+    const body = writes(calls).find((c) => c.path === "/api/v4/leads").body[0];
+    expect(body.status_id).toBe(F.STAGE.initial);
+    expect(body).not.toHaveProperty("price");
+  });
+
   it("links an existing contact without revealing them to an unverified visitor", async () => {
     const { calls } = mockFetch(F.accountRoutes());
     const res = await server.call(
@@ -130,7 +155,7 @@ describe("kommo_create_lead", () => {
     const leadPost = writes(calls).find((c) => c.path === "/api/v4/leads");
     expect(leadPost.body[0]).toMatchObject({
       name: "Upgrade",
-      status_id: F.STAGE.proposal,
+      status_id: F.STAGE.initial,
       _embedded: { contacts: [{ id: F.ANA_ID, is_main: true }] },
     });
     expect(writes(calls).some((c) => c.path === "/api/v4/contacts")).toBe(false);
@@ -139,7 +164,7 @@ describe("kommo_create_lead", () => {
       created: true,
       lead: { id: 200, name: "Upgrade" },
       summary:
-        'Created the lead "Upgrade" in Sales → Proposal sent. The team will see it in Kommo.',
+        'Created the lead "Upgrade" in Sales → Initial contact. The team will see it in Kommo.',
     });
     expect(res.text).not.toMatch(/Ana Lima/);
   });
@@ -230,13 +255,12 @@ describe("kommo_create_lead", () => {
 });
 
 describe("kommo_move_lead_stage", () => {
-  it("moves the verified customer's only open lead to a stage by name", async () => {
+  it("moves the contact's only open lead to a stage by name, for staff", async () => {
     const { calls } = mockFetch(F.accountRoutes());
-    const res = await server.call(
-      "kommo_move_lead_stage",
-      { stage: "proposal sent" },
-      verified({ email: "ana@acme.com" }),
-    );
+    const res = await server.call("kommo_move_lead_stage", {
+      email: "ana@acme.com",
+      stage: "proposal sent",
+    });
     expect(res.isError).toBe(false);
     const patch = writes(calls);
     expect(patch).toHaveLength(1);
@@ -247,16 +271,18 @@ describe("kommo_move_lead_stage", () => {
     );
   });
 
-  it("lets only staff close a lead as won or lost", async () => {
+  it("is staff only: a verified customer cannot move or close even their own lead", async () => {
     const { calls } = mockFetch(F.accountRoutes());
-    const res = await server.call(
-      "kommo_move_lead_stage",
-      { stage: "won" },
-      verified({ email: "ana@acme.com" }),
-    );
-    expect(error(res).code).toBe("PRECONDITION");
-    expect(error(res).message).toMatch(/kommo_add_note/);
-    expect(writes(calls)).toEqual([]);
+    for (const stage of ["proposal sent", "won"]) {
+      const res = await server.call(
+        "kommo_move_lead_stage",
+        { email: "ana@acme.com", lead_id: F.OPEN_LEAD_ID, stage },
+        verified({ email: "ana@acme.com" }),
+      );
+      expect(error(res).code).toBe("PRECONDITION");
+      expect(error(res).message).toMatch(/kommo_add_note/);
+    }
+    expect(calls).toEqual([]);
   });
 
   it("closes a lead as won from a Portuguese word", async () => {

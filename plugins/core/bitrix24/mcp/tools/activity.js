@@ -10,7 +10,10 @@ const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { bitrix } = require("../lib/client");
 const { ok, fail } = require("../lib/format");
-const { identityOf, annotationTarget } = require("../lib/access");
+const { identityOf, annotationTarget, labelUnverified } = require("../lib/access");
+
+/** Short label on a to-do a blind caller asked for (lib/access.js). */
+const TODO_LABEL = "[Unverified chat input] ";
 
 const TARGET_ARGS = {
   email: z.string().optional().describe("Customer's email, e.g. 'ana@example.com'."),
@@ -63,7 +66,8 @@ function registerActivityTools(server) {
   server.tool(
     "bitrix24_add_comment",
     "Add a comment to the customer's Bitrix24 timeline (their contact, else their open lead, " +
-      "or a deal by deal_id) so the team sees what was said or agreed in the chat.",
+      "or a deal by deal_id) so the team sees what was said or agreed in the chat. From a " +
+      "customer who is not verified, the comment is labelled as unverified chat input.",
     {
       ...TARGET_ARGS,
       comment: z
@@ -76,7 +80,11 @@ function registerActivityTools(server) {
         if (!comment) throw toolError("BAD_INPUT", "The comment is empty. Write what the team should know.");
         const target = await annotationTarget(identityOf(extra), args);
         const reply = await bitrix("crm.timeline.comment.add", {
-          fields: { ENTITY_TYPE_ID: target.entityTypeId, ENTITY_ID: target.id, COMMENT: comment },
+          fields: {
+            ENTITY_TYPE_ID: target.entityTypeId,
+            ENTITY_ID: target.id,
+            COMMENT: target.blind ? labelUnverified(comment) : comment,
+          },
         });
         return ok({
           added: true,
@@ -115,8 +123,10 @@ function registerActivityTools(server) {
           ownerTypeId: target.entityTypeId,
           ownerId: target.id,
           deadline,
-          title,
-          description: args.details?.trim() || "",
+          title: target.blind ? TODO_LABEL + title : title,
+          description: target.blind
+            ? labelUnverified(args.details?.trim() || title)
+            : args.details?.trim() || "",
           // Remind the responsible employee at the deadline and 15 minutes before.
           pingOffsets: [0, 15],
         });

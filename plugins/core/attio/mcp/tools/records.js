@@ -7,16 +7,26 @@
  *
  * Anyone may use them on the person the customer named: they only add records.
  * The answer shows the person's details only to staff or that verified customer.
+ * For anyone else (a "blind" caller, lib/access.js) the answer is the same
+ * whether or not a person has that email or phone: when none does, a person is
+ * created with it, and the record is labelled as unverified chat input.
  */
 
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { handle, clean, matchByName, parseDeadline } = require("../lib/format");
-const { identityOf, personToAnnotate } = require("../lib/access");
+const { handle, clean, matchByName, parseDeadline, phoneForWrite } = require("../lib/format");
+const {
+  identityOf,
+  personToAnnotate,
+  keysAsGiven,
+  ownsKeys,
+  labelUnverified,
+} = require("../lib/access");
 const {
   idOf,
   refIds,
   personName,
+  createPerson,
   dealsOfPerson,
   getDeal,
   shapeDeal,
@@ -26,10 +36,16 @@ const {
 const { attioPost } = require("../lib/client");
 
 const TASK_MAX = 2000;
+/** Short label on a task a blind caller asked for (tasks are capped at TASK_MAX). */
+const TASK_LABEL = "[Unverified chat input] ";
 
 const personArgs = {
   email: z.string().optional().describe("Customer's email address, e.g. ana@acme.com"),
   phone: z.string().optional().describe("Customer's phone number, any format"),
+  phone_country: z
+    .string()
+    .optional()
+    .describe("ISO country of a phone typed without +country code, e.g. BR"),
   record_id: z
     .string()
     .optional()
@@ -41,8 +57,23 @@ const dealArgs = {
   deal: z.string().optional().describe("Name (or part of it) of the customer's deal to attach to"),
 };
 
+/**
+ * The person to add the record to. Staff and the verified customer are told
+ * when nobody has the email or phone; for a blind caller a person is created
+ * with it, so the answer does not reveal whether one existed.
+ */
 async function requirePerson(identity, args) {
+  // Checked before the lookup, so whether a phone needs its country does not
+  // tell a blind caller if someone has it.
+  const keys = keysAsGiven(args);
+  const phoneValue = ownsKeys(identity, keys)
+    ? undefined
+    : phoneForWrite(keys.phone, args.phone_country);
   const found = await personToAnnotate(identity, args);
+  if (!found.person && found.blind) {
+    const person = await createPerson({ email: found.keys.email, phone: phoneValue });
+    return { ...found, person };
+  }
   if (!found.person) {
     throw toolError(
       "NOT_FOUND",
@@ -111,7 +142,7 @@ function registerRecordTools(server) {
       if (!content) {
         throw toolError("BAD_INPUT", "Write the note's text.", { details: { field: "content" } });
       }
-      const { person, visible } = await requirePerson(identity, args);
+      const { person, visible, blind } = await requirePerson(identity, args);
       const deal = await dealOf(person, args, visible);
 
       const created = await attioPost("/v2/notes", {
@@ -120,7 +151,7 @@ function registerRecordTools(server) {
           parent_record_id: idOf(deal || person),
           title: clean(args.title) || titleFrom(content),
           format: "plaintext",
-          content,
+          content: blind ? labelUnverified(content) : content,
         },
       });
       const where = visible ? personName(person) || "the person" : "the customer's record";
@@ -147,7 +178,7 @@ function registerRecordTools(server) {
       ...dealArgs,
       content: z
         .string()
-        .describe('What to do, e.g. "Call Ana about the annual plan" (max 2000 characters)'),
+        .describe('What to do, e.g. "Call Ana about the annual plan" (max 1976 characters)'),
       due_date: z
         .string()
         .optional()
@@ -166,10 +197,10 @@ function registerRecordTools(server) {
       if (!content) {
         throw toolError("BAD_INPUT", "Say what the task is.", { details: { field: "content" } });
       }
-      if (content.length > TASK_MAX) {
+      if (content.length > TASK_MAX - TASK_LABEL.length) {
         throw toolError(
           "BAD_INPUT",
-          `Keep the task under ${TASK_MAX} characters; put details in a note.`,
+          `Keep the task under ${TASK_MAX - TASK_LABEL.length} characters; put details in a note.`,
           {
             details: { field: "content" },
           },
@@ -180,13 +211,13 @@ function registerRecordTools(server) {
         time: args.due_time,
         timeZone: args.time_zone,
       });
-      const { person, visible } = await requirePerson(identity, args);
+      const { person, visible, blind } = await requirePerson(identity, args);
       const deal = await dealOf(person, args, visible);
       const assignee = (deal && ownerOf(deal)) || (await defaultOwner());
 
       const created = await attioPost("/v2/tasks", {
         data: {
-          content,
+          content: blind ? TASK_LABEL + content : content,
           format: "plaintext",
           deadline_at: due.deadlineAt,
           is_completed: false,

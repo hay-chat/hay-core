@@ -39,16 +39,20 @@ agent's actions to stand out.
 | `bitrix24_find_customer` | read, customerData | Email/phone → contacts (`crm.duplicate.findbycomm` + `crm.contact.get`), their open deals with stage names, and leads |
 | `bitrix24_update_contact` | customer_update | Name, job title, add/remove an email or phone (multifield `ID` + `DELETE: "Y"`) |
 | `bitrix24_create_lead` | other_write | New lead from the chat; an open lead for the same email/phone gets the message as a comment instead; links the one matching contact |
-| `bitrix24_find_or_create_deal` | other_write | Reuses the contact's open deal in the pipeline (by title, or the only one), else `crm.item.add` with `contactIds` |
-| `bitrix24_move_deal_stage` | other_write | Stage by name within the deal's own pipeline; won/lost and reopening closed deals only for staff |
+| `bitrix24_find_or_create_deal` | other_write | Reuses the contact's open deal in the pipeline (by title, or the only one), else `crm.item.add` with `contactIds` (amount from staff only) |
+| `bitrix24_move_deal_stage` | other_write | Staff only: stage by name within the deal's own pipeline, including won/lost and reopening |
 | `bitrix24_list_pipeline_stages` | read | Pipelines (`crm.category.list`) with stages (`crm.status.list` `DEAL_STAGE[_<id>]`) |
 | `bitrix24_add_comment` | note | `crm.timeline.comment.add` on the contact, else the newest open lead, or a deal by id |
 | `bitrix24_schedule_follow_up` | note | `crm.activity.todo.add` with a deadline (date or date+time, default tomorrow 10:00) and reminders |
 
-Access rules (`mcp/lib/access.js`): reading a contact, changing it, and opening or moving its deals
-need staff or the verified customer whose email/phone is on the record. Leads, comments and
-follow-ups for the person the customer named can be added by anyone (they only add records for the
-team), and then reveal nothing about the existing record. A deal targeted by id needs access to it.
+Access rules (`mcp/lib/access.js`): reading a contact, changing it, and opening a deal for it need
+staff or the verified customer whose email/phone is on the record; a customer's deal gets no amount.
+Moving a deal (any stage) is staff only. Leads, comments and follow-ups for the person the customer
+named can be added by anyone (they only add records for the team). For a "blind" caller (neither
+staff nor the verified customer with that email/phone) the answer is the same whether a contact, an
+open lead or nobody has it (a lead is created to hold a comment or follow-up when nobody does; with
+several matching contacts the first is used and no ids are listed), and their text is labelled
+`[Unverified chat input …]`. A deal targeted by id needs access to it.
 
 Errors are `ToolError`s: `AUTH_FAILED` (webhook rejected), `SCOPE_MISSING` (no CRM permission /
 access denied), `NOT_FOUND`, `RATE_LIMITED` (`OPERATION_TIME_LIMIT`; `QUERY_LIMIT_EXCEEDED` is

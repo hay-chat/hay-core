@@ -17,11 +17,11 @@
     },
     "attio_find_or_create_deal": {
       "label": "Localizar ou abrir negócio",
-      "description": "Reaproveita o negócio em aberto do cliente com nome parecido ou abre um novo na etapa escolhida."
+      "description": "Reaproveita o negócio em aberto do cliente com nome parecido ou abre um novo. O negócio de um cliente começa na primeira etapa; a equipe pode escolher etapa e valor."
     },
     "attio_move_deal_stage": {
       "label": "Mudar etapa do negócio",
-      "description": "Move o negócio do cliente para outra etapa, inclusive ganho ou perdido."
+      "description": "Move um negócio para outra etapa, inclusive ganho ou perdido. Só para a equipe; o pedido de um cliente vira uma nota."
     },
     "attio_add_note": {
       "label": "Adicionar nota",

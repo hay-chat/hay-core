@@ -17,11 +17,11 @@
     },
     "kommo_create_lead": {
       "label": "Criar lead para vendas",
-      "description": "Encaminha a conversa ao time comercial como um lead no Kommo, vinculado ao contato do cliente, com uma nota do que ele pediu."
+      "description": "Encaminha a conversa ao time comercial como um lead no Kommo, vinculado ao contato do cliente, com uma nota do que ele pediu. Só a equipe define etapa e valor."
     },
     "kommo_move_lead_stage": {
       "label": "Mudar etapa do lead",
-      "description": "Move o lead do cliente para outra etapa do funil, ou fecha como ganho ou perdido."
+      "description": "Move um lead para outra etapa do funil, ou fecha como ganho ou perdido. Só para a equipe."
     },
     "kommo_add_note": {
       "label": "Adicionar nota",

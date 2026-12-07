@@ -94,6 +94,22 @@ describe("kommo_add_note", () => {
     expect(writes(calls)).toEqual([]);
   });
 
+  it("refuses a lead id from an unverified visitor whether or not it is the contact's", async () => {
+    const answers = [];
+    for (const leadId of [F.OPEN_LEAD_ID, F.BOB_LEAD_ID]) {
+      const { calls } = mockFetch(F.accountRoutes());
+      const res = await server.call(
+        "kommo_add_note",
+        { email: "ana@acme.com", lead_id: leadId, text: "x" },
+        NOBODY,
+      );
+      expect(error(res).code).toBe("PRECONDITION");
+      expect(writes(calls)).toEqual([]);
+      answers.push(res.text);
+    }
+    expect(answers[0]).toBe(answers[1]);
+  });
+
   it("returns NOT_FOUND when nobody has that email, and writes nothing", async () => {
     const { calls } = mockFetch(F.accountRoutes());
     const res = await server.call("kommo_add_note", { email: "nobody@x.com", text: "x" });

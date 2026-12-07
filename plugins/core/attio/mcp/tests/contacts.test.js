@@ -225,7 +225,11 @@ describe("attio_save_contact", () => {
     expect(w[2].body).toEqual({
       data: { values: { company: [{ target_object: "companies", target_record_id: "c-new" }] } },
     });
-    expect(res.data.summary).toBe("Added Bo Silva to Attio at New Co (new company).");
+    // An unverified caller only hears that the details were passed on.
+    expect(res.data).toEqual({
+      saved: true,
+      summary: "Passed the contact details to the team in Attio.",
+    });
   });
 
   it("asks for the name, and for a phone's country, before creating anything", async () => {
@@ -297,17 +301,44 @@ describe("attio_save_contact", () => {
     expect(writes(calls)).toEqual([]);
   });
 
-  it("never changes an existing person for an unverified caller, nor reveals them", async () => {
-    const { calls } = mockFetch(F.routes());
+  it("never changes an existing person for an unverified caller: a labelled note, same answer", async () => {
+    const noteRoute = {
+      method: "POST",
+      path: "/v2/notes",
+      reply: () => F.ok({ id: { note_id: "n1" } }),
+    };
+    const { calls } = mockFetch(F.routes([noteRoute]));
     const res = await server.call(
       "attio_save_contact",
       { email: "ana@acme.com", name: "Someone Else", new_email: "attacker@evil.io" },
       NOBODY,
     );
-    expect(error(res).code).toBe("PRECONDITION");
-    expect(error(res).message).toMatch(/attio_add_note/);
+    expect(res.data).toEqual({
+      saved: true,
+      summary: "Passed the contact details to the team in Attio.",
+    });
     expect(res.text).not.toMatch(/Ana|98765/);
-    expect(writes(calls)).toEqual([]);
+    const w = writes(calls);
+    expect(w.map((c) => [c.method, c.path])).toEqual([["POST", "/v2/notes"]]);
+    expect(w[0].body.data).toMatchObject({
+      parent_object: "people",
+      parent_record_id: F.PERSON_ID,
+    });
+    expect(w[0].body.data.content).toMatch(/^\[Unverified chat input/);
+    expect(w[0].body.data.content).toMatch(/New email: attacker@evil.io/);
+  });
+
+  it("asks an unverified caller for the name and phone country whether or not the person exists", async () => {
+    const { calls } = mockFetch(F.routes());
+    for (const email of ["ana@acme.com", "nobody@new.io"]) {
+      const res = await server.call("attio_save_contact", { email }, NOBODY);
+      expect(error(res)).toMatchObject({ code: "BAD_INPUT", details: { field: "name" } });
+    }
+    for (const phone of ["11 98765-4321", "11 91111-2222"]) {
+      const res = await server.call("attio_save_contact", { phone, name: "X" }, NOBODY);
+      expect(error(res)).toMatchObject({ code: "BAD_INPUT", details: { field: "phone" } });
+    }
+    expect(calls).toEqual([]);
   });
 
   it("refuses a free email provider as the company", async () => {

@@ -5,8 +5,10 @@
  *                                 a new company on `domains`
  *
  * Anyone may use it: finding a company changes nothing, and creating one only
- * adds a record for the team. An existing company's details are shown only to
- * staff or to the verified customer whose email is on that domain.
+ * adds a record for the team. The details, and whether the company was new, are
+ * shown only to staff or to the verified customer whose email is on that domain:
+ * anyone else gets the same answer either way, so the tool cannot be used to
+ * learn which companies are in the CRM.
  */
 
 const { z } = require("zod");
@@ -27,8 +29,8 @@ function registerCompanyTools(server) {
     "Find the customer's company in Attio by its website domain, or create it: pass the " +
       "website (acme.com, https://www.acme.com) or a work email (ana@acme.com), and the name " +
       "for a new company. Free email providers (gmail.com…) are refused. Works for any " +
-      "visitor; an existing company's details are shown only to staff or to a verified " +
-      "customer with an email on that domain.",
+      "visitor; the company's details are shown only to staff or to a verified customer with " +
+      "an email on that domain.",
     {
       domain: z
         .string()
@@ -53,14 +55,12 @@ function registerCompanyTools(server) {
 
       const { company, created } = await findOrCreateCompany(domain, clean(args.name));
       const visible =
-        created ||
         identity.trust === "staff" ||
         (identity.trust === "verified" && emailDomain(identity.email) === domain);
       if (!visible) {
         return {
-          created: false,
-          company: { existing: true, note: "The company is already in Attio (details not shown)." },
-          summary: `A company with the domain ${domain} is already in Attio.`,
+          company: { domain },
+          summary: `The company with the domain ${domain} is on record in Attio.`,
         };
       }
       const shaped = shapeCompany(company);

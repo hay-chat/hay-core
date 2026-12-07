@@ -6,8 +6,10 @@
  * channel provider named) with every call as `_meta["chat.hay/customer"]` (see
  * @hay/plugin-sdk/identity); the model cannot set it.
  *
- *  - Reading a contact and their leads, and moving a lead's stage: staff, or the
- *    verified customer whose email or phone is on the contact. Nobody else.
+ *  - Reading a contact and their leads: staff, or the verified customer whose
+ *    email or phone is on the contact. Nobody else.
+ *  - Moving a lead (stage, pipeline, won, lost) and setting a new lead's stage
+ *    or price: staff only. Where a lead stands is the sales team's call.
  *  - Creating a lead, adding a note or creating a task on the contact the
  *    customer named: anyone, because these only add records for the team. The
  *    answer then reveals nothing about an existing contact unless the caller is
@@ -18,7 +20,7 @@
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { callerIdentity, lookupFor, ownsRecord } = require("@hay/plugin-sdk/identity");
 const { cleanEmail, cleanPhone, cleanId } = require("./format");
-const { contactsOf, resolveContact, getContact, leadContactIds } = require("./kommo");
+const { contactsOf, resolveContact } = require("./kommo");
 
 const NOT_VERIFIED =
   "NOT DONE. The customer in this conversation is not verified, so their Kommo contact and " +
@@ -29,10 +31,6 @@ const NOT_VERIFIED =
 const NOT_THIS_CUSTOMER =
   "NOT DONE. That contact is not the verified customer in this conversation. Only their own " +
   "Kommo records can be read or changed. Do not reveal anything about the other contact.";
-
-const NOT_THEIR_LEAD =
-  "NOT DONE. That lead is not linked to the verified customer in this conversation. Only " +
-  "their own leads can be read or changed.";
 
 /** The caller core verified, from the MCP handler's `extra`. */
 const identityOf = (extra) => callerIdentity(extra);
@@ -45,16 +43,6 @@ function assertMayAccess(identity, contact) {
   if (identity.trust === "staff") return;
   if (identity.trust !== "verified") throw toolError("PRECONDITION", NOT_VERIFIED);
   if (!canSee(identity, contact)) throw toolError("PRECONDITION", NOT_THIS_CUSTOMER);
-}
-
-/** Throws unless the caller is staff or the verified customer on one of the lead's contacts. */
-async function assertMayAccessLead(identity, lead) {
-  if (identity.trust === "staff") return;
-  if (identity.trust !== "verified") throw toolError("PRECONDITION", NOT_VERIFIED);
-  for (const id of leadContactIds(lead).slice(0, 5)) {
-    if (canSee(identity, await getContact(id))) return;
-  }
-  throw toolError("PRECONDITION", NOT_THEIR_LEAD);
 }
 
 /**
@@ -128,7 +116,6 @@ module.exports = {
   identityOf,
   canSee,
   assertMayAccess,
-  assertMayAccessLead,
   keysForAccess,
   keysAsGiven,
   requireKey,

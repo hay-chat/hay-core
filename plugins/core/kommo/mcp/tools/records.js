@@ -6,7 +6,9 @@
  *                      lead's or contact's responsible user
  *
  * Anyone may use them on the contact the customer named: they only add records.
- * The answer shows the contact's details only to staff or that verified customer.
+ * The answer shows the contact's details only to staff or that verified customer,
+ * and only they may attach the record to one of the contact's leads: anyone else
+ * could otherwise test which leads belong to an email or phone.
  */
 
 const { z } = require("zod");
@@ -26,7 +28,7 @@ const targetArgs = {
   lead_id: z
     .union([z.number(), z.string()])
     .optional()
-    .describe("Kommo lead id of this contact (e.g. from kommo_create_lead) to attach to"),
+    .describe("Kommo lead id of this contact to attach to (staff or the verified customer)"),
   lead: z.string().optional().describe("Name (or part of it) of the customer's lead to attach to"),
 };
 
@@ -89,13 +91,20 @@ async function requireContact(identity, args) {
 
 /**
  * The contact's lead named by id or name, or null. A lead id must be one of the
- * contact's leads. Only staff or the verified customer may name a lead by its
- * name: anyone else would learn which leads the contact has.
+ * contact's leads. Only staff or the verified customer may name a lead: anyone
+ * else would learn which leads the contact has.
  */
 async function leadOf(contact, args, visible) {
   const leadId = cleanId(args.lead_id, "lead_id");
   const leadName = clean(args.lead);
   if (leadId === undefined && !leadName) return null;
+  if (!visible) {
+    throw toolError(
+      "PRECONDITION",
+      "NOT DONE. Only a verified customer's leads can be named. Leave the lead out; the team " +
+        "will see the record on the contact.",
+    );
+  }
   if (leadId !== undefined) {
     if (!leadIdsOf(contact).includes(leadId)) {
       throw toolError("PRECONDITION", "NOT DONE. That lead is not linked to this contact.");
@@ -103,13 +112,6 @@ async function leadOf(contact, args, visible) {
     const [lead] = await getLeads([leadId]);
     if (!lead) throw toolError("NOT_FOUND", `No Kommo lead has the id ${leadId}.`);
     return lead;
-  }
-  if (!visible) {
-    throw toolError(
-      "PRECONDITION",
-      "NOT DONE. Only a verified customer's leads can be named. Leave the lead out; the team " +
-        "will see the record on the contact.",
-    );
   }
   const leads = await getLeads(leadIdsOf(contact));
   const { match } = matchByName(leads, leadName, (l) => l.name);

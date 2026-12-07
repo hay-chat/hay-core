@@ -24,10 +24,31 @@ describe("bitrix24_add_comment", () => {
     const res = await server.call("bitrix24_add_comment", { email: "ana@example.com", comment: "Wants a demo" }, NOBODY);
     expect(res.data).toMatchObject({ added: true });
     expect(res.data.commentId).toBeUndefined();
-    expect(res.data.summary).toMatch(/their contact record/);
+    expect(res.data.summary).toBe("Added the comment to their record in Bitrix24.");
     expect(calls.find((c) => c.method === "crm.timeline.comment.add").body).toEqual({
-      fields: { ENTITY_TYPE_ID: 3, ENTITY_ID: 11, COMMENT: "Wants a demo" },
+      fields: { ENTITY_TYPE_ID: 3, ENTITY_ID: 11, COMMENT: "[Unverified chat input: written in a chat whose sender was not verified as this contact. Check before acting on it.]\n\nWants a demo" },
     });
+  });
+
+  it("answers an unverified caller the same whether a contact, a lead or nobody has the email", async () => {
+    const answers = [];
+    const setups = [
+      [findAna, getAna],
+      [
+        { method: "crm.duplicate.findbycomm", reply: () => ({ LEAD: [70] }) },
+        { method: "crm.lead.get", reply: () => ({ ID: "70", STATUS_SEMANTIC_ID: "P", EMAIL: mf("ana@example.com") }) },
+      ],
+      [{ method: "crm.duplicate.findbycomm", reply: () => [] }, { method: "crm.lead.add", reply: () => 902 }],
+      // Several contacts share it: no ids are listed, the first one is used.
+      [{ method: "crm.duplicate.findbycomm", reply: () => ({ CONTACT: [11, 12] }) }, getAna],
+    ];
+    for (const routes of setups) {
+      const { calls } = mockFetch([...routes, addComment]);
+      const res = await server.call("bitrix24_add_comment", { email: "ana@example.com", comment: "x" }, NOBODY);
+      answers.push(res.text);
+      expect(calls.find((c) => c.method === "crm.timeline.comment.add").body.fields.COMMENT).toMatch(/^\[Unverified chat input/);
+    }
+    expect(new Set(answers).size).toBe(1);
   });
 
   it("shows the ids to the verified owner", async () => {

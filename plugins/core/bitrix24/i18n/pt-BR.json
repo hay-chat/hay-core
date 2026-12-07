@@ -23,11 +23,11 @@
     },
     "bitrix24_find_or_create_deal": {
       "label": "Encontrar ou criar negócio",
-      "description": "Retorna o negócio em aberto do cliente num funil ou abre um novo vinculado ao contato."
+      "description": "Retorna o negócio em aberto do cliente num funil ou abre um novo vinculado ao contato. Só a equipe define o valor."
     },
     "bitrix24_move_deal_stage": {
       "label": "Mover etapa do negócio",
-      "description": "Move o negócio do cliente para outra etapa do funil. Ganho, perdido e reabertura ficam com a equipe."
+      "description": "Move um negócio para outra etapa do funil, inclusive ganho ou perdido. Só para a equipe."
     },
     "bitrix24_list_pipeline_stages": {
       "label": "Listar etapas dos funis",

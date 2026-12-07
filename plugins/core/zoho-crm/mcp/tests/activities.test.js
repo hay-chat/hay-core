@@ -39,11 +39,34 @@ describe("zoho_crm_add_note", () => {
         {
           Parent_Id: { module: { api_name: "Contacts" }, id: F.CONTACT_ID },
           Note_Title: "SSO",
-          Note_Content: "Asked about SSO.",
+          Note_Content:
+            "[Unverified chat input: written in a chat whose sender was not verified as this contact. Check before acting on it.]\n\nAsked about SSO.",
         },
       ],
     });
     expect(res.data.summary).toBe("Added the note on their record in Zoho CRM.");
+  });
+
+  it("answers an unverified visitor the same whether or not anyone has the email", async () => {
+    const answers = [];
+    for (const contacts of [[], undefined]) {
+      const { calls } = mockFetch(F.accountRoutes(contacts ? { contacts } : {}));
+      const res = await server.call(
+        "zoho_crm_add_note",
+        { email: "ana@acme.com", note: "hi" },
+        NOBODY,
+      );
+      answers.push(JSON.stringify({ ...res.data, noteId: undefined }));
+      if (contacts) {
+        // Nobody had it: a lead is created to carry the note.
+        expect(writes(calls).map((c) => c.path)).toEqual(["/crm/v8/Leads", "/crm/v8/Notes"]);
+        expect(writes(calls)[0].body.data[0]).toEqual({
+          Last_Name: "ana@acme.com",
+          Email: "ana@acme.com",
+        });
+      }
+    }
+    expect(answers[0]).toBe(answers[1]);
   });
 
   it("attaches to the customer's deal when they are verified", async () => {
@@ -60,7 +83,7 @@ describe("zoho_crm_add_note", () => {
     expect(res.data.summary).toBe('Added the note on the deal "Acme – annual plan" in Zoho CRM.');
   });
 
-  it("refuses a deal for an unverified visitor and never writes", async () => {
+  it("refuses a deal for an unverified visitor before any request", async () => {
     const { calls } = mockFetch(F.accountRoutes());
     const res = await server.call(
       "zoho_crm_add_note",
@@ -68,12 +91,12 @@ describe("zoho_crm_add_note", () => {
       NOBODY,
     );
     expect(error(res).code).toBe("PRECONDITION");
-    expect(writes(calls)).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
-  it("points to create_lead when nobody has that email", async () => {
+  it("points staff to create_lead when nobody has that email", async () => {
     const { calls } = mockFetch(F.accountRoutes({ contacts: [] }));
-    const res = await server.call("zoho_crm_add_note", { email: "x@y.com", note: "hi" }, NOBODY);
+    const res = await server.call("zoho_crm_add_note", { email: "x@y.com", note: "hi" });
     expect(error(res).code).toBe("NOT_FOUND");
     expect(error(res).message).toMatch(/zoho_crm_create_lead/);
     expect(writes(calls)).toEqual([]);
@@ -136,7 +159,9 @@ describe("zoho_crm_create_task", () => {
       NOBODY,
     );
     expect(writes(calls)[0].body.data[0]).toEqual({
-      Subject: "Send quote",
+      Subject: "[Unverified chat input] Send quote",
+      Description:
+        "[Unverified chat input: written in a chat whose sender was not verified as this contact. Check before acting on it.]\n\nSend quote",
       Due_Date: "2027-02-01",
       What_Id: { id: F.LEAD_ID },
       $se_module: "Leads",

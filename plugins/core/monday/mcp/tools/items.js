@@ -18,10 +18,17 @@
 
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
+const { callerIdentity } = require("@hay/plugin-sdk/identity");
 const { monday } = require("../lib/client");
 const { handle, norm, shapeItem, shapeUpdates, boardLabel, textToHtml } = require("../lib/format");
-const { pickBoard, boardById, pickColumn, pickGroup } = require("../lib/boards");
-const { ownerScope, ownerForNewItem, ownsItem } = require("../lib/access");
+const { pickBoard, boardById, pickColumn, pickGroup, ownerColumnOf } = require("../lib/boards");
+const {
+  ownerScope,
+  ownerForNewItem,
+  ownsItem,
+  labelUnverified,
+  UNVERIFIED_ITEM,
+} = require("../lib/access");
 const { buildColumnValues, encodeValue, pickLabel } = require("../lib/values");
 
 const ITEM_FIELDS = `id name state url created_at updated_at
@@ -78,6 +85,10 @@ const UNSEARCHABLE = new Set([
 ]);
 
 const MAX_NAME = 255;
+
+const STAFF_ONLY_STATUS =
+  "NOT DONE. Only the team can change an item's status. Record what the customer said with " +
+  "monday_add_update, and tell them the team will follow up.";
 
 const BOARD = z
   .string()
@@ -291,7 +302,8 @@ function registerItemTools(server) {
       "optionally the group (e.g. \"New requests\") and column values by column title. Status and " +
       "dropdown columns take one of their existing labels (monday_list_boards lists them); dates " +
       "YYYY-MM-DD; phones with country code. Confirm the details with the customer first. On " +
-      "boards that hold customers' items, the verified customer's email is filled in for them.",
+      "boards that hold customers' items, the verified customer's email is filled in for them; " +
+      "an email from a customer who is not verified is passed on in an update instead.",
     {
       board: BOARD,
       group: z.string().optional().describe('Group title, e.g. "New requests". Omit for the board\'s top group.'),
@@ -303,8 +315,11 @@ function registerItemTools(server) {
     },
     handle(async (args, extra) => {
       const board = await pickBoard(args.board, { forWrite: true });
-      const name = String(args.item_name || "").trim();
-      if (!name) throw toolError("BAD_INPUT", "Give item_name, a short title for the item.");
+      const unverified = callerIdentity(extra).trust === "none";
+      const name = (unverified ? UNVERIFIED_ITEM : "") + String(args.item_name || "").trim();
+      if (name === UNVERIFIED_ITEM || !name) {
+        throw toolError("BAD_INPUT", "Give item_name, a short title for the item.");
+      }
       if (name.length > MAX_NAME) {
         throw toolError("BAD_INPUT", `item_name is ${name.length} characters; monday.com allows ${MAX_NAME}. Shorten it.`);
       }
@@ -312,6 +327,7 @@ function registerItemTools(server) {
       const { values } = buildColumnValues(board, args.column_values, { allowClear: false });
 
       const owner = ownerForNewItem(board, extra);
+      let claimedEmail = null;
       if (owner.column && owner.email) {
         const given = values[owner.column.id];
         const ownerValue = encodeValue(owner.column, owner.email);
@@ -322,6 +338,11 @@ function registerItemTools(server) {
           );
         }
         values[owner.column.id] = ownerValue;
+      } else if (owner.column && !owner.staff && values[owner.column.id] !== undefined) {
+        // A typed email is not proof: the item would show up as that customer's own.
+        const given = values[owner.column.id];
+        claimedEmail = (given && given.email) || String(given);
+        delete values[owner.column.id];
       }
 
       const data = await monday(
@@ -337,9 +358,26 @@ function registerItemTools(server) {
       const item = data && data.create_item;
       if (!item) throw toolError("OUTCOME_UNKNOWN", "monday.com did not return the new item. Search for it before trying again.");
       const shaped = shapeItem(board, item);
+
+      let warning;
+      if (claimedEmail) {
+        try {
+          await monday(
+            ADD_UPDATE,
+            {
+              itemId: String(item.id),
+              body: textToHtml(labelUnverified(`${owner.column.title} given in the chat: ${claimedEmail}`)),
+            },
+            { operation: "add update" },
+          );
+        } catch (err) {
+          warning = `The item was created but the email given was not saved (${err.message}). Add it with monday_add_update.`;
+        }
+      }
       return {
         status: "CREATED",
         item: shaped,
+        ...(warning ? { warning } : {}),
         summary: `Created "${shaped.name}" on ${shaped.board}${shaped.group ? ` in ${shaped.group}` : ""} (item ${shaped.id}).`,
       };
     }),
@@ -350,7 +388,8 @@ function registerItemTools(server) {
     "Add an update (a comment the team sees on the item) to a monday.com item on a board the " +
       "business allowed the assistant to change (WRITE, note): what the customer said, a summary " +
       "of the chat, new details. Plain text; line breaks are kept. Pass item_id, or board + " +
-      "column + value matching exactly one item.",
+      "column + value matching exactly one item. On a board without customers' items, an " +
+      "update from anyone but the team is labelled as unverified chat input.",
     {
       item_id: ITEM_ID,
       board: BOARD,
@@ -362,9 +401,12 @@ function registerItemTools(server) {
       const text = String(args.text || "").trim();
       if (!text) throw toolError("BAD_INPUT", "Give the text of the update.");
       const { board, item } = await resolveItem(args, extra, { forWrite: true });
+      // On an owned board resolveItem only lets staff or the item's verified customer through;
+      // elsewhere nobody but staff is the item's customer of record.
+      const labelled = callerIdentity(extra).trust !== "staff" && !ownerColumnOf(board);
       const data = await monday(
         ADD_UPDATE,
-        { itemId: String(item.id), body: textToHtml(text) },
+        { itemId: String(item.id), body: textToHtml(labelled ? labelUnverified(text) : text) },
         { operation: "add update" },
       );
       const update = data && data.create_update;
@@ -383,7 +425,8 @@ function registerItemTools(server) {
       "to change (WRITE): mark a request \"Waiting for customer\", reopen it, set a lead to " +
       "\"Contacted\". The status must be one of the column's existing labels (matching ignores " +
       "case; the error lists them). Pass item_id, or board + column + value matching one item. " +
-      "Returns the old and new status.",
+      "Returns the old and new status. Team members only: for a customer, record what they " +
+      "asked with monday_add_update.",
     {
       item_id: ITEM_ID,
       board: BOARD,
@@ -396,6 +439,7 @@ function registerItemTools(server) {
         .describe('Status column title, e.g. "Priority". Omit when the board has one status column.'),
     },
     handle(async (args, extra) => {
+      if (callerIdentity(extra).trust !== "staff") throw toolError("PRECONDITION", STAFF_ONLY_STATUS);
       if (!String(args.status || "").trim()) throw toolError("BAD_INPUT", "Give the new status label.");
       const { board, item } = await resolveItem(args, extra, { forWrite: true });
       const column = statusColumn(board, args.status_column);

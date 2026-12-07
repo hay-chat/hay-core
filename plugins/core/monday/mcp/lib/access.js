@@ -12,6 +12,17 @@
  * Boards without that column are shared reference data (a roadmap, a status
  * board): any caller may read them. Core sends the verified customer with every
  * tool call as `_meta["chat.hay/customer"]` (see @hay/plugin-sdk/identity).
+ *
+ * Writes:
+ *   - changing an item's status is staff only (the state of a request or lead
+ *     is the team's call);
+ *   - an update on an item of a board without the email column comes from no
+ *     customer of record, so for anyone but staff it is labelled as unverified
+ *     chat input;
+ *   - a new item's email column is filled only with the verified customer's
+ *     email (or what staff give): an email typed by anyone else is not proof,
+ *     so it is passed on in a labelled update instead, and an item from an
+ *     unverified caller is named "[Unverified] …".
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
@@ -37,13 +48,26 @@ function ownerScope(board, extra) {
   );
 }
 
-/** For a new item: the email column and the verified customer's email to fill in (null otherwise). */
+/**
+ * For a new item: the email column, the verified customer's email to fill in
+ * (null otherwise), and whether the caller may fill it themselves (staff only).
+ */
 function ownerForNewItem(board, extra) {
   const column = ownerColumnOf(board);
   const who = callerIdentity(extra);
   const email = column && who.trust === "verified" && who.email ? who.email : null;
-  return { column, email };
+  return { column, email, staff: who.trust === "staff" };
 }
+
+const UNVERIFIED_LABEL =
+  "[Unverified chat input: written in a chat whose sender was not verified as this item's " +
+  "customer. Check before acting on it.]";
+
+/** Text from a caller who is not staff or the item's verified customer, labelled for the team. */
+const labelUnverified = (text) => `${UNVERIFIED_LABEL}\n\n${text}`;
+
+/** Prefix of an item an unverified caller created. */
+const UNVERIFIED_ITEM = "[Unverified] ";
 
 const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
@@ -71,4 +95,11 @@ function ownsItem(item, column, email) {
   return Boolean(cv) && columnEmails(cv).some((e) => same(e, email));
 }
 
-module.exports = { ownerScope, ownerForNewItem, ownsItem };
+module.exports = {
+  ownerScope,
+  ownerForNewItem,
+  ownsItem,
+  labelUnverified,
+  UNVERIFIED_LABEL,
+  UNVERIFIED_ITEM,
+};

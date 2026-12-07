@@ -278,6 +278,34 @@ describe("monday_create_item", () => {
     expect(created[0]).toMatchObject({ boardId: "1001", groupId: null, columnValues: null });
   });
 
+  it("never files an item under an email the caller did not verify, and marks unverified items", async () => {
+    for (const who of [ANONYMOUS, { _meta: { "chat.hay/customer": { trust: "verified", source: "channel", externalId: "x", email: null, phone: "+5511987654321" } } }]) {
+      const created = [];
+      const updates = [];
+      mockFetch(mondayOps({ created, updates }));
+      const res = await server.call(
+        "monday_create_item",
+        { board: "support", item_name: "Refund please", column_values: { Email: "ana@example.com", "Order number": "1042" } },
+        who,
+      );
+      expect(res.isError).toBe(false);
+      expect(JSON.parse(created[0].columnValues)).toEqual({ text_order: "1042" });
+      expect(updates).toHaveLength(1);
+      expect(updates[0].itemId).toBe("777");
+      expect(updates[0].body).toMatch(/^\[Unverified chat input.*Email given in the chat: ana@example\.com$/s);
+      expect(created[0].itemName).toBe(who === ANONYMOUS ? "[Unverified] Refund please" : "Refund please");
+    }
+  });
+
+  it("keeps the email staff give for the customer", async () => {
+    const created = [];
+    const updates = [];
+    mockFetch(mondayOps({ created, updates }));
+    await server.call("monday_create_item", { board: "support", item_name: "x", column_values: { Email: "bob@example.com" } });
+    expect(JSON.parse(created[0].columnValues)).toEqual({ email: { email: "bob@example.com", text: "bob@example.com" } });
+    expect(updates).toEqual([]);
+  });
+
   it("does not replay a create that failed with a 5xx, and maps auth and rate limits", async () => {
     let { calls } = mockFetch({ ...mondayOps(), CreateItem: () => ({ status: 500, body: { error_message: "Internal" } }) });
     let res = await server.call("monday_create_item", { board: "support", item_name: "x" });
@@ -314,6 +342,18 @@ describe("monday_add_update", () => {
     expect(writeOps(calls)).toEqual([]);
   });
 
+  it("labels an update from a customer on a board without customers' items", async () => {
+    process.env.MONDAY_WRITE_BOARDS += ",Product roadmap";
+    for (const [who, labelled] of [[ANONYMOUS, true], [AS_ANA, true], [AS_STAFF, false]]) {
+      resetCaches();
+      const updates = [];
+      mockFetch(mondayOps({ updates }));
+      const res = await server.call("monday_add_update", { item_id: "601", text: "Me too" }, who);
+      expect(res.isError).toBe(false);
+      expect(updates[0].body.startsWith("[Unverified chat input")).toBe(labelled);
+    }
+  });
+
   it("returns NOT_FOUND for an unknown item", async () => {
     mockFetch(mondayOps({ items: [] }));
     expect((await server.call("monday_add_update", { item_id: "123", text: "hi" })).error.code).toBe("NOT_FOUND");
@@ -324,10 +364,20 @@ describe("monday_change_status", () => {
   it("sets the label by its id and reports before and after", async () => {
     const changed = [];
     mockFetch(mondayOps({ changed }));
-    const res = await server.call("monday_change_status", { item_id: "501", status: "done" }, AS_ANA);
+    const res = await server.call("monday_change_status", { item_id: "501", status: "done" });
     expect(res.isError).toBe(false);
     expect(changed).toEqual([{ boardId: "1001", itemId: "501", columnValues: JSON.stringify({ status: { index: 1 } }) }]);
     expect(res.data).toMatchObject({ status: "UPDATED", before: "Waiting for customer", after: "Done" });
+  });
+
+  it("is staff only: a customer cannot change even their own item's status", async () => {
+    const { calls } = mockFetch(mondayOps());
+    for (const who of [AS_ANA, ANONYMOUS]) {
+      const res = await server.call("monday_change_status", { item_id: "501", status: "done" }, who);
+      expect(res.error.code).toBe("PRECONDITION");
+      expect(res.error.message).toMatch(/monday_add_update/);
+    }
+    expect(calls).toEqual([]);
   });
 
   it("does nothing when the item already has that status", async () => {
@@ -337,14 +387,12 @@ describe("monday_change_status", () => {
     expect(writeOps(calls)).toEqual([]);
   });
 
-  it("refuses unknown labels, read-only boards and other customers' items without writing", async () => {
+  it("refuses unknown labels and read-only boards without writing", async () => {
     const { calls } = mockFetch(mondayOps());
     let res = await server.call("monday_change_status", { item_id: "501", status: "Escalated" });
     expect(res.error.code).toBe("BAD_INPUT");
     expect(res.error.details.labels).toEqual(["Working on it", "Done", "Waiting for customer", "Stuck"]);
     res = await server.call("monday_change_status", { item_id: "601", status: "Shipped" });
-    expect(res.error.code).toBe("PRECONDITION");
-    res = await server.call("monday_change_status", { item_id: "502", status: "Done" }, AS_ANA);
     expect(res.error.code).toBe("PRECONDITION");
     expect(writeOps(calls)).toEqual([]);
   });

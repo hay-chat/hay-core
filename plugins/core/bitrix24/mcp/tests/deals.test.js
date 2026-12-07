@@ -61,6 +61,28 @@ describe("bitrix24_find_or_create_deal", () => {
     expect(calls.find((c) => c.method === "crm.status.list").body.filter).toEqual({ ENTITY_ID: "DEAL_STAGE_3" });
   });
 
+  it("ignores the amount a customer names", async () => {
+    const { calls } = mockFetch([
+      findAna,
+      getAna,
+      pipelines,
+      deals([]),
+      { method: "crm.item.add", reply: (b) => ({ item: { id: 777, ...b.fields, stageId: "NEW", stageSemanticId: "P" } }) },
+      stages,
+    ]);
+    const res = await server.call(
+      "bitrix24_find_or_create_deal",
+      { email: "ana@example.com", title: "Chairs", amount: 1, currency: "brl" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(res.data.created).toBe(true);
+    expect(calls.find((c) => c.method === "crm.item.add").body.fields).toEqual({
+      title: "Chairs",
+      categoryId: 0,
+      contactIds: [11],
+    });
+  });
+
   it("refuses an unverified caller before any call", async () => {
     const { calls } = mockFetch([]);
     const res = await server.call("bitrix24_find_or_create_deal", { email: "ana@example.com" }, NOBODY);
@@ -80,9 +102,19 @@ describe("bitrix24_find_or_create_deal", () => {
 describe("bitrix24_move_deal_stage", () => {
   const update = { method: "crm.item.update", reply: (b) => ({ item: { ...DEAL, ...b.fields } }) };
 
-  it("moves the customer's only open deal by stage name", async () => {
+  it("is staff only: a verified customer cannot move even their own deal", async () => {
     const { calls } = mockFetch([findAna, getAna, deals([DEAL]), stages, update]);
-    const res = await server.call("bitrix24_move_deal_stage", { email: "ana@example.com", stage: "negotiation" }, verified({ email: "ana@example.com" }));
+    for (const who of [verified({ email: "ana@example.com" }), NOBODY]) {
+      const res = await server.call("bitrix24_move_deal_stage", { email: "ana@example.com", stage: "negotiation" }, who);
+      expect(res.data.code).toBe("PRECONDITION");
+      expect(res.data.message).toMatch(/bitrix24_add_comment/);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("moves the contact's only open deal by stage name, for staff", async () => {
+    const { calls } = mockFetch([findAna, getAna, deals([DEAL]), stages, update]);
+    const res = await server.call("bitrix24_move_deal_stage", { email: "ana@example.com", stage: "negotiation" });
     expect(res.data).toMatchObject({ moved: true, deal: { stage: "Negotiation" } });
     expect(res.data.summary).toMatch(/from New to Negotiation/);
     expect(calls.find((c) => c.method === "crm.item.update").body).toEqual({
@@ -92,9 +124,9 @@ describe("bitrix24_move_deal_stage", () => {
     });
   });
 
-  it("moves a deal by id for its verified contact", async () => {
-    const { methods } = mockFetch([{ method: "crm.item.get", reply: () => ({ item: DEAL }) }, findAna, stages, update]);
-    const res = await server.call("bitrix24_move_deal_stage", { deal_id: 501, stage: "Proposal sent" }, verified({ email: "ana@example.com" }));
+  it("moves a deal by id for staff", async () => {
+    const { methods } = mockFetch([{ method: "crm.item.get", reply: () => ({ item: DEAL }) }, stages, update]);
+    const res = await server.call("bitrix24_move_deal_stage", { deal_id: 501, stage: "Proposal sent" });
     expect(res.data.moved).toBe(true);
     expect(methods()).toContain("crm.item.update");
   });

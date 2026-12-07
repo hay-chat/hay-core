@@ -80,8 +80,8 @@ One tool per support step, not per endpoint. Names are prefixed `attio_`.
 | `attio_get_contact`            | read, customerData | Email/phone → person, company, deals (stage, value; open first), lists they are on, summary                                        |
 | `attio_save_contact`           | `customer_update`  | Create the person (assert by email) with company, or add a name, email, phone, job title or company (existing values are kept)     |
 | `attio_find_or_create_company` | `other_write`      | Domain, URL or work email → the company, or a new one (assert by `domains`); free mail providers refused                           |
-| `attio_find_or_create_deal`    | `other_write`      | Reuse the customer's open deal with a matching name, or create one at a stage (default: first), owned by the default owner         |
-| `attio_move_deal_stage`        | `other_write`      | Move the deal (by id, name or the only open one) to a stage by name; "won"/"lost"/"ganho"/"perdido" understood                     |
+| `attio_find_or_create_deal`    | `other_write`      | Reuse the customer's open deal with a matching name, or create one (stage and value from staff only; else the first stage)         |
+| `attio_move_deal_stage`        | `other_write`      | Staff only: move the deal (by id, name or the only open one) to a stage by name; "won"/"lost"/"ganho"/"perdido" understood         |
 | `attio_add_note`               | `note`             | Plain-text note on the person, or on one of their deals                                                                            |
 | `attio_create_task`            | `note`             | Task linked to the person (and deal), deadline read in an IANA time zone, assigned to the deal owner or default owner              |
 | `attio_add_to_list`            | `other_write`      | Lead capture: find or create the person, add them (or their company, for a company list) to a list at an optional stage, plus note |
@@ -90,15 +90,22 @@ One tool per support step, not per endpoint. Names are prefixed `attio_`.
 
 Core sends the verified customer with each call (`@hay/plugin-sdk/identity`).
 
-- Reading a person and changing one (contact details, deals, stages): staff, or the verified
-  customer whose email or phone is on the person. Others are refused before any request.
-- Lead capture (`attio_add_to_list`, creating a person or company), notes and tasks: anyone, on the
-  person with the email or phone they gave, because they only add records for the team. An
-  existing person is never changed by them, an existing list entry keeps its stage, and the answer
-  shows nothing about the person (not even whether they were on the list) unless the caller is
-  staff or that verified customer. Naming one of the person's deals needs the same verification.
-- An existing company's details are shown only to staff or a verified customer with an email on
-  that domain.
+- Reading a person, changing their contact details and opening a deal: staff, or the verified
+  customer whose email or phone is on the person. Others are refused before any request. A
+  customer's deal always starts at the first stage and the value they name is not taken.
+- Moving a deal (stage, won, lost) and moving an existing list entry to another stage: staff only.
+  For a customer the agent records what they said with `attio_add_note`.
+- Lead capture (`attio_add_to_list`, `attio_save_contact` for a new person, creating a company),
+  notes and tasks: anyone, on the person with the email or phone they gave, because they only add
+  records for the team. A caller who is neither staff nor the verified customer with that email or
+  phone is "blind": the answer is the same whether or not someone already has that email or phone
+  (anything that must be asked, such as the name or a phone's country, is asked before the
+  lookup); when nobody does, a person is created with it; an existing person is never changed
+  (`attio_save_contact` leaves a note with the details instead); and what they wrote is labelled
+  "[Unverified chat input …]". Naming one of the person's deals needs staff or that verified
+  customer.
+- A company's details, and whether it was new, are shown only to staff or a verified customer with
+  an email on that domain.
 
 Errors are `{ code, retryable, message }` from `@hay/plugin-sdk/tool-errors`: `NOT_FOUND` with the
 next step, `BAD_INPUT` (with the valid stages or lists), `PRECONDITION` (not verified, not theirs,

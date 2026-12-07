@@ -5,6 +5,11 @@
  *                       + list memberships, in parallel
  *   attio_save_contact  people query → assert a new person (by email), or append
  *                       to the existing one (PATCH appends multiselect values)
+ *
+ * attio_save_contact changes an existing person only for staff or that verified
+ * customer. For anyone else (a "blind" caller, lib/access.js) the details are
+ * passed on, as a new person or as a labelled note on the existing one, and the
+ * answer is the same either way.
  */
 
 const { z } = require("zod");
@@ -28,6 +33,8 @@ const {
   keysAsGiven,
   requireKey,
   staffRecordId,
+  ownsKeys,
+  labelUnverified,
 } = require("../lib/access");
 const {
   contactsOf,
@@ -45,7 +52,28 @@ const {
   refIds,
   idOf,
 } = require("../lib/attio");
-const { attioPatch } = require("../lib/client");
+const { attioPatch, attioPost } = require("../lib/client");
+
+/** The one answer a blind caller gets from attio_save_contact, whatever was in Attio. */
+const PASSED_ON = {
+  saved: true,
+  summary: "Passed the contact details to the team in Attio.",
+};
+
+/** The details a blind caller gave, as a note for the team on the existing person. */
+function detailsNote({ name, keys, newEmail, newPhone, jobTitle, domain }) {
+  const lines = [
+    "Contact details given in the chat:",
+    name && `Name: ${name}`,
+    keys.email && `Email: ${keys.email}`,
+    keys.phone && `Phone: ${keys.phone}`,
+    newEmail && `New email: ${newEmail}`,
+    newPhone && `New phone: ${newPhone}`,
+    jobTitle && `Job title: ${jobTitle}`,
+    domain && `Company website: ${domain}`,
+  ].filter(Boolean);
+  return labelUnverified(lines.join("\n"));
+}
 
 const contactKeys = {
   email: z.string().optional().describe("Customer's email address, e.g. ana@acme.com"),
@@ -139,8 +167,9 @@ function registerContactTools(server) {
       "phone, otherwise updates the existing one: a new name or job title, an extra email or " +
       "phone (existing ones are kept), or their company by website domain (found or created). " +
       "Phones need the country code (+55…) or phone_country. Changing an existing person works " +
-      "only for a verified customer (their own record) or staff; otherwise record the new " +
-      "details with attio_add_note.",
+      "only for a verified customer (their own record) or staff. For anyone else the details " +
+      "are passed to the team (as a new person, or as a note on the existing one) and the " +
+      "answer only confirms that.",
     {
       ...contactKeys,
       phone_country: z
@@ -176,8 +205,22 @@ function registerContactTools(server) {
       }
       // Validate the phone to add before anything is written.
       const newPhoneValue = phoneForWrite(newPhone, args.phone_country, "new_phone");
+      // Asked before the lookup when the keys are not the caller's own, so whether the
+      // name or the phone's country is needed does not tell them if the person exists.
+      const ownKeys = ownsKeys(identity, keys);
+      if (!ownKeys) {
+        if (!name) {
+          throw toolError("BAD_INPUT", "Ask the customer's name to save their contact.", {
+            details: { field: "name" },
+          });
+        }
+        phoneForWrite(keys.phone, args.phone_country);
+      }
 
       const { person, others } = await resolvePerson({ recordId, ...keys });
+      // Neither staff nor the verified customer with these keys: the answer must not
+      // say whether someone already has this email or phone.
+      const blind = !ownKeys && !(person && canSee(identity, person));
 
       if (!person) {
         if (!name) {
@@ -210,6 +253,7 @@ function registerContactTools(server) {
               })
             ).data
           : created;
+        if (blind) return PASSED_ON;
         return {
           created: true,
           person: shapePerson(saved),
@@ -223,13 +267,24 @@ function registerContactTools(server) {
         };
       }
 
+      if (blind) {
+        // An existing person is never changed from an unverified chat: the team gets a note.
+        await attioPost("/v2/notes", {
+          data: {
+            parent_object: "people",
+            parent_record_id: idOf(person),
+            title: "Contact details given in the chat",
+            format: "plaintext",
+            content: detailsNote({ name, keys, newEmail, newPhone, jobTitle, domain }),
+          },
+        });
+        return PASSED_ON;
+      }
       if (identity.trust !== "staff" && !canSee(identity, person)) {
         throw toolError(
           "PRECONDITION",
-          "NOT DONE. A person with that email or phone already exists in Attio, and their " +
-            "details can only be changed for a verified customer. Record the new details with " +
-            "attio_add_note so the team can update them. Do not reveal anything about the " +
-            "existing person.",
+          "NOT DONE. That person is not the verified customer in this conversation, so their " +
+            "details cannot be changed here. Do not reveal anything about them.",
         );
       }
 

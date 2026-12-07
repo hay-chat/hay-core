@@ -23,7 +23,11 @@ describe("bitrix24_create_lead", () => {
       NOBODY,
     );
     expect(res.isError).toBe(false);
-    expect(res.data).toMatchObject({ created: true, leadId: 901 });
+    // An unverified visitor only hears that the request was passed on.
+    expect(res.data).toEqual({
+      passedOn: true,
+      summary: "Passed the request to the sales team in Bitrix24. Tell the customer the team will contact them.",
+    });
     const sent = calls.find((c) => c.method === "crm.lead.add").body;
     expect(sent.fields).toMatchObject({
       TITLE: "Ana Maria Souza",
@@ -31,7 +35,7 @@ describe("bitrix24_create_lead", () => {
       LAST_NAME: "Souza",
       EMAIL: [{ VALUE: "ana@example.com", VALUE_TYPE: "WORK" }],
       PHONE: [{ VALUE: "+55 11 98765-4321", VALUE_TYPE: "WORK" }],
-      COMMENTS: "Need 20 chairs",
+      COMMENTS: "[Unverified chat input: written in a chat whose sender was not verified as this contact. Check before acting on it.]\n\nNeed 20 chairs",
       COMPANY_TITLE: "Acme",
       OPENED: "Y",
     });
@@ -55,12 +59,25 @@ describe("bitrix24_create_lead", () => {
       { method: "crm.timeline.comment.add", reply: () => 5 },
     ]);
     const res = await server.call("bitrix24_create_lead", { name: "Ana", email: "ana@example.com", message: "Any news?" }, NOBODY);
-    expect(res.data.created).toBe(false);
-    expect(res.data.leadId).toBeUndefined();
+    expect(res.data).toEqual({
+      passedOn: true,
+      summary: "Passed the request to the sales team in Bitrix24. Tell the customer the team will contact them.",
+    });
     expect(methods()).not.toContain("crm.lead.add");
     const comment = calls.find((c) => c.method === "crm.timeline.comment.add").body;
     expect(comment.fields).toMatchObject({ ENTITY_TYPE_ID: 1, ENTITY_ID: 77 });
-    expect(comment.fields.COMMENT).toMatch(/Any news\?/);
+    expect(comment.fields.COMMENT).toMatch(/^\[Unverified chat input.*Any news\?$/s);
+  });
+
+  it("creates and shows a lead for a verified customer", async () => {
+    const { calls } = mockFetch([nothing, addLead]);
+    const res = await server.call(
+      "bitrix24_create_lead",
+      { name: "Ana", email: "ana@example.com", message: "Chairs" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(res.data).toMatchObject({ created: true, leadId: 901 });
+    expect(calls.find((c) => c.method === "crm.lead.add").body.fields.COMMENTS).toBe("Chairs");
   });
 
   it("shows the existing lead id to the verified owner", async () => {

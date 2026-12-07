@@ -7,21 +7,23 @@
  *   attio_move_deal_stage      deal (id, or the customer's open deal by name)
  *                              → stage by name (won / lost understood)
  *
- * Both act only for staff or for the verified customer on the deal.
+ * Opening a deal: staff, or the verified customer for themselves. A customer's
+ * deal always starts at the first stage, and the value they name is not taken:
+ * what a deal is worth and how far it has got are the sales team's call.
+ * Moving a deal (stage, won, lost) is staff only.
  * Deals are a standard Attio object that a workspace admin must activate.
  */
 
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, clean, matchByName, norm, phoneForWrite, splitName } = require("../lib/format");
-const { identityOf, canSee, personToChange } = require("../lib/access");
+const { identityOf, personToChange } = require("../lib/access");
 const {
   idOf,
   refIds,
   personName,
   shapePerson,
   createPerson,
-  getPerson,
   dealStages,
   dealsOfPerson,
   getDeal,
@@ -36,6 +38,11 @@ const STAGE_SYNONYMS = {
   won: ["won", "win", "closed won", "deal won", "ganho", "ganha", "fechado", "fechada"],
   lost: ["lost", "lose", "closed lost", "deal lost", "perdido", "perdida"],
 };
+
+const STAFF_ONLY_MOVE =
+  "NOT DONE. Only the sales team can move a deal to another stage or mark it won or lost. " +
+  "To pass on what the customer said (e.g. that they want to go ahead or are not buying), " +
+  "use attio_add_note.";
 
 const personArgs = {
   email: z.string().optional().describe("Customer's email address, e.g. ana@acme.com"),
@@ -80,22 +87,9 @@ async function noteOnDeal(dealId, title, content) {
   });
 }
 
-/** The deal to move: by id (checked against the caller), or the customer's open deal by name. */
+/** The deal to move (staff only): by id, or the person's open deal by name (or their only one). */
 async function dealToMove(identity, args) {
-  if (clean(args.deal_id)) {
-    const deal = await getDeal(clean(args.deal_id));
-    if (identity.trust !== "staff") {
-      const peopleIds = refIds(deal, "associated_people").slice(0, 5);
-      const people = await Promise.all(peopleIds.map((id) => getPerson(id)));
-      if (identity.trust !== "verified" || !people.some((p) => canSee(identity, p))) {
-        throw toolError(
-          "PRECONDITION",
-          "NOT DONE. That deal is not linked to the verified customer in this conversation.",
-        );
-      }
-    }
-    return deal;
-  }
+  if (clean(args.deal_id)) return getDeal(clean(args.deal_id));
   const { person } = await personToChange(identity, args);
   if (!person) {
     throw toolError(
@@ -137,8 +131,9 @@ function registerDealTools(server) {
       "(creating them when name is given and nobody matches), reuses an open deal of theirs " +
       "whose name matches, and otherwise creates one at the given stage (default: the first " +
       "stage), owned by the default owner and linked to the person and their company, with an " +
-      "optional note. For a verified customer (their own record) or staff. For an unverified " +
-      "visitor's sales question use attio_add_to_list.",
+      "optional note. For a verified customer (their own record) or staff; for a customer the " +
+      "deal always starts at the first stage and value is ignored (staff set those). For an " +
+      "unverified visitor's sales question use attio_add_to_list.",
     {
       ...personArgs,
       phone_country: z
@@ -154,9 +149,14 @@ function registerDealTools(server) {
         .number()
         .optional()
         .describe(
-          "Expected deal value, e.g. 1200 (in the currency set on the deal value in Attio)",
+          "Expected deal value, e.g. 1200, in the currency set on the deal value in Attio (staff only)",
         ),
-      stage: z.string().optional().describe('Stage name, e.g. "In Progress" (default: the first)'),
+      stage: z
+        .string()
+        .optional()
+        .describe(
+          'Stage name, e.g. "In Progress", staff only (default and for customers: the first)',
+        ),
       note: z
         .string()
         .optional()
@@ -164,6 +164,7 @@ function registerDealTools(server) {
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      const isStaff = identity.trust === "staff";
       const dealName = clean(args.deal_name);
       if (!dealName) {
         throw toolError("BAD_INPUT", "Give the deal a name.", { details: { field: "deal_name" } });
@@ -195,7 +196,7 @@ function registerDealTools(server) {
       }
 
       // Everything a new deal needs is checked before the first write.
-      const stage = pickStage(await dealStages(), args.stage);
+      const stage = pickStage(await dealStages(), isStaff ? args.stage : undefined);
       const owner = await defaultOwner();
       if (!owner) {
         throw toolError(
@@ -230,7 +231,7 @@ function registerDealTools(server) {
             name: dealName,
             stage: stage.title,
             owner: [owner],
-            ...(args.value !== undefined ? { value: args.value } : {}),
+            ...(isStaff && args.value !== undefined ? { value: args.value } : {}),
             associated_people: personRef(person),
             ...(companyId
               ? {
@@ -268,8 +269,8 @@ function registerDealTools(server) {
     "attio_move_deal_stage",
     'Move the customer\'s deal to another stage (stage name, matched leniently; "won" and ' +
       '"lost" pick the won / lost stage). Finds the deal by deal_id, or among the customer\'s ' +
-      "open deals by name (or their only open deal). For a verified customer (their own deal) " +
-      "or staff.",
+      "open deals by name (or their only open deal). Staff only: for a customer, record what " +
+      "they said with attio_add_note instead.",
     {
       ...personArgs,
       deal_id: z.string().optional().describe("Attio deal record id"),
@@ -278,6 +279,7 @@ function registerDealTools(server) {
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      if (identity.trust !== "staff") throw toolError("PRECONDITION", STAFF_ONLY_MOVE);
       if (!clean(args.stage)) {
         throw toolError("BAD_INPUT", "Say which stage to move the deal to.", {
           details: { field: "stage" },

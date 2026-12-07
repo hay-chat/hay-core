@@ -7,8 +7,11 @@
  *   zoho_crm_update_deal_stage    resolve the contact → their deals → stage
  *                                 picklist → PUT /Deals/{id} { Stage }
  *
- * Both work only for staff or the verified customer on the contact. Deals hang
- * off Contacts: a customer who is still a Lead is converted by the team first.
+ * Opening a deal: staff, or the verified customer on the contact. A customer's
+ * deal starts in the first stage and the amount they name is not taken: what a
+ * deal is worth and how far it has got are the sales team's call. Moving a deal
+ * is staff only. Deals hang off Contacts: a customer who is still a Lead is
+ * converted by the team first.
  *
  * Env: ZOHO_CRM_DEFAULT_PIPELINE  optional pipeline for new deals (orgs with pipelines)
  *
@@ -32,6 +35,11 @@ const {
 const { zohoPost, zohoPut, ZohoApiError } = require("../lib/client");
 
 const DEFAULT_CLOSING_DAYS = 30;
+
+const STAFF_ONLY_MOVE =
+  "NOT DONE. Only the sales team can move a deal to another stage or close it. To pass on what " +
+  "the customer said (e.g. that they accept the proposal or are not buying), use " +
+  "zoho_crm_add_note.";
 
 const customerKeys = {
   email: z.string().optional().describe("Customer's email address, e.g. ana@acme.com"),
@@ -119,15 +127,23 @@ function registerDealTools(server) {
     "Open a sales opportunity (deal) for the customer in Zoho CRM, or find the one they already " +
       "have: reuses their open deal with the same name, otherwise creates it linked to their " +
       "contact and company, in the stage you name (default: the first stage). Works only for a " +
-      "verified customer (their own contact) or staff, and only for contacts (not leads).",
+      "verified customer (their own contact) or staff, and only for contacts (not leads); for " +
+      "a customer the deal always starts in the first stage and amount is ignored (staff set " +
+      "those).",
     {
       ...customerKeys,
       deal_name: z
         .string()
         .optional()
         .describe('Deal name, e.g. "Acme – 20 seats" (default: "<company or name> – chat")'),
-      stage: z.string().optional().describe('Stage name, e.g. "Qualification" (lenient match)'),
-      amount: z.number().optional().describe("Expected value in the CRM's currency, e.g. 5000"),
+      stage: z
+        .string()
+        .optional()
+        .describe('Stage name, e.g. "Qualification", staff only (default: the first stage)'),
+      amount: z
+        .number()
+        .optional()
+        .describe("Expected value in the CRM's currency, e.g. 5000 (staff only)"),
       closing_date: z
         .string()
         .optional()
@@ -142,6 +158,7 @@ function registerDealTools(server) {
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      const isStaff = identity.trust === "staff";
       const contact = await contactFor(identity, args);
       const company = contact.Account_Name?.name;
       const dealName = clean(args.deal_name) || `${company || fullName(contact)} – chat`;
@@ -159,7 +176,10 @@ function registerDealTools(server) {
         };
       }
 
-      const [stage, timeZone] = await Promise.all([stageFor(args.stage), orgTimeZone()]);
+      const [stage, timeZone] = await Promise.all([
+        stageFor(isStaff ? args.stage : undefined),
+        orgTimeZone(),
+      ]);
       const closingDate = readDate(args.closing_date, {
         field: "closing_date",
         timeZone,
@@ -170,7 +190,7 @@ function registerDealTools(server) {
         Deal_Name: dealName,
         Stage: stage.value,
         Closing_Date: closingDate,
-        Amount: args.amount,
+        Amount: isStaff ? args.amount : undefined,
         Pipeline: pipeline,
         Contact_Name: { id: contact.id },
         Account_Name: contact.Account_Name?.id ? { id: contact.Account_Name.id } : undefined,
@@ -202,8 +222,8 @@ function registerDealTools(server) {
     "zoho_crm_update_deal_stage",
     "Move one of the customer's Zoho CRM deals to another stage (e.g. the customer accepted the " +
       "proposal). Names the deal by name, or uses their only open deal; the stage is matched " +
-      "leniently against the account's stages. Closed deals are changed only by staff. Works " +
-      "only for a verified customer (their own deal) or staff.",
+      "leniently against the account's stages. Staff only: for a customer, record what they " +
+      "said with zoho_crm_add_note instead.",
     {
       ...customerKeys,
       deal: z
@@ -214,6 +234,7 @@ function registerDealTools(server) {
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      if (identity.trust !== "staff") throw toolError("PRECONDITION", STAFF_ONLY_MOVE);
       const contact = await contactFor(identity, args);
       const deals = await listDeals(contact.id);
       if (!deals.length) {
@@ -234,14 +255,6 @@ function registerDealTools(server) {
           },
         );
       }
-      if (isClosedStage(deal.Stage) && identity.trust !== "staff") {
-        throw toolError(
-          "PRECONDITION",
-          `The deal "${deal.Deal_Name}" is already closed (${deal.Stage}). Reopening it is for the ` +
-            "sales team: record the request with zoho_crm_add_note.",
-        );
-      }
-
       const stage = await stageFor(args.stage);
       if (norm(stage.value) === norm(deal.Stage) || norm(stage.name) === norm(deal.Stage)) {
         return {

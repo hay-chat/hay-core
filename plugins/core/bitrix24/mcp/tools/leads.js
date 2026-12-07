@@ -3,6 +3,11 @@
  * sales team, without creating duplicates.
  *
  * crm.lead.add: https://apidocs.bitrix24.com/api-reference/crm/leads/crm-lead-add.html
+ *
+ * Anyone may use it. For a "blind" caller (neither staff nor the verified
+ * customer with that email or phone, lib/access.js) the answer is the same
+ * whether or not they already had an open lead, and their message is labelled
+ * as unverified chat input.
  */
 
 const { z } = require("zod");
@@ -10,7 +15,20 @@ const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { bitrix } = require("../lib/client");
 const { ok, fail } = require("../lib/format");
 const { ENTITY, findIds, getLead } = require("../lib/crm");
-const { identityOf, keysAsGiven, requireKey, canSee } = require("../lib/access");
+const {
+  identityOf,
+  keysAsGiven,
+  requireKey,
+  canSee,
+  ownsKeys,
+  labelUnverified,
+} = require("../lib/access");
+
+/** The one answer a blind caller gets, whatever was in Bitrix24. */
+const PASSED_ON = {
+  passedOn: true,
+  summary: "Passed the request to the sales team in Bitrix24. Tell the customer the team will contact them.",
+};
 
 /** "Ana Maria Souza" → { NAME: "Ana Maria", LAST_NAME: "Souza" }. */
 function splitName(name) {
@@ -47,6 +65,7 @@ function registerLeadTools(server) {
         const keys = keysAsGiven(args);
         requireKey(keys);
         const message = args.message?.trim();
+        const blind = !ownsKeys(identity, keys);
 
         const { contactIds, leadIds } = await findIds(keys);
 
@@ -60,10 +79,13 @@ function registerLeadTools(server) {
               fields: {
                 ENTITY_TYPE_ID: ENTITY.LEAD,
                 ENTITY_ID: leadId,
-                COMMENT: `New message from the chat (${name}):\n${message}`,
+                COMMENT: blind
+                  ? labelUnverified(`New message from the chat (${name}):\n${message}`)
+                  : `New message from the chat (${name}):\n${message}`,
               },
             });
           }
+          if (blind) return ok(PASSED_ON);
           const visible = canSee(identity, lead);
           return ok({
             created: false,
@@ -83,7 +105,7 @@ function registerLeadTools(server) {
         };
         if (keys.email) fields.EMAIL = [{ VALUE: keys.email, VALUE_TYPE: "WORK" }];
         if (keys.phone) fields.PHONE = [{ VALUE: keys.phone, VALUE_TYPE: "WORK" }];
-        if (message) fields.COMMENTS = message;
+        if (message) fields.COMMENTS = blind ? labelUnverified(message) : message;
         if (args.company?.trim()) fields.COMPANY_TITLE = args.company.trim();
         // Exactly one contact with that email/phone: link it (marks a returning customer).
         if (contactIds.length === 1) fields.CONTACT_ID = contactIds[0];
@@ -94,6 +116,7 @@ function registerLeadTools(server) {
           params: { REGISTER_SONET_EVENT: "Y" },
         });
         const leadId = Number(reply.result);
+        if (blind) return ok(PASSED_ON);
         return ok({
           created: true,
           leadId,

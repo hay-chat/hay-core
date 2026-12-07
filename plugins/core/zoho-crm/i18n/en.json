@@ -17,11 +17,11 @@
     },
     "zoho_crm_find_or_create_deal": {
       "label": "Find or create deal",
-      "description": "Opens a deal for the verified customer's contact, or returns their open deal with the same name."
+      "description": "Opens a deal for the verified customer's contact, or returns their open deal with the same name. Only team members set the stage and amount."
     },
     "zoho_crm_update_deal_stage": {
       "label": "Update deal stage",
-      "description": "Moves one of the verified customer's deals to another stage."
+      "description": "Moves one of the customer's deals to another stage. Team members only."
     },
     "zoho_crm_add_note": {
       "label": "Add note",

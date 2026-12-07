@@ -8,9 +8,11 @@
  *                      → note on the person with what the visitor asked
  *
  * Anyone may use it: it only adds records. An existing person is linked, never
- * changed, an existing entry keeps its stage unless the caller is staff or that
- * verified customer, and the answer reveals nothing about an existing person to
- * anyone else.
+ * changed, and an existing entry keeps its stage unless the caller is staff
+ * (where a lead stands in the pipeline is the team's call). For a "blind"
+ * caller (neither staff nor the verified customer with that email or phone) the
+ * answer is the same whether or not the person or entry existed, and the note
+ * is labelled as unverified chat input.
  */
 
 const { z } = require("zod");
@@ -23,7 +25,13 @@ const {
   phoneForWrite,
   splitName,
 } = require("../lib/format");
-const { identityOf, personToAnnotate } = require("../lib/access");
+const {
+  identityOf,
+  personToAnnotate,
+  keysAsGiven,
+  ownsKeys,
+  labelUnverified,
+} = require("../lib/access");
 const {
   idOf,
   refIds,
@@ -76,7 +84,8 @@ function registerListTools(server) {
       '"Inbound leads"; default: the list set in the plugin settings), optionally at a stage, ' +
       "and saves a note with what they asked. Finds the person by email or phone or creates " +
       "them (with their name); for a list of companies, their company is added (company_domain " +
-      "when it is new). Works for any visitor; an existing person is linked, never changed. " +
+      "when it is new). Works for any visitor; an existing person is linked, never changed, " +
+      "and only staff can move an existing entry to another stage. " +
       "Use it when someone wants pricing, a demo, a quote or to talk to sales.",
     {
       email: z.string().optional().describe("Visitor's email address (email or phone is required)"),
@@ -137,10 +146,25 @@ function registerListTools(server) {
       const stages = clean(args.stage) ? await listStages(list) : null;
       const stage = pickListStage(stages, list, args.stage);
 
+      // Checked before the lookup when the keys are not the caller's own, so what is
+      // asked for does not tell them whether the person exists.
+      const given = keysAsGiven({ email: args.email, phone: args.phone });
+      if (!ownsKeys(identity, given)) {
+        phoneForWrite(given.phone, args.phone_country);
+        if (parentObject === "companies" && !domain) {
+          throw toolError(
+            "BAD_INPUT",
+            `The list "${list.name}" holds companies. Ask for the visitor's company website and ` +
+              "pass company_domain.",
+            { details: { field: "company_domain" } },
+          );
+        }
+      }
+
       const {
         person: existing,
         keys,
-        visible,
+        blind,
       } = await personToAnnotate(identity, {
         email: args.email,
         phone: args.phone,
@@ -164,7 +188,6 @@ function registerListTools(server) {
         });
         personCreated = true;
       }
-      const mayChange = personCreated || visible;
 
       let parentId = idOf(person);
       if (parentObject === "companies") {
@@ -176,7 +199,7 @@ function registerListTools(server) {
         (entry) => entry.list_id === listId(list),
       );
       let entryChanged = false;
-      if (!already || (mayChange && stage)) {
+      if (!already || (identity.trust === "staff" && stage)) {
         await attioPut(`/v2/lists/${listId(list)}/entries`, {
           data: {
             parent_record_id: parentId,
@@ -195,19 +218,17 @@ function registerListTools(server) {
             parent_record_id: idOf(person),
             title: `Chat lead: ${list.name}`,
             format: "plaintext",
-            content: summaryText,
+            content: blind ? labelUnverified(summaryText) : summaryText,
           },
         });
       } catch (err) {
         warning = `The lead is on the list but the note was not saved (${err.message}). Add the summary with attio_add_note.`;
       }
 
-      if (!mayChange) {
-        // Say nothing about the existing person, not even whether they were on the list.
+      if (blind) {
+        // One answer whether or not the person or entry existed: nothing stored is echoed.
         return {
           list: list.name,
-          person: { existing: true, note: "Linked to an existing person (details not shown)." },
-          personCreated: false,
           ...(warning ? { warning } : {}),
           summary: `Passed the request to the team on "${list.name}" in Attio.`,
         };

@@ -17,11 +17,11 @@
     },
     "attio_find_or_create_deal": {
       "label": "Find or open deal",
-      "description": "Reuses the customer's open deal with a matching name, or opens a new one at the chosen stage."
+      "description": "Reuses the customer's open deal with a matching name, or opens one. A customer's deal starts at the first stage; staff can pick the stage and value."
     },
     "attio_move_deal_stage": {
       "label": "Move deal stage",
-      "description": "Moves the customer's deal to another stage, including won or lost."
+      "description": "Moves a deal to another stage, including won or lost. Team members only; a customer's request is saved as a note."
     },
     "attio_add_note": {
       "label": "Add note",

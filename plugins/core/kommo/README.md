@@ -50,29 +50,30 @@ Docs: <https://developers.kommo.com/docs/oauth-20>,
 
 One tool per support step, not per endpoint. Names are prefixed `kommo_`.
 
-| Tool                    | Risk               | What it does                                                                                                    |
-| ----------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `kommo_find_contact`    | read, customerData | Email/phone → matching contacts (name, emails, phones, lead count), or `found: false`                           |
-| `kommo_get_contact`     | read, customerData | Email/phone (staff: or id) → contact + leads with pipeline, stage, value, open/won/lost, summary                |
-| `kommo_list_pipelines`  | read               | Live pipelines (main first) with their working stages, in order                                                 |
-| `kommo_create_lead`     | `other_write`      | Link or create the contact, create the lead (pipeline/stage by name, default main pipeline's first stage), note |
-| `kommo_move_lead_stage` | `other_write`      | Lead by id, name or the only open one → stage by name (optionally another pipeline); won/lost for staff only    |
-| `kommo_add_note`        | `note`             | Common note on the contact, or on one of their leads                                                            |
-| `kommo_create_task`     | `note`             | Follow-up (type 1) or meeting (type 2) with a deadline, assigned to the lead's or contact's responsible user    |
+| Tool                    | Risk               | What it does                                                                                                 |
+| ----------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `kommo_find_contact`    | read, customerData | Email/phone → matching contacts (name, emails, phones, lead count), or `found: false`                        |
+| `kommo_get_contact`     | read, customerData | Email/phone (staff: or id) → contact + leads with pipeline, stage, value, open/won/lost, summary             |
+| `kommo_list_pipelines`  | read               | Live pipelines (main first) with their working stages, in order                                              |
+| `kommo_create_lead`     | `other_write`      | Link or create the contact, create the lead (pipeline by name; stage and price from staff only), note        |
+| `kommo_move_lead_stage` | `other_write`      | Staff only: lead by id, name or the only open one → stage by name (optionally another pipeline), won or lost |
+| `kommo_add_note`        | `note`             | Common note on the contact, or on one of their leads                                                         |
+| `kommo_create_task`     | `note`             | Follow-up (type 1) or meeting (type 2) with a deadline, assigned to the lead's or contact's responsible user |
 
 ### Who may do what
 
 Core sends the verified customer with each call (`@hay/plugin-sdk/identity`).
 
-- Reading a contact and moving a lead: staff, or the verified customer whose email or phone is on
-  the contact (for a lead: on one of its contacts). Others are refused before any request. Closing a
-  lead as won or lost is staff only: the write runs without approval, so a customer must not close
-  their own lead.
+- Reading a contact: staff, or the verified customer whose email or phone is on the contact. Others
+  are refused before any request.
+- Moving a lead (stage, pipeline, won, lost): staff only. Where a lead stands is the sales team's
+  call; for a customer the agent records what they said with `kommo_add_note`. A lead a customer
+  creates starts in its pipeline's first stage without a price.
 - Leads, notes and tasks from anyone else: accepted, because they only add records for the team, but
   the answer is the same whether or not someone already has that email or phone (a contact is
   created when nobody does), no lead is reused, and their text starts with
-  `[Unverified chat input]`. Naming one of the contact's leads by name needs verification; a
-  `lead_id` must belong to the contact.
+  `[Unverified chat input]`. Naming one of the contact's leads (by name or `lead_id`) needs staff
+  or the verified customer; a `lead_id` must belong to the contact.
 
 Two contacts sharing an email (CRM duplicates): the first search match is used and the others are
 listed; staff can pass `contact_id`.

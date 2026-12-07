@@ -23,11 +23,11 @@
     },
     "bitrix24_find_or_create_deal": {
       "label": "Find or Create Deal",
-      "description": "Return the customer's open deal in a pipeline, or open a new one linked to their contact."
+      "description": "Return the customer's open deal in a pipeline, or open a new one linked to their contact. Only team members set the amount."
     },
     "bitrix24_move_deal_stage": {
       "label": "Move Deal Stage",
-      "description": "Move the customer's deal to another stage of its pipeline. Won, lost and reopening stay with the team."
+      "description": "Move a deal to another stage of its pipeline, including won or lost. Team members only."
     },
     "bitrix24_list_pipeline_stages": {
       "label": "List Pipeline Stages",

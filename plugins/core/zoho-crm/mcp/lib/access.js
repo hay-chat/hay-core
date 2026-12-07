@@ -6,17 +6,27 @@
  * channel provider named) with every call as `_meta["chat.hay/customer"]` (see
  * @hay/plugin-sdk/identity); the model cannot set it.
  *
- *  - Reading a record (`zoho_crm_get_customer`) and changing one (contact
- *    details, deals, stages): staff, or the verified customer whose email or
- *    phone is on the Contact/Lead. Nobody else.
+ *  - Reading a record (`zoho_crm_get_customer`), changing its contact details
+ *    and opening a deal: staff, or the verified customer whose email or phone
+ *    is on the Contact/Lead. Nobody else. A customer's deal starts in the first
+ *    stage without an amount.
+ *  - Moving a deal to another stage: staff only.
  *  - Capturing a lead, adding a note or creating a follow-up task on the record
  *    with the email/phone the customer gave: anyone, because these only add
- *    records for the team. The answer then reveals nothing about an existing
- *    record unless the caller is staff or that verified customer.
+ *    records for the team. A caller who is neither staff nor the verified
+ *    customer with that email or phone is "blind": the answer is the same
+ *    whether or not a record has that email or phone (when none does, a lead is
+ *    created for it), and what they write is labelled as unverified chat input.
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { callerIdentity, lookupFor, ownsRecord } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  lookupFor,
+  ownsRecord,
+  sameEmail,
+  samePhone,
+} = require("@hay/plugin-sdk/identity");
 const { cleanEmail, cleanPhone } = require("./format");
 const { contactsOf, resolveCustomer } = require("./zoho");
 
@@ -63,6 +73,25 @@ function keysAsGiven(args) {
   return { email: cleanEmail(args.email), phone: cleanPhone(args.phone) };
 }
 
+/**
+ * Whether the email/phone given are the caller's own: staff own any, a verified
+ * customer only their own (every key given must be theirs), nobody else any.
+ */
+function ownsKeys(identity, keys) {
+  if (identity.trust === "staff") return true;
+  if (identity.trust !== "verified" || (!keys.email && !keys.phone)) return false;
+  if (keys.email && !sameEmail(keys.email, identity.email)) return false;
+  if (keys.phone && !samePhone(keys.phone, identity.phone)) return false;
+  return true;
+}
+
+const UNVERIFIED_LABEL =
+  "[Unverified chat input: written in a chat whose sender was not verified as this contact. " +
+  "Check before acting on it.]";
+
+/** Text a blind caller wrote, labelled so the team does not take it as the customer's word. */
+const labelUnverified = (text) => `${UNVERIFIED_LABEL}\n\n${text}`;
+
 const hasId = (id) => id !== undefined && id !== null && String(id).trim() !== "";
 
 function requireKey(keys, recordId) {
@@ -91,7 +120,8 @@ async function customerToChange(identity, args) {
  * The record a note, task or lead is added to: whoever has the email or phone
  * the customer gave. A record id is taken from staff, or from a verified
  * customer when it is their own record. `visible` says whether the answer may
- * show the record's details.
+ * show the record's details; `blind` that the caller is neither staff nor the
+ * verified customer with these keys (see the header).
  */
 async function customerToAnnotate(identity, args) {
   const keys = keysAsGiven(args);
@@ -103,7 +133,8 @@ async function customerToAnnotate(identity, args) {
   }
   const visible =
     Boolean(found.record) && (identity.trust === "staff" || canSee(identity, found.record));
-  return { ...found, keys, visible };
+  const blind = !visible && !ownsKeys(identity, keys);
+  return { ...found, keys, visible, blind };
 }
 
 module.exports = {
@@ -116,4 +147,7 @@ module.exports = {
   requireKey,
   customerToChange,
   customerToAnnotate,
+  ownsKeys,
+  labelUnverified,
+  UNVERIFIED_LABEL,
 };

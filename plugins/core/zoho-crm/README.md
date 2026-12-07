@@ -40,29 +40,32 @@ the MCP server restarts with the fresh token after core refreshes it (same as Ol
 
 ### Settings
 
-| Field             | Default | Meaning                                                                    |
-| ----------------- | ------- | -------------------------------------------------------------------------- |
-| `clientId`        | env     | Server only, `ZOHO_CRM_CLIENT_ID`                                          |
-| `clientSecret`    | env     | Server only, encrypted, `ZOHO_CRM_CLIENT_SECRET`                           |
+| Field             | Default | Meaning                                                                        |
+| ----------------- | ------- | ------------------------------------------------------------------------------ |
+| `clientId`        | env     | Server only, `ZOHO_CRM_CLIENT_ID`                                              |
+| `clientSecret`    | env     | Server only, encrypted, `ZOHO_CRM_CLIENT_SECRET`                               |
 | `leadSource`      | —       | Lead Source on leads created from chat (must exist in the merchant's picklist) |
-| `defaultPipeline` | —       | Advanced. Pipeline for new deals, for accounts with pipelines enabled      |
+| `defaultPipeline` | —       | Advanced. Pipeline for new deals, for accounts with pipelines enabled          |
 
 ## Tools
 
-| Tool                           | Risk                    | What it does                                                                                     |
-| ------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `zoho_crm_get_customer`        | read (customer data)    | Contact (else lead) by email/phone: details, company, deals (open first), optional last 3 notes  |
-| `zoho_crm_update_contact`      | write `customer_update` | Changes the verified customer's own name, email, phone, mobile, job title, company, address      |
-| `zoho_crm_create_lead`         | write `other_write`     | New lead from chat; an existing contact/lead gets the request as a note instead (no duplicates)  |
-| `zoho_crm_find_or_create_deal` | write `other_write`     | Reuses the contact's open deal with that name or creates one (stage matched, closing date +30d)  |
-| `zoho_crm_update_deal_stage`   | write `other_write`     | Moves the customer's deal (by name, or their only open one) to a leniently matched stage          |
+| Tool                           | Risk                    | What it does                                                                                    |
+| ------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `zoho_crm_get_customer`        | read (customer data)    | Contact (else lead) by email/phone: details, company, deals (open first), optional last 3 notes |
+| `zoho_crm_update_contact`      | write `customer_update` | Changes the verified customer's own name, email, phone, mobile, job title, company, address     |
+| `zoho_crm_create_lead`         | write `other_write`     | New lead from chat; an existing contact/lead gets the request as a note instead (no duplicates) |
+| `zoho_crm_find_or_create_deal` | write `other_write`     | Reuses the contact's open deal with that name or creates one (stage/amount from staff only)     |
+| `zoho_crm_update_deal_stage`   | write `other_write`     | Staff only: moves the deal (by name, or the only open one) to a leniently matched stage         |
 | `zoho_crm_add_note`            | write `note`            | Note on the contact/lead, or on one of their deals                                              |
-| `zoho_crm_create_task`         | write `note`            | Follow-up task (due date in the CRM's time zone) on the contact/lead, optionally the deal        |
+| `zoho_crm_create_task`         | write `note`            | Follow-up task (due date in the CRM's time zone) on the contact/lead, optionally the deal       |
 
-Access (`mcp/lib/access.js`, `@hay/plugin-sdk/identity`): reading and changing a record, its deals
-and stages needs staff or the verified customer whose email/phone is on the record. Leads, notes
-and tasks only add records, so any visitor may create them; the answer never reveals an existing
-record to someone who is not its verified owner. Deals belong to contacts: a customer who is still
+Access (`mcp/lib/access.js`, `@hay/plugin-sdk/identity`): reading and changing a record and opening
+a deal needs staff or the verified customer whose email/phone is on the record; a customer's deal
+starts in the first open stage without an amount. Moving a deal is staff only. Leads, notes and
+tasks only add records, so any visitor may create them. For a "blind" caller (neither staff nor the
+verified customer with that email/phone) the answer is the same whether or not a record exists (a
+lead is created to carry a note or task when none does), naming a deal is refused before any
+request, and what they wrote is labelled `[Unverified chat input …]`. Deals belong to contacts: a customer who is still
 a lead is converted by the team. Out of scope on purpose: deleting anything, converting leads,
 quotes, invoices, emails, campaigns.
 

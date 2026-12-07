@@ -5,9 +5,10 @@
  *                         → existing contact or lead: add the request as a note
  *                         → nobody: POST /Leads (request in Description)
  *
- * Anyone may use it: it only adds records. An existing record is never changed,
- * and the answer reveals nothing about it unless the caller is staff or that
- * verified customer.
+ * Anyone may use it: it only adds records. An existing record is never changed.
+ * For a "blind" caller (neither staff nor the verified customer with that email
+ * or phone, lib/access.js) the answer is the same whether or not a record
+ * existed, and the request is labelled as unverified chat input.
  *
  * Env: ZOHO_CRM_LEAD_SOURCE  optional Lead_Source value for new leads (e.g. "Chat")
  */
@@ -15,11 +16,17 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, clean, splitName, compact } = require("../lib/format");
-const { identityOf, customerToAnnotate } = require("../lib/access");
+const { identityOf, customerToAnnotate, labelUnverified } = require("../lib/access");
 const { KIND, shapeRecord } = require("../lib/zoho");
 const { zohoPost } = require("../lib/client");
 
 const NOTE_TITLE = "Chat request";
+
+/** The one answer a blind caller gets, whatever was in Zoho CRM. */
+const PASSED_ON = {
+  passedOn: true,
+  summary: "Passed the request to the sales team in Zoho CRM. They will follow up.",
+};
 
 function registerLeadTools(server) {
   server.tool(
@@ -48,27 +55,27 @@ function registerLeadTools(server) {
         });
       }
       // Never take a record id here: the lead is for whoever has this email or phone.
-      const { record, module, keys, visible } = await customerToAnnotate(identity, {
+      const { record, module, keys, visible, blind } = await customerToAnnotate(identity, {
         email: args.email,
         phone: args.phone,
       });
+      const request = blind ? labelUnverified(summaryText) : summaryText;
 
       if (record) {
         await zohoPost("/Notes", {
           Parent_Id: { module: { api_name: module }, id: record.id },
           Note_Title: NOTE_TITLE,
-          Note_Content: summaryText,
+          Note_Content: request,
         });
+        if (blind) return PASSED_ON;
         return {
           created: false,
           existing: KIND[module],
-          ...(visible
-            ? { customer: shapeRecord(record, module) }
-            : { customer: { note: "Added to an existing record (details not shown)." } }),
+          customer: shapeRecord(record, module),
           summary:
-            `This ${visible ? KIND[module] : "person"} is already in Zoho CRM, so the request was ` +
-            "added to their record as a note for the sales team.",
-          ...(module === "Contacts" && visible
+            `This ${KIND[module]} is already in Zoho CRM, so the request was added to their ` +
+            "record as a note for the sales team.",
+          ...(module === "Contacts"
             ? { next: "To open a sales opportunity for them, use zoho_crm_find_or_create_deal." }
             : {}),
         };
@@ -84,9 +91,10 @@ function registerLeadTools(server) {
         Company: company,
         Designation: clean(args.job_title),
         Lead_Source: leadSource,
-        Description: summaryText,
+        Description: request,
       });
       const created = await zohoPost("/Leads", lead);
+      if (blind) return PASSED_ON;
       return {
         created: true,
         lead: shapeRecord({ ...lead, id: created.id }, "Leads"),

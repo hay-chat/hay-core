@@ -25,7 +25,7 @@
     },
     "monday_change_status": {
       "label": "Mudar status",
-      "description": "Mude uma coluna de status de um item para uma das opções que já existem."
+      "description": "Mude uma coluna de status de um item para uma das opções que já existem. Só para a equipe."
     }
   },
   "config": {

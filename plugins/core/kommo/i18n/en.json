@@ -17,11 +17,11 @@
     },
     "kommo_create_lead": {
       "label": "Create lead for sales",
-      "description": "Hands the conversation to your sales team as a Kommo lead linked to the customer's contact, with a note of what they asked."
+      "description": "Hands the conversation to your sales team as a Kommo lead linked to the customer's contact, with a note of what they asked. Only team members set the stage and value."
     },
     "kommo_move_lead_stage": {
       "label": "Move lead stage",
-      "description": "Moves the customer's lead to another stage of the pipeline, or closes it as won or lost."
+      "description": "Moves a lead to another stage of the pipeline, or closes it as won or lost. Team members only."
     },
     "kommo_add_note": {
       "label": "Add note",

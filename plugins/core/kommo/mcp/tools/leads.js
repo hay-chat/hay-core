@@ -7,6 +7,10 @@
  *                          the same name, or POST /leads → POST /leads/notes with the summary
  *   kommo_move_lead_stage  lead (id, or the customer's open lead by name) → stage by name
  *                          in its pipeline (or another pipeline), or won / lost (142 / 143)
+ *
+ * Where a lead stands and what it is worth are the sales team's call: a lead a
+ * customer opens starts in its pipeline's first stage without a price, and
+ * moving or closing a lead is staff only.
  */
 
 const { z } = require("zod");
@@ -16,7 +20,6 @@ const {
   identityOf,
   contactToRead,
   contactToAnnotate,
-  assertMayAccessLead,
   canSee,
   unverified,
 } = require("../lib/access");
@@ -72,14 +75,14 @@ function pickStage(pipeline, name) {
   );
 }
 
-/** The lead to move: by id, or the customer's open lead by name (or their only one). */
+const STAFF_ONLY_MOVE =
+  "NOT DONE. Only the sales team can move a lead to another stage or close it as won or lost. " +
+  "Tell the customer the team will follow up, and record what they said with kommo_add_note.";
+
+/** The lead to move (staff only): by id, or the contact's open lead by name (or their only one). */
 async function leadToMove(identity, args) {
   const leadId = cleanId(args.lead_id, "lead_id");
-  if (leadId !== undefined) {
-    const lead = await getLead(leadId);
-    await assertMayAccessLead(identity, lead);
-    return lead;
-  }
+  if (leadId !== undefined) return getLead(leadId);
   const { contact } = await contactToRead(identity, args);
   if (!contact) {
     throw toolError(
@@ -146,7 +149,7 @@ function registerLeadTools(server) {
     "Hand a sales conversation to the team as a Kommo lead: links the contact with that " +
       "email or phone (or creates them), creates the lead in the given pipeline and stage " +
       "(default: the main pipeline's first stage) and attaches a note with what the customer " +
-      "wants. For staff or the verified customer, their open lead with the same name is " +
+      "wants. Stage and price are taken from staff only. For staff or the verified customer, their open lead with the same name is " +
       "reused instead of a duplicate. Works for any visitor; an " +
       "existing contact is linked, never changed. Use it for pricing, a quote, a demo or " +
       "'talk to sales'.",
@@ -164,12 +167,17 @@ function registerLeadTools(server) {
       price: z
         .number()
         .optional()
-        .describe("Expected sale value in the account currency, e.g. 5000"),
+        .describe("Expected sale value in the account currency, e.g. 5000 (staff only)"),
       pipeline: z.string().optional().describe("Pipeline name (default: the main pipeline)"),
-      stage: z.string().optional().describe("Stage name (default: the pipeline's first stage)"),
+      stage: z
+        .string()
+        .optional()
+        .describe("Stage name, staff only (default and for customers: the pipeline's first stage)"),
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      const isStaff = identity.trust === "staff";
+      const price = isStaff && args.price !== undefined ? Math.round(args.price) : undefined;
       const summaryText = clean(args.summary);
       if (!summaryText) {
         throw toolError("BAD_INPUT", "Summarise what the customer wants for the sales team.", {
@@ -185,7 +193,7 @@ function registerLeadTools(server) {
       // Resolve names before any write, so a wrong stage leaves nothing behind.
       const refs = await accountRefs();
       const pipeline = pickPipeline(refs, args.pipeline);
-      const stage = pickStage(pipeline, args.stage);
+      const stage = pickStage(pipeline, isStaff ? args.stage : undefined);
 
       // Never take a contact id here: the lead is for whoever has this email or phone.
       const {
@@ -227,7 +235,7 @@ function registerLeadTools(server) {
             name: title,
             pipeline_id: pipeline.id,
             status_id: stage.id,
-            ...(args.price !== undefined ? { price: Math.round(args.price) } : {}),
+            ...(price !== undefined ? { price } : {}),
             _embedded: { contacts: [{ id: contact.id, is_main: true }] },
           },
         ]);
@@ -243,7 +251,7 @@ function registerLeadTools(server) {
           name: title,
           pipeline_id: pipeline.id,
           status_id: stage.id,
-          price: args.price !== undefined ? Math.round(args.price) : undefined,
+          price,
         };
       }
 
@@ -285,8 +293,7 @@ function registerLeadTools(server) {
     "Move the customer's Kommo lead to another stage (stage name, matched leniently), " +
       'optionally in another pipeline, or close it as won or lost ("won" / "lost"). Finds ' +
       "the lead by lead_id, or among the customer's open leads by name (or their only open " +
-      "lead). For a verified customer (their own lead) or staff; closing as won or lost is " +
-      "for staff only.",
+      "lead). Staff only: for a customer, record what they said with kommo_add_note instead.",
     {
       email: z.string().optional().describe("Customer's email address, e.g. ana@acme.com"),
       phone: z.string().optional().describe("Customer's phone number with area code"),
@@ -304,6 +311,7 @@ function registerLeadTools(server) {
     },
     handle(async (args, extra) => {
       const identity = identityOf(extra);
+      if (identity.trust !== "staff") throw toolError("PRECONDITION", STAFF_ONLY_MOVE);
       const target = clean(args.stage);
       if (!target) {
         throw toolError("BAD_INPUT", "Say which stage to move the lead to.", {
@@ -323,14 +331,6 @@ function registerLeadTools(server) {
 
       const wanted = norm(target);
       if (WON.has(wanted) || LOST.has(wanted)) {
-        // Closing runs without approval, so a customer may not close their own lead.
-        if (identity.trust !== "staff") {
-          throw toolError(
-            "PRECONDITION",
-            "NOT DONE. Only the team can close a lead as won or lost. Tell the customer the " +
-              "team will follow up, and record what they said with kommo_add_note.",
-          );
-        }
         const closing = WON.has(wanted) ? WON_STATUS_ID : LOST_STATUS_ID;
         await kommoPatch(`/api/v4/leads/${lead.id}`, { status_id: closing });
         const after = shapeLead({ ...lead, status_id: closing }, refs);

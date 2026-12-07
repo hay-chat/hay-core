@@ -54,11 +54,13 @@ describe("attio_find_or_create_deal", () => {
         { method: "POST", path: "/v2/notes", reply: () => F.ok({ id: { note_id: "n1" } }) },
       ]),
     );
-    const res = await server.call(
-      "attio_find_or_create_deal",
-      { deal_name: "Acme – 20 seats", value: 5000, stage: "lead", note: "Wants SSO" },
-      ANA,
-    );
+    const res = await server.call("attio_find_or_create_deal", {
+      email: "ana@acme.com",
+      deal_name: "Acme – 20 seats",
+      value: 5000,
+      stage: "lead",
+      note: "Wants SSO",
+    });
     expect(res.isError).toBe(false);
     const [create, note] = writes(calls);
     expect(create.body).toEqual({
@@ -83,6 +85,19 @@ describe("attio_find_or_create_deal", () => {
     expect(res.data.summary).toBe(
       'Opened the deal "Acme – 20 seats" for Ana Lima at Lead (5000 USD).',
     );
+  });
+
+  it("starts a customer's deal at the first stage and ignores the value they name", async () => {
+    const { calls } = mockFetch(F.routes([createDealRoute]));
+    const res = await server.call(
+      "attio_find_or_create_deal",
+      { deal_name: "Acme – 20 seats", value: 1, stage: "Won" },
+      ANA,
+    );
+    expect(res.isError).toBe(false);
+    const values = writes(calls)[0].body.data.values;
+    expect(values.stage).toBe("Lead");
+    expect(values).not.toHaveProperty("value");
   });
 
   it("uses the configured default owner's email", async () => {
@@ -125,11 +140,11 @@ describe("attio_find_or_create_deal", () => {
 
   it("refuses an unknown stage and lists the stages, before any write", async () => {
     const { calls } = mockFetch(F.routes());
-    const res = await server.call(
-      "attio_find_or_create_deal",
-      { deal_name: "New", stage: "negotiation" },
-      ANA,
-    );
+    const res = await server.call("attio_find_or_create_deal", {
+      email: "ana@acme.com",
+      deal_name: "New",
+      stage: "negotiation",
+    });
     expect(error(res).code).toBe("BAD_INPUT");
     expect(error(res).message).toMatch(/Lead, In Progress, Won 🎉, Lost/);
     expect(writes(calls)).toEqual([]);
@@ -188,9 +203,26 @@ describe("attio_move_deal_stage", () => {
     reply: ({ body }) => F.ok(F.deal({ stage: body.data.values.stage })),
   };
 
+  it("is staff only: a verified customer cannot move even their own deal", async () => {
+    const { calls } = mockFetch(F.routes([patchRoute]));
+    for (const who of [ANA, NOBODY]) {
+      const res = await server.call(
+        "attio_move_deal_stage",
+        { email: "ana@acme.com", deal_id: F.DEAL_ID, stage: "won" },
+        who,
+      );
+      expect(error(res).code).toBe("PRECONDITION");
+      expect(error(res).message).toMatch(/attio_add_note/);
+    }
+    expect(calls).toEqual([]);
+  });
+
   it("moves the customer's only open deal, understanding 'ganho' as won", async () => {
     const { calls } = mockFetch(F.routes([patchRoute]));
-    const res = await server.call("attio_move_deal_stage", { stage: "ganho" }, ANA);
+    const res = await server.call("attio_move_deal_stage", {
+      email: "ana@acme.com",
+      stage: "ganho",
+    });
     expect(res.isError).toBe(false);
     expect(writes(calls)[0].body).toEqual({ data: { values: { stage: "Won 🎉" } } });
     expect(res.data.summary).toBe(
@@ -198,20 +230,10 @@ describe("attio_move_deal_stage", () => {
     );
   });
 
-  it("checks a deal id against the verified customer", async () => {
+  it("moves a deal by id for staff", async () => {
     const { calls } = mockFetch(F.routes([patchRoute]));
-    const other = await server.call(
-      "attio_move_deal_stage",
-      { deal_id: F.DEAL_ID, stage: "Lead" },
-      verified({ email: "x@y.com" }),
-    );
-    expect(error(other).code).toBe("PRECONDITION");
-    const own = await server.call(
-      "attio_move_deal_stage",
-      { deal_id: F.DEAL_ID, stage: "Lead" },
-      ANA,
-    );
-    expect(own.isError).toBe(false);
+    const res = await server.call("attio_move_deal_stage", { deal_id: F.DEAL_ID, stage: "Lead" });
+    expect(res.isError).toBe(false);
     expect(writes(calls)).toHaveLength(1);
   });
 
@@ -226,14 +248,20 @@ describe("attio_move_deal_stage", () => {
     mockFetch(
       F.routes([], { deals: [F.deal(), F.deal({ id: "d-2", name: "Acme – onboarding" })] }),
     );
-    const res = await server.call("attio_move_deal_stage", { stage: "Lead" }, ANA);
+    const res = await server.call("attio_move_deal_stage", {
+      email: "ana@acme.com",
+      stage: "Lead",
+    });
     expect(error(res).code).toBe("BAD_INPUT");
     expect(error(res).details.deals).toHaveLength(2);
   });
 
   it("does nothing when the deal is already at that stage", async () => {
     const { calls } = mockFetch(F.routes());
-    const res = await server.call("attio_move_deal_stage", { stage: "in progress" }, ANA);
+    const res = await server.call("attio_move_deal_stage", {
+      email: "ana@acme.com",
+      stage: "in progress",
+    });
     expect(res.data.summary).toMatch(/already at In Progress/);
     expect(writes(calls)).toEqual([]);
   });

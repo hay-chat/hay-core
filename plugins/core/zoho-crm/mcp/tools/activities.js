@@ -6,7 +6,10 @@
  *
  * Anyone may use them on the record with the email/phone the customer gave:
  * they only add records for the team. Attaching to a named deal reads the
- * customer's deals, so it needs staff or the verified customer.
+ * customer's deals, so it needs staff or the verified customer. For anyone
+ * else (a "blind" caller, lib/access.js) the answer is the same whether or not
+ * a record has that email or phone: when none does, a lead is created for it,
+ * and the note or task is labelled as unverified chat input.
  *
  * @see https://www.zoho.com/crm/developer/docs/api/v8/create-notes.html
  * @see https://www.zoho.com/crm/developer/docs/api/v8/insert-records.html
@@ -15,7 +18,14 @@
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { handle, clean, compact, norm, readDate } = require("../lib/format");
-const { identityOf, customerToAnnotate, assertMayAccess } = require("../lib/access");
+const {
+  identityOf,
+  customerToAnnotate,
+  assertMayAccess,
+  keysAsGiven,
+  ownsKeys,
+  labelUnverified,
+} = require("../lib/access");
 const { KIND, fullName, listDeals, pickDeal, shapeDeal, orgTimeZone } = require("../lib/zoho");
 const { zohoPost } = require("../lib/client");
 
@@ -49,12 +59,41 @@ const targetKeys = {
     .describe("Name or id of the customer's deal to attach it to (verified customer or staff)"),
 };
 
+/** Short label on a task a blind caller asked for. */
+const TASK_LABEL = "[Unverified chat input] ";
+
 /**
- * The record (and optional deal) a note or task goes on. Refuses when nobody
- * has that email/phone, so the agent creates a lead instead of a loose record.
+ * The record (and optional deal) a note or task goes on. Staff and the
+ * verified customer are told when nobody has that email/phone, so the agent
+ * creates a lead with the request; for a blind caller a lead is created with
+ * it, so the answer does not reveal whether a record existed.
  */
 async function targetFor(identity, args) {
+  // Checked before the lookup, so the refusal does not depend on whether the record exists.
+  // (A verified customer may also name their own record by id: customerToAnnotate checks it.)
+  const mayNameDeal =
+    ownsKeys(identity, keysAsGiven(args)) ||
+    (identity.trust === "verified" && Boolean(clean(args.record_id)));
+  if (clean(args.deal) && !mayNameDeal) {
+    throw toolError(
+      "PRECONDITION",
+      "NOT DONE. Only a verified customer's deals can be named. Leave out deal; the team will " +
+        "see the record on the customer.",
+      { details: { field: "deal" } },
+    );
+  }
   const found = await customerToAnnotate(identity, args);
+  if (!found.record && found.blind) {
+    const { email, phone } = found.keys;
+    const lead = compact({
+      Last_Name: email || phone,
+      Email: email,
+      Phone: phone,
+      Lead_Source: clean(process.env.ZOHO_CRM_LEAD_SOURCE),
+    });
+    const created = await zohoPost("/Leads", lead);
+    return { ...found, record: { ...lead, id: created.id }, module: "Leads", deal: null };
+  }
   if (!found.record) {
     throw toolError(
       "NOT_FOUND",
@@ -124,7 +163,11 @@ function registerActivityTools(server) {
         : { module: { api_name: found.module }, id: found.record.id };
       const created = await zohoPost(
         "/Notes",
-        compact({ Parent_Id: parent, Note_Title: clean(args.title), Note_Content: text }),
+        compact({
+          Parent_Id: parent,
+          Note_Title: clean(args.title),
+          Note_Content: found.blind ? labelUnverified(text) : text,
+        }),
       );
       return {
         added: true,
@@ -189,10 +232,12 @@ function registerActivityTools(server) {
       const created = await zohoPost(
         "/Tasks",
         compact({
-          Subject: subject,
+          Subject: found.blind ? TASK_LABEL + subject : subject,
           Due_Date: dueDate,
           Priority: priority,
-          Description: clean(args.description),
+          Description: found.blind
+            ? labelUnverified(clean(args.description) || subject)
+            : clean(args.description),
           ...links,
         }),
       );

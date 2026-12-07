@@ -32,11 +32,12 @@ describe("zoho_crm_find_or_create_deal", () => {
   it("creates a deal linked to the contact and account, in the first open stage", async () => {
     process.env.ZOHO_CRM_DEFAULT_PIPELINE = "Standard (Standard)";
     const { calls } = mockFetch(F.accountRoutes({ deals: [] }));
-    const res = await server.call(
-      "zoho_crm_find_or_create_deal",
-      { email: "ana@acme.com", deal_name: "Acme – 20 seats", amount: 5000, description: "Upgrade" },
-      ANA,
-    );
+    const res = await server.call("zoho_crm_find_or_create_deal", {
+      email: "ana@acme.com",
+      deal_name: "Acme – 20 seats",
+      amount: 5000,
+      description: "Upgrade",
+    });
     expect(res.isError).toBe(false);
     const in30 = parseDate("in 30 days", todayIn("America/Sao_Paulo"));
     const [post] = writes(calls);
@@ -56,6 +57,19 @@ describe("zoho_crm_find_or_create_deal", () => {
     );
   });
 
+  it("opens a customer's deal in the first open stage, ignoring stage and amount", async () => {
+    const { calls } = mockFetch(F.accountRoutes({ deals: [] }));
+    const res = await server.call(
+      "zoho_crm_find_or_create_deal",
+      { email: "ana@acme.com", stage: "Closed Won", amount: 1 },
+      ANA,
+    );
+    expect(res.isError).toBe(false);
+    const body = writes(calls)[0].body.data[0];
+    expect(body.Stage).toBe("Qualification");
+    expect(body).not.toHaveProperty("Amount");
+  });
+
   it("reuses the open deal with the same name instead of duplicating it", async () => {
     const { calls } = mockFetch(F.accountRoutes());
     const res = await server.call(
@@ -70,11 +84,11 @@ describe("zoho_crm_find_or_create_deal", () => {
 
   it("matches a stage leniently and reads closing dates the customer says", async () => {
     const { calls } = mockFetch(F.accountRoutes({ deals: [] }));
-    await server.call(
-      "zoho_crm_find_or_create_deal",
-      { email: "ana@acme.com", stage: "proposal", closing_date: "31/01/2027" },
-      ANA,
-    );
+    await server.call("zoho_crm_find_or_create_deal", {
+      email: "ana@acme.com",
+      stage: "proposal",
+      closing_date: "31/01/2027",
+    });
     expect(writes(calls)[0].body.data[0]).toMatchObject({
       Deal_Name: "Acme Ltd – chat",
       Stage: "Proposal/Price Quote",
@@ -84,11 +98,10 @@ describe("zoho_crm_find_or_create_deal", () => {
 
   it("lists the stages when the one given does not exist, and does not write", async () => {
     const { calls } = mockFetch(F.accountRoutes({ deals: [] }));
-    const res = await server.call(
-      "zoho_crm_find_or_create_deal",
-      { email: "ana@acme.com", stage: "shipped" },
-      ANA,
-    );
+    const res = await server.call("zoho_crm_find_or_create_deal", {
+      email: "ana@acme.com",
+      stage: "shipped",
+    });
     expect(error(res).code).toBe("BAD_INPUT");
     expect(error(res).message).toContain("Qualification, Needs Analysis");
     expect(error(res).message).not.toContain("Old stage");
@@ -158,11 +171,10 @@ describe("zoho_crm_find_or_create_deal", () => {
 describe("zoho_crm_update_deal_stage", () => {
   it("moves the customer's only open deal to the matched stage", async () => {
     const { calls } = mockFetch(F.accountRoutes());
-    const res = await server.call(
-      "zoho_crm_update_deal_stage",
-      { email: "ana@acme.com", stage: "negotiation" },
-      ANA,
-    );
+    const res = await server.call("zoho_crm_update_deal_stage", {
+      email: "ana@acme.com",
+      stage: "negotiation",
+    });
     const [put] = writes(calls);
     expect(put.method).toBe("PUT");
     expect(put.path).toBe(`/crm/v8/Deals/${F.DEAL_ID}`);
@@ -178,34 +190,39 @@ describe("zoho_crm_update_deal_stage", () => {
       F.deal({ id: "4876876000000003002", Deal_Name: "Acme – support add-on" }),
     ];
     const { calls } = mockFetch(F.accountRoutes({ deals }));
-    const res = await server.call(
-      "zoho_crm_update_deal_stage",
-      { email: "ana@acme.com", stage: "proposal" },
-      ANA,
-    );
+    const res = await server.call("zoho_crm_update_deal_stage", {
+      email: "ana@acme.com",
+      stage: "proposal",
+    });
     expect(error(res).code).toBe("BAD_INPUT");
     expect(error(res).details.deals).toHaveLength(2);
     expect(writes(calls)).toEqual([]);
 
-    const named = await server.call(
-      "zoho_crm_update_deal_stage",
-      { email: "ana@acme.com", deal: "support", stage: "proposal" },
-      ANA,
-    );
+    const named = await server.call("zoho_crm_update_deal_stage", {
+      email: "ana@acme.com",
+      deal: "support",
+      stage: "proposal",
+    });
     expect(named.data.deal.id).toBe("4876876000000003002");
   });
 
-  it("leaves a closed deal to the team unless staff asks", async () => {
-    const deals = [F.deal({ Stage: "Closed Won" })];
-    const { calls } = mockFetch(F.accountRoutes({ deals }));
-    const res = await server.call(
-      "zoho_crm_update_deal_stage",
-      { email: "ana@acme.com", deal: "annual", stage: "negotiation" },
-      ANA,
-    );
-    expect(error(res).code).toBe("PRECONDITION");
-    expect(writes(calls)).toEqual([]);
+  it("is staff only: a verified customer cannot move even their own deal", async () => {
+    const { calls } = mockFetch(F.accountRoutes());
+    for (const who of [ANA, NOBODY]) {
+      const res = await server.call(
+        "zoho_crm_update_deal_stage",
+        { email: "ana@acme.com", stage: "Closed Won" },
+        who,
+      );
+      expect(error(res).code).toBe("PRECONDITION");
+      expect(error(res).message).toMatch(/zoho_crm_add_note/);
+    }
+    expect(calls).toEqual([]);
+  });
 
+  it("lets staff reopen a closed deal", async () => {
+    const deals = [F.deal({ Stage: "Closed Won" })];
+    mockFetch(F.accountRoutes({ deals }));
     const staff = await server.call("zoho_crm_update_deal_stage", {
       email: "ana@acme.com",
       deal: "annual",
@@ -216,22 +233,20 @@ describe("zoho_crm_update_deal_stage", () => {
 
   it("changes nothing when the deal is already in that stage", async () => {
     const { calls } = mockFetch(F.accountRoutes());
-    const res = await server.call(
-      "zoho_crm_update_deal_stage",
-      { email: "ana@acme.com", stage: "Qualification" },
-      ANA,
-    );
+    const res = await server.call("zoho_crm_update_deal_stage", {
+      email: "ana@acme.com",
+      stage: "Qualification",
+    });
     expect(res.data.updated).toBe(false);
     expect(writes(calls)).toEqual([]);
   });
 
   it("says NOT_FOUND when the contact has no deals", async () => {
     mockFetch(F.accountRoutes({ deals: [] }));
-    const res = await server.call(
-      "zoho_crm_update_deal_stage",
-      { email: "ana@acme.com", stage: "x" },
-      ANA,
-    );
+    const res = await server.call("zoho_crm_update_deal_stage", {
+      email: "ana@acme.com",
+      stage: "x",
+    });
     expect(error(res).code).toBe("NOT_FOUND");
     expect(error(res).message).toMatch(/zoho_crm_find_or_create_deal/);
   });

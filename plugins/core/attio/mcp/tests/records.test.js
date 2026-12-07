@@ -45,17 +45,54 @@ describe("attio_add_note", () => {
       NOBODY,
     );
     expect(res.isError).toBe(false);
-    expect(writes(calls)[0].body).toEqual({
-      data: {
-        parent_object: "people",
-        parent_record_id: F.PERSON_ID,
-        title: "Asked about SSO.",
-        format: "plaintext",
-        content: "Asked about SSO.\nWill decide next week.",
-      },
+    expect(writes(calls)[0].body.data).toMatchObject({
+      parent_object: "people",
+      parent_record_id: F.PERSON_ID,
+      title: "Asked about SSO.",
+      format: "plaintext",
     });
+    expect(writes(calls)[0].body.data.content).toMatch(
+      /^\[Unverified chat input.*\]\n\nAsked about SSO\.\nWill decide next week\.$/s,
+    );
     expect(res.text).not.toMatch(/Ana|p-ana/);
     expect(res.data.summary).toBe("Added the note to the customer's record in Attio.");
+  });
+
+  it("answers an unverified visitor the same whether or not anyone has the email", async () => {
+    const newPerson = {
+      method: "PUT",
+      path: "/v2/objects/people/records",
+      reply: () => F.ok(F.person({ id: "p-new", emails: ["x@new.io"], phones: [] })),
+    };
+    const answers = [];
+    for (const people of [[], [F.person({ emails: ["x@new.io"] })]]) {
+      const { calls } = mockFetch(F.routes([noteRoute, taskRoute, newPerson], { people }));
+      const note = await server.call(
+        "attio_add_note",
+        { email: "x@new.io", content: "Call me" },
+        NOBODY,
+      );
+      const task = await server.call(
+        "attio_create_task",
+        { email: "x@new.io", content: "Call back" },
+        NOBODY,
+      );
+      answers.push([note.text, task.text]);
+      const task_ = writes(calls).find((c) => c.path === "/v2/tasks");
+      expect(task_.body.data.content).toBe("[Unverified chat input] Call back");
+    }
+    expect(answers[0]).toEqual(answers[1]);
+  });
+
+  it("asks an unverified visitor for a phone's country before looking anyone up", async () => {
+    const { calls } = mockFetch(F.routes([noteRoute]));
+    const res = await server.call(
+      "attio_add_note",
+      { phone: "11 98765-4321", content: "x" },
+      NOBODY,
+    );
+    expect(error(res)).toMatchObject({ code: "BAD_INPUT", details: { field: "phone" } });
+    expect(calls).toEqual([]);
   });
 
   it("puts the note on the verified customer's deal by name", async () => {
@@ -211,7 +248,10 @@ describe("attio_find_or_create_company", () => {
       body: { data: { values: { domains: ["new.io"], name: "New Co" } } },
     });
     expect(Object.fromEntries(writes(calls)[0].query)).toEqual({ matching_attribute: "domains" });
-    expect(res.data).toMatchObject({ created: true, company: { name: "New Co" } });
+    expect(res.data).toEqual({
+      company: { domain: "new.io" },
+      summary: "The company with the domain new.io is on record in Attio.",
+    });
   });
 
   it("shows an existing company to a verified customer on its domain, not to a visitor", async () => {
@@ -219,8 +259,13 @@ describe("attio_find_or_create_company", () => {
     const own = await server.call("attio_find_or_create_company", { domain: "ana@acme.com" }, ANA);
     expect(own.data.company).toMatchObject({ id: F.COMPANY_ID, name: "Acme Ltd" });
     const anon = await server.call("attio_find_or_create_company", { domain: "acme.com" }, NOBODY);
-    expect(anon.data.company).toEqual({ existing: true, note: expect.any(String) });
+    expect(anon.data).toEqual({
+      company: { domain: "acme.com" },
+      summary: "The company with the domain acme.com is on record in Attio.",
+    });
     expect(anon.text).not.toMatch(/Acme Ltd|c-acme/);
+    const staff = await server.call("attio_find_or_create_company", { domain: "acme.com" });
+    expect(staff.data).toMatchObject({ created: false, company: { name: "Acme Ltd" } });
     expect(writes(calls)).toEqual([]);
   });
 

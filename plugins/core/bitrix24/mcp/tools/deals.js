@@ -6,8 +6,9 @@
  *  - stages via crm.status.list DEAL_STAGE[_<id>]: https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-list.html
  *
  * A stage move stays inside the deal's own pipeline (Bitrix24 rejects or ignores
- * cross-pipeline stages). Closing a deal as won or lost, or reopening a closed
- * one, is left to the team unless a team member is driving the tool.
+ * cross-pipeline stages). Moving a deal (any stage, won, lost, reopening) is
+ * staff only, and a deal a customer opens gets no amount: where a deal stands
+ * and what it is worth are the team's call.
  */
 
 const { z } = require("zod");
@@ -23,7 +24,11 @@ const {
   stageNames,
   pickByName,
 } = require("../lib/crm");
-const { identityOf, assertDealAccess, contactToChange } = require("../lib/access");
+const { identityOf, contactToChange } = require("../lib/access");
+
+const STAFF_ONLY_MOVE =
+  "NOT DONE. Only the sales team can move a deal to another stage or mark it won or lost. " +
+  "To pass on what the customer said, add a comment with bitrix24_add_comment.";
 
 const EMAIL_ARG = z.string().optional().describe("Customer's email, e.g. 'ana@example.com'.");
 const PHONE_ARG = z.string().optional().describe("Customer's phone, e.g. '+55 11 98765-4321'.");
@@ -49,7 +54,7 @@ function registerDealTools(server) {
     "bitrix24_find_or_create_deal",
     "Open a deal for the customer in Bitrix24, or return the open deal they already have in " +
       "that pipeline (no duplicates). Finds the contact by the customer's email/phone; new " +
-      "prospects need bitrix24_create_lead instead.",
+      "prospects need bitrix24_create_lead instead. Only team members set the amount.",
     {
       email: EMAIL_ARG,
       phone: PHONE_ARG,
@@ -62,7 +67,7 @@ function registerDealTools(server) {
         .string()
         .optional()
         .describe("Pipeline name or id, e.g. 'Renewals'. Defaults to the main pipeline."),
-      amount: z.number().optional().describe("Expected amount, e.g. 1500."),
+      amount: z.number().optional().describe("Expected amount, e.g. 1500 (team members only)."),
       currency: z.string().optional().describe("Currency code for the amount, e.g. 'BRL'."),
       comments: z.string().optional().describe("Context for the sales team, in plain words."),
     },
@@ -102,7 +107,7 @@ function registerDealTools(server) {
           categoryId: pipeline.id,
           contactIds: [contactId],
         };
-        if (args.amount !== undefined) {
+        if (args.amount !== undefined && identity.trust === "staff") {
           if (!(args.amount >= 0)) throw toolError("BAD_INPUT", "The amount must be zero or more.");
           fields.opportunity = args.amount;
           if (args.currency?.trim()) fields.currencyId = args.currency.trim().toUpperCase();
@@ -127,7 +132,8 @@ function registerDealTools(server) {
     "bitrix24_move_deal_stage",
     "Move the customer's deal to another stage of its pipeline (e.g. 'Proposal sent', " +
       "'Negotiation'). Give deal_id, or the customer's email/phone plus the deal title when " +
-      "they have several. Won/lost and reopening closed deals are for the team.",
+      "they have several. Team members only: for a customer, add a comment with " +
+      "bitrix24_add_comment instead.",
     {
       stage: z.string().describe("Target stage name or id, e.g. 'Negotiation'."),
       deal_id: z.union([z.string(), z.number()]).optional().describe("Bitrix24 deal id, if known."),
@@ -139,11 +145,11 @@ function registerDealTools(server) {
     async (args, extra) => {
       try {
         const identity = identityOf(extra);
+        if (identity.trust !== "staff") throw toolError("PRECONDITION", STAFF_ONLY_MOVE);
         let deal;
         const dealId = cleanId(args.deal_id);
         if (dealId) {
           deal = await getDeal(dealId);
-          await assertDealAccess(identity, deal);
         } else {
           const contact = await contactToChange(identity, args);
           const { items } = await dealsOfContact(Number(contact.ID), { openOnly: true });
@@ -170,20 +176,7 @@ function registerDealTools(server) {
         const pipelineId = Number(deal.categoryId ?? 0);
         const stages = await listStages(pipelineId);
         const names = Object.fromEntries(stages.map((s) => [s.id, s.name]));
-        if (isClosed(deal) && identity.trust !== "staff") {
-          throw toolError(
-            "PRECONDITION",
-            `The deal "${deal.title}" is already closed. Reopening it is for the team: hand off.`,
-          );
-        }
         const target = pickByName(stages, args.stage, "stage in this deal's pipeline");
-        if (target.semantics !== "process" && identity.trust !== "staff") {
-          throw toolError(
-            "PRECONDITION",
-            `Marking a deal as ${target.semantics === "success" ? "won" : "lost"} is for the team. ` +
-              "Hand off, or add a comment with bitrix24_add_comment.",
-          );
-        }
         if (deal.stageId === target.id) {
           return ok({
             moved: false,

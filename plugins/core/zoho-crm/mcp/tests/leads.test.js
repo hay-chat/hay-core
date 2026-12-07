@@ -51,10 +51,26 @@ describe("zoho_crm_create_lead", () => {
           Email: "carla@delta.com",
           Company: "Delta SA",
           Lead_Source: "Chat",
-          Description: "Wants a demo for 15 agents next week.",
+          Description:
+            "[Unverified chat input: written in a chat whose sender was not verified as this contact. Check before acting on it.]\n\nWants a demo for 15 agents next week.",
         },
       ],
     });
+    // An unverified visitor only hears that the request was passed on.
+    expect(res.data).toEqual({
+      passedOn: true,
+      summary: "Passed the request to the sales team in Zoho CRM. They will follow up.",
+    });
+  });
+
+  it("creates and shows a lead for a verified customer who is not in the CRM", async () => {
+    const { calls } = mockFetch(F.accountRoutes({ contacts: [] }));
+    const res = await server.call(
+      "zoho_crm_create_lead",
+      { email: "carla@delta.com", name: "Carla Dias", company: "Delta SA", summary: "Demo" },
+      verified({ email: "carla@delta.com" }),
+    );
+    expect(writes(calls)[0].body.data[0].Description).toBe("Demo");
     expect(res.data.created).toBe(true);
     expect(res.data.lead).toMatchObject({
       id: "4876876000000009001",
@@ -76,7 +92,8 @@ describe("zoho_crm_create_lead", () => {
     expect(writes(calls)[0].body.data[0]).toEqual({
       Last_Name: "+44 20 7946 0958",
       Phone: "+44 20 7946 0958",
-      Description: "Pricing?",
+      Description:
+        "[Unverified chat input: written in a chat whose sender was not verified as this contact. Check before acting on it.]\n\nPricing?",
     });
   });
 
@@ -94,14 +111,15 @@ describe("zoho_crm_create_lead", () => {
         {
           Parent_Id: { module: { api_name: "Contacts" }, id: F.CONTACT_ID },
           Note_Title: "Chat request",
-          Note_Content: "Wants 5 more seats.",
+          Note_Content:
+            "[Unverified chat input: written in a chat whose sender was not verified as this contact. Check before acting on it.]\n\nWants 5 more seats.",
         },
       ],
     });
-    expect(res.data.created).toBe(false);
-    expect(res.text).not.toContain("Ana");
-    expect(res.text).not.toContain("Acme");
-    expect(res.data.next).toBeUndefined();
+    expect(res.data).toEqual({
+      passedOn: true,
+      summary: "Passed the request to the sales team in Zoho CRM. They will follow up.",
+    });
   });
 
   it("shows the existing record to its verified owner and suggests a deal", async () => {
@@ -126,7 +144,10 @@ describe("zoho_crm_create_lead", () => {
       module: { api_name: "Leads" },
       id: F.LEAD_ID,
     });
-    expect(res.data.existing).toBe("lead");
+    expect(res.data).toEqual({
+      passedOn: true,
+      summary: "Passed the request to the sales team in Zoho CRM. They will follow up.",
+    });
   });
 
   it("needs an email or phone and a summary", async () => {

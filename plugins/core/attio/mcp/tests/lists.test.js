@@ -75,17 +75,39 @@ describe("attio_add_to_list", () => {
       parent_object: "people",
       parent_record_id: "p-new",
       title: "Chat lead: Inbound leads",
-      content: "Wants a demo for 20 seats.",
     });
-    expect(res.data).toMatchObject({
-      list: "Inbound leads",
-      added: true,
-      personCreated: true,
-      stage: "New",
-    });
-    expect(res.data.summary).toBe(
-      'Added Bo Silva to "Inbound leads" at New as a new person. The team will see the request in Attio.',
+    expect(w[2].body.data.content).toMatch(
+      /^\[Unverified chat input.*\n\nWants a demo for 20 seats\.$/s,
     );
+    expect(res.data).toEqual({
+      list: "Inbound leads",
+      summary: 'Passed the request to the team on "Inbound leads" in Attio.',
+    });
+  });
+
+  it("gives an unverified visitor the same answer whether or not the person exists", async () => {
+    const answers = [];
+    for (const people of [[], [F.person()]]) {
+      mockFetch(F.routes([entryRoute(), noteRoute, newPersonRoute], { people }));
+      const res = await server.call(
+        "attio_add_to_list",
+        { email: "ana@acme.com", list: "Inbound leads", summary: "Pricing?" },
+        NOBODY,
+      );
+      answers.push(res.text);
+    }
+    expect(answers[0]).toBe(answers[1]);
+  });
+
+  it("adds a verified customer's own new entry and shows them their record", async () => {
+    const { calls } = mockFetch(F.routes([entryRoute(), noteRoute]));
+    const res = await server.call(
+      "attio_add_to_list",
+      { email: "ana@acme.com", list: "Inbound leads", summary: "Pricing?" },
+      verified({ email: "ana@acme.com" }),
+    );
+    expect(res.data).toMatchObject({ added: true, person: { id: F.PERSON_ID } });
+    expect(writes(calls).find((c) => c.path === "/v2/notes").body.data.content).toBe("Pricing?");
   });
 
   it("links an existing person for a visitor without changing their entry or revealing them", async () => {
@@ -110,7 +132,7 @@ describe("attio_add_to_list", () => {
     expect(res.data.summary).toBe('Passed the request to the team on "Inbound leads" in Attio.');
   });
 
-  it("moves the verified customer's existing entry to the stage they asked for", async () => {
+  it("does not let a verified customer move their existing entry to another stage", async () => {
     const { calls } = mockFetch(
       F.routes([entryRoute(), noteRoute], {
         entries: [{ list_id: F.LIST_ID, list_api_slug: "inbound_leads", entry_id: "e1" }],
@@ -118,14 +140,27 @@ describe("attio_add_to_list", () => {
     );
     const res = await server.call(
       "attio_add_to_list",
-      {
-        email: "ana@acme.com",
-        list: "inbound_leads",
-        stage: "contacted",
-        summary: "Booked a call.",
-      },
+      { email: "ana@acme.com", list: "inbound_leads", stage: "qualified", summary: "Buy now." },
       verified({ email: "ana@acme.com" }),
     );
+    expect(writes(calls).map((c) => c.path)).toEqual(["/v2/notes"]);
+    expect(res.data.summary).toBe(
+      'Ana Lima was already on "Inbound leads"; added the request as a note.',
+    );
+  });
+
+  it("moves an existing entry to the stage staff ask for", async () => {
+    const { calls } = mockFetch(
+      F.routes([entryRoute(), noteRoute], {
+        entries: [{ list_id: F.LIST_ID, list_api_slug: "inbound_leads", entry_id: "e1" }],
+      }),
+    );
+    const res = await server.call("attio_add_to_list", {
+      email: "ana@acme.com",
+      list: "inbound_leads",
+      stage: "contacted",
+      summary: "Booked a call.",
+    });
     expect(writes(calls).map((c) => c.path)).toEqual([
       `/v2/lists/${F.LIST_ID}/entries`,
       "/v2/notes",
