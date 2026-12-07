@@ -80,13 +80,23 @@ export function markdownToTelegramHtml(markdown: string): string {
   return out.replace(/\u0000(\d+)\u0000/g, (_m, index: string) => slots[Number(index)]);
 }
 
+/** Remove tags until none are left, so removing one can't splice another together. */
+function stripTags(text: string): string {
+  let current = text;
+  for (;;) {
+    const next = current.replace(/<[^>]+>/g, "");
+    if (next === current) return next;
+    current = next;
+  }
+}
+
 /** Telegram HTML → plain text, used when Telegram refuses the formatted version. */
 export function telegramHtmlToPlain(html: string): string {
-  return html
-    .replace(/<a href="([^"]*)">([\s\S]*?)<\/a>/g, (_m, href: string, label: string) =>
-      label === href ? href : `${label} (${href})`,
-    )
-    .replace(/<[^>]+>/g, "")
+  const linked = html.replace(
+    /<a href="([^"]*)">([\s\S]*?)<\/a>/g,
+    (_m, href: string, label: string) => (label === href ? href : `${label} (${href})`),
+  );
+  return stripTags(linked)
     .replace(/&quot;/g, '"')
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
