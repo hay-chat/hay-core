@@ -487,8 +487,7 @@ Score from 0-100 based on how well the documentation covers the product's featur
                 }
               : {
                   type: (t.adequacy === "well_covered" ? "positive" : "suggestion") as
-                    | "positive"
-                    | "suggestion",
+                    "positive" | "suggestion",
                   title:
                     t.adequacy === "well_covered"
                       ? copy.coverage.wellCoveredTitle(t.topic)
