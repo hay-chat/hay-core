@@ -1,7 +1,7 @@
 {
   "name": "Asaas",
   "description": "Connect Asaas so the agent can find a customer's charges and subscriptions, send the second copy of an unpaid boleto or Pix to a verified customer, create a charge, refund within what was paid and report refund status honestly.",
-  "summary": "See a customer's charges and subscriptions, resend a boleto or Pix, create a charge and refund within what was paid.",
+  "summary": "See a customer's charges and subscriptions, resend a boleto or Pix, create charges and refund with approval",
   "tools": {
     "asaas_find_customer": {
       "label": "Find Customer Billing",

@@ -1,7 +1,7 @@
 {
   "name": "Asaas",
   "description": "Conecte o Asaas para que o agente consulte as cobranças e assinaturas de um cliente, envie a segunda via de um boleto ou Pix em aberto a um cliente verificado, crie cobranças, faça estornos dentro do valor pago e informe o status do estorno com honestidade.",
-  "summary": "Consulte cobranças e assinaturas, envie a segunda via de boleto ou Pix, crie cobranças e estorne dentro do valor pago.",
+  "summary": "Consulte cobranças e assinaturas, envie a segunda via de boleto ou Pix, crie cobranças e estorne com aprovação",
   "tools": {
     "asaas_find_customer": {
       "label": "Consultar cobranças do cliente",
