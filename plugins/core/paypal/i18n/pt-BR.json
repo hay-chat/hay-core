@@ -1,0 +1,49 @@
+{
+  "name": "PayPal",
+  "description": "Conecte o PayPal para que o agente encontre o pagamento de um cliente pelo ID da transação, pelo número do pedido ou pelo e-mail do pagador, diga se foi pago, reembolsado ou contestado, reembolse dentro do valor pago, reenvie o link de um pagamento em aberto a um cliente verificado e envie faturas.",
+  "summary": "Encontre pagamentos do PayPal, veja reembolsos e disputas, reembolse até o valor pago e envie faturas.",
+  "tools": {
+    "paypal_get_payment": {
+      "label": "Consultar pagamento",
+      "description": "Consulta um pagamento do PayPal: status, valor, reembolsos, datas e se há disputa em aberto."
+    },
+    "paypal_find_payments": {
+      "label": "Encontrar pagamentos",
+      "description": "Encontra pagamentos do PayPal pelo ID da transação, pelo número do pedido na loja ou pelo e-mail do PayPal do cliente verificado."
+    },
+    "paypal_resend_payment": {
+      "label": "Reenviar link de pagamento",
+      "description": "Traz o link de pagamento de um pedido ou fatura do PayPal em aberto, só depois que o e-mail ou telefone do cliente confere."
+    },
+    "paypal_refund": {
+      "label": "Reembolsar pagamento",
+      "description": "Reembolsa o total ou parte de um pagamento do PayPal, nunca mais do que ainda pode ser reembolsado. Movimenta dinheiro."
+    },
+    "paypal_refund_status": {
+      "label": "Consultar status do reembolso",
+      "description": "Mostra cada reembolso de um pagamento: pendente, concluído ou com falha, com valor e data."
+    },
+    "paypal_get_dispute": {
+      "label": "Consultar disputa",
+      "description": "Consulta uma disputa ou chargeback do PayPal: status, motivo, etapa, valor, prazos e resultado. Só leitura."
+    },
+    "paypal_send_invoice": {
+      "label": "Enviar fatura",
+      "description": "Envia ao cliente uma fatura do PayPal que ele pode pagar com PayPal ou cartão e traz o link de pagamento."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "ID do cliente (Client ID)",
+      "description": "Client ID do app de API REST que você criou no painel de desenvolvedor do PayPal (Apps & Credentials)."
+    },
+    "clientSecret": {
+      "label": "Chave secreta (Secret)",
+      "description": "Secret do mesmo app de API REST do PayPal."
+    },
+    "sandbox": {
+      "label": "App de sandbox",
+      "description": "Ative se o Client ID e o Secret vêm da aba Sandbox do painel de desenvolvedor. Deixe desativado para a sua conta real."
+    }
+  }
+}

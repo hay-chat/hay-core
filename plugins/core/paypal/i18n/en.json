@@ -1,0 +1,49 @@
+{
+  "name": "PayPal",
+  "description": "Connect PayPal so the agent can find a customer's payment by transaction id, order number or payer email, say whether it was paid, refunded or disputed, refund within what was paid, resend an unpaid payment link to a verified customer and send invoices.",
+  "summary": "Find PayPal payments, check refunds and disputes, refund within what was paid and send invoices.",
+  "tools": {
+    "paypal_get_payment": {
+      "label": "Get Payment",
+      "description": "Get a PayPal payment: status, amount, refunds, dates and any open dispute."
+    },
+    "paypal_find_payments": {
+      "label": "Find Payments",
+      "description": "Find PayPal payments by transaction id, store order number or the verified customer's PayPal email."
+    },
+    "paypal_resend_payment": {
+      "label": "Resend Payment Link",
+      "description": "Get the payment link of an unpaid PayPal order or invoice, only after the customer's email or phone matches."
+    },
+    "paypal_refund": {
+      "label": "Refund Payment",
+      "description": "Refund all or part of a paid PayPal payment, never more than what is still refundable. Moves money."
+    },
+    "paypal_refund_status": {
+      "label": "Check Refund Status",
+      "description": "Check each refund of a payment: pending, completed or failed, with amount and date."
+    },
+    "paypal_get_dispute": {
+      "label": "Check Dispute",
+      "description": "Check a PayPal dispute or chargeback: status, reason, stage, amount, due dates and outcome. Read only."
+    },
+    "paypal_send_invoice": {
+      "label": "Send Invoice",
+      "description": "Send the customer a PayPal invoice they can pay by PayPal or card, and get its payment link."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "Client ID of the REST API app you created in the PayPal developer dashboard (Apps & Credentials)."
+    },
+    "clientSecret": {
+      "label": "Secret",
+      "description": "Secret of the same PayPal REST API app."
+    },
+    "sandbox": {
+      "label": "Sandbox app",
+      "description": "Turn on when the client ID and secret come from the Sandbox tab of the developer dashboard. Leave off for your live account."
+    }
+  }
+}
