@@ -8,7 +8,7 @@
 # sends the API paths to the server (selfhost/Caddyfile does this).
 
 # ---- toolchain: node + what node-gyp needs for the odd native package -------
-FROM node:22-bookworm-slim AS toolchain
+FROM node:26-bookworm-slim AS toolchain
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 make g++ ca-certificates \
@@ -74,7 +74,7 @@ RUN mkdir -p /runtime server/node_modules \
        | tar -xf - -C /runtime
 
 # ---- chromium: shared by the app image and the browser sidecar --------------
-FROM node:22-bookworm-slim AS chromium
+FROM node:26-bookworm-slim AS chromium
 # The npm bundled with the node 22 image carries an outdated cross-spawn; npm 11
 # no longer bundles it. npm stays in the image for custom plugin installs.
 RUN apt-get update && apt-get install -y --no-install-recommends \
