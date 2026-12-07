@@ -149,6 +149,55 @@ describe("website source sync", () => {
     );
   });
 
+  it("ends the pass with an error when the budget runs out and every page failed", async () => {
+    mockDiscover.mockResolvedValue({ pages: pages(20), nextCursor: "20", total: 700 });
+    // A site that refuses every page, slowly (a 429 and its retry): 10 s per page.
+    mockFetchPage.mockImplementation(async ({ externalId }: { externalId: string }) => {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      ms += 10_000;
+      throw new Error(`Failed to fetch page: ${externalId}`);
+    });
+
+    const outcome = await service().processSyncJob(job);
+
+    expect(mockCreateDocument).not.toHaveBeenCalled();
+    const [, recorded] = mockRecordSyncResult.mock.calls[0] as [
+      string,
+      { status: string; error: string; cursor: string; stats: { failed: number } },
+    ];
+    expect(recorded.status).toBe("error");
+    expect(recorded.error).toContain(`all ${recorded.stats.failed} pages`);
+    expect(recorded.stats.failed).toBeGreaterThanOrEqual(8);
+    // The cursor is kept, so the next scheduled sync resumes instead of starting over.
+    expect(decodeResumeState(recorded.cursor)).toEqual({
+      mode: "full",
+      cursor: undefined,
+      skip: recorded.stats.failed,
+    });
+    // Not continued: the 700-page pass does not hold the single sync worker.
+    expect(outcome).toEqual({ continueNow: false });
+  });
+
+  it("keeps going when some pages of a budget-cut run failed and others imported", async () => {
+    mockDiscover.mockResolvedValue({ pages: pages(20), nextCursor: "20", total: 700 });
+    const fetchPage = mockFetchPage.getMockImplementation()!;
+    let n = 0;
+    mockFetchPage.mockImplementation(async (input: { externalId: string }) => {
+      ms += 5_000;
+      if (n++ === 0) return fetchPage(input);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      throw new Error(`Failed to fetch page: ${input.externalId}`);
+    });
+
+    const outcome = await service().processSyncJob(job);
+
+    expect(mockRecordSyncResult).toHaveBeenCalledWith(
+      "src-1",
+      expect.objectContaining({ status: "partial" }),
+    );
+    expect(outcome).toEqual({ continueNow: true });
+  });
+
   it("stops mid-batch when the budget runs out, and the next run resumes at the first unstarted page", async () => {
     mockDiscover.mockImplementation(async ({ cursor }: { cursor?: string }) =>
       cursor

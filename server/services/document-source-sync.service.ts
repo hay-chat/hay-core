@@ -63,6 +63,11 @@ const WEBSITE_PAGE_CONCURRENCY = 4;
  */
 const PAGE_FETCH_TIMEOUT_MS = 45_000;
 /**
+ * A run cut short by the budget in which at least this many pages were tried and every one
+ * failed ends the pass with an error instead of asking to be continued.
+ */
+const MIN_FAILED_PAGES_TO_GIVE_UP = 8;
+/**
  * Where an unfinished sync pass resumes. Stored in `lastSyncCursor`:
  *   - `mode`: which kind of pass is in progress, so a continuation finishes the same pass
  *     (a full sweep is not continued as an incremental sync with the sweep's cursor, or the
@@ -358,6 +363,24 @@ export class DocumentSourceSyncService {
         stats = mergeStats(stats, result.stats);
         cursor = result.cursor;
         status = result.complete ? "success" : "partial";
+      }
+
+      // A run that spent its whole budget and got nothing but failures is not continued: the
+      // site is refusing us (rate limit, bot block, outage), and walking the rest of its pages
+      // would hold the single sync worker for the whole pass and still import nothing. The
+      // cursor is kept, so the next scheduled sync picks up where this one stopped.
+      if (
+        status === "partial" &&
+        stats.failed >= MIN_FAILED_PAGES_TO_GIVE_UP &&
+        stats.failed === this.processedCount(stats) &&
+        stats.deleted === 0
+      ) {
+        status = "error";
+        errorMessage = `Stopped: all ${stats.failed} pages tried in this run failed to load. The site may be rate limiting or blocking the importer. It will be tried again at the next scheduled sync.`;
+        logger.warn(
+          { documentSourceId, failed: stats.failed },
+          "Every page of the run failed; not continuing the pass",
+        );
       }
     } catch (err) {
       status = "error";
