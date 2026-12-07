@@ -64,14 +64,15 @@ The URL is core's per-org proxy route:
 4. `messages.receive` with `from: sms:<E.164>`, `metadata.mid = MessageSid`
    (core dedupes) and `metadata.phone = From` (the verified identity core hands to
    tools). MMS media become a line such as `[Customer sent a photo]`.
-   Core failure → 500 (Twilio logs 11200).
+   Core failure or no answer from core within 12 s → 500 (Twilio logs 11200).
 
 ## Opt-out list
 
 `ctx.state` (capability `state`, encrypted at rest). The store allows ~500 keys,
 so numbers live in 32 hashed buckets (JSON arrays), with writes serialised per
 bucket in the worker. `/deliver` checks it before sending; a Twilio 21610 adds the
-number.
+number. Fails closed: an unreadable list sends nothing (503, core retries), and a
+worker without the state API sends nothing at all (500 `opt_out_list_unavailable`).
 
 ## Outbound (`POST /deliver`)
 
@@ -87,6 +88,7 @@ messages, 1 s apart. Each call times out after 10 s; a delivery stops after 22 s
 | sent | 200 `{ success: true, providerMessageId: <last SM sid> }` | done |
 | number on the opt-out list, or 21610 | 200 `recipient_opted_out` | no retry |
 | opt-out list unreadable (nothing sent) | 503 `opt_out_check_failed` | retries |
+| no state API, so no opt-out list (nothing sent) | 500 `opt_out_list_unavailable` | no retry |
 | 429 on the first part, `Retry-After` ≤ 5 s (default 1 s) | waited out here | — |
 | 429 on the first part, longer | 429 `rate_limited` + `Retry-After` | retries |
 | connection refused / DNS failure, nothing sent | 503 `twilio_unreachable` | retries |

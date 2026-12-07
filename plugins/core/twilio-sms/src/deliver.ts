@@ -91,6 +91,7 @@ class RecipientOptedOut extends Error {
  *     a wait of 5 s or less is first waited out here
  *   - connection never made, nothing sent    → 503 twilio_unreachable (core retries)
  *   - opt-out list unreadable, nothing sent  → 503 opt_out_check_failed (core retries)
+ *   - no opt-out list at all (no state API)  → 500 opt_out_list_unavailable, final
  *   - Twilio 5xx, timeout, dropped connection → 500 delivery_unconfirmed, final:
  *     Twilio may have queued the message, a retry would send it twice
  *   - bad credentials (401 / 20003)          → 200 credentials_invalid
@@ -135,10 +136,17 @@ export async function deliverHandler(
   if (fileCount) logger.warn("SMS delivery skips attachments (text only)", { messageId, fileCount });
 
   const optOuts = ctx.getOptOuts();
+  if (!optOuts) {
+    // Without the list a number that texted STOP could be messaged again. Fail
+    // closed; the store is missing for the worker's whole life, so no retry.
+    logger.error("SMS not sent: the opt-out list is unavailable (no plugin state)", { messageId });
+    res.status(500).json({ success: false, error: "opt_out_list_unavailable" });
+    return;
+  }
   const sentSids: string[] = [];
   try {
     try {
-      if (await optOuts?.isOptedOut(phone)) throw new RecipientOptedOut();
+      if (await optOuts.isOptedOut(phone)) throw new RecipientOptedOut();
     } catch (error) {
       if (error instanceof RecipientOptedOut) throw error;
       logger.error("Could not read the SMS opt-out list — nothing sent, core will retry", {
@@ -197,7 +205,7 @@ async function respondToFailure(
   res: RouteResponse,
   error: unknown,
   sentSids: string[],
-  ctx: { messageId?: string; phone: string; optOuts: OptOutStore | null; logger: HayLogger },
+  ctx: { messageId?: string; phone: string; optOuts: OptOutStore; logger: HayLogger },
 ): Promise<void> {
   const { messageId, phone, optOuts, logger } = ctx;
   const detail = {
@@ -211,7 +219,7 @@ async function respondToFailure(
   // this plugin was installed): remember it, so the next reply is not even tried.
   if (error instanceof TwilioApiError && error.isOptedOut) {
     try {
-      await optOuts?.optOut(phone);
+      await optOuts.optOut(phone);
     } catch (storeError) {
       logger.warn("Could not record an opt-out reported by Twilio", {
         messageId,

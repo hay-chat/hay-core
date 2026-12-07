@@ -1,6 +1,13 @@
 import type { HayLogger } from "@hay/plugin-sdk/types";
 
 /**
+ * Longest a call to core may take. Twilio gives the webhook 15 s; answering
+ * before that keeps the request from hanging. A message core stored anyway is
+ * deduped by its MessageSid if Twilio redelivers it.
+ */
+export const CORE_CALL_TIMEOUT_MS = 12_000;
+
+/**
  * Calls core's plugin API (tRPC over HTTP). The runner gives the worker
  * HAY_API_URL and a scoped HAY_API_TOKEN.
  */
@@ -24,10 +31,12 @@ export class PluginApiClient {
         Authorization: `Bearer ${this.apiToken}`,
       },
       body: JSON.stringify(input),
+      signal: AbortSignal.timeout(CORE_CALL_TIMEOUT_MS),
     });
 
     if (!response.ok) {
-      throw new Error(`Plugin API call failed: ${response.status} ${await response.text()}`);
+      // Status only: core's error body can echo the input (the customer's message).
+      throw new Error(`Plugin API call ${procedure} failed: HTTP ${response.status}`);
     }
 
     const data = (await response.json()) as { result?: { data?: T } } | T;

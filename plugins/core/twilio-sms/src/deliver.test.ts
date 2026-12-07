@@ -113,6 +113,12 @@ describe("Twilio /deliver", () => {
     expect(out).toMatchObject({ statusCode: 503, body: { error: "opt_out_check_failed" } });
   });
 
+  it("sends nothing when the worker has no opt-out list at all (fails closed, final)", async () => {
+    const { out, calls } = await deliver({ content: "hi" }, [created(sid(1))], { optOuts: null });
+    expect(calls).toHaveLength(0);
+    expect(out).toMatchObject({ statusCode: 500, body: { success: false, error: "opt_out_list_unavailable" } });
+  });
+
   it("remembers a 21610 (unsubscribed recipient) and reports it without a retry", async () => {
     const { out, optOuts } = await deliver({ content: "hi" }, [
       fail(400, 21610, "Attempt to send to unsubscribed recipient"),
