@@ -11,15 +11,23 @@ const mockPublish = jest.fn<(channel: string, data: unknown) => Promise<void>>()
 jest.mock("@server/services/redis.service", () => ({ redisService: { publish: mockPublish } }));
 
 /** What was published to RabbitMQ, oldest first. */
-const published: Array<{ queue: string; id: string }> = [];
+const published: Array<{ queue: string; id: string; waitMs?: number }> = [];
+type QueueHandler = (msg: { content: Buffer }) => Promise<void>;
 const mockRabbit = {
   isConnected: jest.fn(() => true),
-  publish: jest.fn(async (queue: string, message: { messageId: string }) => {
-    published.push({ queue, id: message.messageId });
+  publish: jest.fn(async (queue: string, message: { messageId: string; waitMs?: number }) => {
+    published.push({
+      queue,
+      id: message.messageId,
+      ...(message.waitMs === undefined ? {} : { waitMs: message.waitMs }),
+    });
     return true;
   }),
   assertQueue: jest.fn(async () => undefined),
-  consume: jest.fn(async () => undefined),
+  consume: jest.fn(async (_queue: string, _handler: QueueHandler) => undefined),
+  parseMessage: jest.fn((msg: { content: Buffer }) => JSON.parse(msg.content.toString())),
+  ack: jest.fn(),
+  nack: jest.fn(),
   on: jest.fn(),
 };
 jest.mock("@server/services/rabbitmq.service", () => ({ rabbitmqService: mockRabbit }));
@@ -133,7 +141,11 @@ jest.mock("@server/config/env", () => {
   };
 });
 
-import { ChannelDeliveryService } from "@server/services/channel-delivery.service";
+import {
+  ChannelDeliveryService,
+  MAX_RETRY_AFTER_MS,
+  retryAfterMs,
+} from "@server/services/channel-delivery.service";
 import { channelDeliveryQueueService } from "@server/services/channel-delivery-queue.service";
 import { conversationEventsService } from "@server/services/conversation-events.service";
 import { verifyMediaSignature } from "@server/services/media-url.service";
@@ -182,7 +194,12 @@ const mockFetch =
     (
       url: string,
       init: RequestInit,
-    ) => Promise<{ ok?: boolean; status?: number; json: () => Promise<unknown> }>
+    ) => Promise<{
+      ok?: boolean;
+      status?: number;
+      headers?: Headers;
+      json: () => Promise<unknown>;
+    }>
   >();
 
 const deliverBody = () => {
@@ -366,7 +383,11 @@ describe("channelDeliveryService retry (D13-7)", () => {
     return { result: results[results.length - 1], retries };
   };
 
-  const answer = (status: number, body: unknown) => ({ status, json: async () => body });
+  const answer = (status: number, body: unknown, headers: Record<string, string> = {}) => ({
+    status,
+    headers: new Headers(headers),
+    json: async () => body,
+  });
 
   beforeAll(async () => {
     global.fetch = mockFetch as unknown as typeof fetch;
@@ -394,6 +415,93 @@ describe("channelDeliveryService retry (D13-7)", () => {
     expect(mockMessageRepo.updateProviderMessageId).toHaveBeenCalledWith("msg-1", "wamid.OK");
     expect(mockMessageRepo.update).not.toHaveBeenCalled();
     expect(mockOnChannelDeliveryFailed).not.toHaveBeenCalled();
+  });
+
+  it("waits as long as the worker's Retry-After when that is longer than the backoff", async () => {
+    mockFetch
+      .mockResolvedValueOnce(
+        answer(429, { success: false, error: "rate_limited" }, { "Retry-After": "1" }),
+      )
+      .mockResolvedValueOnce(answer(200, { success: true }));
+
+    expect(await dispatch(outboundEvent({}), service)).toEqual(["retry"]);
+
+    expect(mockDeliveryRepo.scheduleRetry).toHaveBeenCalledWith("msg-1", 1000, "rate_limited");
+    // The longest delay queue first; the rest of the wait travels with the message.
+    expect(published.splice(0)).toEqual([
+      { queue: "channel.deliver.retry.40", id: "msg-1", waitMs: 960 },
+    ]);
+    expect(await service.processDelivery("msg-1")).toBe("done");
+  });
+
+  it("keeps its own backoff when Retry-After is shorter", async () => {
+    mockFetch
+      .mockResolvedValueOnce(
+        answer(503, { success: false, error: "rate_limited" }, { "Retry-After": "0" }),
+      )
+      .mockResolvedValueOnce(answer(200, { success: true }));
+
+    const { result, retries } = await deliverOnce(outboundEvent({}));
+
+    expect(result).toBe("done");
+    expect(retries).toEqual(["channel.deliver.retry.10"]);
+    expect(mockDeliveryRepo.scheduleRetry).toHaveBeenCalledWith("msg-1", 10, "rate_limited");
+  });
+
+  it("never waits longer than the maximum, whatever Retry-After says", async () => {
+    mockFetch.mockResolvedValueOnce(
+      answer(429, { success: false, error: "rate_limited" }, { "Retry-After": "86400" }),
+    );
+
+    await dispatch(outboundEvent({}), service);
+
+    expect(mockDeliveryRepo.scheduleRetry).toHaveBeenCalledWith(
+      "msg-1",
+      MAX_RETRY_AFTER_MS,
+      "rate_limited",
+    );
+    published.splice(0);
+  });
+
+  it("ignores Retry-After on an answer that is not retried", async () => {
+    mockFetch.mockResolvedValue(
+      answer(500, { success: false, error: "internal_error" }, { "Retry-After": "30" }),
+    );
+
+    const { retries } = await deliverOnce(outboundEvent({}));
+
+    expect(retries).toEqual([]);
+    expect(mockDeliveryRepo.scheduleRetry).not.toHaveBeenCalled();
+  });
+
+  it("sends a message that is still waiting back to a delay queue instead of delivering it", async () => {
+    const consumer = new ChannelDeliveryService({
+      retryDelaysMs: [10, 20, 40],
+      rabbit: mockRabbit as never,
+    });
+    await consumer.initialize();
+    const [, onDeliver] = mockRabbit.consume.mock.calls.find(
+      ([queue]) => queue === "channel.deliver",
+    )!;
+    const queueMessage = (body: { messageId: string; waitMs?: number }) => ({
+      content: Buffer.from(JSON.stringify(body)),
+    });
+
+    // 50 ms left: 40, then the 10 that remains, then the delivery itself.
+    await onDeliver(queueMessage({ messageId: "msg-1", waitMs: 50 }));
+    expect(published.splice(0)).toEqual([
+      { queue: "channel.deliver.retry.40", id: "msg-1", waitMs: 10 },
+    ]);
+    await onDeliver(queueMessage({ messageId: "msg-1", waitMs: 10 }));
+    expect(published.splice(0)).toEqual([{ queue: "channel.deliver.retry.10", id: "msg-1" }]);
+
+    // A remainder shorter than every delay queue takes the shortest: never early.
+    await onDeliver(queueMessage({ messageId: "msg-1", waitMs: 3 }));
+    expect(published.splice(0)).toEqual([{ queue: "channel.deliver.retry.10", id: "msg-1" }]);
+
+    expect(mockRabbit.ack).toHaveBeenCalledTimes(3);
+    expect(mockDeliveryRepo.claim).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it("gives up after 3 retries, keeps the message failed and alerts from the dead-letter path", async () => {
@@ -486,6 +594,33 @@ describe("channelDeliveryService retry (D13-7)", () => {
       providerStatus: "failed",
       providerError: { code: "worker_unreachable" },
     });
+  });
+});
+
+describe("retryAfterMs", () => {
+  const response = (status: number, retryAfter?: string) => ({
+    status,
+    headers: new Headers(retryAfter === undefined ? {} : { "Retry-After": retryAfter }),
+  });
+
+  it("reads whole seconds on 429 and 503", () => {
+    expect(retryAfterMs(response(429, "30"))).toBe(30_000);
+    expect(retryAfterMs(response(503, " 7 "))).toBe(7_000);
+    expect(retryAfterMs(response(503, "0"))).toBe(0);
+  });
+
+  it("caps the wait", () => {
+    expect(retryAfterMs(response(429, "999999999999"))).toBe(MAX_RETRY_AFTER_MS);
+  });
+
+  it("is undefined without a usable header or on another status", () => {
+    expect(retryAfterMs(response(429))).toBeUndefined();
+    expect(retryAfterMs(response(429, "soon"))).toBeUndefined();
+    expect(retryAfterMs(response(429, "-5"))).toBeUndefined();
+    expect(retryAfterMs(response(429, "1.5"))).toBeUndefined();
+    expect(retryAfterMs(response(429, "Wed, 21 Oct 2026 07:28:00 GMT"))).toBeUndefined();
+    expect(retryAfterMs(response(500, "30"))).toBeUndefined();
+    expect(retryAfterMs(response(200, "30"))).toBeUndefined();
   });
 });
 

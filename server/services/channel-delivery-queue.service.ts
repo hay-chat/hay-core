@@ -15,9 +15,14 @@ export const CHANNEL_DELIVERY_QUEUES = {
 /** 3 retries with exponential backoff (5 s, 15 s, 45 s). Meta's pair limit is ~1 msg / 6 s. */
 export const DEFAULT_RETRY_DELAYS_MS = [5_000, 15_000, 45_000];
 
-/** Body of a message on the delivery queues; `messageId` is the delivery row id. */
+/**
+ * Body of a message on the delivery queues; `messageId` is the delivery row id.
+ * `waitMs` is what is left of a wait longer than the delay queue it was put on:
+ * the consumer sends it back to a delay queue instead of delivering.
+ */
 export interface ChannelDeliveryQueueMessage {
   messageId: string;
+  waitMs?: number;
 }
 
 const OUTBOUND_TYPES: string[] = [
@@ -97,16 +102,30 @@ export class ChannelDeliveryQueueService {
     return this.send(CHANNEL_DELIVERY_QUEUES.DELIVER, id);
   }
 
+  /**
+   * Publish a delivery to come back after `delayMs`. A delay that is not one of
+   * the delay queues (a worker's Retry-After) is covered in hops: the longest
+   * queue that fits, with the rest carried on the message. A remainder shorter
+   * than every queue takes the shortest one, so the wait is never cut short.
+   */
   async publishRetry(id: string, delayMs: number): Promise<boolean> {
-    return this.send(retryQueueName(delayMs), id);
+    const hopMs = this.hopFor(delayMs);
+    const waitMs = delayMs - hopMs;
+    return this.send(retryQueueName(hopMs), id, waitMs > 0 ? waitMs : undefined);
   }
 
-  private async send(queue: string, id: string): Promise<boolean> {
+  private hopFor(delayMs: number): number {
+    const fitting = this.retryDelaysMs.filter((queueMs) => queueMs <= delayMs);
+    return fitting.length > 0 ? Math.max(...fitting) : Math.min(...this.retryDelaysMs);
+  }
+
+  private async send(queue: string, id: string, waitMs?: number): Promise<boolean> {
     if (!this.rabbit.isConnected()) {
       logger.debug({ id, queue }, "RabbitMQ unavailable, the sweep will publish this delivery");
       return false;
     }
-    const message: ChannelDeliveryQueueMessage = { messageId: id };
+    const message: ChannelDeliveryQueueMessage =
+      waitMs === undefined ? { messageId: id } : { messageId: id, waitMs };
     return this.rabbit.publish(queue, message);
   }
 }
