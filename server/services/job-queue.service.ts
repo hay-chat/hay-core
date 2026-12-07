@@ -59,15 +59,26 @@ function isJobUpdateEvent(value: unknown): value is JobUpdateEvent {
 }
 
 /**
+ * How many background jobs one server runs at once: JOB_QUEUE_CONCURRENCY, 1 unless set.
+ * Each is one claimed job (a website sync run fetches 4 pages at a time itself), so every
+ * extra slot is another site crawled in parallel: more database connections, more outbound
+ * requests and more embedding calls. Read on every tick, capped at 8.
+ */
+export function backgroundJobConcurrency(): number {
+  const value = parseInt(process.env.JOB_QUEUE_CONCURRENCY || "", 10);
+  return Number.isFinite(value) && value > 1 ? Math.min(value, 8) : 1;
+}
+
+/**
  * Job Queue Service
  * Manages background jobs using Redis for persistence and pub/sub
  */
 export class JobQueueService {
   private readonly JOB_CHANNEL = "job:updates";
   private readonly JOB_QUEUE_KEY = "jobs:queue";
-  private isProcessing = false;
   private stopping = false;
-  private inFlight: Promise<void> | null = null;
+  /** Background jobs this server is running now. */
+  private readonly running = new Set<Promise<void>>();
 
   /**
    * Initialize the job queue service
@@ -138,15 +149,21 @@ export class JobQueueService {
     // Most job types are processed inline by their initiating route (web import,
     // page discovery). Background-dispatched types claim a row
     // here and route to their handler service.
-    if (this.isProcessing || this.stopping) {
+    if (this.stopping) {
       return;
     }
-    this.isProcessing = true;
-    this.inFlight = this.runNextJob().finally(() => {
-      this.isProcessing = false;
-      this.inFlight = null;
-    });
-    await this.inFlight;
+    const limit = backgroundJobConcurrency();
+    const started: Promise<void>[] = [];
+    while (this.running.size < limit) {
+      const run: Promise<void> = this.runNextJob().finally(() => this.running.delete(run));
+      this.running.add(run);
+      started.push(run);
+    }
+    // One at a time (the default): the tick waits for its job, as it always did. With more
+    // slots the tick must return, or the scheduler (one tick at a time) would never fill them.
+    if (limit === 1) {
+      await Promise.all(started);
+    }
   }
 
   private async runNextJob(): Promise<void> {
@@ -415,10 +432,10 @@ export class JobQueueService {
    */
   async shutdown(timeoutMs = 15000): Promise<void> {
     this.stopping = true;
-    if (this.inFlight) {
+    if (this.running.size > 0) {
       let timer: NodeJS.Timeout | undefined;
       const finished = await Promise.race([
-        this.inFlight.then(() => true),
+        Promise.all(this.running).then(() => true),
         new Promise<boolean>((resolve) => {
           timer = setTimeout(() => resolve(false), timeoutMs);
         }),
