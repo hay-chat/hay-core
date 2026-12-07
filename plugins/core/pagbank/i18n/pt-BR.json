@@ -1,0 +1,37 @@
+{
+  "name": "PagBank",
+  "description": "Conecte o PagBank (PagSeguro) para que o agente encontre a cobrança Pix, boleto ou cartão de um pedido, reenvie o código Pix ou o boleto de um pagamento pendente a um cliente verificado, faça reembolsos dentro do valor pago e informe o status do reembolso com honestidade.",
+  "summary": "Encontre a cobrança de um pedido, reenvie o código Pix ou o boleto e reembolse dentro do valor pago.",
+  "tools": {
+    "pagbank_get_payment": {
+      "label": "Consultar pagamento",
+      "description": "Consulta um pagamento do PagBank: status, meio de pagamento, valor, validade do Pix ou vencimento do boleto, reembolsos e datas. Nunca inclui o código Pix nem a linha digitável."
+    },
+    "pagbank_find_payments": {
+      "label": "Encontrar pagamentos de um pedido",
+      "description": "Encontra os pagamentos do PagBank de um pedido da loja, pelo ID do pedido ou da cobrança no PagBank."
+    },
+    "pagbank_resend_payment": {
+      "label": "Reenviar código Pix ou boleto",
+      "description": "Obtém o código Pix ou a linha digitável do boleto de um pagamento pendente, somente depois que o e-mail ou telefone do cliente confere com o do pedido no PagBank."
+    },
+    "pagbank_refund": {
+      "label": "Reembolsar pagamento",
+      "description": "Reembolsa toda ou parte de uma cobrança paga, nunca mais do que ainda pode ser reembolsado. Movimenta dinheiro."
+    },
+    "pagbank_refund_status": {
+      "label": "Consultar status do reembolso",
+      "description": "Consulta quanto de um pagamento já foi reembolsado e quanto ainda pode ser, com o que dizer ao cliente."
+    }
+  },
+  "config": {
+    "token": {
+      "label": "Token do PagBank",
+      "description": "Seu token de autenticação do PagBank. Na sua conta PagBank (pelo computador), acesse Vendas → Integrações → Gerar Token."
+    },
+    "sandbox": {
+      "label": "Conta sandbox",
+      "description": "Ative para conectar uma conta sandbox do PagBank com um token do Portal do Desenvolvedor. Deixe desativado para a sua conta real."
+    }
+  }
+}

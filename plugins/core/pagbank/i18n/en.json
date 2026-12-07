@@ -1,0 +1,37 @@
+{
+  "name": "PagBank",
+  "description": "Connect PagBank (PagSeguro) so the agent can find the Pix, boleto or card charge behind an order, resend an unpaid Pix code or boleto to a verified customer, refund within what was paid and report refund status honestly.",
+  "summary": "Find the charge behind an order, resend a Pix code or boleto and refund within what was paid.",
+  "tools": {
+    "pagbank_get_payment": {
+      "label": "Get Payment",
+      "description": "Get a PagBank payment: status, method, amount, Pix expiry or boleto due date, refunds and dates. Never includes the Pix code or boleto line."
+    },
+    "pagbank_find_payments": {
+      "label": "Find Payments for an Order",
+      "description": "Find the PagBank payments behind a store order, by PagBank order id or charge id."
+    },
+    "pagbank_resend_payment": {
+      "label": "Resend Pix Code or Boleto",
+      "description": "Get the Pix code or boleto line of an unpaid payment, only after the customer's email or phone matches the one on the PagBank order."
+    },
+    "pagbank_refund": {
+      "label": "Refund Payment",
+      "description": "Refund all or part of a paid charge, never more than what is still refundable. Moves money."
+    },
+    "pagbank_refund_status": {
+      "label": "Check Refund Status",
+      "description": "Check how much of a payment was refunded and what is still refundable, with what to tell the customer."
+    }
+  },
+  "config": {
+    "token": {
+      "label": "PagBank token",
+      "description": "Your PagBank authentication token. In your PagBank account (desktop), go to Vendas → Integrações → Gerar Token."
+    },
+    "sandbox": {
+      "label": "Sandbox account",
+      "description": "Turn on to connect a PagBank sandbox account with a token from the developer portal. Leave off for your real account."
+    }
+  }
+}
