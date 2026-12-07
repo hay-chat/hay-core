@@ -1,0 +1,80 @@
+{
+  "name": "hay-plugin-mews",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Mews hotel so the agent can find a guest's reservation, explain dates, status and balance, check availability and prices, answer check-in questions, pass requests to your team and file booking requests you confirm",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/mews/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Mews",
+    "category": "integration",
+    "marketplaceCategory": "knowledge",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "service"
+      ],
+      "group": "booking",
+      "handles": [
+        "bookings"
+      ]
+    },
+    "env": [
+      "MEWS_CLIENT_TOKEN"
+    ],
+    "network": {
+      "egress": [
+        "api.mews.com",
+        "api.mews-demo.com"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "accessToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.mews.com",
+          "api.mews-demo.com"
+        ]
+      },
+      {
+        "name": "clientToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.mews.com",
+          "api.mews-demo.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.mews.com",
+          "api.mews-demo.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}
