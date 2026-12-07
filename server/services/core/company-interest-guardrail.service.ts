@@ -5,6 +5,7 @@ import { PromptService } from "../prompt.service";
 import { Message } from "@server/database/entities/message.entity";
 import { createLogger } from "@server/lib/logger";
 import { isWriteAdjacentReply } from "./reply-risk";
+import { replyServesCompany } from "@server/services/jev/jev-checks";
 
 const logger = createLogger("company-guardrail");
 
@@ -102,13 +103,37 @@ export class CompanyInterestGuardrailService {
       return this.createPassingAssessment();
     }
 
+    const conversationHistory = this.formatConversationHistory(context.conversationHistory);
+
+    // Fast pass: Jev can clear a reply it is confident about, never block one.
+    // Anything it does not clear gets the full LLM check below.
+    const cleared = await replyServesCompany({
+      response: context.response,
+      customerQuery: context.customerQuery,
+      history: conversationHistory,
+      companyDomain: context.companyDomain,
+      hasRetrievedDocuments: context.hasRetrievedDocuments,
+      hasToolResults: context.hasToolResults,
+      organizationId: context.organizationId,
+    });
+    if (cleared) {
+      return {
+        passed: true,
+        violationType: ViolationType.NONE,
+        severity: "none",
+        reasoning: "No company-interest violation (fast check)",
+        shouldBlock: false,
+        requiresFactCheck: cleared.requiresFactCheck,
+      };
+    }
+
     // Get prompt from PromptService
     const evaluationPrompt = await this.promptService.getPrompt(
       "execution/company-interest-check",
       {
         response: fenceData(context.response),
         customerQuery: fenceData(context.customerQuery),
-        conversationHistory: fenceData(this.formatConversationHistory(context.conversationHistory)),
+        conversationHistory: fenceData(conversationHistory),
         companyDomain: context.companyDomain || "not specified",
         hasRetrievedDocuments: context.hasRetrievedDocuments,
         hasToolResults: context.hasToolResults,

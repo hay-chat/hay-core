@@ -25,6 +25,7 @@ import {
   scoreSpam,
   type SpamSignal,
 } from "@server/services/spam/spam-heuristics";
+import { classifySpam } from "@server/services/jev/jev-checks";
 
 /** Screen only the start of a chat: spam shows itself in the first messages. */
 export const MAX_SCREENED_MESSAGES = 3;
@@ -66,13 +67,24 @@ async function classify(
   signals: SpamSignal[],
   guidance: string | null,
 ): Promise<{ isSpam: boolean; reason: string }> {
+  const redacted = redactString(messages.join("\n---\n")).slice(0, MAX_CLASSIFIER_CHARS);
+
+  // Fast pass: Jev answers when it is sure either way, else the LLM decides.
+  const fast = await classifySpam({
+    messages: redacted,
+    signals,
+    guidance,
+    organizationId: conversation.organization_id,
+  });
+  if (fast) return fast;
+
   llm ??= new LLMService();
   const prompt = await PromptService.getInstance().getPrompt(
     "conversation/spam-check",
     {
       guidance: guidance?.trim() || "(none)",
       signals: signals.join(", "),
-      messages: redactString(messages.join("\n---\n")).slice(0, MAX_CLASSIFIER_CHARS),
+      messages: redacted,
     },
     { organizationId: conversation.organization_id },
   );

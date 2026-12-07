@@ -8,6 +8,7 @@ import {
   type ActionClaimGuardrailConfig,
   DEFAULT_ACTION_CLAIM_GUARDRAIL_CONFIG,
 } from "@server/types/organization-settings.types";
+import { replyClaimsNoAction } from "@server/services/jev/jev-checks";
 
 const logger = createLogger("action-claim-guardrail");
 
@@ -82,6 +83,17 @@ export class ActionClaimGuardrailService {
 
     if (!fullConfig.enabled) {
       return this.createPassingAssessment("Action claim guardrail disabled");
+    }
+
+    // Fast pass: most replies claim no action, so there is nothing to back.
+    // Anything Jev does not clear gets the full LLM check below.
+    const noClaim = await replyClaimsNoAction({
+      response: context.response,
+      customerQuery: context.customerQuery,
+      organizationId: context.organizationId,
+    });
+    if (noClaim) {
+      return this.createPassingAssessment("Reply claims no action (fast check)");
     }
 
     const evaluationPrompt = await this.promptService.getPrompt("execution/action-claim-check", {

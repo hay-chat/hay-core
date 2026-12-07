@@ -11,6 +11,7 @@ import { closureCopy } from "./closure-copy";
 import type { Conversation } from "@server/database/entities/conversation.entity";
 import { DEFAULT_LANGUAGE, languageName, normalizeLanguage } from "@server/types/language.types";
 import { resetSummaryTranslations } from "@server/services/conversation-translations.service";
+import { shouldCloseConversation } from "@server/services/jev/jev-checks";
 
 const logger = createLogger("conversation-utils");
 
@@ -443,6 +444,18 @@ export async function validateConversationClosure(
   organizationId?: string,
 ): Promise<{ shouldClose: boolean; reason: string }> {
   try {
+    // Fast pass: Jev answers when it is sure either way, else the LLM decides.
+    const fast = await shouldCloseConversation({
+      transcript: publicMessages.map((m) => ({
+        from: m.type === MessageType.CUSTOMER ? "customer" : "assistant",
+        text: m.content ?? "",
+      })),
+      detectedIntent,
+      hasActivePlaybook,
+      organizationId,
+    });
+    if (fast) return fast;
+
     // Create conversation transcript for analysis
     const transcript = publicMessages
       .map((m) => {
