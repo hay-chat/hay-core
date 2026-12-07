@@ -1,0 +1,41 @@
+{
+  "name": "Omie",
+  "description": "Conecte o seu Omie ERP para que o agente encontre o cliente pelo CPF/CNPJ ou e-mail, informe a situação dos pedidos de venda, envie a NF-e com os links da DANFE e do XML, reenvie o boleto de uma conta em aberto e consulte preço e estoque dos produtos.",
+  "summary": "Clientes, pedidos, NF-e, boletos e estoque direto do seu Omie ERP.",
+  "tools": {
+    "omie_find_customer": {
+      "label": "Localizar cliente",
+      "description": "Encontra o cadastro do cliente verificado pelo CPF/CNPJ, e-mail ou telefone: nome, contatos e endereço registrados."
+    },
+    "omie_list_customer_orders": {
+      "label": "Listar pedidos do cliente",
+      "description": "Lista os pedidos de venda de um cliente verificado, do mais recente ao mais antigo, com situação, etapa, total e código de rastreio."
+    },
+    "omie_get_order": {
+      "label": "Consultar pedido",
+      "description": "Consulta um pedido de venda pelo número: situação, datas, itens, valores, parcelas e rastreio."
+    },
+    "omie_get_invoice": {
+      "label": "Consultar nota fiscal (NF-e)",
+      "description": "Consulta a NF-e de uma compra pelo número da nota ou do pedido: situação, chave de acesso, link da DANFE e link do portal com o XML."
+    },
+    "omie_list_receivables": {
+      "label": "Listar contas a receber e boletos",
+      "description": "Lista as contas em aberto do cliente verificado com valor, vencimento e situação, e o link do boleto quando ele já foi emitido."
+    },
+    "omie_search_products": {
+      "label": "Buscar produtos",
+      "description": "Encontra produtos ativos pelo código de barras, código ou nome, com preço de venda e estoque do dia."
+    }
+  },
+  "config": {
+    "appKey": {
+      "label": "App Key",
+      "description": "No Omie, abra Meus Aplicativos, clique na engrenagem do aplicativo da sua empresa, escolha Resumo do App e copie a App Key em Chave de Integração (API). Só administradores conseguem ver."
+    },
+    "appSecret": {
+      "label": "App Secret",
+      "description": "No mesmo lugar, clique em Exibir ao lado da App Secret e copie. Fica guardada de forma criptografada."
+    }
+  }
+}

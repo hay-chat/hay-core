@@ -1,0 +1,41 @@
+{
+  "name": "Appmax",
+  "description": "Conecte a Appmax para que o agente diga ao cliente se o pedido no cartão, Pix ou boleto foi pago, mostre as assinaturas e a próxima cobrança de um cliente verificado e estorne pedidos no cartão ou Pix depois que uma pessoa aprovar.",
+  "summary": "Consulte o pagamento de um pedido, veja assinaturas do cliente e estorne cartão ou Pix com aprovação.",
+  "tools": {
+    "appmax_get_order": {
+      "label": "Consultar pedido",
+      "description": "Abre um pedido da Appmax pelo número: status do pagamento e o que ele significa, forma de pagamento, parcelas, bandeira e final do cartão, valores e data do estorno. Só para o cliente cujo e-mail da compra confere."
+    },
+    "appmax_find_subscriptions": {
+      "label": "Encontrar assinaturas",
+      "description": "Encontra as assinaturas do cliente verificado na Appmax, com status, produtos, próxima cobrança e o número do pedido de cada cobrança."
+    },
+    "appmax_refund_order": {
+      "label": "Estornar pedido",
+      "description": "Estorna todo ou parte de um pedido pago no cartão ou Pix, nunca mais do que foi pago. Movimenta dinheiro. Pedidos no boleto são estornados pelo painel da Appmax."
+    },
+    "appmax_refund_status": {
+      "label": "Consultar status do estorno",
+      "description": "Consulta um estorno da Appmax: pendente ou aprovado, valor, data e o status atual do pedido."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "No painel da Appmax, abra API → Credenciais e copie o Client ID da sua loja."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "Aparece uma única vez, quando as credenciais são geradas. Se você perdeu, use Gerar novo secret no card da loja. Fica guardado com criptografia."
+    },
+    "environment": {
+      "label": "Ambiente",
+      "description": "Produção para a sua loja real. Sandbox apenas para credenciais do painel de testes da Appmax.",
+      "options": {
+        "production": "Produção",
+        "sandbox": "Sandbox (testes)"
+      }
+    }
+  }
+}

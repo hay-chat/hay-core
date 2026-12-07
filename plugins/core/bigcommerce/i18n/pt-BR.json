@@ -1,0 +1,49 @@
+{
+  "name": "BigCommerce",
+  "description": "Conecte sua loja BigCommerce para o agente encontrar os pedidos de um cliente, explicar status, itens, envios e rastreio, responder dúvidas de preço e estoque, mudar o endereço de entrega de pedidos ainda não enviados e cancelar ou reembolsar pedidos com a sua aprovação.",
+  "summary": "Pedidos, rastreio, preços e estoque, mudança de endereço, cancelamentos e reembolsos.",
+  "tools": {
+    "bigcommerce_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Encontra a conta do cliente na loja pelo e-mail ou telefone, com os pedidos mais recentes."
+    },
+    "bigcommerce_list_customer_orders": {
+      "label": "Listar pedidos do cliente",
+      "description": "Lista os pedidos do cliente, inclusive compras como visitante, do mais novo ao mais antigo."
+    },
+    "bigcommerce_get_order": {
+      "label": "Consultar pedido",
+      "description": "Consulta um pedido pelo número: status, pagamento, itens, valores, envios com rastreio, endereço e o que ainda dá para fazer."
+    },
+    "bigcommerce_search_products": {
+      "label": "Buscar produtos",
+      "description": "Busca no catálogo por nome, palavra-chave ou SKU, com preço, preço promocional e estoque de cada variação."
+    },
+    "bigcommerce_update_shipping_address": {
+      "label": "Alterar endereço de entrega",
+      "description": "Muda o endereço de entrega de um pedido que ainda não foi embalado nem enviado (só para o cliente verificado)."
+    },
+    "bigcommerce_cancel_order": {
+      "label": "Cancelar pedido",
+      "description": "Cancela um pedido que ainda não foi embalado nem enviado (só para o cliente verificado)."
+    },
+    "bigcommerce_calculate_refund": {
+      "label": "Calcular reembolso",
+      "description": "Calcula quanto seria o reembolso e para qual forma de pagamento ele volta, sem reembolsar."
+    },
+    "bigcommerce_create_refund": {
+      "label": "Reembolsar",
+      "description": "Reembolsa itens, frete ou um valor na forma de pagamento original do cliente (só para o cliente verificado)."
+    }
+  },
+  "config": {
+    "storeHash": {
+      "label": "Store hash",
+      "description": "O código da sua loja no caminho da API, https://api.bigcommerce.com/stores/<store hash>/v3/, que aparece quando você cria a conta de API. Também dá para colar o caminho inteiro."
+    },
+    "accessToken": {
+      "label": "Access token",
+      "description": "No painel da BigCommerce, abra Settings → Store-level API accounts, crie uma conta com os escopos indicados no guia e copie o access token. Guardado como segredo."
+    }
+  }
+}

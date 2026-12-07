@@ -313,6 +313,151 @@ describe("Register API", () => {
       ).toThrow('OAuth2 auth tokenRequestFormat must be "form" or "json"');
     });
 
+    describe("non-standard flow options", () => {
+      const base = {
+        label: "OAuth",
+        authorizationUrl: "https://example.com/authorize",
+        tokenUrl: "https://example.com/oauth/token",
+        clientId: { name: "clientId" },
+        clientSecret: { name: "clientSecret" },
+      };
+      const register = (options: Record<string, unknown>) =>
+        registerAPI.auth.oauth2({ ...base, id: "oauth", ...options });
+
+      it("accepts and keeps every option", () => {
+        const options = {
+          clientIdParam: "client_key",
+          redirectUriTrailingSlash: true,
+          codeParam: "auth_code",
+          tokenResponse: { dataPath: "data", errorCodePath: "code" },
+          refreshTokenUrl: "https://example.com/oauth/refresh_token/",
+          tokenEndpointAuth: "basic" as const,
+          tokenRequestHeaders: { "enable-jwt": "1" },
+          tokenHostFromCallbackParam: "accounts-server",
+        };
+        register(options);
+        expect(registry.getAuthMethods()[0]).toMatchObject(options);
+      });
+
+      it("accepts client credentials as named headers beside a header read from a declared env var", () => {
+        const options = {
+          tokenEndpointAuth: {
+            type: "headers" as const,
+            idHeader: "X_CLIENT_ID",
+            secretHeader: "X_CLIENT_SECRET",
+          },
+          tokenRequestEnvHeaders: { Authorization: { env: "ALLOWED_VAR", prefix: "Bearer " } },
+        };
+        register(options);
+        expect(registry.getAuthMethods()[0]).toMatchObject(options);
+      });
+
+      it.each([
+        [{ clientIdParam: "client key" }, /clientIdParam must be a parameter name/],
+        [{ clientIdParam: "state" }, /clientIdParam cannot be "state"/],
+        [{ codeParam: "" }, /codeParam must be a parameter name/],
+        [{ codeParam: "client_secret" }, /codeParam cannot be "client_secret"/],
+        [{ redirectUriTrailingSlash: "yes" }, /redirectUriTrailingSlash must be a boolean/],
+        [{ refreshTokenUrl: "" }, /refreshTokenUrl must be a non-empty string/],
+        [{ tokenEndpointAuth: "header" }, /tokenEndpointAuth must be "body", "basic" or \{ type/],
+        [{ tokenEndpointAuth: { type: "query" } }, /tokenEndpointAuth must be "body", "basic" or/],
+        [
+          { tokenEndpointAuth: { type: "headers", idHeader: "X Id", secretHeader: "X-Secret" } },
+          /tokenEndpointAuth.idHeader must be a header name/,
+        ],
+        [
+          { tokenEndpointAuth: { type: "headers", idHeader: "X-Id" } },
+          /tokenEndpointAuth.secretHeader must be a header name/,
+        ],
+        [
+          {
+            tokenEndpointAuth: { type: "headers", idHeader: "X-Id", secretHeader: "Authorization" },
+          },
+          /tokenEndpointAuth.secretHeader cannot be "Authorization"/,
+        ],
+        [
+          { tokenEndpointAuth: { type: "headers", idHeader: "X-Key", secretHeader: "x-key" } },
+          /sets the header "x-key" twice/,
+        ],
+        [
+          {
+            tokenEndpointAuth: { type: "headers", idHeader: "X-Id", secretHeader: "X-Secret" },
+            tokenRequestHeaders: { "x-id": "1" },
+          },
+          /sets the header "x-id" twice/,
+        ],
+        [{ tokenRequestEnvHeaders: ["a"] }, /tokenRequestEnvHeaders must be a plain object/],
+        [
+          { tokenRequestEnvHeaders: { "X-Owner": { env: "UNDECLARED_VAR" } } },
+          /references env var "UNDECLARED_VAR" which is not in manifest allowlist/,
+        ],
+        [{ tokenRequestEnvHeaders: { "X-Owner": {} } }, /\.env must be a non-empty string/],
+        [{ tokenRequestEnvHeaders: { "X-Owner": "ALLOWED_VAR" } }, /must be \{ env, prefix\? \}/],
+        [
+          { tokenRequestEnvHeaders: { "X-Owner": { env: "ALLOWED_VAR", prefix: "a\nb" } } },
+          /prefix must be a short single-line string/,
+        ],
+        [
+          { tokenRequestEnvHeaders: { "Content-Type": { env: "ALLOWED_VAR" } } },
+          /tokenRequestEnvHeaders cannot set "Content-Type"/,
+        ],
+        [
+          {
+            tokenEndpointAuth: "basic",
+            tokenRequestEnvHeaders: { Authorization: { env: "ALLOWED_VAR" } },
+          },
+          /tokenRequestEnvHeaders cannot set "Authorization"/,
+        ],
+        [
+          {
+            tokenRequestHeaders: { "x-owner": "1" },
+            tokenRequestEnvHeaders: { "X-Owner": { env: "ALLOWED_VAR" } },
+          },
+          /sets the header "x-owner" twice/i,
+        ],
+        [{ tokenHostFromCallbackParam: "" }, /tokenHostFromCallbackParam must be a callback query/],
+        [{ tokenHostFromCallbackParam: "state" }, /tokenHostFromCallbackParam must be a callback/],
+        [{ tokenHostFromCallbackParam: "a b" }, /tokenHostFromCallbackParam must be a callback/],
+        [{ tokenRequestHeaders: ["a"] }, /tokenRequestHeaders must be a plain object/],
+        [{ tokenRequestHeaders: { "x-a": 1 } }, /must map header names to strings/],
+        [{ tokenRequestHeaders: { "x-a": "1\r\nx-b: 2" } }, /must map header names to strings/],
+        [{ tokenRequestHeaders: { Authorization: "Bearer x" } }, /cannot set "Authorization"/],
+        [{ tokenRequestHeaders: { "content-type": "text/plain" } }, /cannot set "content-type"/],
+        [{ tokenResponse: {} }, /tokenResponse.dataPath must be a non-empty string/],
+        [
+          { tokenResponse: { dataPath: "data", errorCodePath: "" } },
+          /tokenResponse.errorCodePath must be a non-empty string/,
+        ],
+      ])("rejects %j", (options, message) => {
+        expect(() => register(options)).toThrow(message);
+      });
+    });
+
+    it("accepts a custom codeGrantType and rejects empty or spaced ones", () => {
+      const base = {
+        type: "oauth2" as const,
+        label: "OAuth",
+        authorizationUrl: "https://example.com/oauth/authorize",
+        tokenUrl: "https://example.com/oauth/token",
+        clientId: { name: "clientId" },
+        clientSecret: { name: "clientSecret" },
+      };
+      registerAPI.auth.oauth2({
+        ...base,
+        id: "key",
+        codeGrantType: "urn:ietf:params:oauth:grant-type:api-key",
+      });
+      expect(registry.getAuthMethods()[0]).toMatchObject({
+        codeGrantType: "urn:ietf:params:oauth:grant-type:api-key",
+      });
+
+      for (const codeGrantType of ["", "api key", 42 as unknown as string]) {
+        expect(() => registerAPI.auth.oauth2({ ...base, id: "bad", codeGrantType })).toThrow(
+          "OAuth2 auth codeGrantType must be a non-empty string without spaces",
+        );
+      }
+    });
+
     it("should validate id is present", () => {
       expect(() => {
         registerAPI.auth.oauth2({
@@ -601,6 +746,39 @@ describe("Register API", () => {
       ).not.toThrow();
     });
 
+    it("accepts the timestamped HMAC format, with or without a signature key", () => {
+      const freshAPI = () =>
+        createRegisterAPI({
+          registry: new PluginRegistry(),
+          manifest: { env: ["ALLOWED_VAR"] },
+          logger,
+        });
+      for (const signatureKey of [undefined, "s", "v1"]) {
+        expect(() =>
+          freshAPI().webhookRouting({
+            signature: {
+              header: "x-signature",
+              format: "sha256-hmac-timestamped",
+              secretEnv: "ALLOWED_VAR",
+              ...(signatureKey ? { signatureKey } : {}),
+            },
+            routeKeyPath: { itemsPath: ".", keyPath: "account_id" },
+          }),
+        ).not.toThrow();
+      }
+    });
+
+    it("rejects a signature key on other formats, and a malformed or reserved one", () => {
+      const withKey = (format: "sha256-hmac" | "sha256-hmac-timestamped", signatureKey: string) =>
+        registerAPI.webhookRouting({
+          signature: { header: "x-sig", format, secretEnv: "ALLOWED_VAR", signatureKey },
+          routeKeyPath,
+        });
+      expect(() => withKey("sha256-hmac", "s")).toThrow(/only valid for/);
+      expect(() => withKey("sha256-hmac-timestamped", "t")).toThrow(/signatureKey must be/);
+      expect(() => withKey("sha256-hmac-timestamped", "a=b")).toThrow(/signatureKey must be/);
+    });
+
     it("rejects svix with a non-svix header, unknown formats and unknown transforms", () => {
       expect(() =>
         registerAPI.webhookRouting({
@@ -635,6 +813,23 @@ describe("Register API", () => {
         manifest: { env: ["ALLOWED_VAR"] },
         logger,
       });
+
+    it("accepts ack immediate and after-forward, and rejects anything else", () => {
+      const withAck = (ack: unknown) => {
+        const fresh = new PluginRegistry();
+        createRegisterAPI({
+          registry: fresh,
+          manifest: { env: ["ALLOWED_VAR"] },
+          logger,
+        }).webhookRouting({ ...base, ack: ack as never });
+        return fresh.getWebhookRouting();
+      };
+      expect(withAck("after-forward")).toMatchObject({ ack: "after-forward" });
+      expect(withAck("immediate")).toMatchObject({ ack: "immediate" });
+      expect(withAck(undefined)?.ack).toBeUndefined();
+      expect(() => withAck("later")).toThrow('ack must be "immediate" or "after-forward"');
+      expect(() => withAck(true)).toThrow('ack must be "immediate" or "after-forward"');
+    });
 
     it("accepts header, body-path and raw-body keys with a window", () => {
       expect(() =>

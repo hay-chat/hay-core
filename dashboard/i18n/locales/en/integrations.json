@@ -41,16 +41,24 @@
         "blurb": "Orders, products and stock from your store."
       },
       "payments": {
-        "label": "Payments and shipping",
-        "blurb": "Refunds, payment status and parcel tracking."
+        "label": "Payments",
+        "blurb": "Payment status, refunds and disputes."
+      },
+      "shipping": {
+        "label": "Shipping",
+        "blurb": "Shipping quotes and parcel tracking."
       },
       "crm": {
         "label": "CRM and support",
         "blurb": "Customer records and tickets."
       },
       "knowledge": {
-        "label": "Knowledge and bookings",
-        "blurb": "Docs to learn from and calendars to book in."
+        "label": "Knowledge",
+        "blurb": "Docs, wikis and sheets to learn from."
+      },
+      "booking": {
+        "label": "Bookings",
+        "blurb": "Calendars and reservations to check and book."
       },
       "security": {
         "label": "Security",

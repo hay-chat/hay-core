@@ -1,0 +1,41 @@
+{
+  "name": "Kiwify",
+  "description": "Conecte sua conta Kiwify para o assistente encontrar as compras de um cliente, explicar o pagamento (Pix, boleto, cartão) e o acesso ao produto, consultar assinaturas e planos do Parcelado, tirar dúvidas sobre produtos e reembolsar uma venda.",
+  "summary": "Encontre compras, consulte pagamento e acesso e reembolse vendas da Kiwify.",
+  "tools": {
+    "kiwify_find_sales": {
+      "label": "Buscar compras",
+      "description": "Encontra as compras do cliente pelo e-mail, telefone ou CPF/CNPJ: produto, status, forma de pagamento, valor e acesso."
+    },
+    "kiwify_get_sale": {
+      "label": "Ver compra",
+      "description": "Abre uma compra pelo código do pedido: pagamento, link do boleto, acesso ao produto e se dá para reembolsar."
+    },
+    "kiwify_get_subscription": {
+      "label": "Consultar assinatura",
+      "description": "Mostra as cobranças da assinatura do cliente e os planos do Parcelado."
+    },
+    "kiwify_list_products": {
+      "label": "Listar produtos",
+      "description": "Os produtos da loja com preços, ofertas e planos de assinatura."
+    },
+    "kiwify_refund_sale": {
+      "label": "Reembolsar compra",
+      "description": "Reembolsa uma compra paga por inteiro. O cliente perde o acesso ao produto. Compra no boleto é reembolsada por Pix só para o CPF, e-mail ou telefone do próprio comprador na compra."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "No painel da Kiwify: Apps → API → Criar API Key. Copie o client ID da chave."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "O client secret da mesma chave de API. Fica guardado criptografado."
+    },
+    "accountId": {
+      "label": "ID da conta",
+      "description": "O ID da sua conta Kiwify, que aparece na mesma tela da chave de API."
+    }
+  }
+}

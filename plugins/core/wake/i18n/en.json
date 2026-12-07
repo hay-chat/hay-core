@@ -1,0 +1,37 @@
+{
+  "name": "Wake Commerce",
+  "description": "Connect your Wake Commerce store so the agent can find the customer, list their orders, explain an order's status, payment, tracking and invoice, and check products, prices and stock.",
+  "summary": "Find orders, explain status, tracking and invoices, and check prices and stock.",
+  "tools": {
+    "wake_get_order": {
+      "label": "Get Order",
+      "description": "Get an order by number, checked against the customer's email or phone: status, items, payment, shipping, tracking, invoice and history."
+    },
+    "wake_get_order_tracking": {
+      "label": "Track Order",
+      "description": "Get an order's carrier, tracking code and link, delivery dates and invoice."
+    },
+    "wake_find_customer": {
+      "label": "Find Customer",
+      "description": "Find the customer's account by email, with their recent orders."
+    },
+    "wake_list_customer_orders": {
+      "label": "List Customer Orders",
+      "description": "List the customer's orders by email, newest first."
+    },
+    "wake_search_products": {
+      "label": "Search Products",
+      "description": "Find products by name or SKU with price, stock and variants."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "API token",
+      "description": "Your store's API token: in the Wake Commerce admin open Configurações → Integrações → Tokens, click Adicionar Token, tick read access to Pedidos, Usuários and Produtos, and copy it. Treated as a secret."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Stale tracking (days)",
+      "description": "Treat a shipment as stuck when it shipped more than this many days ago and is not delivered."
+    }
+  }
+}

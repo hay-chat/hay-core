@@ -1,0 +1,37 @@
+{
+  "name": "Conta Azul",
+  "description": "Conecte sua conta da Conta Azul para que o agente encontre um cliente pelo CPF/CNPJ, e-mail ou telefone, liste as vendas dele e a situação de cada uma, abra uma venda com itens e parcelas, informe o que está em aberto e envie o link do boleto ou do Pix, e responda sobre preço e estoque dos seus produtos e serviços.",
+  "summary": "Encontre clientes, consulte vendas e cobranças, envie boleto ou Pix e veja produtos.",
+  "tools": {
+    "conta_azul_find_customer": {
+      "label": "Localizar cliente",
+      "description": "Localiza o cadastro do cliente verificado pelo CPF/CNPJ, e-mail ou telefone: nome, e-mails, telefones e cidade."
+    },
+    "conta_azul_list_customer_sales": {
+      "label": "Listar vendas do cliente",
+      "description": "Lista as vendas do cliente verificado, da mais recente para a mais antiga, com número, data, valor e situação."
+    },
+    "conta_azul_get_sale": {
+      "label": "Consultar venda",
+      "description": "Abre uma venda pelo número: situação, itens, valores, forma de pagamento e parcelas com o link de pagamento."
+    },
+    "conta_azul_list_customer_charges": {
+      "label": "Listar cobranças do cliente",
+      "description": "Lista as cobranças em aberto, vencidas ou pagas do cliente verificado, com valores e o link do boleto ou do Pix."
+    },
+    "conta_azul_search_catalog": {
+      "label": "Buscar produtos e serviços",
+      "description": "Busca produtos e serviços ativos pelo nome, SKU ou código de barras: preço e, para produtos, estoque."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Client secret do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    }
+  }
+}

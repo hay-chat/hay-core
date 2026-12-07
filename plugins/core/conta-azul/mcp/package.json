@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-conta-azul-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Conta Azul (API v2, api-v2.contaazul.com): customers, sales, receivables and charges, products and services. Spawned over stdio by the Conta Azul plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

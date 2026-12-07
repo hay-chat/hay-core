@@ -1,0 +1,72 @@
+{
+  "name": "hay-plugin-calendly",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Calendly account so the agent can list event types, find open times, book meetings or send a single-use booking link, look up a customer's meetings and cancel them",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/calendly/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Calendly",
+    "category": "integration",
+    "marketplaceCategory": "booking",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "service"
+      ],
+      "group": "booking",
+      "handles": [
+        "bookings"
+      ]
+    },
+    "env": [
+      "CALENDLY_CLIENT_ID",
+      "CALENDLY_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "api.calendly.com"
+      ]
+    },
+    "oauthHosts": [
+      "auth.calendly.com"
+    ],
+    "credentials": [
+      {
+        "name": "accessToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.calendly.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.calendly.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

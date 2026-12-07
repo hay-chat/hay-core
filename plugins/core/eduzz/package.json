@@ -1,0 +1,69 @@
+{
+  "name": "hay-plugin-eduzz",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect Eduzz so the agent can find a buyer's purchases, explain payment (Pix, boleto, card) and refund status, check subscriptions and the next charge, cancel a subscription and list products",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Eduzz",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "service",
+        "other"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders",
+        "subscriptions"
+      ]
+    },
+    "network": {
+      "egress": [
+        "api.eduzz.com",
+        "accounts-api.eduzz.com"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "clientSecret",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "accounts-api.eduzz.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "accounts-api.eduzz.com",
+          "api.eduzz.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

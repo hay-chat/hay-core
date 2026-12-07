@@ -1,0 +1,14 @@
+{
+  "name": "hotmart-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Hotmart: buyer-support actions (purchases, boleto, refunds within the guarantee, subscriptions, Members Area access) over the Hotmart REST API.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.6.1",
+    "zod": "^4.6.7"
+  }
+}

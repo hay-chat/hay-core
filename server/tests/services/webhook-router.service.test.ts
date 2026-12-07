@@ -470,6 +470,100 @@ describe("webhookRouterService.handle signature formats", () => {
 
     expect(res.statusCode).toBe(401);
   });
+
+  describe("sha256-hmac-timestamped", () => {
+    const secret = "shared-app-secret";
+    const eventBody = '{"event":"im_receive_msg","user_openid":"biz-1","content":"olá"}';
+    const timestampedRouting = {
+      signature: {
+        header: "TikTok-Signature",
+        format: "sha256-hmac-timestamped" as const,
+        signatureKey: "s",
+        secretEnv: "TEST_TS_SECRET",
+      },
+      routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
+    };
+    const sign = (ts: number | string, body: string, key = secret): string =>
+      require("crypto").createHmac("sha256", key).update(`${ts}.${body}`).digest("hex");
+    const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+    async function post(signatureHeader: string | undefined, body = eventBody) {
+      const headers: Record<string, string> = {};
+      if (signatureHeader !== undefined) headers["tiktok-signature"] = signatureHeader;
+      const res = makeRes();
+      await webhookRouterService.handle(
+        { method: "POST", headers, rawBody: body } as never,
+        res as never,
+        "p",
+        timestampedRouting,
+      );
+      return res;
+    }
+
+    beforeEach(() => {
+      process.env.TEST_TS_SECRET = secret;
+      declareEnv("TEST_TS_SECRET");
+    });
+
+    afterEach(() => {
+      delete process.env.TEST_TS_SECRET;
+    });
+
+    it("accepts a request signed over `<t>.<raw body>` and routes it by its key", async () => {
+      const ts = nowSeconds();
+      const res = await post(`t=${ts},s=${sign(ts, eventBody)}`);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ received: true });
+      expect(findByKey).toHaveBeenCalledWith("p", "biz-1");
+      // The plain-HMAC verifier is mocked in this file and must not be the one deciding.
+      expect(verifyHmacSha256).not.toHaveBeenCalled();
+    });
+
+    it("rejects a signature made with another secret", async () => {
+      const ts = nowSeconds();
+      const res = await post(`t=${ts},s=${sign(ts, eventBody, "another-secret")}`);
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+
+    it("rejects a stale timestamp even when its signature is valid", async () => {
+      const ts = nowSeconds() - 301;
+      const res = await post(`t=${ts},s=${sign(ts, eventBody)}`);
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["no header", undefined],
+      ["no timestamp", `s=${"a".repeat(64)}`],
+      ["no signature", `t=${Math.floor(Date.now() / 1000)}`],
+      ["a non-numeric timestamp", `t=soon,s=${"a".repeat(64)}`],
+      ["a bare value", "a".repeat(64)],
+      [
+        "the signature under another key",
+        `t=${Math.floor(Date.now() / 1000)},v1=${"a".repeat(64)}`,
+      ],
+    ])("rejects a malformed header: %s", async (_name, header) => {
+      const res = await post(header);
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+
+    it("rejects a body changed after signing", async () => {
+      const ts = nowSeconds();
+      const res = await post(
+        `t=${ts},s=${sign(ts, eventBody)}`,
+        eventBody.replace("biz-1", "biz-2"),
+      );
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("webhookRouterService.handle plugin-declared dedupe", () => {
@@ -627,6 +721,237 @@ describe("webhookRouterService.handle plugin-declared dedupe", () => {
     expect(claimWebhookDelivery).not.toHaveBeenCalled();
     expect(global.fetch).toHaveBeenCalledTimes(2);
   });
+
+  describe("ack", () => {
+    // One event per body, routed by a top-level key (providers that retry a non-2xx answer).
+    const eventRouting = {
+      signature,
+      routeKeyPath: { itemsPath: ".", keyPath: "store_id" },
+      dedupe: { source: "raw-body" as const, windowSeconds: 86400 },
+    };
+    const afterForward = { ...eventRouting, ack: "after-forward" as const };
+    const eventBody = JSON.stringify({ store_id: "STORE_1", event: "message", id: 7 });
+    const workerDown = { ok: false, status: 502, text: async () => "worker down" };
+
+    /** A worker whose answer the test releases by hand. */
+    function pendingWorker() {
+      let answer: (response: unknown) => void = () => undefined;
+      global.fetch = jest.fn().mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      return { answer: (response: unknown = { ok: true }) => answer(response) };
+    }
+
+    beforeEach(() => {
+      claimWebhookDelivery.mockResolvedValue(true);
+    });
+
+    it("by default answers 200 before the worker has taken the delivery, and stays 200 when it fails", async () => {
+      const worker = pendingWorker();
+      const res = makeRes();
+
+      await webhookRouterService.handle(post(eventBody), res as never, "p", eventRouting as never);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ received: true });
+
+      worker.answer(workerDown);
+      await flush();
+      await flush();
+      expect(res.status).toHaveBeenCalledTimes(1);
+      expect(res.setHeader).not.toHaveBeenCalled();
+    });
+
+    it('treats ack "immediate" as the default', async () => {
+      pendingWorker();
+      const res = makeRes();
+
+      await webhookRouterService.handle(post(eventBody), res as never, "p", {
+        ...eventRouting,
+        ack: "immediate",
+      } as never);
+
+      expect(res.statusCode).toBe(200);
+    });
+
+    it("after-forward answers nothing until the worker has, then 200", async () => {
+      const worker = pendingWorker();
+      const res = makeRes();
+
+      const handled = webhookRouterService.handle(
+        post(eventBody),
+        res as never,
+        "p",
+        afterForward as never,
+      );
+      await flush();
+      await flush();
+      expect(res.status).not.toHaveBeenCalled();
+
+      worker.answer();
+      await handled;
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ received: true });
+      expect(releaseWebhookDelivery).not.toHaveBeenCalled();
+    });
+
+    it("after-forward answers a retryable 503 and releases the claim when the worker fails", async () => {
+      global.fetch = jest.fn().mockResolvedValue(workerDown);
+      const res = makeRes();
+
+      await webhookRouterService.handle(post(eventBody), res as never, "p", afterForward as never);
+
+      expect(res.statusCode).toBe(503);
+      expect(res.setHeader).toHaveBeenCalledWith("Retry-After", "30");
+      expect(res.status).toHaveBeenCalledTimes(1);
+      expect(releaseWebhookDelivery).toHaveBeenCalledTimes(1);
+      expect(releaseWebhookDelivery).toHaveBeenCalledWith("webhook-dedupe:p:org-a", eventBody);
+    });
+
+    it("after-forward answers 503 when the worker cannot be started or reached", async () => {
+      startPluginWorker.mockRejectedValueOnce(new Error("spawn failed"));
+      const res = makeRes();
+      await webhookRouterService.handle(post(eventBody), res as never, "p", afterForward as never);
+      expect(res.statusCode).toBe(503);
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      global.fetch = jest.fn().mockRejectedValue(new Error("The operation was aborted"));
+      const timedOut = makeRes();
+      await webhookRouterService.handle(
+        post(eventBody),
+        timedOut as never,
+        "p",
+        afterForward as never,
+      );
+      expect(timedOut.statusCode).toBe(503);
+    });
+
+    it("after-forward: the provider's retry reaches the worker that failed the first time", async () => {
+      // A claim store that remembers, as Redis does.
+      const seen = new Set<string>();
+      claimWebhookDelivery.mockImplementation(async (namespace: string, id: string) => {
+        if (seen.has(`${namespace}|${id}`)) return false;
+        seen.add(`${namespace}|${id}`);
+        return true;
+      });
+      releaseWebhookDelivery.mockImplementation(async (namespace: string, id: string) => {
+        seen.delete(`${namespace}|${id}`);
+      });
+      global.fetch = jest.fn().mockResolvedValueOnce(workerDown).mockResolvedValue({ ok: true });
+
+      const first = makeRes();
+      await webhookRouterService.handle(
+        post(eventBody),
+        first as never,
+        "p",
+        afterForward as never,
+      );
+      const retry = makeRes();
+      await webhookRouterService.handle(
+        post(eventBody),
+        retry as never,
+        "p",
+        afterForward as never,
+      );
+      const again = makeRes();
+      await webhookRouterService.handle(
+        post(eventBody),
+        again as never,
+        "p",
+        afterForward as never,
+      );
+
+      expect(first.statusCode).toBe(503);
+      expect(retry.body).toEqual({ received: true });
+      expect(again.body).toEqual({ received: true, duplicate: true });
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("after-forward with several orgs: 503 if one fails, and the retry skips the org that took it", async () => {
+      const fanOut = { ...metaRouting, ack: "after-forward" as const };
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({ ok: true })
+        .mockResolvedValueOnce(workerDown);
+      const res = makeRes();
+
+      await webhookRouterService.handle(post(metaBody), res as never, "p", fanOut as never);
+
+      const failedOrg = startPluginWorker.mock.calls[1][0] as string;
+      expect(res.statusCode).toBe(503);
+      expect(releaseWebhookDelivery).toHaveBeenCalledTimes(1);
+      expect(releaseWebhookDelivery).toHaveBeenCalledWith(
+        `webhook-dedupe:p:${failedOrg}`,
+        metaBody,
+      );
+
+      // The retry: only the failed org's claim is free again.
+      startPluginWorker.mockClear();
+      claimWebhookDelivery.mockImplementation(async (namespace: string) =>
+        namespace.endsWith(`:${failedOrg}`),
+      );
+      global.fetch = jest.fn().mockResolvedValue({ ok: true });
+      const retry = makeRes();
+      await webhookRouterService.handle(post(metaBody), retry as never, "p", fanOut as never);
+
+      expect(retry.body).toEqual({ received: true });
+      expect(startPluginWorker).toHaveBeenCalledTimes(1);
+      expect(startPluginWorker).toHaveBeenCalledWith(failedOrg, "p");
+    });
+
+    it("after-forward still answers 200 for a delivery nobody owns, and for a duplicate", async () => {
+      const unowned = makeRes();
+      await webhookRouterService.handle(
+        post(JSON.stringify({ store_id: "NOBODY", id: 1 })),
+        unowned as never,
+        "p",
+        afterForward as never,
+      );
+      expect(unowned.body).toEqual({ received: true });
+
+      claimWebhookDelivery.mockResolvedValue(false);
+      const duplicate = makeRes();
+      await webhookRouterService.handle(
+        post(eventBody),
+        duplicate as never,
+        "p",
+        afterForward as never,
+      );
+      expect(duplicate.body).toEqual({ received: true, duplicate: true });
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it("after-forward gives a failed svix delivery its id back, so the retry is not a duplicate", async () => {
+      const key = Buffer.from("0123456789abcdef0123456789abcdef");
+      process.env.TEST_HMAC = `whsec_${key.toString("base64")}`;
+      const body = JSON.stringify({ type: "email.received", data: { to: ["PAGE_A"] } });
+      const ts = String(Math.floor(Date.now() / 1000));
+      const sig = require("crypto")
+        .createHmac("sha256", key)
+        .update(`msg_9.${ts}.${body}`)
+        .digest("base64");
+      const svixRouting = {
+        signature: { header: "svix-signature", format: "svix" as const, secretEnv: "TEST_HMAC" },
+        routeKeyPath: { itemsPath: "data.to", keyPath: "." },
+        ack: "after-forward" as const,
+      };
+      global.fetch = jest.fn().mockResolvedValue(workerDown);
+      const res = makeRes();
+
+      await webhookRouterService.handle(
+        post(body, { "svix-id": "msg_9", "svix-timestamp": ts, "svix-signature": `v1,${sig}` }),
+        res as never,
+        "p",
+        svixRouting as never,
+      );
+
+      expect(res.statusCode).toBe(503);
+      expect(releaseWebhookDelivery).toHaveBeenCalledWith("webhook-router:p", "msg_9");
+    });
+  });
 });
 
 describe("webhookRouterService.handle base64 HMAC", () => {
@@ -753,6 +1078,17 @@ describe("__webhookRouterInternals", () => {
     expect(source).toEqual(snapshot);
     expect(copy.meta).not.toBe(source.meta);
     expect(withPath({ a: 1 }, "b.c", 2)).toEqual({ a: 1, b: { c: 2 } });
+  });
+
+  it("setPath and withPath refuse prototype segments and leave Object.prototype clean", () => {
+    const { setPath } = __webhookRouterInternals;
+
+    for (const path of ["__proto__.polluted", "a.constructor.prototype.polluted", "a.prototype"]) {
+      expect(() => setPath({}, path, true)).toThrow(/Unsafe path segment/);
+      expect(() => withPath({}, path, true)).toThrow(/Unsafe path segment/);
+    }
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(setPath({ a: 1 }, "b.c", 2)).toEqual({ a: 1, b: { c: 2 } });
   });
 
   it("extractDedupeKey reads a header, a body path or the raw bytes", () => {

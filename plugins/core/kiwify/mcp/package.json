@@ -1,0 +1,15 @@
+{
+  "name": "kiwify-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Kiwify: find a buyer's sales, check payment, access and subscription charges, list products and refund a sale. Spawned over stdio by the Kiwify plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../../packages/plugin-sdk",
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

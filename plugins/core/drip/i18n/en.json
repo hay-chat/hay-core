@@ -1,0 +1,71 @@
+{
+  "name": "Drip",
+  "description": "Connect Drip so the agent can look up a customer's subscriber status, tags, custom fields and lifetime value, capture leads from the chat, keep their details and tags current, record events your workflows react to, start an email series or workflow, and unsubscribe them from all mailings when they ask.",
+  "summary": "Look up subscribers, capture leads, tag, record events and unsubscribe customers in Drip.",
+  "tools": {
+    "drip_find_subscriber": {
+      "label": "Find subscriber",
+      "description": "Looks up the customer in Drip by email: subscription status, tags and the email series they are on. Custom fields, lifetime value and lead score are shown to your team only."
+    },
+    "drip_capture_lead": {
+      "label": "Capture lead",
+      "description": "Creates a subscriber from what a visitor shared in the chat and records the lead event your Drip workflows listen for."
+    },
+    "drip_save_subscriber": {
+      "label": "Save subscriber",
+      "description": "Updates the customer's name, phone, address, time zone, custom fields or email address in Drip."
+    },
+    "drip_tag_subscriber": {
+      "label": "Tag subscriber",
+      "description": "Adds or removes tags on the customer's Drip subscriber."
+    },
+    "drip_record_event": {
+      "label": "Record event",
+      "description": "Records a custom event on the customer, such as Contacted support, so your Drip workflows and segments can react."
+    },
+    "drip_unsubscribe": {
+      "label": "Unsubscribe from all emails",
+      "description": "Unsubscribes the customer from all Drip mailings when they ask to stop receiving marketing emails."
+    },
+    "drip_list_sequences": {
+      "label": "List campaigns and workflows",
+      "description": "Lists the active email series campaigns and workflows you allowed the agent to start."
+    },
+    "drip_start_sequence": {
+      "label": "Start campaign or workflow",
+      "description": "Puts the verified customer, at their request, on an allowed email series campaign or workflow."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "API token",
+      "description": "In Drip open User Settings and copy your API Token. Changes are made as this user. Stored encrypted."
+    },
+    "accountId": {
+      "label": "Account ID",
+      "description": "The number after getdrip.com/ in your Drip dashboard address, e.g. 9999999."
+    },
+    "leadEvent": {
+      "label": "Lead event name",
+      "description": "Name of the custom event Drip records when the agent captures a lead from the chat. Use it to start a workflow or build a segment."
+    },
+    "allowedSequences": {
+      "label": "Campaigns and workflows the agent may start",
+      "description": "Comma-separated names of the email series campaigns and workflows the agent may put a customer on. Empty: none. Only active ones are used."
+    }
+  },
+  "setupSteps": {
+    "account": {
+      "title": "Connect your Drip account",
+      "description": "Paste your API token and account ID. Hay.chat checks them when you save."
+    },
+    "automation": {
+      "title": "Leads and automations",
+      "description": "Name the event chat leads get, and choose which campaigns and workflows the agent may start."
+    },
+    "verify": {
+      "title": "Check the connection",
+      "description": "Hay.chat checks that it can reach your Drip account."
+    }
+  }
+}

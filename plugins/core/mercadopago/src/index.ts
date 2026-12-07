@@ -101,7 +101,14 @@ export default defineHayPlugin((globalCtx) => ({
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env: { MERCADOPAGO_ACCESS_TOKEN: token },
+      // Read before every call: core refreshes the 180-day token, possibly while the worker runs.
+      env: () => {
+        const current = accessTokenOf(ctx);
+        if (!current) {
+          throw new Error("Mercado Pago is not connected. Connect it again in the plugin settings.");
+        }
+        return { MERCADOPAGO_ACCESS_TOKEN: current };
+      },
     });
     ctx.logger.info("Mercado Pago MCP server started");
   },

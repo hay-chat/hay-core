@@ -1,0 +1,49 @@
+{
+  "name": "Guesty",
+  "description": "Connect your Guesty account so the assistant can find a guest's reservation from Airbnb, Booking.com, Vrbo or your website, answer questions about your properties, give confirmed guests their check-in details, check availability and prices, and pass requests and problems to your team.",
+  "summary": "Find guest reservations, answer property questions and share check-in details from Guesty.",
+  "tools": {
+    "guesty_find_reservation": {
+      "label": "Find Reservation",
+      "description": "Find the guest's reservation by confirmation code and their email, phone or last name: property, dates, status, channel, guests and payment."
+    },
+    "guesty_get_check_in_details": {
+      "label": "Get Check-in Details",
+      "description": "Address, entry instructions and door code for a confirmed reservation, shared only with its guest shortly before arrival."
+    },
+    "guesty_get_listing_info": {
+      "label": "Get Property Info",
+      "description": "Description, amenities, house rules, check-in and check-out times and policies of a property. Never the address."
+    },
+    "guesty_check_availability": {
+      "label": "Check Availability",
+      "description": "Whether a property is free on the guest's dates and the price for a direct booking, or which properties are free."
+    },
+    "guesty_add_reservation_note": {
+      "label": "Add Reservation Note",
+      "description": "Add an internal note to the guest's reservation in Guesty. The guest does not see it."
+    },
+    "guesty_hand_off_to_team": {
+      "label": "Hand Off to Team",
+      "description": "Pass the guest's request to your team as an internal note in the reservation's Guesty inbox conversation."
+    },
+    "guesty_report_issue": {
+      "label": "Report Property Issue",
+      "description": "Create a Guesty task for your team about a problem at the property, such as no hot water or a broken lock."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "In Guesty open Integrations, Developer tools, OAuth applications, create an application and copy its client ID."
+    },
+    "clientSecret": {
+      "label": "Client secret",
+      "description": "The client secret of the same application. Guesty shows it only once. Stored encrypted."
+    },
+    "checkInDetailsDaysBefore": {
+      "label": "Share check-in details from (days before arrival)",
+      "description": "How many days before check-in the assistant may give a verified guest the address, entry instructions and door code. 0 means on the arrival day only."
+    }
+  }
+}

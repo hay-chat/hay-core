@@ -1,0 +1,49 @@
+{
+  "name": "Asaas",
+  "description": "Connect Asaas so the agent can find a customer's charges and subscriptions, send the second copy of an unpaid boleto or Pix to a verified customer, create a charge, refund within what was paid and report refund status honestly.",
+  "summary": "See a customer's charges and subscriptions, resend a boleto or Pix, create charges and refund with approval",
+  "tools": {
+    "asaas_find_customer": {
+      "label": "Find Customer Billing",
+      "description": "Find a verified customer's Asaas billing and see their open and overdue charges, recent payments and subscriptions. Only runs for a verified customer or your team."
+    },
+    "asaas_get_subscription": {
+      "label": "Get Subscription",
+      "description": "Check a verified customer's subscription: status, value, cycle, next due date and latest charges."
+    },
+    "asaas_get_payment": {
+      "label": "Get Charge",
+      "description": "Get an Asaas charge: status, overdue or not, method, amount, due date and refunds. Never includes the Pix code or boleto line."
+    },
+    "asaas_find_payments": {
+      "label": "Find Charges for an Order",
+      "description": "Find the Asaas charges behind an order or booking by charge id or external reference."
+    },
+    "asaas_resend_payment": {
+      "label": "Send Second Copy (Boleto / Pix)",
+      "description": "Get the Pix code, boleto line and invoice link of an unpaid charge, only after the customer's email or phone matches."
+    },
+    "asaas_refund": {
+      "label": "Refund Charge",
+      "description": "Refund all or part of a paid charge (boletos in full only, and only for the verified customer of the charge), never more than what is still refundable. Moves money."
+    },
+    "asaas_refund_status": {
+      "label": "Check Refund Status",
+      "description": "Check each refund of a charge: pending, completed or cancelled, with amount, date and receipt."
+    },
+    "asaas_create_charge": {
+      "label": "Create Charge",
+      "description": "Create a Pix, boleto or card charge for an existing customer and get its payment link. Always waits for a person's approval."
+    }
+  },
+  "config": {
+    "apiKey": {
+      "label": "API key",
+      "description": "Your Asaas API key, from Integrações → Chaves de API. It starts with $aact_prod_ (or $aact_hmlg_ for a sandbox account)."
+    },
+    "sandbox": {
+      "label": "Sandbox account",
+      "description": "Turn on to connect an Asaas sandbox account with a test key. Leave off for your real account."
+    }
+  }
+}

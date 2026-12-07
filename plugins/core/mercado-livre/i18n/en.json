@@ -1,0 +1,57 @@
+{
+  "name": "Mercado Livre",
+  "description": "Connect your Mercado Livre seller account so the agent can find sales, track Mercado Envios shipments, answer buyers' pre-sale questions, look up listings, check claims and returns, and reply to post-sale messages within Mercado Livre's rules.",
+  "summary": "Sales, shipments, pre-sale questions, listings, claims and post-sale messages for Mercado Livre sellers.",
+  "tools": {
+    "mercadolivre_find_orders": {
+      "label": "Find Sales",
+      "description": "Search the seller's sales by number, item, buyer nickname, status or date. For the seller's own team."
+    },
+    "mercadolivre_get_order": {
+      "label": "Get Sale",
+      "description": "Open a sale by the number the buyer sees: items, amounts, payment, shipment status and open claims."
+    },
+    "mercadolivre_track_shipment": {
+      "label": "Track Shipment",
+      "description": "Mercado Envios status, tracking number and link, estimated delivery, delays and latest updates."
+    },
+    "mercadolivre_list_questions": {
+      "label": "List Questions",
+      "description": "List buyers' pre-sale questions on the seller's listings, unanswered first."
+    },
+    "mercadolivre_get_question": {
+      "label": "Get Question",
+      "description": "Open a question with the listing's price, stock, details and earlier answers."
+    },
+    "mercadolivre_answer_question": {
+      "label": "Answer Question",
+      "description": "Publish the seller's answer to a pre-sale question. Public and cannot be edited, so only your team can use it and a person approves every answer."
+    },
+    "mercadolivre_get_item": {
+      "label": "Get Listing",
+      "description": "Look up a listing by id, link, SKU or title: price, stock, status and details."
+    },
+    "mercadolivre_get_claims": {
+      "label": "Check Claims and Returns",
+      "description": "Status of a sale's claims, mediations and returns: who acts next, by when, and where the money is."
+    },
+    "mercadolivre_get_messages": {
+      "label": "Read Post-Sale Messages",
+      "description": "Read a sale's conversation with the buyer and whether the seller can reply now."
+    },
+    "mercadolivre_send_message": {
+      "label": "Reply to Buyer",
+      "description": "Reply in a conversation the buyer started, within Mercado Livre's messaging rules. For the seller's own team."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "OAuth client ID (App ID)",
+      "description": "Set by the Hay.chat server. Leave empty unless you run your own Hay.chat server with your own Mercado Livre application."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret (Secret Key)",
+      "description": "Set by the Hay.chat server. Leave empty unless you run your own Hay.chat server."
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "name": "VTEX",
+  "description": "Connect your VTEX store so the agent can find a customer's orders by order number, email or CPF, track packages and invoices, start a cancellation, log notes on the order, and answer product and stock questions.",
+  "summary": "Find orders, track packages and invoices, cancel uninvoiced orders, and answer stock questions.",
+  "tools": {
+    "vtex_find_customer": {
+      "label": "Find Customer",
+      "description": "Find a customer by email or CPF/CNPJ, with their profile and most recent orders."
+    },
+    "vtex_list_customer_orders": {
+      "label": "List Customer Orders",
+      "description": "List a customer's orders by email or CPF/CNPJ, newest first."
+    },
+    "vtex_get_order": {
+      "label": "Get Order",
+      "description": "Open an order by its number: status, items, payment, address, delivery estimate, invoices, tracking and what can be done."
+    },
+    "vtex_get_order_tracking": {
+      "label": "Get Order Tracking",
+      "description": "Get an order's invoices, carrier, tracking number and link, last carrier event and delivery estimate."
+    },
+    "vtex_cancel_order": {
+      "label": "Cancel Order",
+      "description": "Cancel an order that has not been invoiced yet, or request its cancellation from the seller."
+    },
+    "vtex_add_order_note": {
+      "label": "Add Order Note",
+      "description": "Add an internal note to the order's interaction log in VTEX."
+    },
+    "vtex_search_products": {
+      "label": "Search Products",
+      "description": "Find products by name, SKU id, RefId or EAN, with price and availability."
+    },
+    "vtex_check_inventory": {
+      "label": "Check Inventory",
+      "description": "Check a SKU's available stock per warehouse."
+    }
+  },
+  "config": {
+    "accountName": {
+      "label": "Account name",
+      "description": "Your VTEX account name: the first part of your admin address, e.g. mystore for mystore.myvtex.com."
+    },
+    "appKey": {
+      "label": "App key",
+      "description": "API key created in your VTEX admin (Account settings → API Keys, called Application Keys in older admins), e.g. vtexappkey-mystore-ABCDEF."
+    },
+    "appToken": {
+      "label": "App token",
+      "description": "The token shown once when the key is generated."
+    },
+    "environment": {
+      "label": "API host",
+      "description": "Which VTEX address to call. Keep vtexcommercestable unless VTEX support told you otherwise.",
+      "options": {
+        "vtexcommercestable": "{account}.vtexcommercestable.com.br",
+        "myvtex": "{account}.myvtex.com"
+      }
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Stale tracking: domestic (days)",
+      "description": "Treat a domestic shipment as stuck when its tracking has not moved for more than this many days."
+    },
+    "staleTrackingInternationalDays": {
+      "label": "Stale tracking: international (days)",
+      "description": "Treat an international shipment as stuck when its tracking has not moved for more than this many days."
+    }
+  }
+}

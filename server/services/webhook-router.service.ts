@@ -4,7 +4,12 @@ import { pluginManagerService } from "./plugin-manager.service";
 import { pluginRegistryRepository } from "../repositories/plugin-registry.repository";
 import { pluginInstanceRepository } from "../repositories/plugin-instance.repository";
 import { pluginWebhookRouteRepository } from "../repositories/plugin-webhook-route.repository";
-import { timingSafeCompare, verifyHmacSha256 } from "@server/lib/hmac-signature";
+import {
+  timingSafeCompare,
+  verifyHmacSha256,
+  verifyTimestampedHmacSha256,
+} from "@server/lib/hmac-signature";
+import { getPath } from "@server/lib/dot-path";
 import { configEnvAllowList } from "@server/lib/plugin-env";
 import { normalizeEmailAddressKey, verifySvixSignature } from "@server/lib/svix-signature";
 import {
@@ -164,7 +169,7 @@ export class WebhookRouterService {
     const dedupeKey = routing.dedupe ? extractDedupeKey(routing.dedupe, req, rawBody, body) : null;
     try {
       if (typeof deliveryId === "string") {
-        const namespace = `webhook-router:${pluginId}`;
+        const namespace = deliveryNamespace(pluginId);
         if (!(await claimWebhookDelivery(namespace, deliveryId))) {
           res.status(200).json({ received: true, duplicate: true });
           return;
@@ -204,6 +209,34 @@ export class WebhookRouterService {
       return;
     }
 
+    // Opt-in: answer only once every routed worker has the delivery, so a
+    // provider that retries a non-2xx answer re-sends what a worker failed to
+    // take. Nothing routed means nothing to wait for.
+    if (routing.ack === "after-forward" && byOrg.size > 0) {
+      let failedOrgs: number;
+      try {
+        failedOrgs = await this.forwardAll(pluginId, routing, body, byOrg, req, dedupeKey);
+      } catch (err) {
+        logger.error({ err, pluginId }, "Unexpected error during shared webhook dispatch");
+        failedOrgs = byOrg.size;
+      }
+      if (failedOrgs === 0) {
+        res.status(200).json({ received: true });
+        return;
+      }
+      // The delivery-id claim covers every org, so the retry needs it back.
+      // Per-org dedupe claims of the failed orgs were released by forwardAll;
+      // the orgs that took the delivery keep theirs and skip the retry.
+      await Promise.all(
+        claims
+          .filter(({ namespace }) => namespace === deliveryNamespace(pluginId))
+          .map(({ namespace, id }) => releaseWebhookDelivery(namespace, id)),
+      );
+      res.setHeader("Retry-After", String(WEBHOOK_RETRY_AFTER_SECONDS));
+      res.status(503).json({ error: "Temporarily unavailable" });
+      return;
+    }
+
     // Respond 200 promptly; forwarding happens asynchronously so a slow or
     // failing worker never blocks the provider's delivery pipeline.
     res.status(200).json({ received: true });
@@ -236,6 +269,15 @@ export class WebhookRouterService {
           signature: header(routing.signature.header),
         },
         secret,
+      );
+    }
+
+    if (routing.signature.format === "sha256-hmac-timestamped") {
+      return verifyTimestampedHmacSha256(
+        rawBody,
+        header(routing.signature.header),
+        secret,
+        routing.signature.signatureKey,
       );
     }
 
@@ -528,6 +570,8 @@ export class WebhookRouterService {
    * Forward each org's items to its worker. When the delivery was claimed for
    * dedupe, a failed org's claim is released so the provider's retry of the
    * same delivery is accepted.
+   *
+   * @returns How many orgs' workers did not accept the delivery.
    */
   private async forwardAll(
     pluginId: string,
@@ -536,7 +580,7 @@ export class WebhookRouterService {
     byOrg: Map<string, unknown[]>,
     req: Request,
     dedupeKey: string | null,
-  ): Promise<void> {
+  ): Promise<number> {
     const entries = Array.from(byOrg.entries());
     const results = await Promise.allSettled(
       entries.map(([organizationId, orgItems]) =>
@@ -551,10 +595,12 @@ export class WebhookRouterService {
       ),
     );
 
+    let failedOrgs = 0;
     for (const [index, result] of results.entries()) {
       if (result.status === "fulfilled") {
         continue;
       }
+      failedOrgs++;
       const organizationId = entries[index][0];
       logger.error(
         { err: result.reason, pluginId, organizationId },
@@ -564,6 +610,7 @@ export class WebhookRouterService {
         await releaseWebhookDelivery(dedupeNamespace(pluginId, organizationId), dedupeKey);
       }
     }
+    return failedOrgs;
   }
 
   /**
@@ -646,6 +693,11 @@ function findRouteOwner(pluginId: string, routingKey: string): Promise<RouteOwne
   );
 }
 
+/** Redis namespace for provider delivery ids (Svix): one per plugin, across orgs. */
+function deliveryNamespace(pluginId: string): string {
+  return `webhook-router:${pluginId}`;
+}
+
 /** Redis namespace for plugin-declared dedupe keys: one per plugin and org. */
 function dedupeNamespace(pluginId: string, organizationId: string): string {
   return `webhook-dedupe:${pluginId}:${organizationId}`;
@@ -697,26 +749,12 @@ function routingKey(
   return transform === "email-address" ? normalizeEmailAddressKey(key) : key;
 }
 
-/**
- * Minimal, safe dot-path getter. No code execution. Traverses plain object
- * properties only; returns undefined on any missing/non-object segment.
- */
-function getPath(source: unknown, path: string): unknown {
-  if (source === null || source === undefined) {
-    return undefined;
-  }
-  const segments = path.split(".");
-  let current: unknown = source;
-  for (const segment of segments) {
-    if (typeof current !== "object" || current === null) {
-      return undefined;
-    }
-    current = (current as Record<string, unknown>)[segment];
-    if (current === undefined) {
-      return undefined;
-    }
-  }
-  return current;
+const UNSAFE_PATH_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** A declared path must never name a prototype property: writing there would pollute Object.prototype. */
+function assertSafeSegments(segments: string[]): void {
+  const unsafe = segments.find((segment) => UNSAFE_PATH_SEGMENTS.has(segment));
+  if (unsafe) throw new Error(`Unsafe path segment "${unsafe}" in a webhook routing path`);
 }
 
 /**
@@ -730,9 +768,14 @@ function setPath(
   value: unknown,
 ): Record<string, unknown> {
   const segments = path.split(".");
+  assertSafeSegments(segments);
   let current: Record<string, unknown> = target;
   for (let i = 0; i < segments.length - 1; i++) {
     const segment = segments[i];
+    // Repeats assertSafeSegments inline so static analysis sees the guard on this write.
+    if (segment === "__proto__" || segment === "constructor" || segment === "prototype") {
+      throw new Error(`Unsafe path segment "${segment}" in a webhook routing path`);
+    }
     const next = current[segment];
     if (typeof next !== "object" || next === null || Array.isArray(next)) {
       current[segment] = {};
@@ -752,6 +795,7 @@ function setPath(
  */
 function withPath(source: unknown, path: string, value: unknown): Record<string, unknown> {
   const [head, ...rest] = path.split(".");
+  assertSafeSegments([head]);
   const base: Record<string, unknown> =
     typeof source === "object" && source !== null && !Array.isArray(source)
       ? { ...(source as Record<string, unknown>) }

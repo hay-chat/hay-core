@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-rd-station-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for RD Station Marketing and RD Station CRM: contact lookup, lead capture, contact fields and tags, deals, notes and tasks. Spawned over stdio by the RD Station plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "name": "hay-plugin-wake",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Wake Commerce store so the agent can find the customer, list their orders, explain an order's status, items, payment, tracking and invoice, and search products with price and stock",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/wake/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Wake Commerce",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders"
+      ]
+    },
+    "env": [],
+    "network": {
+      "egress": [
+        "api.fbits.net"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "apiToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.fbits.net"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.fbits.net"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

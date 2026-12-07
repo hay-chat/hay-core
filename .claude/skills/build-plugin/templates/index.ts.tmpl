@@ -91,6 +91,12 @@ export default defineHayPlugin((globalCtx) => ({
       args: ["index.js"],
       cwd: "./mcp",
       env: { SERVICE_API_KEY: apiKey }, // creds reach the child via env, not config
+      // OAUTH: the access token changes while the worker runs, so pass a FUNCTION
+      // and read the token inside it (the SDK calls it before every request and
+      // restarts the server when the result changed):
+      // env: () => ({
+      //   SERVICE_ACCESS_TOKEN: String(ctx.auth.get()?.credentials.accessToken ?? ""),
+      // }),
     });
 
     // ARCHETYPE B — remote MCP server (provider hosts it). Use INSTEAD of A:
@@ -98,6 +104,10 @@ export default defineHayPlugin((globalCtx) => ({
     //   id: "<name>-mcp",
     //   url: "https://mcp.example.com",
     //   authHeaders: { Authorization: `Bearer ${apiKey}` },
+    //   // OAUTH: a FUNCTION, evaluated for every request, so a refreshed token is used:
+    //   // authHeaders: () => ({
+    //   //   Authorization: `Bearer ${String(ctx.auth.get()?.credentials.accessToken ?? "")}`,
+    //   // }),
     // });
 
     ctx.logger.info("<Name> MCP server started", { orgId: ctx.org.id });

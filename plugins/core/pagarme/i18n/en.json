@@ -1,0 +1,37 @@
+{
+  "name": "Pagar.me",
+  "description": "Connect Pagar.me so the agent can find the Pix, boleto or card charge behind an order, resend an unpaid Pix code or boleto to a verified customer, refund within what was paid and report refund status honestly.",
+  "summary": "Find the charge behind an order, resend a Pix code or boleto and refund within what was paid.",
+  "tools": {
+    "pagarme_get_payment": {
+      "label": "Get Charge",
+      "description": "Get a Pagar.me charge: status, method, amount, Pix expiry or boleto due date, refunds and dates. Never includes the Pix code or boleto line."
+    },
+    "pagarme_find_payments": {
+      "label": "Find Charges for an Order",
+      "description": "Find the Pagar.me charges behind a store order, by charge id, Pagar.me order id or order code."
+    },
+    "pagarme_resend_payment": {
+      "label": "Resend Pix Code or Boleto",
+      "description": "Get the Pix code or boleto line of an unpaid charge, only after the customer's email or phone matches the one on the charge."
+    },
+    "pagarme_refund": {
+      "label": "Refund Charge",
+      "description": "Refund all or part of a paid charge, never more than what is still refundable. Moves money."
+    },
+    "pagarme_refund_status": {
+      "label": "Check Refund Status",
+      "description": "Check the refund of a charge: pending, completed or failed, with amount and date."
+    },
+    "pagarme_find_customer": {
+      "label": "Find Customer",
+      "description": "Find the verified customer in Pagar.me by email or CPF/CNPJ, with their recent charges."
+    }
+  },
+  "config": {
+    "secretKey": {
+      "label": "Secret key",
+      "description": "Your Pagar.me secret key (starts with sk_). In the Pagar.me dashboard, go to Desenvolvimento → Chaves."
+    }
+  }
+}

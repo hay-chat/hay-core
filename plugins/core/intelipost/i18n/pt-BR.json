@@ -1,0 +1,29 @@
+{
+  "name": "Intelipost",
+  "description": "Conecte sua conta da Intelipost para que o agente rastreie um envio pelo código de rastreio ou pelo número do pedido (status, transportadora, eventos, previsão de entrega) e cote o frete para um CEP com as suas regras de frete da Intelipost.",
+  "summary": "Rastreie envios pelo código de rastreio ou número do pedido e cote o frete para um CEP.",
+  "tools": {
+    "intelipost_track_shipment": {
+      "label": "Rastrear envio",
+      "description": "Rastreia um envio pelo código de rastreio ou pelo número do pedido: status de cada volume, último evento e histórico, transportadora, previsão de entrega e se o envio parou de andar. A consulta por número do pedido exige o e-mail ou telefone do cliente, ou um cliente verificado."
+    },
+    "intelipost_quote_shipping": {
+      "label": "Cotar frete",
+      "description": "Cota o frete para um CEP com os itens informados, usando suas transportadoras e regras de frete da Intelipost: preço e prazo de cada opção, a mais barata e a mais rápida."
+    }
+  },
+  "config": {
+    "apiKey": {
+      "label": "Chave de API",
+      "description": "Sua chave de API da Intelipost (api-key). Quem fornece é o suporte da Intelipost ou o seu gerente de conta."
+    },
+    "originCep": {
+      "label": "CEP de origem",
+      "description": "O CEP de onde você envia (seu centro de distribuição). As cotações de frete partem daqui, a menos que o agente receba outro CEP."
+    },
+    "staleTrackingDays": {
+      "label": "Rastreio parado (dias)",
+      "description": "Considera um volume despachado como parado quando o rastreio não se move há mais do que este número de dias."
+    }
+  }
+}

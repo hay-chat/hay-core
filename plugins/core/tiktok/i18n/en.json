@@ -1,0 +1,16 @@
+{
+  "name": "TikTok",
+  "description": "Connect a TikTok business account and answer direct messages through Hay.chat's AI",
+  "summary": "Answer TikTok DMs with your agent.",
+  "tools": {},
+  "config": {
+    "clientId": {
+      "label": "TikTok app ID",
+      "description": "Set up for you by Hay.chat. Change it only if you run your own Hay.chat server with your own TikTok developer app."
+    },
+    "clientSecret": {
+      "label": "TikTok app secret",
+      "description": "Set up for you by Hay.chat. Change it only if you run your own Hay.chat server with your own TikTok developer app."
+    }
+  }
+}

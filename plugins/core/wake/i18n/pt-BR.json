@@ -1,0 +1,37 @@
+{
+  "name": "Wake Commerce",
+  "description": "Conecte sua loja Wake Commerce para que o agente encontre o cliente, liste os pedidos dele, explique a situação, o pagamento, o rastreio e a nota fiscal de um pedido, e consulte produtos, preços e estoque.",
+  "summary": "Encontre pedidos, explique situação, rastreio e nota fiscal, e consulte preços e estoque.",
+  "tools": {
+    "wake_get_order": {
+      "label": "Consultar pedido",
+      "description": "Consulta um pedido pelo número, conferido com o e-mail ou telefone do cliente: situação, itens, pagamento, frete, rastreio, nota fiscal e histórico."
+    },
+    "wake_get_order_tracking": {
+      "label": "Rastrear pedido",
+      "description": "Mostra a transportadora, o código e o link de rastreio, as datas de entrega e a nota fiscal do pedido."
+    },
+    "wake_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Encontra o cadastro do cliente pelo e-mail, com os pedidos mais recentes."
+    },
+    "wake_list_customer_orders": {
+      "label": "Listar pedidos do cliente",
+      "description": "Lista os pedidos do cliente pelo e-mail, do mais recente para o mais antigo."
+    },
+    "wake_search_products": {
+      "label": "Buscar produtos",
+      "description": "Busca produtos pelo nome ou SKU, com preço, estoque e variações."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "Token da API",
+      "description": "O token da API da sua loja: no painel da Wake Commerce, abra Configurações → Integrações → Tokens, clique em Adicionar Token, marque leitura de Pedidos, Usuários e Produtos e copie o token. Tratado como segredo."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Rastreio parado (dias)",
+      "description": "Considera um envio parado quando foi despachado há mais desses dias e ainda não foi entregue."
+    }
+  }
+}

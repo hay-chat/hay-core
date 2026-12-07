@@ -1,0 +1,69 @@
+{
+  "name": "VTEX",
+  "description": "Conecte sua loja VTEX para o agente encontrar pedidos pelo número, e-mail ou CPF, rastrear entregas e notas fiscais, iniciar cancelamentos, registrar observações no pedido e responder sobre produtos e estoque.",
+  "summary": "Encontre pedidos, rastreie entregas e notas, cancele pedidos não faturados e consulte estoque.",
+  "tools": {
+    "vtex_find_customer": {
+      "label": "Buscar Cliente",
+      "description": "Encontra um cliente pelo e-mail ou CPF/CNPJ, com o cadastro e os pedidos mais recentes."
+    },
+    "vtex_list_customer_orders": {
+      "label": "Listar Pedidos do Cliente",
+      "description": "Lista os pedidos de um cliente pelo e-mail ou CPF/CNPJ, do mais recente ao mais antigo."
+    },
+    "vtex_get_order": {
+      "label": "Ver Pedido",
+      "description": "Abre um pedido pelo número: status, itens, pagamento, endereço, prazo de entrega, notas fiscais, rastreio e o que pode ser feito."
+    },
+    "vtex_get_order_tracking": {
+      "label": "Ver Rastreio do Pedido",
+      "description": "Mostra as notas fiscais, a transportadora, o código e o link de rastreio, o último evento e o prazo de entrega do pedido."
+    },
+    "vtex_cancel_order": {
+      "label": "Cancelar Pedido",
+      "description": "Cancela um pedido ainda não faturado ou solicita o cancelamento ao vendedor."
+    },
+    "vtex_add_order_note": {
+      "label": "Adicionar Observação ao Pedido",
+      "description": "Registra uma observação interna no histórico de interações do pedido na VTEX."
+    },
+    "vtex_search_products": {
+      "label": "Buscar Produtos",
+      "description": "Encontra produtos pelo nome, ID do SKU, RefId ou EAN, com preço e disponibilidade."
+    },
+    "vtex_check_inventory": {
+      "label": "Consultar Estoque",
+      "description": "Consulta o estoque disponível de um SKU em cada armazém."
+    }
+  },
+  "config": {
+    "accountName": {
+      "label": "Nome da conta",
+      "description": "O nome da sua conta VTEX: a primeira parte do endereço do admin, por exemplo minhaloja em minhaloja.myvtex.com."
+    },
+    "appKey": {
+      "label": "Chave de aplicação (App key)",
+      "description": "Chave criada no admin da VTEX (Configurações da conta → Chaves de API, chamada de Chaves de aplicação em admins mais antigos), por exemplo vtexappkey-minhaloja-ABCDEF."
+    },
+    "appToken": {
+      "label": "Token de aplicação (App token)",
+      "description": "O token exibido uma única vez quando a chave é gerada."
+    },
+    "environment": {
+      "label": "Endereço da API",
+      "description": "Qual endereço da VTEX usar. Mantenha vtexcommercestable, a não ser que o suporte da VTEX tenha indicado outro.",
+      "options": {
+        "vtexcommercestable": "{conta}.vtexcommercestable.com.br",
+        "myvtex": "{conta}.myvtex.com"
+      }
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Rastreio parado: nacional (dias)",
+      "description": "Considera uma entrega nacional parada quando o rastreio não muda há mais do que este número de dias."
+    },
+    "staleTrackingInternationalDays": {
+      "label": "Rastreio parado: internacional (dias)",
+      "description": "Considera uma entrega internacional parada quando o rastreio não muda há mais do que este número de dias."
+    }
+  }
+}

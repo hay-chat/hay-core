@@ -1,0 +1,73 @@
+{
+  "name": "monday.com",
+  "description": "Conecte o monday.com para o agente encontrar itens nos quadros que você liberar, ler as atualizações mais recentes e, nos quadros que ele pode alterar, abrir solicitações, adicionar atualizações e mudar status.",
+  "summary": "Encontre itens, leia atualizações, abra solicitações e mude status nos quadros liberados do monday.com.",
+  "tools": {
+    "monday_list_boards": {
+      "label": "Listar quadros",
+      "description": "Veja quais quadros do monday.com o agente pode usar, com grupos, colunas e opções de status."
+    },
+    "monday_find_items": {
+      "label": "Buscar itens",
+      "description": "Encontre itens de um quadro pelo valor de uma coluna, como número do chamado, número do pedido ou e-mail."
+    },
+    "monday_get_item": {
+      "label": "Ver item",
+      "description": "Leia um item com todas as colunas e as atualizações mais recentes."
+    },
+    "monday_create_item": {
+      "label": "Criar item",
+      "description": "Crie um item, como uma solicitação de suporte, um lead ou um relato de bug, em um grupo de um quadro que o agente pode alterar."
+    },
+    "monday_add_update": {
+      "label": "Adicionar atualização",
+      "description": "Adicione uma atualização (um comentário que sua equipe vê) a um item de um quadro que o agente pode alterar."
+    },
+    "monday_change_status": {
+      "label": "Mudar status",
+      "description": "Mude uma coluna de status de um item para uma das opções que já existem. Só para a equipe."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Modo de conexão",
+      "description": "Conectar com o monday.com: autorize o Hay.chat na sua conta do monday.com. Token de API: cole um token pessoal de API.",
+      "options": {
+        "oauth": "Conectar com o monday.com (recomendado)",
+        "token": "Token de API"
+      }
+    },
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "apiToken": {
+      "label": "Token de API",
+      "description": "No monday.com, clique na sua foto de perfil → Desenvolvedores → Token de API → Mostrar e copie. O agente age como você e vê os quadros que você vê."
+    },
+    "readBoards": {
+      "label": "Quadros que o assistente pode ler",
+      "description": "Um por linha: cole o link do quadro que aparece no navegador (…/boards/1234567890), o ID ou o nome exato. O assistente não vê nenhum outro quadro."
+    },
+    "writeBoards": {
+      "label": "Quadros que o assistente pode alterar",
+      "description": "Quadros onde o assistente pode criar itens, adicionar atualizações e mudar status, no mesmo formato. Deixe em branco para o monday.com ficar só leitura. Esses quadros também podem ser lidos."
+    },
+    "customerEmailColumn": {
+      "label": "Coluna de e-mail do cliente",
+      "description": "Título da coluna com o e-mail do cliente, por exemplo \"E-mail\". Nos quadros que têm essa coluna, o assistente só mostra ou altera os itens do cliente que ele verificou na conversa."
+    },
+    "hiddenColumns": {
+      "label": "Colunas ocultas",
+      "description": "Títulos de colunas que o assistente nunca lê, busca nem altera, separados por vírgula, por exemplo \"Notas internas, Valor do negócio\"."
+    },
+    "apiVersion": {
+      "label": "Versão da API",
+      "description": "Versão da API do monday.com enviada em cada chamada. Só altere se o suporte do Hay.chat pedir."
+    }
+  }
+}

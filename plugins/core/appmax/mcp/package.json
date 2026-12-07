@@ -1,0 +1,15 @@
+{
+  "name": "appmax-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Appmax: open an order for the customer who placed it, find a verified customer's subscriptions, refund a card or Pix order and follow the refund. Spawned over stdio by the Appmax plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../../packages/plugin-sdk",
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

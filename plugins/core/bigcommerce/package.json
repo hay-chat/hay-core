@@ -1,0 +1,67 @@
+{
+  "name": "hay-plugin-bigcommerce",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your BigCommerce store so the agent can find a customer's orders, read status, items, shipments and tracking, answer product price and stock questions, change the delivery address of an unshipped order, and cancel or refund orders with approval",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/bigcommerce/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "BigCommerce",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "network": {
+      "egress": [
+        "api.bigcommerce.com"
+      ]
+    },
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders",
+        "refunds",
+        "order_changes"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "accessToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.bigcommerce.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.bigcommerce.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/node": "^26.6.11",
+    "vitest": "^5.1.2"
+  }
+}

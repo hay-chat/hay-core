@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-attio-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Attio: contact lookup, contact updates, companies, deals, notes, tasks and list entries over the Attio REST API v2. Spawned over stdio by the Attio plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

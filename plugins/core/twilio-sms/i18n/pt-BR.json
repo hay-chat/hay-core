@@ -1,0 +1,38 @@
+{
+  "name": "Twilio SMS",
+  "description": "Conecte o seu número da Twilio para que seus clientes mandem SMS para a sua empresa e a IA do Hay.chat responda por SMS",
+  "summary": "Responda as mensagens de texto dos clientes com o seu agente.",
+  "tools": {},
+  "config": {
+    "accountSid": {
+      "label": "Account SID",
+      "description": "Começa com AC. No Console da Twilio, em Account Info."
+    },
+    "authToken": {
+      "label": "Auth Token",
+      "description": "No Console da Twilio, em Account Info. O Hay.chat usa esse token para confirmar que cada SMS recebido veio mesmo da Twilio."
+    },
+    "sender": {
+      "label": "Número da Twilio ou Messaging Service",
+      "description": "O número para o qual os clientes mandam SMS, no formato internacional (por exemplo +5511912345678), ou o SID de um Messaging Service (MG…). As respostas saem dele."
+    },
+    "apiKeySid": {
+      "label": "SID da API key",
+      "description": "Opcional. Uma API key (SK…) para enviar as mensagens no lugar do Auth Token. Preencha também o secret."
+    },
+    "apiKeySecret": {
+      "label": "Secret da API key",
+      "description": "Opcional. O secret que a Twilio mostrou uma única vez quando a API key foi criada."
+    }
+  },
+  "setupSteps": {
+    "twilio": {
+      "title": "Sua conta da Twilio",
+      "description": "Cole o Account SID e o Auth Token, e o número (ou Messaging Service) para o qual os clientes vão mandar SMS."
+    },
+    "webhook": {
+      "title": "Aponte a Twilio para o Hay.chat",
+      "description": "No Console da Twilio, abra o número (ou as configurações de Integration do Messaging Service), em \"A message comes in\" escolha Webhook, HTTP POST, e cole a URL que aparece abaixo."
+    }
+  }
+}

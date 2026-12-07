@@ -178,6 +178,82 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
   });
 });
 
+describe("PluginHttpServer external MCP auth headers", () => {
+  let server: PluginHttpServer;
+  let baseUrl: string;
+  let remote: HttpServer;
+  const received: Array<{ method: string; authorization: string | undefined }> = [];
+  let accessToken = "first";
+
+  beforeAll(async () => {
+    remote = createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        const { method } = JSON.parse(body) as { method: string };
+        received.push({ method, authorization: req.headers.authorization });
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: method === "tools/list" ? { tools: [{ name: "search_docs" }] } : { ok: true },
+          }),
+        );
+      });
+    });
+    await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
+    const remotePort = (remote.address() as AddressInfo).port;
+
+    server = new PluginHttpServer(0, new PluginRegistry(), silentLogger);
+    server.setRuntimeData({
+      orgId: "org-1",
+      manifest: { env: [] },
+      mcpRuntime: {} as never,
+      orgConfig: {},
+    });
+    server.registerMcpServer({
+      id: "remote-mcp",
+      type: "external",
+      options: {
+        id: "remote-mcp",
+        url: `http://127.0.0.1:${remotePort}`,
+        authHeaders: () => ({ Authorization: `Bearer ${accessToken}` }),
+      },
+    });
+    await server.start();
+    const address = (server as unknown as { server: { address(): AddressInfo } }).server.address();
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterAll(async () => {
+    await server.stop();
+    await new Promise<void>((resolve) => remote.close(() => resolve()));
+  });
+
+  it("evaluates a function for every request, so a refreshed token is used", async () => {
+    expect((await fetch(`${baseUrl}/mcp/list-tools`)).status).toBe(200);
+
+    accessToken = "second";
+    expect((await fetch(`${baseUrl}/mcp/list-tools`)).status).toBe(200);
+
+    accessToken = "third";
+    const call = await fetch(`${baseUrl}/mcp/call-tool`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ toolName: "search_docs", arguments: {} }),
+    });
+    expect(call.status).toBe(200);
+
+    expect(received).toEqual([
+      { method: "tools/list", authorization: "Bearer first" },
+      { method: "tools/list", authorization: "Bearer second" },
+      { method: "tools/list", authorization: "Bearer third" },
+      { method: "tools/call", authorization: "Bearer third" },
+    ]);
+  });
+});
+
 describe("PluginHttpServer webchat gate endpoint", () => {
   let server: PluginHttpServer;
   let baseUrl: string;
@@ -444,6 +520,43 @@ describe("PluginHttpServer before runtime data is set", () => {
         orgConfig: {},
       });
       expect((await fetch(`${baseUrl}/webhook`, { method: "POST" })).status).toBe(200);
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
+describe("PluginHttpServer /metadata auth methods", () => {
+  it("passes an OAuth2 method's codeGrantType on to core, and leaves it out by default", async () => {
+    const oauth2 = {
+      type: "oauth2" as const,
+      label: "Connect",
+      authorizationUrl: "https://provider.test/oauth",
+      tokenUrl: "https://provider.test/access_token",
+      clientId: { name: "clientId" },
+      clientSecret: { name: "clientSecret" },
+    };
+    const registry = new PluginRegistry();
+    registry.registerAuthMethod({
+      ...oauth2,
+      id: "key",
+      codeGrantType: "urn:ietf:params:oauth:grant-type:api-key",
+    });
+    registry.registerAuthMethod({ ...oauth2, id: "standard" });
+    const server = new PluginHttpServer(0, registry, silentLogger);
+    await server.start();
+    const address = (server as unknown as { server: { address(): AddressInfo } }).server.address();
+    try {
+      const response = await fetch(`http://127.0.0.1:${address.port}/metadata`);
+      const { authMethods } = (await response.json()) as {
+        authMethods: Array<{ id: string; codeGrantType?: string }>;
+      };
+      expect(authMethods.find((method) => method.id === "key")?.codeGrantType).toBe(
+        "urn:ietf:params:oauth:grant-type:api-key",
+      );
+      expect(authMethods.find((method) => method.id === "standard")).not.toHaveProperty(
+        "codeGrantType",
+      );
     } finally {
       await server.stop();
     }

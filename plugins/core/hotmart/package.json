@@ -1,0 +1,77 @@
+{
+  "name": "hay-plugin-hotmart",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect Hotmart so the assistant can find a buyer's purchases, explain their status, resend a boleto, refund within the guarantee, manage subscriptions and check Members Area access",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Hotmart",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "network": {
+      "egress": [
+        "api-sec-vlc.hotmart.com",
+        "developers.hotmart.com",
+        "sandbox.hotmart.com"
+      ]
+    },
+    "setup": {
+      "businessTypes": [
+        "store",
+        "other"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders",
+        "refunds",
+        "subscriptions"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "clientSecret",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api-sec-vlc.hotmart.com"
+        ]
+      },
+      {
+        "name": "basicToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api-sec-vlc.hotmart.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api-sec-vlc.hotmart.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/node": "^26.6.11",
+    "vitest": "^5.1.2"
+  }
+}

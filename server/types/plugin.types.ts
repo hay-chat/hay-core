@@ -13,8 +13,10 @@ export const MARKETPLACE_CATEGORIES = [
   "channels",
   "commerce",
   "payments",
+  "shipping",
   "crm",
   "knowledge",
+  "booking",
   "security",
 ] as const;
 export type MarketplaceCategory = (typeof MARKETPLACE_CATEGORIES)[number];

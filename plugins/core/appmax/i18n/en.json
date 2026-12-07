@@ -1,0 +1,41 @@
+{
+  "name": "Appmax",
+  "description": "Connect Appmax so the agent can tell a customer whether their card, Pix or boleto order was paid, show a verified customer's subscriptions and next charge, and refund a card or Pix order once a person approves.",
+  "summary": "Check an order's payment, see a customer's subscriptions and refund card or Pix orders with approval.",
+  "tools": {
+    "appmax_get_order": {
+      "label": "Get Order",
+      "description": "Open an Appmax order by its number: payment status and what it means, method, installments, card brand and last digits, amounts and refund date. Only for the customer whose checkout email matches."
+    },
+    "appmax_find_subscriptions": {
+      "label": "Find Subscriptions",
+      "description": "Find the verified customer's Appmax subscriptions with status, products, next charge and each charge's order number."
+    },
+    "appmax_refund_order": {
+      "label": "Refund Order",
+      "description": "Refund all or part of a paid card or Pix order, never more than was paid. Moves money. Boleto orders are refunded in the Appmax panel."
+    },
+    "appmax_refund_status": {
+      "label": "Check Refund Status",
+      "description": "Check an Appmax refund: pending or approved, amount, date and the order's current status."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "In the Appmax panel, open API → Credenciais and copy the Client ID of your store."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "Shown only once, when the credentials are generated. If you lost it, use Gerar novo secret on the store's card. Stored encrypted."
+    },
+    "environment": {
+      "label": "Environment",
+      "description": "Production for your live store. Sandbox only for credentials from the Appmax test panel.",
+      "options": {
+        "production": "Production",
+        "sandbox": "Sandbox (test)"
+      }
+    }
+  }
+}

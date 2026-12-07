@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Zoho Desk">
+  <rect width="64" height="64" rx="14" fill="#0f6fbf"/>
+  <path d="M16 20a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v5a5 5 0 0 0 0 10v9a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4v-9a5 5 0 0 0 0-10z" fill="#ffffff"/>
+  <path d="M26 26h12l-12 12h12" fill="none" stroke="#0f6fbf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

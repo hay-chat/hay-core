@@ -1,0 +1,53 @@
+{
+  "name": "Zoho Desk",
+  "description": "Conecte seu Zoho Desk para que o agente encontre os tickets de um cliente, leia o histórico de um ticket, passe conversas para sua equipe como tickets, responda ou deixe comentários privados, atualize status e prioridade e responda com base na sua base de conhecimento.",
+  "summary": "Encontre tickets de clientes, passe o atendimento à equipe e responda com a base de ajuda do Zoho Desk.",
+  "tools": {
+    "zoho_desk_find_tickets": {
+      "label": "Buscar tickets do cliente",
+      "description": "Encontra o cliente verificado pelo e-mail ou telefone, com os 10 tickets atualizados mais recentemente."
+    },
+    "zoho_desk_get_ticket": {
+      "label": "Ver ticket",
+      "description": "Abre um ticket pelo número: status, prioridade, departamento, responsável e as últimas mensagens públicas."
+    },
+    "zoho_desk_create_ticket": {
+      "label": "Criar ticket",
+      "description": "Abre um ticket para sua equipe, com um comentário privado resumindo o que o cliente precisa e a conversa."
+    },
+    "zoho_desk_add_reply": {
+      "label": "Responder ticket",
+      "description": "Envia uma resposta pública no ticket; o Zoho Desk manda por e-mail para o cliente."
+    },
+    "zoho_desk_add_comment": {
+      "label": "Adicionar comentário privado",
+      "description": "Adiciona ao ticket um comentário que só a sua equipe vê."
+    },
+    "zoho_desk_update_ticket": {
+      "label": "Atualizar ticket",
+      "description": "Altera o status (aberto, em espera, escalado, fechado) ou a prioridade de um ticket."
+    },
+    "zoho_desk_search_articles": {
+      "label": "Buscar artigos de ajuda",
+      "description": "Busca nos artigos públicos da sua base de conhecimento e traz os mais relevantes."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "defaultDepartment": {
+      "label": "Departamento padrão",
+      "description": "O departamento para onde vão os novos tickets, com o nome exatamente como está no Zoho Desk, por exemplo \"Suporte\". Deixe em branco para usar o departamento padrão do seu portal."
+    },
+    "orgId": {
+      "label": "ID da organização",
+      "description": "Só se as chamadas falharem com um erro de organização: o ID da sua organização no Zoho Desk (Configuração → Developer Space → API). Caso contrário, deixe em branco."
+    }
+  }
+}

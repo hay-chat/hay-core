@@ -1,0 +1,8 @@
+<svg width="76" height="76" viewBox="0 0 76 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="76" height="76" rx="16" fill="#111827"/>
+  <!-- Linked records: a person connected to a company and a deal -->
+  <path d="M30 31 L46 24 M30 45 L46 52" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="24" cy="38" r="9" fill="#FFFFFF"/>
+  <rect x="44" y="16" width="16" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.75"/>
+  <rect x="44" y="44" width="16" height="16" rx="4" fill="#6E8BFF"/>
+</svg>

@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-intercom-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Intercom: find customers, read conversations, hand off to the team, note, reply, assign, tag, close/snooze, and search Help Center articles over the Intercom REST API. Spawned over stdio by the Intercom plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

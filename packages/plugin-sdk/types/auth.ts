@@ -218,10 +218,113 @@ export interface OAuth2AuthOptions {
   connectFlow?: "redirect" | "client";
 
   /**
-   * Body encoding of the authorization-code exchange POST (optional, defaults
-   * to `"form"`, i.e. `application/x-www-form-urlencoded` per OAuth 2.0).
-   * `"json"` sends the same fields as `application/json`, for providers that
-   * document a JSON exchange.
+   * Name of the authorize-URL query parameter carrying the client id
+   * (optional, defaults to `"client_id"`). Token requests always send
+   * `client_id`.
+   *
+   * @example "client_key"
+   */
+  clientIdParam?: string;
+
+  /**
+   * Send (and expect to be registered with the provider) the redirect URI with
+   * a trailing slash, `…/oauth/callback/`, for providers that require one
+   * (optional, defaults to `false`). The same value goes in the authorize URL
+   * and in the code exchange.
+   */
+  redirectUriTrailingSlash?: boolean;
+
+  /**
+   * Name of the code-exchange field carrying the authorization code
+   * (optional, defaults to `"code"`).
+   *
+   * @example "auth_code"
+   */
+  codeParam?: string;
+
+  /**
+   * Where the tokens are in the token endpoint's JSON response, for providers
+   * that wrap it (optional; by default `access_token` etc. are read from the
+   * top level). Applies to the code exchange and to the refresh.
+   *
+   * @example { dataPath: "data", errorCodePath: "code" }
+   */
+  tokenResponse?: OAuthTokenResponseEnvelope;
+
+  /**
+   * Endpoint for the `refresh_token` grant when it is not `tokenUrl`
+   * (optional, defaults to `tokenUrl`). Takes the same placeholders.
+   */
+  refreshTokenUrl?: string;
+
+  /**
+   * How the client credentials are sent to the token endpoint, on the code
+   * exchange and on the refresh (optional, defaults to `"body"`).
+   *
+   * - `"body"`: `client_id` and `client_secret` fields in the request body.
+   * - `"basic"`: an `Authorization: Basic base64(client_id:client_secret)`
+   *   header, and neither field in the body.
+   * - `{ type: "headers", idHeader, secretHeader }`: the client id and the
+   *   client secret each in a header of that name, and neither field in the
+   *   body.
+   *
+   * @example { type: "headers", idHeader: "X_CLIENT_ID", secretHeader: "X_CLIENT_SECRET" }
+   */
+  tokenEndpointAuth?: "body" | "basic" | OAuthTokenEndpointHeaderAuth;
+
+  /**
+   * Extra static headers sent with the code exchange and the refresh
+   * (optional). `Authorization`, `Content-Type`, `Content-Length`, `Accept`,
+   * `Host` and `Cookie` are set by the platform and cannot be declared.
+   *
+   * @example { "enable-jwt": "1" }
+   */
+  tokenRequestHeaders?: Record<string, string>;
+
+  /**
+   * Headers of the code exchange and the refresh whose value is a secret the
+   * Hay server holds in an environment variable, e.g. an app-owner token the
+   * provider wants beside the client credentials (optional). The value never
+   * reaches the plugin: the platform reads it when it calls the token
+   * endpoint.
+   *
+   * @remarks
+   * - The variable must be listed in the plugin's manifest `env` array
+   *   (`package.json` → `hay-plugin.env`), and the token endpoint's host in
+   *   `hay-plugin.oauthHosts`; otherwise the connect fails without calling
+   *   the provider. It also fails when the variable is not set.
+   * - `Authorization` may be declared here (not with `tokenEndpointAuth:
+   *   "basic"`, which sets it). `Content-Type`, `Content-Length`, `Accept`,
+   *   `Host` and `Cookie` cannot.
+   * - `prefix` is put before the value, e.g. `"Bearer "`.
+   *
+   * @example { Authorization: { env: "MY_PLUGIN_OWNER_TOKEN", prefix: "Bearer " } }
+   */
+  tokenRequestEnvHeaders?: Record<string, OAuthEnvHeader>;
+
+  /**
+   * Name of a callback query parameter in which the provider names the
+   * accounts server that issued the code, for providers with one server per
+   * region (optional). When the provider sends it, the code exchange and every
+   * later refresh go to that origin, with the path of `tokenUrl` (or
+   * `refreshTokenUrl`); when it does not, they go to the declared URLs.
+   *
+   * @remarks
+   * The value must be a plain `https://host` origin whose host is listed in
+   * the plugin's manifest `oauthHosts` (`package.json` →
+   * `hay-plugin.oauthHosts`); anything else fails the connect. The origin is
+   * stored with the connection. `tokenExchange` and `tokenRefresh` URLs are
+   * not changed.
+   *
+   * @example "accounts-server"
+   */
+  tokenHostFromCallbackParam?: string;
+
+  /**
+   * Body encoding of the token-endpoint POSTs, i.e. the authorization-code
+   * exchange and the `refresh_token` grant (optional, defaults to `"form"`,
+   * `application/x-www-form-urlencoded` per OAuth 2.0). `"json"` sends the
+   * same fields as `application/json`, for providers that document JSON.
    *
    * @remarks
    * Non-standard scalar fields of the token response (e.g. a provider account
@@ -230,7 +333,57 @@ export interface OAuth2AuthOptions {
    */
   tokenRequestFormat?: "form" | "json";
 
+  /**
+   * `grant_type` sent when the authorization code is exchanged at `tokenUrl`
+   * (optional, defaults to `"authorization_code"`).
+   *
+   * @remarks
+   * For providers whose code exchange takes another grant type: the same
+   * request (code, redirect URI, client id and secret), with this value as
+   * `grant_type`. The response must still carry `access_token`. When it has no
+   * `expires_in` and no `refresh_token` (a permanent key), the platform stores
+   * the credential without an expiry and never refreshes it.
+   *
+   * Only the code exchange changes: a refresh still uses `refresh_token`, or
+   * `tokenRefresh` when declared.
+   *
+   * @example "urn:ietf:params:oauth:grant-type:api-key"
+   */
+  codeGrantType?: string;
+
   // Future: PKCE, redirect paths, etc.
+}
+
+/** Client credentials sent to the token endpoint as two named headers. */
+export interface OAuthTokenEndpointHeaderAuth {
+  type: "headers";
+  /** Header carrying the client id. */
+  idHeader: string;
+  /** Header carrying the client secret. */
+  secretHeader: string;
+}
+
+/** A token-request header whose value the Hay server reads from an environment variable. */
+export interface OAuthEnvHeader {
+  /** Server environment variable holding the value; must be in the manifest `env` array. */
+  env: string;
+  /** Text put before the value, e.g. `"Bearer "` (optional). */
+  prefix?: string;
+}
+
+/**
+ * Shape of a wrapped token response, e.g.
+ * `{ code: 0, message: "OK", data: { access_token, refresh_token, … } }`.
+ */
+export interface OAuthTokenResponseEnvelope {
+  /** Dot-path to the object holding `access_token`, `refresh_token`, `expires_in`, … */
+  dataPath: string;
+
+  /**
+   * Dot-path to a status code. The response is a failure (whatever its HTTP
+   * status) when the value there is anything other than `0`.
+   */
+  errorCodePath?: string;
 }
 
 /**

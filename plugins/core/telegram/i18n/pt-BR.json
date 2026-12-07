@@ -1,0 +1,12 @@
+{
+  "name": "Telegram",
+  "description": "Conecte um bot do Telegram para que seus clientes falem com a sua empresa pelo Telegram e a IA do Hay.chat responda",
+  "summary": "Responda mensagens do Telegram com o seu agente.",
+  "tools": {},
+  "config": {
+    "botToken": {
+      "label": "Token do bot",
+      "description": "O token que o {'@'}BotFather mostrou quando você criou o bot, por exemplo 123456789:AAH…. Use um bot só para o Hay.chat: ao conectar, qualquer webhook que o bot já tenha é substituído."
+    }
+  }
+}

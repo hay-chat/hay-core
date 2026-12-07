@@ -1,0 +1,57 @@
+{
+  "name": "Calendly",
+  "description": "Connect your Calendly account so the agent can list your event types, find open times, book meetings or send a single-use booking link, look up a customer's meetings and cancel them.",
+  "summary": "Find open times, book or send a booking link, look up and cancel meetings.",
+  "tools": {
+    "list_event_types": {
+      "label": "List Event Types",
+      "description": "List the kinds of meeting customers can book, with their length and booking page."
+    },
+    "get_available_slots": {
+      "label": "Check Availability",
+      "description": "Find open times for a kind of meeting within a date range."
+    },
+    "create_booking": {
+      "label": "Book Meeting",
+      "description": "Book a meeting for the customer at an open time; Calendly emails the invite."
+    },
+    "create_scheduling_link": {
+      "label": "Send Booking Link",
+      "description": "Create a single-use link the customer can use to pick a time themselves."
+    },
+    "list_bookings": {
+      "label": "List Bookings",
+      "description": "Find the verified customer's upcoming, past or cancelled meetings."
+    },
+    "get_booking": {
+      "label": "Get Booking",
+      "description": "Get one of the customer's meetings with its location and their reschedule and cancel links."
+    },
+    "cancel_booking": {
+      "label": "Cancel Booking",
+      "description": "Cancel one of the customer's upcoming meetings, with a reason."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with Calendly: approve Hay.chat in your Calendly account in one click. Personal access token: paste a token you created in Calendly.",
+      "options": {
+        "oauth": "Connect with Calendly (recommended)",
+        "token": "Personal access token"
+      }
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "accessToken": {
+      "label": "Personal access token",
+      "description": "Create one in Calendly under Integrations & apps → API and webhooks → Personal access tokens, with the scopes users:read, event_types:read, scheduled_events:read, scheduled_events:write and scheduling_links:write."
+    }
+  }
+}

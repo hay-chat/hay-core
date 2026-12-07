@@ -1,0 +1,45 @@
+{
+  "name": "Magalu",
+  "description": "Connect your Magalu marketplace store so the agent can look up orders, follow each delivery and its tracking, and read and answer buyers' SAC tickets.",
+  "summary": "Orders, delivery tracking and SAC tickets for Magalu marketplace sellers.",
+  "tools": {
+    "magalu_find_orders": {
+      "label": "Find Orders",
+      "description": "Search the store's Magalu orders by number, status or purchase date. For the seller's own team."
+    },
+    "magalu_get_order": {
+      "label": "Get Order",
+      "description": "Open an order by the number the buyer sees: items, amounts, payment, deliveries and SAC tickets."
+    },
+    "magalu_track_delivery": {
+      "label": "Track Delivery",
+      "description": "Each package's status, carrier, tracking link, delivery deadline and latest updates."
+    },
+    "magalu_list_tickets": {
+      "label": "List SAC Tickets",
+      "description": "List the store's SAC tickets, by default the ones waiting for your answer. For the seller's own team."
+    },
+    "magalu_get_ticket": {
+      "label": "Get SAC Ticket",
+      "description": "Open a SAC ticket by protocol or order number: reason, status, deadline and messages."
+    },
+    "magalu_answer_ticket": {
+      "label": "Answer SAC Ticket",
+      "description": "Post the store's reply in an open SAC ticket, to the buyer or to Magalu. For the seller's own team."
+    }
+  },
+  "config": {
+    "ticketAuthorName": {
+      "label": "Name on ticket replies",
+      "description": "The author name Magalu records on the replies the agent posts in SAC tickets, for example your support team's name. Defaults to \"Atendimento\"."
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty unless you run your own Hay.chat server with your own ID Magalu client."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty unless you run your own Hay.chat server."
+    }
+  }
+}

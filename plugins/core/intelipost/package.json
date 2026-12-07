@@ -1,0 +1,63 @@
+{
+  "name": "hay-plugin-intelipost",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Intelipost account so the agent can track a shipment by tracking code or order number (status, carrier, events, estimated delivery) and quote freight to a CEP with your Intelipost shipping rules",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/intelipost/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Intelipost",
+    "category": "integration",
+    "marketplaceCategory": "shipping",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "shipping"
+    },
+    "env": [],
+    "network": {
+      "egress": [
+        "api.intelipost.com.br"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "apiKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.intelipost.com.br"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.intelipost.com.br"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

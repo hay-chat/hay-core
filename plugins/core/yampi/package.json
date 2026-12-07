@@ -1,0 +1,75 @@
+{
+  "name": "hay-plugin-yampi",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Yampi store so the agent can find a customer's orders by number, email or CPF, explain Pix, boleto and card payments, track deliveries, recover abandoned carts, cancel or re-address undispatched orders, refund card payments, and answer product and stock questions",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/yampi/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Yampi",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "network": {
+      "egress": [
+        "api.dooki.com.br"
+      ]
+    },
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders",
+        "refunds",
+        "order_changes"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "userToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.dooki.com.br"
+        ]
+      },
+      {
+        "name": "userSecretKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.dooki.com.br"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.dooki.com.br"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/node": "^26.6.11",
+    "vitest": "^5.1.2"
+  }
+}

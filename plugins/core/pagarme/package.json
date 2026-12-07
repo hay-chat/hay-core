@@ -1,0 +1,66 @@
+{
+  "name": "hay-plugin-pagarme",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect Pagar.me so the agent can find the Pix, boleto or card charge behind an order, resend an unpaid Pix code or boleto to a verified customer, refund within what was paid, and report refund status honestly",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Pagar.me",
+    "category": "integration",
+    "marketplaceCategory": "payments",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "service",
+        "saas"
+      ],
+      "group": "payments",
+      "handles": [
+        "refunds"
+      ]
+    },
+    "network": {
+      "egress": [
+        "api.pagar.me"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "secretKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.pagar.me"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.pagar.me"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "name": "Gorgias",
+  "description": "Connect your Gorgias helpdesk so the agent can look up customers and their tickets, hand conversations to your team as tickets with a summary, and reply, note, assign, tag, close or snooze tickets.",
+  "summary": "Look up customers and tickets, hand off to your team, and work tickets in Gorgias.",
+  "tools": {
+    "gorgias_find_customer": {
+      "label": "Find customer",
+      "description": "Finds the verified customer by email and shows their profile with their most recent tickets."
+    },
+    "gorgias_get_ticket": {
+      "label": "Get ticket",
+      "description": "Reads a ticket: status, assignee, tags and its latest messages."
+    },
+    "gorgias_create_ticket": {
+      "label": "Create ticket",
+      "description": "Hands the conversation to your team as a new ticket, with a summary as an internal note. Tickets for unverified customers are tagged."
+    },
+    "gorgias_add_note": {
+      "label": "Add internal note",
+      "description": "Adds a note to a ticket that only your team can see."
+    },
+    "gorgias_reply_to_ticket": {
+      "label": "Reply to ticket",
+      "description": "Sends a public reply on the verified customer's ticket, on the channel they last wrote from."
+    },
+    "gorgias_assign_ticket": {
+      "label": "Assign ticket",
+      "description": "Assigns the verified customer's ticket to a team or an agent by name, or unassigns it."
+    },
+    "gorgias_tag_ticket": {
+      "label": "Tag ticket",
+      "description": "Adds tags to the verified customer's ticket."
+    },
+    "gorgias_set_ticket_status": {
+      "label": "Set ticket status",
+      "description": "Opens, closes or snoozes the verified customer's ticket until a date."
+    },
+    "gorgias_list_teams_and_agents": {
+      "label": "List teams and agents",
+      "description": "Lists your Gorgias teams and active agents, to choose who takes a ticket."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with Gorgias: approve Hay.chat in your helpdesk in one click. API key: paste an API key from Settings → REST API in Gorgias.",
+      "options": {
+        "oauth": "Connect with Gorgias (recommended)",
+        "apiKey": "API key"
+      }
+    },
+    "shopDomain": {
+      "label": "Gorgias subdomain",
+      "description": "The first part of your helpdesk address: \"acme\" for acme.gorgias.com."
+    },
+    "email": {
+      "label": "Gorgias user email",
+      "description": "Email of the Gorgias user the API key belongs to. Replies and notes are written as this user, with this user's permissions."
+    },
+    "apiKey": {
+      "label": "API key",
+      "description": "Created in Gorgias under Settings → REST API → Create API key."
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    }
+  }
+}

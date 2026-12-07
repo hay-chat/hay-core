@@ -1,0 +1,6 @@
+<svg width="76" height="76" viewBox="0 0 76 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="76" height="76" rx="16" fill="#0C9898"/>
+<path d="M20 30h36l-3 22a4 4 0 0 1-4 3.5H27a4 4 0 0 1-4-3.5L20 30Z" fill="white"/>
+<path d="M30 30v-4a8 8 0 0 1 16 0v4" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+<text x="38" y="49" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#0C9898">LI</text>
+</svg>

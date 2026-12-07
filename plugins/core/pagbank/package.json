@@ -1,0 +1,71 @@
+{
+  "name": "hay-plugin-pagbank",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect PagBank (PagSeguro) so the agent can find the Pix, boleto or card charge behind an order, resend an unpaid Pix code or boleto to a verified customer, refund within what was paid, and report refund status honestly",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/pagbank/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "PagBank",
+    "category": "integration",
+    "marketplaceCategory": "payments",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "service",
+        "saas"
+      ],
+      "group": "payments",
+      "handles": [
+        "refunds"
+      ]
+    },
+    "env": [],
+    "network": {
+      "egress": [
+        "api.pagseguro.com",
+        "sandbox.api.pagseguro.com"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "token",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.pagseguro.com",
+          "sandbox.api.pagseguro.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.pagseguro.com",
+          "sandbox.api.pagseguro.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

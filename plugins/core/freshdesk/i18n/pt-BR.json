@@ -1,0 +1,49 @@
+{
+  "name": "Freshdesk",
+  "description": "Conecte seu Freshdesk para que o agente encontre clientes e seus tickets, abra tickets para sua equipe, adicione notas, responda, atribua, atualize status e tags e responda com base na sua central de ajuda.",
+  "summary": "Encontre clientes e tickets, passe o atendimento para sua equipe e responda com a sua central de ajuda.",
+  "tools": {
+    "freshdesk_find_contact": {
+      "label": "Buscar contato",
+      "description": "Encontra um cliente pelo e-mail ou telefone, com os tickets mais recentes dele."
+    },
+    "freshdesk_get_ticket": {
+      "label": "Ver ticket",
+      "description": "Abre um ticket do cliente verificado: status, prioridade, responsável e as últimas respostas públicas."
+    },
+    "freshdesk_create_ticket": {
+      "label": "Criar ticket",
+      "description": "Abre um ticket para sua equipe; o resumo vai numa nota privada, e tickets de clientes não verificados ficam marcados."
+    },
+    "freshdesk_add_note": {
+      "label": "Adicionar nota interna",
+      "description": "Adiciona ao ticket uma nota que só a sua equipe vê."
+    },
+    "freshdesk_reply_to_ticket": {
+      "label": "Responder ticket",
+      "description": "Envia uma resposta pública no ticket do cliente verificado; o Freshdesk manda por e-mail para ele."
+    },
+    "freshdesk_assign_ticket": {
+      "label": "Atribuir ticket",
+      "description": "Atribui o ticket do cliente verificado a um agente ou a um grupo."
+    },
+    "freshdesk_update_ticket": {
+      "label": "Atualizar ticket",
+      "description": "Altera o status ou a prioridade do ticket do cliente verificado, ou adiciona tags."
+    },
+    "freshdesk_search_articles": {
+      "label": "Buscar artigos de ajuda",
+      "description": "Busca nos artigos públicos da sua central de ajuda e traz os mais relevantes."
+    }
+  },
+  "config": {
+    "subdomain": {
+      "label": "Subdomínio do Freshdesk",
+      "description": "O endereço do seu helpdesk, por exemplo \"acme\" para acme.freshdesk.com."
+    },
+    "apiKey": {
+      "label": "Chave de API",
+      "description": "A chave de API do agente do Freshdesk que o Hay.chat vai usar (Configurações do perfil → Ver chave de API). Fica guardada criptografada."
+    }
+  }
+}

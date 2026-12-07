@@ -1,0 +1,73 @@
+{
+  "name": "monday.com",
+  "description": "Connect monday.com so the agent can find items on the boards you allow, read their latest updates, and create requests, add updates and change statuses on the boards you let it change.",
+  "summary": "Find items, read updates, create requests and change statuses on the monday.com boards you allow.",
+  "tools": {
+    "monday_list_boards": {
+      "label": "List Boards",
+      "description": "See which monday.com boards the agent may use, with their groups, columns and status labels."
+    },
+    "monday_find_items": {
+      "label": "Find Items",
+      "description": "Find items on a board by a column value, such as a ticket number, order number or email."
+    },
+    "monday_get_item": {
+      "label": "Get Item",
+      "description": "Read one item with all its columns and its latest updates."
+    },
+    "monday_create_item": {
+      "label": "Create Item",
+      "description": "Create an item, such as a support request, lead or bug report, in a group of a board the agent may change."
+    },
+    "monday_add_update": {
+      "label": "Add Update",
+      "description": "Add an update (a comment your team sees) to an item on a board the agent may change."
+    },
+    "monday_change_status": {
+      "label": "Change Status",
+      "description": "Set a status column of an item to one of its existing labels. Team members only."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with monday.com: approve Hay.chat in your monday.com account. API token: paste a personal API token.",
+      "options": {
+        "oauth": "Connect with monday.com (recommended)",
+        "token": "API token"
+      }
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "apiToken": {
+      "label": "API token",
+      "description": "In monday.com click your profile picture → Developers → API token → Show, and copy it. The agent acts as you and sees the boards you can see."
+    },
+    "readBoards": {
+      "label": "Boards the assistant may read",
+      "description": "One per line: paste the board's link from your browser (…/boards/1234567890), its id or its exact name. The assistant cannot see any other board."
+    },
+    "writeBoards": {
+      "label": "Boards the assistant may change",
+      "description": "Boards where the assistant may create items, add updates and change statuses, in the same format. Leave empty to keep monday.com read-only. These are readable too."
+    },
+    "customerEmailColumn": {
+      "label": "Customer email column",
+      "description": "Title of the column that holds the customer's email, e.g. \"Email\". On boards that have it, the assistant only shows or changes the items of the customer it verified in the conversation."
+    },
+    "hiddenColumns": {
+      "label": "Hidden columns",
+      "description": "Column titles the assistant never reads, searches or changes, separated by commas, e.g. \"Internal notes, Deal value\"."
+    },
+    "apiVersion": {
+      "label": "API version",
+      "description": "monday.com API version sent with every call. Change only when Hay.chat support asks."
+    }
+  }
+}

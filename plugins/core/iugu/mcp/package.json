@@ -1,0 +1,15 @@
+{
+  "name": "iugu-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Iugu: the Hay.chat payment_provider contract (invoices, second copy of boleto/Pix, bounded refunds, refund status) plus customer billing, invoice second copies with a new due date and subscription cancellation. Spawned over stdio by the Iugu plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../../packages/plugin-sdk",
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

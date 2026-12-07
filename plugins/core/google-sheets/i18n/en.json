@@ -1,0 +1,75 @@
+{
+  "name": "Google Sheets",
+  "description": "Connect Google Sheets so the assistant can look up rows such as orders, bookings or prices, log requests like leads or returns as new rows, and update the columns you allow, in a spreadsheet Hay.chat creates in your Google Drive.",
+  "summary": "Look up rows, log requests and update allowed columns in a Google Sheets spreadsheet.",
+  "tools": {
+    "google_sheets_list_sheets": {
+      "label": "List Sheets",
+      "description": "See which tabs the assistant may use, with their columns and what it may add or change."
+    },
+    "google_sheets_find_rows": {
+      "label": "Find Rows",
+      "description": "Look up rows by a column value, such as an order number; customers only see their own rows."
+    },
+    "google_sheets_append_row": {
+      "label": "Add Row",
+      "description": "Log a request, such as a lead or a return, as a new row in a tab the assistant may add to."
+    },
+    "google_sheets_update_row": {
+      "label": "Update Row",
+      "description": "Change the columns you allow on the verified customer's own row."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server (GOOGLE_OAUTH_CLIENT_ID). Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server (GOOGLE_OAUTH_CLIENT_SECRET). Leave empty."
+    },
+    "spreadsheet": {
+      "label": "Spreadsheet",
+      "description": "Leave empty: Hay.chat creates a spreadsheet called \"Hay.chat customer service\" in your Google Drive and uses it. Hay.chat can only open spreadsheets it created, so paste a link here only to choose between several of them."
+    },
+    "tabs": {
+      "label": "Tabs the assistant may read",
+      "description": "Tab names, one per line. The assistant cannot see any other tab. Copy a tab in from your own spreadsheet with right-click → Copy to → Existing spreadsheet."
+    },
+    "appendTabs": {
+      "label": "Tabs the assistant may add rows to",
+      "description": "Tabs where the assistant logs requests (leads, returns, callbacks) as new rows, one per line. Leave empty so it never adds rows."
+    },
+    "writableColumns": {
+      "label": "Columns the assistant may change",
+      "description": "One line per tab, e.g. \"Bookings: Phone, Notes\". Only these columns can be changed, and only on the verified customer's own rows. Leave empty so no row is ever changed."
+    },
+    "ownerColumn": {
+      "label": "Customer email column",
+      "description": "Header of the column that holds the customer's email. In tabs that have it, the assistant only shows or changes the rows of the customer it verified in the conversation, and fills it in with that email on new rows."
+    },
+    "hiddenColumns": {
+      "label": "Hidden columns",
+      "description": "Column headers the assistant never reads, searches or fills, separated by commas, e.g. \"Internal notes, Cost price, Status\"."
+    }
+  },
+  "setupSteps": {
+    "connect": {
+      "title": "Connect your Google account",
+      "description": "Sign in with Google. Hay.chat creates its own spreadsheet in your Drive and can open no other file."
+    },
+    "tabs": {
+      "title": "Choose the tabs",
+      "description": "Which tabs the assistant may read and which it may add rows to."
+    },
+    "access": {
+      "title": "Protect customer data",
+      "description": "The customer email column, the columns the assistant may change and the columns it never sees."
+    },
+    "verify": {
+      "title": "Test the connection",
+      "description": "Creates the spreadsheet if needed and checks that every tab you listed is in it."
+    }
+  }
+}

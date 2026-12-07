@@ -1,0 +1,53 @@
+{
+  "name": "Mews",
+  "description": "Connect your Mews hotel so the agent can find a guest's reservation, explain dates, status and balance, check availability and prices, answer check-in questions, pass requests to your team and file booking requests you confirm.",
+  "summary": "Find reservations, check rooms and prices, pass guest requests to staff, and file booking requests.",
+  "tools": {
+    "mews_find_reservation": {
+      "label": "Find Reservation",
+      "description": "Find a reservation by confirmation number, checked against the guest's last name or email: dates, status, room type and balance."
+    },
+    "mews_list_guest_reservations": {
+      "label": "List Guest Reservations",
+      "description": "List the verified guest's current and upcoming stays."
+    },
+    "mews_get_property_info": {
+      "label": "Get Property Info",
+      "description": "The hotel's address, contact details, check-in and check-out times and room types."
+    },
+    "mews_check_availability": {
+      "label": "Check Availability",
+      "description": "Room types free for the guest's dates and party, with the stay price on public rates."
+    },
+    "mews_add_staff_note": {
+      "label": "Add Staff Note",
+      "description": "Pass a guest's request to the hotel team as a task in Mews, linked to their reservation when there is one."
+    },
+    "mews_request_booking": {
+      "label": "Request Booking",
+      "description": "File an unconfirmed booking request for the guest's dates and room type. The hotel confirms it. Always needs approval."
+    }
+  },
+  "config": {
+    "accessToken": {
+      "label": "Access token",
+      "description": "Your property's Mews access token for Hay.chat: connect Hay.chat in the Mews Marketplace and copy the token it shows. Treated as a secret."
+    },
+    "clientToken": {
+      "label": "Client token",
+      "description": "Hay.chat's Mews client token. Set by the Hay.chat server; only self-hosted installations with their own certified integration fill this in."
+    },
+    "environment": {
+      "label": "Mews environment",
+      "description": "Production for a live hotel. Demo connects to Mews's public test hotel; never put real guest data there.",
+      "options": {
+        "production": "Production",
+        "demo": "Demo (test hotel)"
+      }
+    },
+    "stayService": {
+      "label": "Stay service",
+      "description": "Name of the Mews service guests book rooms in (for example Accommodation). Leave empty to use the first nightly bookable service."
+    }
+  }
+}

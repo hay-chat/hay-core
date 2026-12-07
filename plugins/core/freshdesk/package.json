@@ -1,0 +1,76 @@
+{
+  "name": "hay-plugin-freshdesk",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Freshdesk helpdesk so the agent can find customers and their tickets, open tickets for your team, add notes, reply, assign, update status and tags, and answer from your help center",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/freshdesk/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Freshdesk",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "tickets",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "saas",
+        "service",
+        "other"
+      ],
+      "group": "helpdesk"
+    },
+    "env": [],
+    "network": {
+      "egress": [
+        {
+          "fromConfig": "subdomain",
+          "suffix": ".freshdesk.com"
+        }
+      ]
+    },
+    "credentials": [
+      {
+        "name": "apiKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "subdomain",
+            "suffix": ".freshdesk.com"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "subdomain",
+            "suffix": ".freshdesk.com"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

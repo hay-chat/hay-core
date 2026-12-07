@@ -1,0 +1,69 @@
+{
+  "name": "Yampi",
+  "description": "Connect your Yampi store so the agent can find orders by number, email or CPF, explain Pix, boleto and card payments, track deliveries, recover abandoned carts, cancel or re-address undispatched orders, refund card payments and answer product and stock questions.",
+  "summary": "Orders, Pix and boleto payments, tracking, abandoned carts, cancellations, card refunds and stock.",
+  "tools": {
+    "yampi_find_customer": {
+      "label": "Find Customer",
+      "description": "Find a customer by email or CPF/CNPJ, with their most recent orders."
+    },
+    "yampi_list_customer_orders": {
+      "label": "List Customer Orders",
+      "description": "List a customer's orders by email or CPF/CNPJ, newest first."
+    },
+    "yampi_get_order": {
+      "label": "Get Order",
+      "description": "Get an order by number: status, items, totals, Pix/boleto/card payment, address, tracking and what can still be done."
+    },
+    "yampi_get_order_tracking": {
+      "label": "Get Order Tracking",
+      "description": "Get an order's tracking code, link and the carrier's delivery events."
+    },
+    "yampi_get_payment_instructions": {
+      "label": "Get Payment Instructions",
+      "description": "Resend the Pix code or boleto link of an order still awaiting payment."
+    },
+    "yampi_find_abandoned_carts": {
+      "label": "Find Abandoned Carts",
+      "description": "Find a customer's abandoned checkouts with a link to finish the purchase."
+    },
+    "yampi_search_products": {
+      "label": "Search Products",
+      "description": "Search the catalog by name, with prices and stock per variant."
+    },
+    "yampi_check_stock": {
+      "label": "Check Stock",
+      "description": "Check available units and shipping lead time for a product or SKU."
+    },
+    "yampi_cancel_order": {
+      "label": "Cancel Order",
+      "description": "Cancel an order that has not been dispatched."
+    },
+    "yampi_update_shipping_address": {
+      "label": "Update Shipping Address",
+      "description": "Change where an undispatched order will be delivered."
+    },
+    "yampi_add_order_note": {
+      "label": "Add Order Note",
+      "description": "Add an internal comment to an order for the store team."
+    },
+    "yampi_refund_card_payment": {
+      "label": "Refund Card Payment",
+      "description": "Refund an order's credit card payment in full at the gateway."
+    }
+  },
+  "config": {
+    "storeAlias": {
+      "label": "Store alias",
+      "description": "The short identifier of your store in Yampi (e.g. minha-loja). If you are not sure, fill in the credentials and verify: Hay lists the aliases this user can reach."
+    },
+    "userToken": {
+      "label": "User Token",
+      "description": "In the Yampi admin, open Perfil → Credenciais de API and copy the User Token. Treated as a secret."
+    },
+    "userSecretKey": {
+      "label": "User Secret Key",
+      "description": "From the same page (Perfil → Credenciais de API), the User Secret Key. Treated as a secret."
+    }
+  }
+}

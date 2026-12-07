@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-zoho-crm-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Zoho CRM (REST API v8): customers, leads, deals, notes and follow-up tasks. Spawned over stdio by the Zoho CRM plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

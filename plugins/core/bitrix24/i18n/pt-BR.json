@@ -1,0 +1,45 @@
+{
+  "name": "Bitrix24",
+  "description": "Conecte seu CRM Bitrix24 para que o agente reconheça clientes, registre leads, atualize contatos, abra e mova negócios e deixe comentários e tarefas de acompanhamento para a sua equipe.",
+  "summary": "Reconheça clientes, registre leads, mova negócios e agende retornos no Bitrix24.",
+  "config": {
+    "webhookUrl": {
+      "label": "URL do webhook de entrada",
+      "description": "No Bitrix24, abra Recursos para desenvolvedores → Outros → Webhook de entrada, marque a permissão CRM (crm) e copie a URL, por exemplo https://suaempresa.bitrix24.com.br/rest/1/abc123xyz/. Ela contém uma chave secreta e fica guardada com criptografia."
+    }
+  },
+  "tools": {
+    "bitrix24_find_customer": {
+      "label": "Encontrar cliente",
+      "description": "Reconhece o cliente pelo e-mail ou telefone: contato, negócios em aberto com a etapa e leads."
+    },
+    "bitrix24_update_contact": {
+      "label": "Atualizar contato",
+      "description": "Altera o nome ou o cargo do cliente, ou adiciona e remove um e-mail ou telefone."
+    },
+    "bitrix24_create_lead": {
+      "label": "Criar lead",
+      "description": "Registra um novo interessado da conversa como lead para a equipe de vendas, sem duplicar."
+    },
+    "bitrix24_find_or_create_deal": {
+      "label": "Encontrar ou criar negócio",
+      "description": "Retorna o negócio em aberto do cliente num funil ou abre um novo vinculado ao contato. Só a equipe define o valor."
+    },
+    "bitrix24_move_deal_stage": {
+      "label": "Mover etapa do negócio",
+      "description": "Move um negócio para outra etapa do funil, inclusive ganho ou perdido. Só para a equipe."
+    },
+    "bitrix24_list_pipeline_stages": {
+      "label": "Listar etapas dos funis",
+      "description": "Lista os funis de negócios e as etapas de cada um, na ordem do quadro."
+    },
+    "bitrix24_add_comment": {
+      "label": "Adicionar comentário",
+      "description": "Adiciona um comentário na linha do tempo do cliente (contato, lead em aberto ou negócio) para a equipe."
+    },
+    "bitrix24_schedule_follow_up": {
+      "label": "Agendar retorno",
+      "description": "Cria uma tarefa com prazo e lembrete para a equipe no registro do cliente."
+    }
+  }
+}

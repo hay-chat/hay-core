@@ -76,6 +76,7 @@ function usedApiCapabilities(plugin: BundledPlugin): Map<string, string> {
     const capability = accepted.find((c) => plugin.declared.includes(c)) ?? accepted[0];
     used.set(capability, procedure);
   }
+  if (/\bstate\??\.(get|set|delete)\s*[<(]/.test(plugin.source)) used.set("state", "ctx.state");
   if (/\bctx\.productSource\b/.test(plugin.source)) used.set("products", "ctx.productSource");
   if (/\bctx\.disputes\b/.test(plugin.source)) used.set("disputes", "ctx.disputes");
   if (plugin.source.includes("/v1/plugin-api/send-email")) used.set("email", "send-email");
@@ -95,8 +96,8 @@ describe("bundled plugin manifests", () => {
     );
   });
 
-  it("finds all 23 core plugins", () => {
-    expect(plugins.map((p) => p.name)).toHaveLength(23);
+  it("finds all 75 core plugins", () => {
+    expect(plugins.map((p) => p.name)).toHaveLength(75);
   });
 
   it.each(plugins.map((p) => [p.name, p] as const))(

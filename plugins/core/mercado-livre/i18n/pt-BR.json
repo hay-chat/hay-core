@@ -1,0 +1,57 @@
+{
+  "name": "Mercado Livre",
+  "description": "Conecte sua conta de vendedor do Mercado Livre para que o agente encontre vendas, acompanhe envios do Mercado Envios, responda perguntas dos compradores, consulte anúncios, verifique reclamações e devoluções e responda mensagens pós-venda dentro das regras do Mercado Livre.",
+  "summary": "Vendas, envios, perguntas, anúncios, reclamações e mensagens pós-venda para quem vende no Mercado Livre.",
+  "tools": {
+    "mercadolivre_find_orders": {
+      "label": "Buscar vendas",
+      "description": "Busca as vendas da conta por número, anúncio, apelido do comprador, status ou data. Para a equipe do vendedor."
+    },
+    "mercadolivre_get_order": {
+      "label": "Consultar venda",
+      "description": "Abre uma venda pelo número que o comprador vê: produtos, valores, pagamento, status do envio e reclamações abertas."
+    },
+    "mercadolivre_track_shipment": {
+      "label": "Rastrear envio",
+      "description": "Status do Mercado Envios, código e link de rastreio, previsão de entrega, atrasos e últimas atualizações."
+    },
+    "mercadolivre_list_questions": {
+      "label": "Listar perguntas",
+      "description": "Lista as perguntas feitas nos anúncios da conta, começando pelas que ainda não foram respondidas."
+    },
+    "mercadolivre_get_question": {
+      "label": "Consultar pergunta",
+      "description": "Abre uma pergunta com preço, estoque, detalhes do anúncio e respostas anteriores."
+    },
+    "mercadolivre_answer_question": {
+      "label": "Responder pergunta",
+      "description": "Publica a resposta do vendedor a uma pergunta. A resposta é pública e não pode ser editada, por isso só a sua equipe pode usar e uma pessoa aprova cada resposta."
+    },
+    "mercadolivre_get_item": {
+      "label": "Consultar anúncio",
+      "description": "Consulta um anúncio por código, link, SKU ou título: preço, estoque, status e detalhes."
+    },
+    "mercadolivre_get_claims": {
+      "label": "Consultar reclamações e devoluções",
+      "description": "Situação das reclamações, mediações e devoluções de uma venda: quem age agora, até quando e onde está o dinheiro."
+    },
+    "mercadolivre_get_messages": {
+      "label": "Ler mensagens pós-venda",
+      "description": "Lê a conversa da venda com o comprador e diz se o vendedor pode responder agora."
+    },
+    "mercadolivre_send_message": {
+      "label": "Responder ao comprador",
+      "description": "Responde numa conversa iniciada pelo comprador, dentro das regras do Mercado Livre. Só para a equipe do vendedor."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID do OAuth (App ID)",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco, a menos que você rode seu próprio servidor do Hay.chat com sua própria aplicação do Mercado Livre."
+    },
+    "clientSecret": {
+      "label": "Client secret do OAuth (Secret Key)",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco, a menos que você rode seu próprio servidor do Hay.chat."
+    }
+  }
+}

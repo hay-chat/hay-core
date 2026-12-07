@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="TikTok direct messages">
+  <rect width="96" height="96" rx="20" fill="#111318"/>
+  <path d="M24 30a8 8 0 0 1 8-8h32a8 8 0 0 1 8 8v24a8 8 0 0 1-8 8H46L32 74V62a8 8 0 0 1-8-8z" fill="#25F4EE" transform="translate(-2 -2)"/>
+  <path d="M24 30a8 8 0 0 1 8-8h32a8 8 0 0 1 8 8v24a8 8 0 0 1-8 8H46L32 74V62a8 8 0 0 1-8-8z" fill="#FE2C55" transform="translate(2 2)"/>
+  <path d="M24 30a8 8 0 0 1 8-8h32a8 8 0 0 1 8 8v24a8 8 0 0 1-8 8H46L32 74V62a8 8 0 0 1-8-8z" fill="#fff"/>
+  <circle cx="38" cy="42" r="3.5" fill="#111318"/>
+  <circle cx="48" cy="42" r="3.5" fill="#111318"/>
+  <circle cx="58" cy="42" r="3.5" fill="#111318"/>
+</svg>

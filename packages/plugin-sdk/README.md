@@ -269,6 +269,76 @@ ctx.register.auth.oauth2({
 });
 ```
 
+Providers that depart from OAuth 2.0 declare the difference; every option is optional and
+defaults to the standard behaviour (see `OAuth2AuthOptions` in `types/auth.ts`):
+
+| Option | Default | For providers that |
+|---|---|---|
+| `clientIdParam` | `"client_id"` | name the client id differently on the authorize URL (`"client_key"`) |
+| `redirectUriTrailingSlash` | `false` | require the redirect URI to end with `/` |
+| `codeParam` | `"code"` | name the code differently in the code exchange (`"auth_code"`) |
+| `tokenRequestFormat` | `"form"` | take the code exchange and the refresh as JSON (`"json"`) |
+| `tokenEndpointAuth` | `"body"` | take the client credentials only as HTTP Basic (`"basic"`), or as two named headers (`{ type: "headers", idHeader: "X_CLIENT_ID", secretHeader: "X_CLIENT_SECRET" }`) |
+| `tokenRequestHeaders` | none | need extra headers on the code exchange and the refresh |
+| `tokenRequestEnvHeaders` | none | need a header whose value is a secret the Hay server holds, e.g. an app-owner token: `{ Authorization: { env: "MY_PLUGIN_OWNER_TOKEN", prefix: "Bearer " } }` |
+| `tokenResponse` | top level | wrap the tokens: `{ dataPath: "data", errorCodePath: "code" }` reads them from `data` and fails on a non-zero `code` |
+| `refreshTokenUrl` | `tokenUrl` | refresh at another endpoint |
+| `tokenHostFromCallbackParam` | none | run one accounts server per region and name the user's on the callback (`"accounts-server"`) |
+
+Scalar fields of the token response other than the standard ones (an account or store id) are
+kept in the stored credentials under the provider's name. An `expires_in` sent as a string of
+digits (`"3600"`) is read as a number.
+
+**`tokenRequestEnvHeaders`**: the platform reads the variable when it calls the token endpoint;
+the value never reaches the plugin's code or config. The variable must be in `hay-plugin.env` and
+the token endpoint's host in `hay-plugin.oauthHosts`, or the connect fails without calling the
+provider (it also fails when the variable is not set). Core's own secrets and, for plugins that
+are not shipped with Hay, any secret-looking variable are never readable. `Authorization` may be
+declared here unless `tokenEndpointAuth` is `"basic"`.
+
+**`tokenHostFromCallbackParam`**: when the callback carries that query parameter, its value must
+be a bare `https://host` origin whose host is listed in `hay-plugin.oauthHosts`; the code exchange
+and every later refresh then go to that origin, on the path of `tokenUrl` (or `refreshTokenUrl`).
+Any other value fails the connect. Without the parameter the declared URLs are used.
+`tokenExchange` and `tokenRefresh` URLs are not changed.
+
+```json
+"hay-plugin": { "oauthHosts": ["accounts.example.com", "accounts.example.eu"] }
+```
+
+#### register.webhookRouting(descriptor)
+
+For a provider that sends every organization's events to one URL, declare how the platform
+verifies, routes and deduplicates them (see `WebhookRoutingDescriptor` in
+`types/webhook-routing.ts`):
+
+```typescript
+ctx.register.webhookRouting({
+  // t=<unix seconds>,s=<hex HMAC-SHA256 of "{t}.{raw body}">
+  signature: {
+    header: "x-signature",
+    format: "sha256-hmac-timestamped",
+    signatureKey: "s", // default "v1"
+    secretEnv: "MY_PLUGIN_CLIENT_SECRET",
+  },
+  routeKeyPath: { itemsPath: ".", keyPath: "account_id" },
+  dedupe: { source: "raw-body", windowSeconds: 86400 },
+  ack: "after-forward",
+});
+```
+
+`ack` says when the provider is answered:
+
+- `"immediate"` (default): 200 as soon as the delivery is verified and routed; it is forwarded to
+  the organization's worker afterwards. If the worker fails, the event is lost unless the provider
+  re-sends it by itself.
+- `"after-forward"`: 200 only when every routed worker accepted the delivery. If one fails or
+  times out, the platform answers 503 with `Retry-After` and releases the dedupe claim of the
+  organizations that failed, so the provider's retry is accepted. Use it for providers that retry
+  a non-2xx answer. The `/webhook` route must answer quickly and with a non-2xx status when it
+  could not take the event; declare `dedupe` when one delivery can reach several organizations,
+  so those that took it skip the retry.
+
 #### register.route(path, method, handler)
 
 Register a custom HTTP route:
@@ -376,17 +446,62 @@ const mcp = await ctx.mcp.startLocal(async () => {
 });
 ```
 
-#### mcp.startExternal(options)
+#### mcp.startLocalStdio(options)
 
-Connect to an external MCP server:
+Run a bundled MCP server as a child process that talks over stdin/stdout:
 
 ```typescript
-const mcp = await ctx.mcp.startExternal({
-  command: "npx",
-  args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
-  env: { PATH: process.env.PATH },
+await ctx.mcp.startLocalStdio({
+  id: "my-service-mcp",
+  command: "node",
+  args: ["index.js"],
+  cwd: "./mcp",
+  env: { MY_SERVICE_API_KEY: ctx.config.get<string>("apiKey") },
 });
 ```
+
+#### mcp.startExternal(options)
+
+Connect to an MCP server the provider hosts:
+
+```typescript
+await ctx.mcp.startExternal({
+  id: "my-service-mcp",
+  url: "https://mcp.example.com",
+  authHeaders: { Authorization: `Bearer ${ctx.config.get<string>("apiKey")}` },
+});
+```
+
+#### OAuth tokens: pass `env` / `authHeaders` as a function
+
+Core refreshes OAuth access tokens while the worker runs (a worker can live 20 hours, a token
+often less than one). An object is read once, at start, so it would keep the first token. Pass a
+function that reads `ctx.auth` / `ctx.config` inside it: the SDK calls it before every request.
+For `startLocalStdio` it starts a new process when the result changed (the old one finishes its
+in-flight calls first); for `startExternal` it sends the new headers.
+
+```typescript
+await ctx.mcp.startLocalStdio({
+  id: "my-service-mcp",
+  command: "node",
+  args: ["index.js"],
+  cwd: "./mcp",
+  env: () => ({
+    MY_SERVICE_ACCESS_TOKEN: String(ctx.auth.get()?.credentials.accessToken ?? ""),
+  }),
+});
+
+await ctx.mcp.startExternal({
+  id: "my-service-mcp",
+  url: "https://mcp.example.com",
+  authHeaders: () => ({
+    Authorization: `Bearer ${String(ctx.auth.get()?.credentials.accessToken ?? "")}`,
+  }),
+});
+```
+
+Keep the function cheap and free of side effects, and return the same values while nothing
+changed: any difference restarts the stdio server.
 
 #### logger
 
@@ -520,22 +635,10 @@ const mcp = await ctx.mcp.startLocal(async () => {
 console.log(mcp.transport); // 'stdio'
 ```
 
-### External MCP Server
+### Stdio and hosted MCP servers
 
-Connect to an external MCP server process:
-
-```typescript
-const mcp = await ctx.mcp.startExternal({
-  command: "node",
-  args: ["./external-mcp-server.js"],
-  env: {
-    API_KEY: ctx.config.get("apiKey"),
-    PATH: process.env.PATH,
-  },
-});
-
-console.log(mcp.transport); // 'stdio'
-```
+See `mcp.startLocalStdio(options)` and `mcp.startExternal(options)` above. With OAuth, pass `env` /
+`authHeaders` as a function so a refreshed token reaches the server.
 
 ### Tool errors (`@hay/plugin-sdk/tool-errors`)
 

@@ -1,0 +1,15 @@
+{
+  "name": "intelipost-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Intelipost: shipment tracking by tracking code or order number, and freight quotes over the Intelipost REST API. Spawned over stdio by the Intelipost plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../../packages/plugin-sdk",
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

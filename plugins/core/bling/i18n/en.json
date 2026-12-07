@@ -1,0 +1,53 @@
+{
+  "name": "Bling",
+  "description": "Connect your Bling ERP account so the agent can find a customer's orders from any store or marketplace, explain their status, share the invoice (NF-e) and DANFE link, track the shipment, answer product and stock questions, add internal order notes and update a customer's phone or address.",
+  "summary": "Find orders from every channel, share the NF-e, track shipments and check stock.",
+  "tools": {
+    "bling_find_customer_orders": {
+      "label": "Find customer orders",
+      "description": "Finds a verified customer's orders by email, phone or CPF/CNPJ, most recent first, with status and sales channel."
+    },
+    "bling_get_order": {
+      "label": "Get order",
+      "description": "Opens an order by its store, marketplace or Bling number: status, channel, items, totals, delivery address, tracking codes and invoice."
+    },
+    "bling_track_order": {
+      "label": "Track order",
+      "description": "Tracks an order's packages: carrier service, tracking code and link, tracking status and whether the parcel looks stuck."
+    },
+    "bling_get_invoice": {
+      "label": "Get invoice (NF-e)",
+      "description": "Gets an order's NF-e, or an NF-e by number or access key: state, number, series, access key and DANFE link once authorized."
+    },
+    "bling_get_customer": {
+      "label": "Get customer",
+      "description": "Gets the verified customer's record in Bling: name, email, phones and main address."
+    },
+    "bling_update_customer_contact": {
+      "label": "Update customer contact",
+      "description": "Updates the verified customer's phone, mobile or main address in Bling. Orders already placed keep their delivery address."
+    },
+    "bling_search_products": {
+      "label": "Search products",
+      "description": "Searches active products by name, SKU or barcode: price and stock available."
+    },
+    "bling_add_order_note": {
+      "label": "Add order note",
+      "description": "Adds an internal note to an order for the store team. Earlier notes are kept."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "staleTrackingDays": {
+      "label": "Stale tracking (days)",
+      "description": "Treat a shipped order as stuck when it has not been delivered after more than this many days."
+    }
+  }
+}

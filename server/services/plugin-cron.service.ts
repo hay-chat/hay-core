@@ -219,6 +219,8 @@ export class PluginCronService {
           ...stored.authState?.credentials,
           ...result.credentialsUpdated.credentials,
         },
+        // Core-owned: where this OAuth connection's tokens are refreshed.
+        oauthTokenOrigin: stored.authState?.oauthTokenOrigin,
       });
       logger.info(
         { pluginId, orgId, cronName },

@@ -1,0 +1,55 @@
+{
+  "name": "Brevo",
+  "description": "Connect Brevo (formerly Sendinblue) so the assistant can look up a customer's contact, update their attributes, add them to or remove them from lists, unsubscribe them from marketing emails, open CRM deals, leave notes and record custom events.",
+  "summary": "Look up contacts, manage lists and opt-outs, open deals, add notes and track events.",
+  "config": {
+    "apiKey": {
+      "label": "API Key",
+      "description": "A Brevo API v3 key from Settings → SMTP & API → API keys (it starts with xkeysib-). Stored encrypted."
+    }
+  },
+  "setupSteps": {
+    "account": {
+      "title": "Connect your account",
+      "description": "Create an API key in Brevo under Settings → SMTP & API → API keys and paste it here."
+    },
+    "verify": {
+      "title": "Check the connection",
+      "description": "Hay calls your Brevo account to make sure the key works."
+    }
+  },
+  "tools": {
+    "brevo_get_contact": {
+      "label": "Get Contact",
+      "description": "Find the customer's contact by email: lists and whether they are blocklisted. Other attributes are shown to your team only."
+    },
+    "brevo_update_contact": {
+      "label": "Update Contact",
+      "description": "Create or update the customer's name, phone and other contact attributes."
+    },
+    "brevo_add_to_list": {
+      "label": "Add to List",
+      "description": "Add the verified customer to a list they asked to receive, such as the newsletter."
+    },
+    "brevo_remove_from_list": {
+      "label": "Remove from List",
+      "description": "Take the customer off one list; their other lists keep sending."
+    },
+    "brevo_unsubscribe": {
+      "label": "Unsubscribe from All Emails",
+      "description": "Blocklist the customer's email so they get no more marketing emails, straight away."
+    },
+    "brevo_create_deal": {
+      "label": "Create Deal",
+      "description": "Open a CRM deal for the customer, or return the one with the same name. Customers' deals start at the first stage."
+    },
+    "brevo_add_note": {
+      "label": "Add Note",
+      "description": "Leave a note on the customer's contact or one of their deals."
+    },
+    "brevo_track_event": {
+      "label": "Track Event",
+      "description": "Record a custom event on the customer's contact so automations can react."
+    }
+  }
+}

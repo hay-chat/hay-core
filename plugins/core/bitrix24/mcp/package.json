@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-bitrix24-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Bitrix24 CRM: support-playbook actions over the Bitrix24 REST API (inbound webhook). Spawned over stdio by the Bitrix24 plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

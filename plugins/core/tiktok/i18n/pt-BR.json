@@ -1,0 +1,16 @@
+{
+  "name": "TikTok",
+  "description": "Conecte uma conta comercial do TikTok e responda mensagens diretas com a IA do Hay.chat",
+  "summary": "Responda mensagens diretas do TikTok com o seu agente.",
+  "tools": {},
+  "config": {
+    "clientId": {
+      "label": "ID do app do TikTok",
+      "description": "Configurado para você pelo Hay.chat. Altere apenas se você roda seu próprio servidor do Hay.chat com seu próprio app de desenvolvedor do TikTok."
+    },
+    "clientSecret": {
+      "label": "Segredo do app do TikTok",
+      "description": "Configurado para você pelo Hay.chat. Altere apenas se você roda seu próprio servidor do Hay.chat com seu próprio app de desenvolvedor do TikTok."
+    }
+  }
+}

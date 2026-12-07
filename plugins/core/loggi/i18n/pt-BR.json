@@ -1,0 +1,49 @@
+{
+  "name": "Loggi",
+  "description": "Conecte sua conta da Loggi para que o agente rastreie uma encomenda pelo código de rastreio, com status, histórico e previsão de entrega, e cote o frete da Loggi até o endereço do cliente.",
+  "summary": "Rastreie encomendas da Loggi e cote o frete da Loggi.",
+  "tools": {
+    "loggi_track_package": {
+      "label": "Rastrear encomenda",
+      "description": "Rastreia uma encomenda da Loggi pelo código de rastreio: status atual, última localização, previsão de entrega, data de entrega, histórico e se ela parou de andar."
+    },
+    "loggi_quote_shipping": {
+      "label": "Cotar frete",
+      "description": "Cota o frete da Loggi da sua loja até o endereço do cliente para um pacote: preço e prazo de cada serviço da Loggi, o mais barato e o mais rápido."
+    }
+  },
+  "config": {
+    "integrationCode": {
+      "label": "Código de integração",
+      "description": "O código que a Loggi fornece para vincular sua conta Loggi ao Hay.chat. Peça ao suporte da Loggi (ajuda.loggi.com) o código de integração para o Hay.chat. Nunca cole aqui o client ID ou o secret da sua própria conta Loggi."
+    },
+    "originCep": {
+      "label": "CEP de origem",
+      "description": "O CEP de onde você envia. Necessário para cotar o frete."
+    },
+    "originStreet": {
+      "label": "Rua de origem",
+      "description": "A rua do endereço de onde você envia, por exemplo Avenida Paulista, 1578."
+    },
+    "originCity": {
+      "label": "Cidade de origem",
+      "description": "A cidade de onde você envia."
+    },
+    "originState": {
+      "label": "Estado de origem",
+      "description": "O estado de onde você envia, com a sigla de duas letras (UF), por exemplo SP."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Rastreio parado (dias)",
+      "description": "Considera uma encomenda parada quando o rastreio não tem movimentação há mais do que este número de dias."
+    },
+    "clientId": {
+      "label": "Client ID do integrador",
+      "description": "O client ID de integrador Loggi do Hay.chat. Definido pelo servidor do Hay.chat; só instalações próprias com conta de integrador Loggi preenchem este campo."
+    },
+    "clientSecret": {
+      "label": "Client secret do integrador",
+      "description": "O client secret de integrador Loggi do Hay.chat. Definido pelo servidor do Hay.chat."
+    }
+  }
+}

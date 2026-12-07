@@ -1,0 +1,67 @@
+{
+  "name": "hay-plugin-movidesk",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Movidesk help desk so the agent can find customers and their tickets, open tickets for your team, add public replies and internal notes",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/movidesk/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Movidesk",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "tickets",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "saas",
+        "service",
+        "other"
+      ],
+      "group": "helpdesk"
+    },
+    "env": [],
+    "network": {
+      "egress": [
+        "api.movidesk.com"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "token",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.movidesk.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.movidesk.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

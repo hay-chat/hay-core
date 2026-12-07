@@ -35,13 +35,25 @@
  *     base64-decoded secret (`whsec_` prefix stripped), compares against any
  *     `v1,<base64>` entry in the header and rejects timestamps more than five
  *     minutes from now.
+ *   - `"sha256-hmac-timestamped"`: `header` carries comma-separated
+ *     `key=value` pairs, `t=<unix seconds>,<signatureKey>=<hex>`, where the
+ *     signature is the HMAC-SHA256 of `${t}.${body}` (Stripe's `t=…,v1=…`
+ *     scheme; TikTok uses `t=…,s=…`). Any entry under `signatureKey` that
+ *     matches accepts the request; a missing or non-integer `t`, or one more
+ *     than five minutes from now, rejects it.
  */
 export interface WebhookSignatureDescriptor {
   /** Request header carrying the signature (e.g. "x-hub-signature-256", "svix-signature"). */
   header: string;
 
   /** Signature format. */
-  format: "sha256-hmac" | "sha256-hmac-base64" | "svix";
+  format: "sha256-hmac" | "sha256-hmac-base64" | "svix" | "sha256-hmac-timestamped";
+
+  /**
+   * For `"sha256-hmac-timestamped"` only: the key of the signature pair in the
+   * header (default `"v1"`).
+   */
+  signatureKey?: string;
 
   /**
    * Name of the environment variable holding the shared signing secret.
@@ -210,4 +222,23 @@ export interface WebhookRoutingDescriptor {
   routeKeyPath: WebhookRouteKeyPathDescriptor;
   deauthorization?: WebhookDeauthorizationDescriptor;
   dedupe?: WebhookDedupeDescriptor;
+
+  /**
+   * When Core answers the provider (optional, defaults to `"immediate"`).
+   *
+   * - `"immediate"`: Core answers 200 as soon as the delivery is verified and
+   *   routed, then forwards it to the org workers. A worker that fails after
+   *   that loses the event unless the provider re-sends it by itself.
+   * - `"after-forward"`: Core forwards first and answers 200 only when every
+   *   routed org's worker accepted the delivery. If one fails or times out,
+   *   Core answers 503 with `Retry-After` and releases that delivery's dedupe
+   *   claims for the failed orgs, so the provider's retry is accepted.
+   *
+   * Declare `"after-forward"` only for providers that retry a non-2xx answer,
+   * and keep the plugin's `/webhook` route fast (it has up to 30 seconds, and
+   * the provider's own timeout is usually shorter). Declare `dedupe` with it
+   * when one delivery can reach several orgs: an org that accepted the
+   * delivery then skips the retry caused by another org's failure.
+   */
+  ack?: "immediate" | "after-forward";
 }

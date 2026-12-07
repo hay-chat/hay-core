@@ -1,0 +1,85 @@
+{
+  "name": "hay-plugin-zoho-crm",
+  "version": "1.0.0",
+  "description": "Connect your Zoho CRM so the agent can recognise a customer's contact or lead, company and deals, keep their details up to date, turn a chat into a lead, open or move deals, log notes and create follow-up tasks",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/zoho-crm/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Zoho CRM",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "saas",
+        "service",
+        "other"
+      ],
+      "group": "crm"
+    },
+    "env": [
+      "ZOHO_CRM_CLIENT_ID",
+      "ZOHO_CRM_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "www.zohoapis.com",
+        "www.zohoapis.eu",
+        "www.zohoapis.in",
+        "www.zohoapis.com.au",
+        "www.zohoapis.jp",
+        "www.zohoapis.ca",
+        "www.zohoapis.sa",
+        "www.zohoapis.com.cn"
+      ]
+    },
+    "oauthHosts": [
+      "accounts.zoho.com",
+      "accounts.zoho.eu",
+      "accounts.zoho.in",
+      "accounts.zoho.com.au",
+      "accounts.zoho.jp",
+      "accounts.zohocloud.ca",
+      "accounts.zoho.sa",
+      "accounts.zoho.com.cn"
+    ],
+    "credentials": [
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "www.zohoapis.com",
+          "www.zohoapis.eu",
+          "www.zohoapis.in",
+          "www.zohoapis.com.au",
+          "www.zohoapis.jp",
+          "www.zohoapis.ca",
+          "www.zohoapis.sa",
+          "www.zohoapis.com.cn"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

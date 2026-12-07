@@ -1,0 +1,37 @@
+{
+  "name": "Conta Azul",
+  "description": "Connect your Conta Azul account so the agent can find a customer by CPF/CNPJ, email or phone, list their sales and their status, open a sale with its items and installments, tell them what they owe and send the boleto or Pix payment link, and answer price and stock questions about your products and services.",
+  "summary": "Find customers, check sales and charges, send boleto or Pix links and look up products.",
+  "tools": {
+    "conta_azul_find_customer": {
+      "label": "Find customer",
+      "description": "Finds the verified customer's record by CPF/CNPJ, email or phone: name, emails, phones and city."
+    },
+    "conta_azul_list_customer_sales": {
+      "label": "List customer sales",
+      "description": "Lists the verified customer's sales, newest first, with number, date, total and status."
+    },
+    "conta_azul_get_sale": {
+      "label": "Get sale",
+      "description": "Opens a sale by its number: status, items, totals, payment method and installments with their payment link."
+    },
+    "conta_azul_list_customer_charges": {
+      "label": "List customer charges",
+      "description": "Lists the verified customer's open, overdue or paid charges with amounts and the boleto or Pix payment link."
+    },
+    "conta_azul_search_catalog": {
+      "label": "Search products and services",
+      "description": "Searches active products and services by name, SKU or barcode: price, and stock for products."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    }
+  }
+}

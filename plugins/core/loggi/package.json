@@ -1,0 +1,74 @@
+{
+  "name": "hay-plugin-loggi",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Loggi account so the agent can track a parcel by its tracking code (status, history, expected delivery) and quote Loggi shipping to a customer's address",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/loggi/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Loggi",
+    "category": "integration",
+    "marketplaceCategory": "shipping",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "shipping"
+    },
+    "env": [
+      "LOGGI_CLIENT_ID",
+      "LOGGI_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "api.loggi.com"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "integrationCode",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.loggi.com"
+        ]
+      },
+      {
+        "name": "clientSecret",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.loggi.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.loggi.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

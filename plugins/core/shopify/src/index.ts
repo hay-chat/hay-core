@@ -843,20 +843,23 @@ export default defineHayPlugin((globalCtx) => {
           .catch((err) => ctx.logger.error("Failed to write Shopify app metafields", err));
       }
 
+      const startToken = accessToken;
       try {
         await ctx.mcp.startLocalStdio({
           id: "shopify-mcp",
           command: "node",
           args: ["index.js"],
           cwd: "./mcp",
-          env: {
+          // Read before every call: in self-hosted mode the cron stores a fresh 24h token
+          // (read back as config `accessToken`) while the worker runs. Managed tokens never change.
+          env: () => ({
             SHOPIFY_SHOP: shop,
-            SHOPIFY_ACCESS_TOKEN: accessToken,
+            SHOPIFY_ACCESS_TOKEN: ctx.config.getOptional<string>("accessToken") || startToken,
             SHOPIFY_API_VERSION: apiVersion,
             ...staleTrackingEnv(ctx.config),
             ...returnInstructionsEnv(ctx.config),
             ...couponEnv(ctx.config),
-          },
+          }),
         });
         ctx.logger.info("Shopify MCP server started successfully");
       } catch (error) {

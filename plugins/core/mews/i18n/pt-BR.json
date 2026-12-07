@@ -1,0 +1,53 @@
+{
+  "name": "Mews",
+  "description": "Conecte seu hotel no Mews para o agente encontrar a reserva do hóspede, explicar datas, status e saldo, consultar disponibilidade e preços, responder dúvidas sobre check-in, repassar pedidos à equipe e registrar solicitações de reserva que você confirma.",
+  "summary": "Encontre reservas, consulte quartos e preços, repasse pedidos à equipe e registre solicitações de reserva.",
+  "tools": {
+    "mews_find_reservation": {
+      "label": "Encontrar reserva",
+      "description": "Encontra uma reserva pelo número de confirmação, conferido com o sobrenome ou e-mail do hóspede: datas, status, tipo de quarto e saldo."
+    },
+    "mews_list_guest_reservations": {
+      "label": "Listar reservas do hóspede",
+      "description": "Lista as estadias atuais e futuras do hóspede verificado."
+    },
+    "mews_get_property_info": {
+      "label": "Ver dados do hotel",
+      "description": "Endereço, contatos, horários de check-in e check-out e tipos de quarto do hotel."
+    },
+    "mews_check_availability": {
+      "label": "Consultar disponibilidade",
+      "description": "Tipos de quarto livres nas datas e para o número de hóspedes, com o preço da estadia nas tarifas públicas."
+    },
+    "mews_add_staff_note": {
+      "label": "Deixar recado para a equipe",
+      "description": "Repassa o pedido do hóspede à equipe do hotel como tarefa no Mews, vinculada à reserva quando houver."
+    },
+    "mews_request_booking": {
+      "label": "Solicitar reserva",
+      "description": "Registra uma solicitação de reserva não confirmada para as datas e o tipo de quarto escolhidos. O hotel confirma. Sempre exige aprovação."
+    }
+  },
+  "config": {
+    "accessToken": {
+      "label": "Token de acesso",
+      "description": "O token de acesso do seu hotel no Mews para o Hay.chat: conecte o Hay.chat no Mews Marketplace e copie o token exibido. Tratado como segredo."
+    },
+    "clientToken": {
+      "label": "Token de cliente",
+      "description": "O token de cliente do Hay.chat no Mews. Definido pelo servidor do Hay.chat; só instalações próprias com integração certificada preenchem este campo."
+    },
+    "environment": {
+      "label": "Ambiente do Mews",
+      "description": "Produção para um hotel em operação. Demo conecta ao hotel de teste público do Mews; nunca use dados reais de hóspedes lá.",
+      "options": {
+        "production": "Produção",
+        "demo": "Demo (hotel de teste)"
+      }
+    },
+    "stayService": {
+      "label": "Serviço de hospedagem",
+      "description": "Nome do serviço do Mews em que os hóspedes reservam quartos (por exemplo, Accommodation). Deixe vazio para usar o primeiro serviço de diárias."
+    }
+  }
+}

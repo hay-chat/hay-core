@@ -1,0 +1,49 @@
+{
+  "name": "Olist ERP (Tiny)",
+  "description": "Conecte sua conta do Olist ERP (antigo Tiny ERP) para que o agente encontre os pedidos do cliente, informe status, nota fiscal e rastreio, consulte preço e estoque dos produtos, veja o cadastro do cliente, atualize os dados de contato e deixe observações internas nos pedidos.",
+  "summary": "Pedidos, notas fiscais, rastreio, estoque e cadastro de clientes direto do seu ERP.",
+  "tools": {
+    "olisterp_find_customer_orders": {
+      "label": "Localizar pedidos do cliente",
+      "description": "Lista os pedidos de um cliente verificado, do mais recente ao mais antigo, pelo CPF/CNPJ, e-mail ou celular."
+    },
+    "olisterp_get_order": {
+      "label": "Consultar pedido",
+      "description": "Consulta um pedido pelo número ou pelo número do pedido na loja/marketplace: situação, itens, valores, pagamento, rastreio e nota fiscal."
+    },
+    "olisterp_get_invoice": {
+      "label": "Consultar nota fiscal",
+      "description": "Consulta a nota fiscal de uma compra: número, situação, chave de acesso e o link da DANFE depois de autorizada."
+    },
+    "olisterp_search_products": {
+      "label": "Buscar produtos",
+      "description": "Encontra produtos ativos pelo nome, código (SKU) ou código de barras, com preço, preço promocional e estoque disponível."
+    },
+    "olisterp_find_contact": {
+      "label": "Consultar cadastro do cliente",
+      "description": "Consulta o cadastro do cliente verificado: nome, e-mail, telefones e endereço registrados."
+    },
+    "olisterp_update_contact": {
+      "label": "Atualizar dados do cliente",
+      "description": "Atualiza o e-mail, os telefones ou o endereço no cadastro do cliente verificado. Pedidos já feitos não mudam."
+    },
+    "olisterp_add_order_note": {
+      "label": "Adicionar observação ao pedido",
+      "description": "Adiciona uma linha datada às observações internas do pedido e, se quiser, um marcador, para a equipe da loja."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "Do aplicativo que você criou no Olist ERP em Configurações → Aplicativos (Chaves de acesso)."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "Do mesmo aplicativo no Olist ERP. Guardado de forma criptografada."
+    },
+    "staleTrackingDays": {
+      "label": "Rastreio parado (dias)",
+      "description": "Considera parado um pedido enviado que não foi entregue depois de mais do que este número de dias."
+    }
+  }
+}

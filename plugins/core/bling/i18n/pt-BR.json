@@ -1,0 +1,53 @@
+{
+  "name": "Bling",
+  "description": "Conecte sua conta do Bling para que o agente encontre os pedidos de um cliente vindos de qualquer loja ou marketplace, explique a situação de cada um, envie a nota fiscal (NF-e) e o link do DANFE, rastreie a entrega, responda sobre produtos e estoque, registre observações internas no pedido e atualize o telefone ou o endereço do cliente.",
+  "summary": "Encontre pedidos de todos os canais, envie a NF-e, rastreie entregas e consulte o estoque.",
+  "tools": {
+    "bling_find_customer_orders": {
+      "label": "Localizar pedidos do cliente",
+      "description": "Localiza os pedidos de um cliente verificado pelo e-mail, telefone ou CPF/CNPJ, do mais recente ao mais antigo, com situação e canal de venda."
+    },
+    "bling_get_order": {
+      "label": "Consultar pedido",
+      "description": "Abre um pedido pelo número da loja, do marketplace ou do Bling: situação, canal, itens, valores, endereço de entrega, códigos de rastreio e nota fiscal."
+    },
+    "bling_track_order": {
+      "label": "Rastrear pedido",
+      "description": "Rastreia os volumes de um pedido: serviço de envio, código e link de rastreio, situação da entrega e se a encomenda parece parada."
+    },
+    "bling_get_invoice": {
+      "label": "Consultar nota fiscal (NF-e)",
+      "description": "Consulta a NF-e de um pedido, ou uma NF-e pelo número ou chave de acesso: situação, número, série, chave e link do DANFE depois de autorizada."
+    },
+    "bling_get_customer": {
+      "label": "Consultar cliente",
+      "description": "Consulta o cadastro do cliente verificado no Bling: nome, e-mail, telefones e endereço principal."
+    },
+    "bling_update_customer_contact": {
+      "label": "Atualizar contato do cliente",
+      "description": "Atualiza o telefone, o celular ou o endereço principal do cliente verificado no Bling. Pedidos já feitos mantêm o endereço de entrega."
+    },
+    "bling_search_products": {
+      "label": "Buscar produtos",
+      "description": "Busca produtos ativos por nome, código (SKU) ou código de barras: preço e estoque disponível."
+    },
+    "bling_add_order_note": {
+      "label": "Registrar observação no pedido",
+      "description": "Registra uma observação interna no pedido para a equipe da loja. As observações anteriores são mantidas."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "staleTrackingDays": {
+      "label": "Rastreio parado (dias)",
+      "description": "Considera parado um pedido enviado que não foi entregue depois de mais do que esta quantidade de dias."
+    }
+  }
+}

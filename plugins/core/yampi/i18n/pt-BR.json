@@ -1,0 +1,69 @@
+{
+  "name": "Yampi",
+  "description": "Conecte sua loja Yampi para o agente encontrar pedidos pelo número, e-mail ou CPF, explicar pagamentos por Pix, boleto e cartão, rastrear entregas, recuperar carrinhos abandonados, cancelar ou mudar o endereço de pedidos ainda não enviados, estornar pagamentos no cartão e responder dúvidas sobre produtos e estoque.",
+  "summary": "Pedidos, Pix e boleto, rastreio, carrinhos abandonados, cancelamentos, estornos no cartão e estoque.",
+  "tools": {
+    "yampi_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Encontra um cliente pelo e-mail ou CPF/CNPJ, com os pedidos mais recentes."
+    },
+    "yampi_list_customer_orders": {
+      "label": "Listar pedidos do cliente",
+      "description": "Lista os pedidos de um cliente pelo e-mail ou CPF/CNPJ, do mais recente ao mais antigo."
+    },
+    "yampi_get_order": {
+      "label": "Consultar pedido",
+      "description": "Consulta um pedido pelo número: status, itens, valores, pagamento por Pix, boleto ou cartão, endereço, rastreio e o que ainda dá para fazer."
+    },
+    "yampi_get_order_tracking": {
+      "label": "Rastrear pedido",
+      "description": "Mostra o código e o link de rastreio e os eventos de entrega da transportadora."
+    },
+    "yampi_get_payment_instructions": {
+      "label": "Reenviar dados de pagamento",
+      "description": "Reenvia o código Pix ou o link do boleto de um pedido que ainda aguarda pagamento."
+    },
+    "yampi_find_abandoned_carts": {
+      "label": "Buscar carrinhos abandonados",
+      "description": "Encontra os carrinhos abandonados do cliente, com o link para concluir a compra."
+    },
+    "yampi_search_products": {
+      "label": "Buscar produtos",
+      "description": "Busca produtos no catálogo pelo nome, com preço e estoque de cada variação."
+    },
+    "yampi_check_stock": {
+      "label": "Consultar estoque",
+      "description": "Mostra as unidades disponíveis e o prazo de envio de um produto ou SKU."
+    },
+    "yampi_cancel_order": {
+      "label": "Cancelar pedido",
+      "description": "Cancela um pedido que ainda não foi enviado."
+    },
+    "yampi_update_shipping_address": {
+      "label": "Alterar endereço de entrega",
+      "description": "Altera o endereço de entrega de um pedido que ainda não foi enviado."
+    },
+    "yampi_add_order_note": {
+      "label": "Adicionar observação ao pedido",
+      "description": "Adiciona um comentário interno ao pedido para a equipe da loja."
+    },
+    "yampi_refund_card_payment": {
+      "label": "Estornar pagamento no cartão",
+      "description": "Estorna o valor total de um pagamento com cartão de crédito no gateway."
+    }
+  },
+  "config": {
+    "storeAlias": {
+      "label": "Alias da loja",
+      "description": "O identificador curto da sua loja na Yampi (ex.: minha-loja). Se não tiver certeza, preencha as credenciais e verifique: o Hay mostra os alias que esse usuário acessa."
+    },
+    "userToken": {
+      "label": "User Token",
+      "description": "No painel da Yampi, abra Perfil → Credenciais de API e copie o User Token. Guardado como segredo."
+    },
+    "userSecretKey": {
+      "label": "User Secret Key",
+      "description": "Na mesma página (Perfil → Credenciais de API), copie a User Secret Key. Guardada como segredo."
+    }
+  }
+}

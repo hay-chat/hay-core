@@ -1,0 +1,106 @@
+{
+  "name": "Google Calendar",
+  "description": "Connect Google Calendar so the agent can offer free times from your working hours, book appointments straight into your calendar with the customer as a guest, and look up, reschedule or cancel the appointments it booked.",
+  "summary": "Offer free times and book, reschedule or cancel appointments in your Google Calendar.",
+  "tools": {
+    "list_event_types": {
+      "label": "List Bookable Calendars",
+      "description": "See which calendars can be booked, the appointment length, working hours and booking window."
+    },
+    "get_available_slots": {
+      "label": "Check Availability",
+      "description": "Find free appointment times in a date range: working hours minus everything already in the calendar."
+    },
+    "create_booking": {
+      "label": "Book Appointment",
+      "description": "Book an appointment for the customer after re-checking the time is free; Google emails them the invitation."
+    },
+    "list_bookings": {
+      "label": "List Appointments",
+      "description": "List the verified customer's upcoming or past appointments booked through the assistant."
+    },
+    "get_booking": {
+      "label": "Get Appointment",
+      "description": "Get one of the customer's appointments: time, whether they accepted, and the Meet link."
+    },
+    "reschedule_booking": {
+      "label": "Reschedule Appointment",
+      "description": "Move the customer's appointment to another free time; Google emails them the update."
+    },
+    "cancel_booking": {
+      "label": "Cancel Appointment",
+      "description": "Cancel the customer's upcoming appointment; Google emails them the cancellation."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server (GOOGLE_OAUTH_CLIENT_ID). Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server (GOOGLE_OAUTH_CLIENT_SECRET). Leave empty."
+    },
+    "calendars": {
+      "label": "Calendars",
+      "description": "Calendar ID(s) the agent may book into, separated by commas. Leave empty for your main calendar. Find an ID in Google Calendar → Settings → the calendar → Integrate calendar."
+    },
+    "timeZone": {
+      "label": "Time zone",
+      "description": "Time zone of your working hours, e.g. America/Sao_Paulo or Europe/Lisbon. Leave empty to use the calendar's own time zone."
+    },
+    "workingHours": {
+      "label": "Working hours",
+      "description": "When customers can book, e.g. \"Mon-Fri 09:00-12:00, 13:00-18:00; Sat 09:00-13:00\"."
+    },
+    "slotMinutes": {
+      "label": "Appointment length (minutes)",
+      "description": "How long each appointment is. Times are offered on this grid."
+    },
+    "bufferMinutes": {
+      "label": "Buffer (minutes)",
+      "description": "Free time kept before and after every other event in your calendar."
+    },
+    "minNoticeHours": {
+      "label": "Minimum notice (hours)",
+      "description": "How far ahead an appointment must be booked."
+    },
+    "maxDaysAhead": {
+      "label": "Book up to (days ahead)",
+      "description": "How far into the future customers can book."
+    },
+    "eventTitle": {
+      "label": "Appointment name",
+      "description": "Used as the event title (\"Consultation with Ana Silva\"). The customer sees it in the invitation."
+    },
+    "addMeetLink": {
+      "label": "Add a Google Meet link",
+      "description": "Turn on for online appointments: every booking gets its own Meet link."
+    },
+    "conflictCalendars": {
+      "label": "Also check these calendars",
+      "description": "Other calendar IDs whose busy times also block bookings, e.g. your personal calendar. Only busy times are read."
+    }
+  },
+  "setupSteps": {
+    "connect": {
+      "title": "Connect your Google account",
+      "description": "Sign in with the Google account that owns the calendar and allow access."
+    },
+    "calendar": {
+      "title": "Choose the calendar",
+      "description": "Which calendar appointments go into, and its time zone."
+    },
+    "availability": {
+      "title": "Set your availability",
+      "description": "Working hours, appointment length, buffer and how far ahead customers can book."
+    },
+    "appointment": {
+      "title": "Appointment details",
+      "description": "The appointment's name and whether it gets a Google Meet link."
+    },
+    "verify": {
+      "title": "Test the connection"
+    }
+  }
+}

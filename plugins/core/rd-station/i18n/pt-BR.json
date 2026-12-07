@@ -1,0 +1,75 @@
+{
+  "name": "RD Station",
+  "description": "Conecte o RD Station Marketing e o RD Station CRM para o agente encontrar o contato do cliente, o estágio no funil e as negociações, registrar leads do chat como conversões, manter campos e tags do contato atualizados, abrir negociações e deixar anotações e tarefas de follow-up para o time de vendas. Cada produto é opcional.",
+  "summary": "Capture leads do chat, atualize contatos e tags e abra negociações, anotações e tarefas no RD Station.",
+  "tools": {
+    "rdstation_find_contact": {
+      "label": "Buscar contato",
+      "description": "Busca o cliente por e-mail ou telefone no RD Station Marketing (perfil, tags, estágio no funil, últimas conversões) e no RD Station CRM (contato e negociações com a etapa)."
+    },
+    "rdstation_record_conversion": {
+      "label": "Registrar conversão",
+      "description": "Registra uma conversão no RD Station Marketing para um lead captado no chat ou um cliente que falou com o atendimento. Para um visitante não verificado, só a sua conversão é registrada: sem tags, campos personalizados ou consentimento, e os dados de um contato que já existe não são alterados."
+    },
+    "rdstation_save_contact": {
+      "label": "Salvar contato",
+      "description": "Cria ou atualiza o contato do cliente no RD Station Marketing: nome, cargo, empresa, telefone, cidade e campos personalizados."
+    },
+    "rdstation_tag_contact": {
+      "label": "Marcar contato",
+      "description": "Adiciona ou remove tags do contato do cliente no RD Station Marketing."
+    },
+    "rdstation_crm_create_deal": {
+      "label": "Criar negociação",
+      "description": "Abre uma negociação no RD Station CRM para o cliente, no funil configurado, criando ou vinculando o contato. Reaproveita uma negociação aberta com o mesmo nome. Um visitante não verificado só fica sabendo que o pedido foi encaminhado."
+    },
+    "rdstation_crm_add_note": {
+      "label": "Adicionar anotação",
+      "description": "Adiciona uma anotação à negociação aberta do cliente no RD Station CRM, para o time de vendas ver o que foi dito no chat. Só na negociação do próprio cliente verificado, ou em qualquer uma a pedido do seu time."
+    },
+    "rdstation_crm_create_task": {
+      "label": "Criar tarefa de follow-up",
+      "description": "Cria uma tarefa de follow-up (ligação, e-mail, WhatsApp, reunião…) na negociação do cliente no RD Station CRM, atribuída ao responsável pela negociação. Só na negociação do próprio cliente verificado, ou em qualquer uma a pedido do seu time."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID do app RD Station Marketing",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Client secret do app RD Station Marketing",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "crmApiToken": {
+      "label": "Token do RD Station CRM",
+      "description": "Só se você usa o RD Station CRM. No RD Station CRM abra o seu perfil e copie o token em Token da instância. Negociações, anotações e tarefas são criadas em nome desse usuário."
+    },
+    "conversionIdentifier": {
+      "label": "Nome da conversão",
+      "description": "Nome da conversão que os leads captados no chat recebem no RD Station Marketing. Use-o em segmentações e fluxos de automação."
+    },
+    "crmPipeline": {
+      "label": "Funil de vendas do CRM",
+      "description": "Nome do funil de vendas do RD Station CRM onde as novas negociações entram. Em branco: o seu funil padrão. As negociações começam na primeira etapa do funil."
+    }
+  },
+  "setupSteps": {
+    "marketing": {
+      "title": "Conectar o RD Station Marketing",
+      "description": "Autorize o Hay.chat na sua conta do RD Station Marketing para buscar contatos, captar leads e gerenciar tags. Pule se você usa só o RD Station CRM."
+    },
+    "crm": {
+      "title": "Adicionar o token do RD Station CRM",
+      "description": "Cole o token do seu perfil no RD Station CRM para buscar e abrir negociações, anotações e tarefas. Pule se você usa só o RD Station Marketing."
+    },
+    "leads": {
+      "title": "Para onde vão os leads",
+      "description": "Defina o nome da conversão dos leads do chat no RD Station Marketing e o funil do CRM onde entram as novas negociações."
+    },
+    "verify": {
+      "title": "Verificar a conexão",
+      "description": "O Hay.chat confere se consegue acessar cada produto que você conectou."
+    }
+  }
+}

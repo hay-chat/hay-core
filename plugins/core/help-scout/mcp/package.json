@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-help-scout-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Help Scout: customer and conversation look-ups, hand-off, notes, replies, assignment, tags, status and Docs search over the Help Scout Inbox API 2.0 and Docs API. Spawned over stdio by the Help Scout plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

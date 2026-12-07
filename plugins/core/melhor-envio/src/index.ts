@@ -179,22 +179,28 @@ export default defineHayPlugin((globalCtx) => ({
       return;
     }
 
-    const env: Record<string, string> = {
-      MELHOR_ENVIO_ACCESS_TOKEN: token,
-      MELHOR_ENVIO_USER_AGENT: userAgent(contactEmail),
-    };
-    // Per-store stale-tracking threshold (the MCP falls back to 5 days).
-    const staleDays = ctx.config.getOptional<number | string>("staleTrackingDays");
-    if (staleDays !== undefined && staleDays !== null && staleDays !== "") {
-      env.STALE_TRACKING_DOMESTIC_DAYS = String(staleDays);
-    }
-
     await ctx.mcp.startLocalStdio({
       id: "melhor-envio-mcp",
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env,
+      // Read before every call: core refreshes the 30-day OAuth token, possibly while the worker runs.
+      env: () => {
+        const current = readAccessToken(ctx.config);
+        if (!current) {
+          throw new Error("Melhor Envio is not connected. Connect it again in the plugin settings.");
+        }
+        const env: Record<string, string> = {
+          MELHOR_ENVIO_ACCESS_TOKEN: current,
+          MELHOR_ENVIO_USER_AGENT: userAgent(ctx.config.getOptional<string>("contactEmail")),
+        };
+        // Per-store stale-tracking threshold (the MCP falls back to 5 days).
+        const staleDays = ctx.config.getOptional<number | string>("staleTrackingDays");
+        if (staleDays !== undefined && staleDays !== null && staleDays !== "") {
+          env.STALE_TRACKING_DOMESTIC_DAYS = String(staleDays);
+        }
+        return env;
+      },
     });
     ctx.logger.info("Melhor Envio MCP server started", { orgId: ctx.org.id });
   },

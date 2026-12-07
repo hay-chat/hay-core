@@ -1,0 +1,57 @@
+{
+  "name": "Mailchimp",
+  "description": "Connect your Mailchimp account so the agent can tell customers whether they are subscribed, sign them up with double opt-in, update their details, unsubscribe them, manage their tags and check which emails they were sent.",
+  "summary": "Check subscriptions, sign customers up or out, manage tags and see which emails they got.",
+  "tools": {
+    "mailchimp_list_audiences": {
+      "label": "List Audiences",
+      "description": "List the account's audiences (mailing lists) with their size, double opt-in setting and signup form link."
+    },
+    "mailchimp_get_subscriber": {
+      "label": "Get Subscriber",
+      "description": "Find the verified customer's contact by email: status on each audience, tags and contact fields."
+    },
+    "mailchimp_subscribe_contact": {
+      "label": "Subscribe Contact",
+      "description": "Sign the customer up or update their details. Anyone but the verified owner of the address must confirm by email. Never re-subscribes someone who opted out."
+    },
+    "mailchimp_unsubscribe_contact": {
+      "label": "Unsubscribe Contact",
+      "description": "Unsubscribe the verified customer from one audience or all of them."
+    },
+    "mailchimp_update_tags": {
+      "label": "Update Tags",
+      "description": "Add or remove tags on the verified customer's contact."
+    },
+    "mailchimp_get_contact_activity": {
+      "label": "Get Contact Activity",
+      "description": "Recent emails sent to the verified customer, with opens, clicks, bounces and unsubscribes."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with Mailchimp: approve Hay.chat in your Mailchimp account in one click. API key: paste a key you created in Mailchimp.",
+      "options": {
+        "oauth": "Connect with Mailchimp (recommended)",
+        "apiKey": "API key"
+      }
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "apiKey": {
+      "label": "API key",
+      "description": "In Mailchimp open Account → Extras → API keys (admin.mailchimp.com/account/api), click Create New Key and copy the whole key (it ends with your data center, like -us6)."
+    },
+    "defaultAudience": {
+      "label": "Default audience",
+      "description": "Name or ID of the audience customers are signed up to when they do not say which. Leave empty if you have only one audience."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "airtable-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Airtable: look up, create and update rows in the tables the business allowed, over the Airtable Web API.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.6.1",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "name": "hay-plugin-help-scout",
+  "version": "1.0.0",
+  "description": "Connect your Help Scout account so the agent can look up customers and their conversations, hand a conversation to your team with a summary, add notes, reply, assign, tag and change status, and search your Docs articles",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/help-scout/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Help Scout",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "saas",
+        "service",
+        "other"
+      ],
+      "group": "helpdesk"
+    },
+    "env": [
+      "HELPSCOUT_CLIENT_ID",
+      "HELPSCOUT_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "api.helpscout.net",
+        "docsapi.helpscout.net"
+      ]
+    },
+    "oauthHosts": [
+      "secure.helpscout.net",
+      "api.helpscout.net"
+    ],
+    "credentials": [
+      {
+        "name": "appSecret",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.helpscout.net"
+        ]
+      },
+      {
+        "name": "docsApiKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "docsapi.helpscout.net"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.helpscout.net"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

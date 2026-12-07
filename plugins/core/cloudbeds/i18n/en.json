@@ -1,0 +1,57 @@
+{
+  "name": "Cloudbeds",
+  "description": "Connect your Cloudbeds property so the agent can answer questions about the hotel, quote rooms and rates, look up a guest's reservation, pass requests to the front desk, and change dates or cancel direct bookings with your approval.",
+  "summary": "Answer hotel questions, quote rooms for dates, and help guests with their own reservations.",
+  "tools": {
+    "cloudbeds_get_property_info": {
+      "label": "Get hotel info",
+      "description": "Reads the hotel's address, contacts, check-in and check-out times, late check-out rule, amenities, booking link and terms."
+    },
+    "cloudbeds_check_availability": {
+      "label": "Check availability",
+      "description": "Lists the room types free for the guest's dates and party, with the price for the stay and per night."
+    },
+    "cloudbeds_find_reservation": {
+      "label": "Find reservation",
+      "description": "Opens the guest's reservation once the confirmation number and the last name or email match: dates, rooms, total, balance and cancellation policy."
+    },
+    "cloudbeds_add_reservation_request": {
+      "label": "Add guest request",
+      "description": "Adds the guest's request to their reservation as a note for the front desk, and can set their estimated arrival time."
+    },
+    "cloudbeds_change_reservation_dates": {
+      "label": "Change reservation dates",
+      "description": "Moves a direct booking to new dates with the same rooms and rate; Cloudbeds re-prices the stay. Held for approval."
+    },
+    "cloudbeds_cancel_reservation": {
+      "label": "Cancel reservation",
+      "description": "Cancels a direct booking as requested by the guest and emails them; refunds follow the hotel's policy. Always held for approval."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with Cloudbeds: approve Hay.chat in your Cloudbeds account. API key: paste a property API key from Cloudbeds.",
+      "options": {
+        "oauth": "Connect with Cloudbeds (recommended)",
+        "apiKey": "API key"
+      }
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "apiKey": {
+      "label": "API key",
+      "description": "In Cloudbeds: Account → Apps & Marketplace → API Credentials → New Credentials, then Create in the API Key column with the scopes read:hotel, read:room, read:reservation and write:reservation. It starts with cbat_."
+    },
+    "propertyId": {
+      "label": "Property ID",
+      "description": "Only when the connection covers several properties (an organization): the ID of the property this agent answers for. Leave empty for a single property."
+    }
+  }
+}

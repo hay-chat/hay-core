@@ -56,9 +56,19 @@ function readManifests() {
       const parsed = fs.existsSync(riskFile)
         ? parseRisk(fs.readFileSync(riskFile, "utf8"))
         : undefined;
+      // A risk map built on a shared contract (alone or spread into a larger map) names
+      // only some of its tools in the file, so the registered tool names are added.
+      const usesContract =
+        fs.existsSync(riskFile) && fs.readFileSync(riskFile, "utf8").includes("contractToolRisk(");
+      const empty =
+        parsed && parsed.read?.length === 0 && Object.keys(parsed.write ?? {}).length === 0;
+      const registered = empty || usesContract ? registeredWrites(path.join(CORE, dir)) : undefined;
       const risk =
-        parsed && parsed.read?.length === 0 && Object.keys(parsed.write ?? {}).length === 0
-          ? registeredWrites(path.join(CORE, dir))
+        parsed && registered
+          ? {
+              read: [...(parsed.read ?? []), ...(registered.read ?? [])],
+              write: { ...registered.write, ...parsed.write },
+            }
           : parsed;
       return { dir, setup: pkg["hay-plugin"]?.setup as Record<string, unknown> | undefined, risk };
     });
@@ -112,15 +122,17 @@ describe("plugin manifests: handles match real tools", () => {
     Object.entries(risk.write ?? {}).some(([, category]) => categories.includes(category));
 
   const proves: Record<SetupHandle, (risk: RiskSpec) => boolean> = {
-    orders: (risk) => toolNames(risk).some((n) => /_get_order$/.test(n)),
+    // A sale or a purchase is the order of an ERP or an infoproduct platform.
+    orders: (risk) => toolNames(risk).some((n) => /_get_(order|sale|purchase)$/.test(n)),
     // A tool that only records a request (category "note") does not issue a refund.
     refunds: (risk) =>
       writeWith(risk, "refund") ||
       Object.keys(risk.write ?? {}).some((n) => /^[a-z]+_(create_)?refund$/.test(n)),
     order_changes: (risk) => writeWith(risk, "cancel", "address_change"),
-    billing: () => false,
-    subscriptions: () => false,
-    bookings: (risk) => toolNames(risk).some((n) => /book/i.test(n)),
+    // Billing: the plugin can look up what a customer owes or paid.
+    billing: (risk) => toolNames(risk).some((n) => /invoice|charge|receivable|payment/.test(n)),
+    subscriptions: (risk) => toolNames(risk).some((n) => /subscription/.test(n)),
+    bookings: (risk) => toolNames(risk).some((n) => /book|reservation/i.test(n)),
   };
 
   it("every handle of a local-MCP plugin is backed by a tool of that kind", () => {

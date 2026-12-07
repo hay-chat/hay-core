@@ -1,0 +1,41 @@
+{
+  "name": "Eduzz",
+  "description": "Conecte sua conta Eduzz para o assistente encontrar as compras de um cliente, explicar o pagamento (Pix, boleto, cartão) e a situação do reembolso, consultar assinaturas e a próxima cobrança, enviar o e-mail de troca de cartão, cancelar uma assinatura e tirar dúvidas sobre produtos.",
+  "summary": "Encontre compras, consulte pagamentos e assinaturas e cancele assinaturas da Eduzz.",
+  "tools": {
+    "eduzz_find_purchases": {
+      "label": "Buscar compras",
+      "description": "Encontra as compras do cliente pelo e-mail ou CPF/CNPJ: produto, status, forma de pagamento, valor e reembolso."
+    },
+    "eduzz_get_purchase": {
+      "label": "Ver compra",
+      "description": "Abre uma compra pelo número da venda: pagamento, link para pagar enquanto estiver em aberto e situação do reembolso."
+    },
+    "eduzz_get_subscription": {
+      "label": "Consultar assinatura",
+      "description": "Mostra as assinaturas do cliente: status, valor, próxima cobrança, fim do acesso e últimas faturas."
+    },
+    "eduzz_send_card_update_email": {
+      "label": "Enviar e-mail de troca de cartão",
+      "description": "Envia ao assinante o e-mail da Eduzz para trocar o cartão em que a assinatura é cobrada."
+    },
+    "eduzz_cancel_subscription": {
+      "label": "Cancelar assinatura",
+      "description": "Cancela uma assinatura para que não seja mais cobrada. Não faz reembolso."
+    },
+    "eduzz_list_products": {
+      "label": "Listar produtos",
+      "description": "Os produtos do produtor com preços, formas de pagamento, ofertas e links de checkout."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "No console.eduzz.com: Meus Aplicativos → Novo Aplicativo. Copie o Client ID do aplicativo."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "O Client Secret exibido quando você criou o mesmo aplicativo. Guardado de forma criptografada."
+    }
+  }
+}

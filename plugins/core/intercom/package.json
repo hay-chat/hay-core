@@ -1,0 +1,81 @@
+{
+  "name": "hay-plugin-intercom",
+  "version": "1.0.0",
+  "description": "Connect your Intercom workspace so the agent can find customers and their conversations, hand conversations to your team with a summary, add notes, reply, assign, tag, close or snooze, and answer from your Help Center articles",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/intercom/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Intercom",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "tickets",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "saas",
+        "service",
+        "other"
+      ],
+      "group": "helpdesk"
+    },
+    "env": [
+      "INTERCOM_CLIENT_ID",
+      "INTERCOM_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "api.intercom.io",
+        "api.eu.intercom.io",
+        "api.au.intercom.io"
+      ]
+    },
+    "oauthHosts": [
+      "app.intercom.com",
+      "api.intercom.io"
+    ],
+    "credentials": [
+      {
+        "name": "accessToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.intercom.io",
+          "api.eu.intercom.io",
+          "api.au.intercom.io"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.intercom.io",
+          "api.eu.intercom.io",
+          "api.au.intercom.io"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

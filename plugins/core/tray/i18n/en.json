@@ -1,0 +1,61 @@
+{
+  "name": "Tray",
+  "description": "Connect your Tray store so the agent can find a customer's orders by number, email or CPF/CNPJ, track shipments, cancel orders that have not shipped, move orders between your statuses, add notes and answer product and stock questions.",
+  "summary": "Find orders, track shipments, cancel unshipped orders and answer stock questions.",
+  "tools": {
+    "tray_find_customer": {
+      "label": "Find Customer",
+      "description": "Finds a customer by email or CPF/CNPJ, with their most recent orders."
+    },
+    "tray_list_customer_orders": {
+      "label": "List Customer Orders",
+      "description": "Lists a customer's orders, newest first, by email or CPF/CNPJ."
+    },
+    "tray_get_order": {
+      "label": "Get Order",
+      "description": "Gets an order by its number: status, items, totals, payment, shipping, tracking and what can be done with it."
+    },
+    "tray_get_order_tracking": {
+      "label": "Get Order Tracking",
+      "description": "Gets an order's carrier, tracking code and link, shipping date and estimated delivery, once the customer's email or phone matches the order."
+    },
+    "tray_cancel_order": {
+      "label": "Cancel Order",
+      "description": "Cancels an order that has not shipped. Does not refund by itself."
+    },
+    "tray_update_order_status": {
+      "label": "Change Order Status",
+      "description": "Moves an order to another of the store's statuses, by name. Store team only; always needs approval."
+    },
+    "tray_add_order_note": {
+      "label": "Add Order Note",
+      "description": "Adds an internal note to an order for the store team. Earlier notes are kept."
+    },
+    "tray_search_products": {
+      "label": "Search Products",
+      "description": "Searches products by name, reference or EAN, with price, promotion and stock."
+    },
+    "tray_get_product": {
+      "label": "Get Product",
+      "description": "Gets a product with each variant's price, stock and availability."
+    }
+  },
+  "config": {
+    "storeUrl": {
+      "label": "Store address",
+      "description": "Your store's Tray address, ending in .commercesuite.com.br, e.g. https://minhaloja.commercesuite.com.br. Not your own domain."
+    },
+    "authCode": {
+      "label": "Authorization code",
+      "description": "In your Tray admin open Meus aplicativos, find Hay.chat, click Acessar and copy the code shown there."
+    },
+    "consumerKey": {
+      "label": "Consumer key",
+      "description": "Hay.chat's Tray app key. Set by the Hay.chat server; leave empty."
+    },
+    "consumerSecret": {
+      "label": "Consumer secret",
+      "description": "Hay.chat's Tray app secret. Set by the Hay.chat server; leave empty."
+    }
+  }
+}

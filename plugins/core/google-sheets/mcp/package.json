@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-google-sheets-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Google Sheets (Sheets API v4): list the enabled tabs, find rows, append a row and update allowed columns. Spawned over stdio by the Google Sheets plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

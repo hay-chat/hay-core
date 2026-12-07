@@ -1,0 +1,57 @@
+{
+  "name": "Cloudbeds",
+  "description": "Conecte sua propriedade no Cloudbeds para o agente tirar dúvidas sobre o hotel, cotar quartos e tarifas, consultar a reserva do hóspede, repassar pedidos à recepção e alterar datas ou cancelar reservas diretas com a sua aprovação.",
+  "summary": "Tire dúvidas sobre o hotel, cote quartos por data e ajude hóspedes com as próprias reservas.",
+  "tools": {
+    "cloudbeds_get_property_info": {
+      "label": "Ver dados do hotel",
+      "description": "Consulta endereço, contatos, horários de check-in e check-out, regra de late check-out, comodidades, link de reserva e termos do hotel."
+    },
+    "cloudbeds_check_availability": {
+      "label": "Consultar disponibilidade",
+      "description": "Lista os tipos de quarto livres para as datas e o número de hóspedes, com o preço da estadia e por noite."
+    },
+    "cloudbeds_find_reservation": {
+      "label": "Buscar reserva",
+      "description": "Abre a reserva do hóspede quando o número de confirmação e o sobrenome ou e-mail conferem: datas, quartos, total, saldo e política de cancelamento."
+    },
+    "cloudbeds_add_reservation_request": {
+      "label": "Registrar pedido do hóspede",
+      "description": "Anota o pedido do hóspede na reserva para a recepção e pode registrar o horário previsto de chegada."
+    },
+    "cloudbeds_change_reservation_dates": {
+      "label": "Alterar datas da reserva",
+      "description": "Muda uma reserva direta para novas datas, com os mesmos quartos e tarifa; o Cloudbeds recalcula o valor. Aguarda aprovação."
+    },
+    "cloudbeds_cancel_reservation": {
+      "label": "Cancelar reserva",
+      "description": "Cancela uma reserva direta a pedido do hóspede e envia o e-mail de confirmação; reembolsos seguem a política do hotel. Sempre aguarda aprovação."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Forma de conexão",
+      "description": "Conectar com o Cloudbeds: autorize o Hay.chat na sua conta do Cloudbeds. Chave de API: cole uma chave de API da propriedade gerada no Cloudbeds.",
+      "options": {
+        "oauth": "Conectar com o Cloudbeds (recomendado)",
+        "apiKey": "Chave de API"
+      }
+    },
+    "clientId": {
+      "label": "Client ID do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Client secret do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "apiKey": {
+      "label": "Chave de API",
+      "description": "No Cloudbeds: Account → Apps & Marketplace → API Credentials → New Credentials e depois Create na coluna API Key, com os escopos read:hotel, read:room, read:reservation e write:reservation. Ela começa com cbat_."
+    },
+    "propertyId": {
+      "label": "ID da propriedade",
+      "description": "Só quando a conexão abrange várias propriedades (uma organização): o ID da propriedade que este agente atende. Deixe em branco se for uma só."
+    }
+  }
+}

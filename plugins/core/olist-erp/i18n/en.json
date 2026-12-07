@@ -1,0 +1,49 @@
+{
+  "name": "Olist ERP (Tiny)",
+  "description": "Connect your Olist ERP (formerly Tiny ERP) account so the agent can find a customer's orders, give the order status, invoice (nota fiscal) and tracking, check product prices and stock, look up the customer's registration, update their contact details and leave internal notes on orders.",
+  "summary": "Orders, invoices, tracking, stock and customer records from your ERP.",
+  "tools": {
+    "olisterp_find_customer_orders": {
+      "label": "Find customer orders",
+      "description": "Lists a verified customer's orders, newest first, by CPF/CNPJ, email or mobile phone."
+    },
+    "olisterp_get_order": {
+      "label": "Get order",
+      "description": "Gets an order by its number or the store/marketplace order number: status, items, totals, payment, tracking and invoice."
+    },
+    "olisterp_get_invoice": {
+      "label": "Get invoice",
+      "description": "Gets the invoice (nota fiscal) of a purchase: number, status, access key and the DANFE link once authorized."
+    },
+    "olisterp_search_products": {
+      "label": "Search products",
+      "description": "Finds active products by name, SKU or barcode with price, promotional price and stock available."
+    },
+    "olisterp_find_contact": {
+      "label": "Find customer registration",
+      "description": "Looks up the verified customer's registration: name, email, phones and address on file."
+    },
+    "olisterp_update_contact": {
+      "label": "Update customer details",
+      "description": "Updates the verified customer's email, phones or address on their registration. Orders already placed are not changed."
+    },
+    "olisterp_add_order_note": {
+      "label": "Add order note",
+      "description": "Adds a dated line to the order's internal notes, and optionally a marker, for the store's team."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "From the app you created in Olist ERP under Configurações → Aplicativos (Chaves de acesso)."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "From the same app in Olist ERP. Stored encrypted."
+    },
+    "staleTrackingDays": {
+      "label": "Stale tracking (days)",
+      "description": "Treat a shipped order as stuck when it has not been delivered after more than this many days."
+    }
+  }
+}
