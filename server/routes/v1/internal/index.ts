@@ -10,6 +10,7 @@ import {
   accessNoticeSchema,
 } from "@server/types/organization-access.types";
 import { resolutionLedgerService } from "@server/services/resolution-ledger.service";
+import { copyWebsite } from "@server/services/website-copy.service";
 import { createLogger } from "@server/lib/logger";
 import { internalUsersRouter } from "./users";
 import { AppDataSource } from "@server/database/data-source";
@@ -194,6 +195,41 @@ const internalOrganizationsRouter = router({
           : null,
         apiToken: token,
       };
+    }),
+
+  /**
+   * Start an organization off with a website another organization already imported (the
+   * operator's free docs audit), instead of crawling it again. Pages arrive in the background.
+   */
+  copyWebsite: internalProcedure
+    .input(
+      organizationIdInput.extend({
+        fromOrganizationId: z.string().uuid(),
+        sourceId: z.string().uuid(),
+        wholeSite: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      if (input.fromOrganizationId === input.organizationId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot copy onto itself" });
+      }
+      if (!(await organizationService.findOne(input.organizationId))) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
+      }
+      const copy = await copyWebsite({
+        fromOrganizationId: input.fromOrganizationId,
+        sourceId: input.sourceId,
+        toOrganizationId: input.organizationId,
+        wholeSite: input.wholeSite,
+      });
+      if (!copy) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "No imported website to copy" });
+      }
+      logger.info(
+        { orgId: input.organizationId, fromOrgId: input.fromOrganizationId, pages: copy.pages },
+        "Copying a website into an organization",
+      );
+      return { sourceId: copy.source.id, pages: copy.pages };
     }),
 
   delete: internalProcedure.input(organizationIdInput).mutation(async ({ input }) => {
