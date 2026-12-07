@@ -133,6 +133,7 @@ export default defineHayPlugin((globalCtx) => {
         },
         routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
         dedupe: { source: "raw-body", windowSeconds: 24 * 60 * 60 },
+        ack: "after-forward",
       });
 
       // Inbound: Core forwards verified, per-org events here.
