@@ -157,16 +157,20 @@ export default defineHayPlugin((globalCtx) => ({
       return;
     }
 
-    const env: Record<string, string> = { PIPEDRIVE_API_BASE: connection.baseUrl };
-    if (connection.mode === "oauth") env.PIPEDRIVE_ACCESS_TOKEN = connection.accessToken;
-    else env.PIPEDRIVE_API_TOKEN = connection.apiToken;
-
     await ctx.mcp.startLocalStdio({
       id: "pipedrive-mcp",
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env,
+      // Read before every call: core refreshes the hourly OAuth token while the worker runs.
+      env: () => {
+        const current = readConnection(ctx.config, ctx.auth);
+        if ("missing" in current) throw new Error(current.missing);
+        const env: Record<string, string> = { PIPEDRIVE_API_BASE: current.baseUrl };
+        if (current.mode === "oauth") env.PIPEDRIVE_ACCESS_TOKEN = current.accessToken;
+        else env.PIPEDRIVE_API_TOKEN = current.apiToken;
+        return env;
+      },
     });
     ctx.logger.info("Pipedrive MCP server started", { orgId: ctx.org.id, mode: connection.mode });
   },

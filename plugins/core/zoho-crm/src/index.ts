@@ -15,8 +15,6 @@
  * @see https://www.zoho.com/crm/developer/docs/api/v8/
  */
 
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { defineHayPlugin } from "@hay/plugin-sdk";
 import {
   AUTHORIZATION_URL,
@@ -25,9 +23,6 @@ import {
   checkConnection,
   readConnection,
 } from "./connection.js";
-import { connectionBoundMcpServer } from "./mcp-process.js";
-
-const MCP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "mcp");
 
 export default defineHayPlugin((globalCtx) => ({
   name: "Zoho CRM",
@@ -112,20 +107,26 @@ export default defineHayPlugin((globalCtx) => ({
       return;
     }
 
-    const env: Record<string, string> = {};
-    const leadSource = ctx.config.getOptional<string>("leadSource")?.trim();
-    if (leadSource) env.ZOHO_CRM_LEAD_SOURCE = leadSource;
-    const pipeline = ctx.config.getOptional<string>("defaultPipeline")?.trim();
-    if (pipeline) env.ZOHO_CRM_DEFAULT_PIPELINE = pipeline;
-
-    await ctx.mcp.startLocal("zoho-crm-mcp", (mcpCtx) =>
-      connectionBoundMcpServer({
-        cwd: MCP_DIR,
-        getConnection: () => readConnection(mcpCtx.config, mcpCtx.auth),
-        env,
-        logger: mcpCtx.logger,
-      }),
-    );
+    await ctx.mcp.startLocalStdio({
+      id: "zoho-crm-mcp",
+      command: "node",
+      args: ["index.js"],
+      cwd: "./mcp",
+      // Read before every call: the 1-hour access token changes while the worker runs.
+      env: () => {
+        const current = readConnection(ctx.config, ctx.auth);
+        if ("missing" in current) throw new Error(current.missing);
+        const env: Record<string, string> = {
+          ZOHO_CRM_API_DOMAIN: current.apiDomain,
+          ZOHO_CRM_ACCESS_TOKEN: current.accessToken,
+        };
+        const leadSource = ctx.config.getOptional<string>("leadSource")?.trim();
+        if (leadSource) env.ZOHO_CRM_LEAD_SOURCE = leadSource;
+        const pipeline = ctx.config.getOptional<string>("defaultPipeline")?.trim();
+        if (pipeline) env.ZOHO_CRM_DEFAULT_PIPELINE = pipeline;
+        return env;
+      },
+    });
     ctx.logger.info("Zoho CRM MCP server started", { orgId: ctx.org.id });
   },
 

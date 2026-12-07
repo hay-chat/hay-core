@@ -19,8 +19,6 @@
  * @see https://developers.google.com/workspace/calendar/api/v3/reference
  */
 
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { defineHayPlugin } from "@hay/plugin-sdk";
 import {
   AUTHORIZATION_PARAMS,
@@ -31,9 +29,6 @@ import {
   calendarList,
   checkCalendars,
 } from "./connection.js";
-import { tokenBoundMcpServer } from "./mcp-process.js";
-
-const MCP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "mcp");
 
 /** Config field → env var of the MCP server (see mcp/lib/settings.js). */
 const SETTINGS_ENV: Record<string, string> = {
@@ -216,20 +211,25 @@ export default defineHayPlugin((globalCtx) => ({
       return;
     }
 
-    const env: Record<string, string> = {};
-    for (const [field, name] of Object.entries(SETTINGS_ENV)) {
-      const value = ctx.config.getOptional<unknown>(field);
-      if (value !== undefined && value !== null && value !== "") env[name] = String(value);
-    }
-
-    await ctx.mcp.startLocal("google-calendar-mcp", (mcpCtx) =>
-      tokenBoundMcpServer({
-        cwd: MCP_DIR,
-        getToken: () => accessTokenOf(mcpCtx.auth),
-        env,
-        logger: mcpCtx.logger,
-      }),
-    );
+    await ctx.mcp.startLocalStdio({
+      id: "google-calendar-mcp",
+      command: "node",
+      args: ["index.js"],
+      cwd: "./mcp",
+      // Read before every call: the 1-hour access token changes while the worker runs.
+      env: () => {
+        const token = accessTokenOf(ctx.auth);
+        if (!token) {
+          throw new Error("Google Calendar is not connected. Connect it again in the plugin settings.");
+        }
+        const env: Record<string, string> = { GOOGLE_CALENDAR_ACCESS_TOKEN: token };
+        for (const [field, name] of Object.entries(SETTINGS_ENV)) {
+          const value = ctx.config.getOptional<unknown>(field);
+          if (value !== undefined && value !== null && value !== "") env[name] = String(value);
+        }
+        return env;
+      },
+    });
     ctx.logger.info("Google Calendar MCP server started", { orgId: ctx.org.id });
   },
 

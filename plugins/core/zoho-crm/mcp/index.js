@@ -6,7 +6,7 @@
  * customer, keep their details up to date, turn a sales question into a lead,
  * open or move a deal, write a note and create a follow-up task for the team.
  *
- * Env (injected by the plugin worker, see src/mcp-process.ts):
+ * Env (injected by the plugin worker, see src/index.ts):
  *   ZOHO_CRM_API_DOMAIN         the account's API domain (OAuth `api_domain`), e.g. https://www.zohoapis.eu
  *   ZOHO_CRM_ACCESS_TOKEN       OAuth access token
  *   ZOHO_CRM_LEAD_SOURCE        optional Lead_Source for leads created from chat

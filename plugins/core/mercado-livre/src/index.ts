@@ -109,7 +109,14 @@ export default defineHayPlugin((globalCtx) => ({
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env: { MERCADOLIVRE_ACCESS_TOKEN: token },
+      // Read before every call: the 6-hour access token changes while the worker runs.
+      env: () => {
+        const current = accessTokenOf(ctx);
+        if (!current) {
+          throw new Error("Mercado Livre is not connected. Connect it again in the plugin settings.");
+        }
+        return { MERCADOLIVRE_ACCESS_TOKEN: current };
+      },
     });
     ctx.logger.info("Mercado Livre MCP server started");
   },

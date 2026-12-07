@@ -140,7 +140,14 @@ export default defineHayPlugin((globalCtx) => ({
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env: { CALENDLY_ACCESS_TOKEN: token },
+      // Read before every call: core refreshes the 2-hour OAuth token while the worker runs.
+      env: () => {
+        const current = readAccessToken(ctx.config, ctx.auth);
+        if (!current) {
+          throw new Error("Calendly is not connected. Connect it again in the plugin settings.");
+        }
+        return { CALENDLY_ACCESS_TOKEN: current };
+      },
     });
     ctx.logger.info("Calendly MCP server started", { orgId: ctx.org.id });
   },

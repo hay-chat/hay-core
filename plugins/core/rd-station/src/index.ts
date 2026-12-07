@@ -126,20 +126,27 @@ export default defineHayPlugin((globalCtx) => ({
       return;
     }
 
-    const env: Record<string, string> = {
-      RD_CONVERSION_IDENTIFIER: conversionIdentifier(ctx.config),
-    };
-    if (marketing) env.RD_MARKETING_ACCESS_TOKEN = marketing;
-    if (crm) env.RD_CRM_API_TOKEN = crm;
-    const pipeline = ctx.config.getOptional<string>("crmPipeline")?.trim();
-    if (pipeline) env.RD_CRM_PIPELINE = pipeline;
-
     await ctx.mcp.startLocalStdio({
       id: "rd-station-mcp",
       command: "node",
       args: ["index.js"],
       cwd: "./mcp",
-      env,
+      // Read before every call: core refreshes the 24-hour Marketing token while the worker runs.
+      env: () => {
+        const marketingNow = marketingToken(ctx.auth);
+        const crmNow = crmToken(ctx.config);
+        if (!marketingNow && !crmNow) {
+          throw new Error("RD Station is not connected. Connect it again in the plugin settings.");
+        }
+        const env: Record<string, string> = {
+          RD_CONVERSION_IDENTIFIER: conversionIdentifier(ctx.config),
+        };
+        if (marketingNow) env.RD_MARKETING_ACCESS_TOKEN = marketingNow;
+        if (crmNow) env.RD_CRM_API_TOKEN = crmNow;
+        const pipeline = ctx.config.getOptional<string>("crmPipeline")?.trim();
+        if (pipeline) env.RD_CRM_PIPELINE = pipeline;
+        return env;
+      },
     });
     ctx.logger.info("RD Station MCP server started", {
       orgId: ctx.org.id,

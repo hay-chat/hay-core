@@ -38,10 +38,8 @@ tightens this, only `mcp/lib/client.js` and `mcp/lib/calendar.js` talk to Google
 Google OAuth 2.0, authorization code with offline access, through Hay.chat's Google app: core reads
 `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET`, runs the consent screen with
 `access_type=offline&prompt=consent` (Google only returns a refresh token that way), and refreshes
-the 1-hour access tokens. The worker pulls the fresh token before each request; because
-`startLocalStdio` passes env only at spawn, `src/mcp-process.ts` runs the MCP server itself
-(registered with `ctx.mcp.startLocal`) and respawns it when the token changes (same wrapper as the
-Olist ERP plugin).
+the 1-hour access tokens. `startLocalStdio` gets `env` as a function, read before every call, so
+the MCP server restarts with the fresh token after core refreshes it (same as the Olist ERP plugin).
 
 Scopes, the narrowest that work (all "sensitive", none "restricted"):
 

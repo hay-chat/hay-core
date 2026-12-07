@@ -32,9 +32,8 @@ callback ignores those parameters and always posts to the fixed `tokenUrl`
 (`accounts.zoho.com`), so today only US-data-center accounts can complete the connection. All
 accounts servers are already listed in `oauthHosts` for when core honours `accounts-server`.
 
-Access tokens last 1 hour. The worker pulls the fresh token before each request, but
-`startLocalStdio` passes env only at spawn, so `src/mcp-process.ts` runs the MCP server itself
-(registered with `ctx.mcp.startLocal`) and respawns it when the token changes (same as Olist ERP).
+Access tokens last 1 hour. `startLocalStdio` gets `env` as a function, read before every call, so
+the MCP server restarts with the fresh token after core refreshes it (same as Olist ERP).
 
 ### Settings
 
