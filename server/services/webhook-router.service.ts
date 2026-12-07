@@ -734,6 +734,10 @@ function setPath(
   let current: Record<string, unknown> = target;
   for (let i = 0; i < segments.length - 1; i++) {
     const segment = segments[i];
+    // Repeats assertSafeSegments inline so static analysis sees the guard on this write.
+    if (segment === "__proto__" || segment === "constructor" || segment === "prototype") {
+      throw new Error(`Unsafe path segment "${segment}" in a webhook routing path`);
+    }
     const next = current[segment];
     if (typeof next !== "object" || next === null || Array.isArray(next)) {
       current[segment] = {};
