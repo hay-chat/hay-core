@@ -34,6 +34,60 @@ const account = {
   },
 };
 
+describe("onInitialize", () => {
+  type InitCtx = Parameters<NonNullable<Definition["onInitialize"]>>[0];
+
+  function initialize() {
+    const register = {
+      config: vi.fn(),
+      auth: { oauth2: vi.fn(), apiKey: vi.fn() },
+      webhookRouting: vi.fn(),
+      route: vi.fn(),
+    };
+    const config = { field: (name: string) => ({ name }) };
+    definition().onInitialize?.({ register, config, logger } as unknown as InitCtx);
+    return register;
+  }
+
+  it("declares TikTok's departures from OAuth 2.0", () => {
+    expect(initialize().auth.oauth2).toHaveBeenCalledWith(
+      expect.objectContaining({
+        authorizationUrl: "https://www.tiktok.com/v2/auth/authorize/",
+        tokenUrl: "https://business-api.tiktok.com/open_api/v1.3/tt_user/oauth2/token/",
+        refreshTokenUrl:
+          "https://business-api.tiktok.com/open_api/v1.3/tt_user/oauth2/refresh_token/",
+        clientIdParam: "client_key",
+        redirectUriTrailingSlash: true,
+        tokenRequestFormat: "json",
+        codeParam: "auth_code",
+        tokenResponse: { dataPath: "data", errorCodePath: "code" },
+        scopeSeparator: ",",
+      }),
+    );
+  });
+
+  it("declares the shared webhook: signed with the app secret, routed by the account's open_id", () => {
+    const register = initialize();
+
+    expect(register.webhookRouting).toHaveBeenCalledWith({
+      signature: {
+        header: "tiktok-signature",
+        format: "sha256-hmac-timestamped",
+        signatureKey: "s",
+        secretEnv: "TIKTOK_CLIENT_SECRET",
+      },
+      routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
+      dedupe: { source: "raw-body", windowSeconds: 86400 },
+    });
+    expect(register.route).toHaveBeenCalledWith(
+      "POST",
+      "/webhook",
+      { public: true },
+      expect.any(Function),
+    );
+  });
+});
+
 describe("onConnected", () => {
   it("routes webhooks by the account's open_id and keeps it in the credentials", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => tiktokResponse(account)));

@@ -11,11 +11,10 @@
  * so none are sent with the authorize request. Core runs the flow, stores the
  * tokens and refreshes them (6 h access tokens, 30-day refresh tokens).
  *
- * TODO(core): Bling's token endpoint only accepts the client credentials as HTTP
- * Basic auth ("não é permitida a inserção destes parâmetros no body") and only
- * issues JWTs when the token request carries `enable-jwt: 1`. Core's code exchange
- * and refresh send client_id/client_secret in the form body and no extra headers,
- * so connecting fails until core supports both (see README, "Server setup").
+ * Bling's token endpoint only accepts the client credentials as HTTP Basic auth
+ * ("não é permitida a inserção destes parâmetros no body") and only issues JWTs
+ * when the token request carries `enable-jwt: 1`; both are declared on the OAuth
+ * registration below and apply to the code exchange and to the refresh.
  *
  * @see https://developer.bling.com.br/aplicativos
  */
@@ -69,6 +68,8 @@ export default defineHayPlugin((globalCtx) => ({
       label: "Connect with Bling",
       authorizationUrl: AUTHORIZE_URL,
       tokenUrl: TOKEN_URL,
+      tokenEndpointAuth: "basic",
+      tokenRequestHeaders: JWT_HEADER,
       clientId: ctx.config.field("clientId"),
       clientSecret: ctx.config.field("clientSecret"),
     });

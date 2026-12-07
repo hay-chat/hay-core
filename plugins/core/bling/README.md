@@ -35,14 +35,16 @@ one sales order (`GET /pedidos/vendas?limite=1`), the permission every order too
 5. Listing the app publicly in Bling's Central de Extensões goes through Bling's review
    (homologação). Check with Bling which accounts can authorize the app before it is listed.
 
-### Known gaps (need core / SDK changes)
+### Token endpoint
 
-- **Token endpoint authentication.** Bling's `/oauth/token` only accepts the client id and secret
-  as HTTP Basic auth and refuses them in the body; core's code exchange and refresh send them in
-  the form body. Tokens are JWTs only when the token request carries `enable-jwt: 1` (opaque tokens
-  are deprecated). Core's OAuth needs a per-plugin option for both (e.g. `tokenEndpointAuth:
-  "basic"` and `tokenRequestHeaders`), applied to the exchange and to refresh. Until then Connect
-  fails at the code exchange.
+Bling's `/oauth/token` only accepts the client id and secret as HTTP Basic auth and refuses them in
+the body, and issues JWTs only when the token request carries `enable-jwt: 1` (opaque tokens are
+deprecated). The OAuth registration declares both (`tokenEndpointAuth: "basic"`,
+`tokenRequestHeaders: { "enable-jwt": "1" }`); core applies them to the code exchange and to the
+refresh. Not yet run against a live Bling app.
+
+### Known gaps (need SDK changes)
+
 - **Token rotation in a long-running worker.** The stdio MCP server receives the access token when
   it starts. Core refreshes it every ~4.8 h and the worker pulls the new one, but the running MCP
   server keeps the old one; a worker that stays busy past the token's 6 h (workers are recycled
