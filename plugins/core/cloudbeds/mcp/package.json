@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-cloudbeds-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Cloudbeds: hotel details, availability and rates, and a guest's own reservation (find, add a request, change dates, cancel) over the Cloudbeds API v1.3. Spawned over stdio by the Cloudbeds plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}
