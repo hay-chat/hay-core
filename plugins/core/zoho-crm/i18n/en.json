@@ -1,0 +1,53 @@
+{
+  "name": "Zoho CRM",
+  "description": "Connect your Zoho CRM so the agent can recognise a customer's contact or lead, company and deals, keep their details up to date, turn a chat into a lead, open or move deals, log notes and create follow-up tasks.",
+  "summary": "Recognise customers, capture leads, move deals and leave notes and follow-ups for your sales team.",
+  "tools": {
+    "zoho_crm_get_customer": {
+      "label": "Get customer",
+      "description": "Looks up a verified customer by email or phone: their contact or lead, company, deals and, if asked, recent notes."
+    },
+    "zoho_crm_update_contact": {
+      "label": "Update contact details",
+      "description": "Updates the verified customer's own name, email, phone, job title, company or address."
+    },
+    "zoho_crm_create_lead": {
+      "label": "Create lead",
+      "description": "Turns a sales question into a new lead, or adds it as a note when the person is already in the CRM."
+    },
+    "zoho_crm_find_or_create_deal": {
+      "label": "Find or create deal",
+      "description": "Opens a deal for the verified customer's contact, or returns their open deal with the same name."
+    },
+    "zoho_crm_update_deal_stage": {
+      "label": "Update deal stage",
+      "description": "Moves one of the verified customer's deals to another stage."
+    },
+    "zoho_crm_add_note": {
+      "label": "Add note",
+      "description": "Adds an internal note to the customer's contact, lead or deal for the team."
+    },
+    "zoho_crm_create_task": {
+      "label": "Create follow-up task",
+      "description": "Creates a follow-up task for the team, linked to the customer's contact, lead or deal, with a due date."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "leadSource": {
+      "label": "Lead source",
+      "description": "Lead Source set on leads the agent creates from a chat, e.g. \"Chat\". Must be one of the Lead Source values in your Zoho CRM. Leave empty to set none."
+    },
+    "defaultPipeline": {
+      "label": "Default pipeline",
+      "description": "Only if your Zoho CRM uses pipelines: the pipeline new deals go into, exactly as named in Zoho."
+    }
+  }
+}

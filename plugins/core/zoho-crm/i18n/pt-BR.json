@@ -1,0 +1,53 @@
+{
+  "name": "Zoho CRM",
+  "description": "Conecte seu Zoho CRM para o agente reconhecer o contato ou lead do cliente, a empresa e os negócios, manter os dados dele em dia, transformar uma conversa em lead, abrir ou avançar negócios, registrar notas e criar tarefas de acompanhamento.",
+  "summary": "Reconheça clientes, capture leads, avance negócios e deixe notas e tarefas para o time de vendas.",
+  "tools": {
+    "zoho_crm_get_customer": {
+      "label": "Buscar cliente",
+      "description": "Busca um cliente verificado pelo e-mail ou telefone: contato ou lead, empresa, negócios e, se pedido, as notas mais recentes."
+    },
+    "zoho_crm_update_contact": {
+      "label": "Atualizar dados do contato",
+      "description": "Atualiza o nome, e-mail, telefone, cargo, empresa ou endereço do próprio cliente verificado."
+    },
+    "zoho_crm_create_lead": {
+      "label": "Criar lead",
+      "description": "Transforma uma dúvida de vendas em um novo lead, ou registra como nota quando a pessoa já está no CRM."
+    },
+    "zoho_crm_find_or_create_deal": {
+      "label": "Buscar ou criar negócio",
+      "description": "Abre um negócio para o contato do cliente verificado, ou retorna o negócio aberto dele com o mesmo nome."
+    },
+    "zoho_crm_update_deal_stage": {
+      "label": "Mudar etapa do negócio",
+      "description": "Move um dos negócios do cliente verificado para outra etapa."
+    },
+    "zoho_crm_add_note": {
+      "label": "Adicionar nota",
+      "description": "Adiciona uma nota interna para o time no contato, lead ou negócio do cliente."
+    },
+    "zoho_crm_create_task": {
+      "label": "Criar tarefa de acompanhamento",
+      "description": "Cria uma tarefa de acompanhamento para o time, ligada ao contato, lead ou negócio do cliente, com data de vencimento."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "leadSource": {
+      "label": "Origem do lead",
+      "description": "Origem do lead (Lead Source) gravada nos leads que o agente cria a partir de uma conversa, por exemplo \"Chat\". Precisa ser um dos valores de Origem do lead do seu Zoho CRM. Deixe em branco para não definir."
+    },
+    "defaultPipeline": {
+      "label": "Pipeline padrão",
+      "description": "Só se o seu Zoho CRM usa pipelines: o pipeline onde os novos negócios entram, com o nome exatamente como está no Zoho."
+    }
+  }
+}
