@@ -189,18 +189,17 @@ const outboundEvent = (payload: Record<string, unknown>) => ({
   },
 });
 
-const mockFetch =
-  jest.fn<
-    (
-      url: string,
-      init: RequestInit,
-    ) => Promise<{
-      ok?: boolean;
-      status?: number;
-      headers?: Headers;
-      json: () => Promise<unknown>;
-    }>
-  >();
+const mockFetch = jest.fn<
+  (
+    url: string,
+    init: RequestInit,
+  ) => Promise<{
+    ok?: boolean;
+    status?: number;
+    headers?: Headers;
+    json: () => Promise<unknown>;
+  }>
+>();
 
 const deliverBody = () => {
   const [, init] = mockFetch.mock.calls[0] as unknown as [string, { body: string }];

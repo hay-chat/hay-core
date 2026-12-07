@@ -70,11 +70,7 @@ describe("capabilityTags", () => {
 });
 
 describe("matchesSearch", () => {
-  const texts = [
-    "Stripe",
-    "Look up payments and keep on top of disputes.",
-    "Payments",
-  ];
+  const texts = ["Stripe", "Look up payments and keep on top of disputes.", "Payments"];
 
   it("matches name, description and category, ignoring case", () => {
     expect(matchesSearch(texts, "stripe")).toBe(true);

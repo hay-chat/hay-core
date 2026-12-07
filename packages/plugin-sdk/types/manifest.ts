@@ -26,14 +26,7 @@ export type PluginCategory = "integration" | "channel" | "tool" | "analytics" | 
  * - `security`: protection for the webchat
  */
 export type PluginMarketplaceCategory =
-  | "channels"
-  | "commerce"
-  | "payments"
-  | "shipping"
-  | "crm"
-  | "knowledge"
-  | "booking"
-  | "security";
+  "channels" | "commerce" | "payments" | "shipping" | "crm" | "knowledge" | "booking" | "security";
 
 /**
  * Plugin capabilities.
