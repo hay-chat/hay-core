@@ -1,0 +1,41 @@
+{
+  "name": "Kiwify",
+  "description": "Connect your Kiwify account so the assistant can find a buyer's purchases, explain their payment (Pix, boleto, card) and product access, check subscriptions and Parcelado plans, answer product questions and refund a sale.",
+  "summary": "Find purchases, check payment and access, and refund Kiwify sales.",
+  "tools": {
+    "kiwify_find_sales": {
+      "label": "Find Purchases",
+      "description": "Find the buyer's purchases by email, phone or CPF/CNPJ: product, status, payment method, amount and access."
+    },
+    "kiwify_get_sale": {
+      "label": "Get Purchase",
+      "description": "Open one purchase by its order code: payment, boleto link, product access and whether it can be refunded."
+    },
+    "kiwify_get_subscription": {
+      "label": "Check Subscription",
+      "description": "See the buyer's subscription charges and Parcelado installment plans."
+    },
+    "kiwify_list_products": {
+      "label": "List Products",
+      "description": "The store's products with prices, offers and subscription plans."
+    },
+    "kiwify_refund_sale": {
+      "label": "Refund Purchase",
+      "description": "Refund a paid purchase in full. The buyer loses access to the product."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "From your Kiwify dashboard: Apps → API → Criar API Key. Copy the client ID of the key."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "The client secret of the same API key. Stored encrypted."
+    },
+    "accountId": {
+      "label": "Account ID",
+      "description": "Your Kiwify account ID, shown on the same page as the API key."
+    }
+  }
+}
