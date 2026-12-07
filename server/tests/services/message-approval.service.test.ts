@@ -453,8 +453,8 @@ describe("messageApprovalService", () => {
       expect(url).toBe("http://127.0.0.1:4567/deliver");
       expect(JSON.parse(init.body)).toMatchObject({
         to: "5511999999999",
-        // First AI reply on the channel, so it opens with the AI label (D14-7).
-        content: "[AI assistant]\n\nYour order ships on Tuesday.",
+        // First AI reply on the channel, so it ends with the AI label (D14-7).
+        content: "Your order ships on Tuesday.\n\n[AI assistant]",
         messageId: MESSAGE_ID,
         conversationId: CONVERSATION_ID,
       });

@@ -106,7 +106,7 @@ interface DeliveryPlan {
   channel: string;
   messageId: string;
   conversationId: string;
-  /** The content opens with the AI disclosure line; recorded once delivered. */
+  /** The content ends with the AI disclosure line; recorded once delivered. */
   aiDisclosed: boolean;
   body: string;
 }
@@ -435,7 +435,7 @@ export class ChannelDeliveryService {
     // while the AI's replies on this channel wait for review.
     if (isProductCards && aiRepliesHeldForReview(conversation)) return null;
 
-    // AI disclosure (D14-7): the first AI reply on a channel opens with the
+    // AI disclosure (D14-7): the first AI reply on a channel ends with the
     // org's AI label, unless the org hid it there (never for EU orgs).
     const disclosure =
       message.type === MessageType.BOT_AGENT
@@ -453,7 +453,7 @@ export class ChannelDeliveryService {
       organizationId: conversation.organization_id,
       channel,
       to: recipient,
-      content: disclosure ? (content ? `${disclosure}\n\n${content}` : disclosure) : content,
+      content: disclosure ? (content ? `${content}\n\n${disclosure}` : disclosure) : content,
       aiDisclosed: !!disclosure,
       messageId,
       messageType: message.type,
