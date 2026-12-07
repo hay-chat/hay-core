@@ -1,0 +1,49 @@
+{
+  "name": "Freshdesk",
+  "description": "Connect your Freshdesk helpdesk so the agent can find customers and their tickets, open tickets for your team, add notes, reply, assign, update status and tags, and answer from your help center.",
+  "summary": "Find customers and tickets, hand off to your team, and answer from your help center.",
+  "tools": {
+    "freshdesk_find_contact": {
+      "label": "Find Contact",
+      "description": "Find a customer by email or phone, with their most recent tickets."
+    },
+    "freshdesk_get_ticket": {
+      "label": "Get Ticket",
+      "description": "Open a ticket by number: status, priority, assignment and the latest public replies."
+    },
+    "freshdesk_create_ticket": {
+      "label": "Create Ticket",
+      "description": "Open a ticket for your team with a summary of what the customer needs."
+    },
+    "freshdesk_add_note": {
+      "label": "Add Private Note",
+      "description": "Add a note to a ticket that only your team can see."
+    },
+    "freshdesk_reply_to_ticket": {
+      "label": "Reply to Ticket",
+      "description": "Send a public reply on a ticket; Freshdesk emails it to the customer."
+    },
+    "freshdesk_assign_ticket": {
+      "label": "Assign Ticket",
+      "description": "Assign a ticket to an agent or a group."
+    },
+    "freshdesk_update_ticket": {
+      "label": "Update Ticket",
+      "description": "Change a ticket's status, priority or tags."
+    },
+    "freshdesk_search_articles": {
+      "label": "Search Help Articles",
+      "description": "Search your public help center articles and return the best matches."
+    }
+  },
+  "config": {
+    "subdomain": {
+      "label": "Freshdesk subdomain",
+      "description": "Your helpdesk address, e.g. \"acme\" for acme.freshdesk.com."
+    },
+    "apiKey": {
+      "label": "API key",
+      "description": "The API key of the Freshdesk agent Hay.chat acts as (Profile settings → View API key). Stored encrypted."
+    }
+  }
+}

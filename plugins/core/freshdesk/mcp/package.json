@@ -1,0 +1,14 @@
+{
+  "name": "freshdesk-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Freshdesk: helpdesk support actions (find contact, open/reply/note/assign/update tickets, search help articles) over the Freshdesk REST API v2.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.6.1",
+    "zod": "^4.6.7"
+  }
+}
