@@ -5,7 +5,7 @@
   "tools": {
     "loja_integrada_get_order": {
       "label": "Consultar pedido",
-      "description": "Consulta um pedido pelo número, conferindo o e-mail, telefone ou CPF do cliente: situação, itens, pagamento, entrega, rastreio e histórico."
+      "description": "Consulta um pedido pelo número, conferindo o e-mail ou telefone do cliente: situação, itens, pagamento, entrega, rastreio e histórico."
     },
     "loja_integrada_get_order_tracking": {
       "label": "Rastrear pedido",

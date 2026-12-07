@@ -69,11 +69,22 @@ describe("bling_get_invoice", () => {
     expect(res.data.summary).toMatch(/no invoice/);
   });
 
-  it("finds an invoice by number for a shopper whose CPF matches it", async () => {
-    const { calls } = mockFetch(routes());
+  it("never opens an invoice on a CPF alone", async () => {
+    mockFetch(routes());
     const res = await server.call(
       "bling_get_invoice",
       { invoice_number: "6541", document: "123.456.789-09" },
+      NOBODY,
+    );
+    expect(res.data).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    expect(res.text).not.toContain("Ana");
+  });
+
+  it("finds an invoice by number for a shopper whose email and CPF match it", async () => {
+    const { calls } = mockFetch(routes());
+    const res = await server.call(
+      "bling_get_invoice",
+      { invoice_number: "6541", email: "ana@example.com", document: "123.456.789-09" },
       NOBODY,
     );
     expect(res.data.invoice.number).toBe("6541");

@@ -44,6 +44,10 @@ describe("tool risk classification", () => {
     expect(riskFor("tray_cancel_order", toolRisk).annotations.destructiveHint).toBe(true);
   });
 
+  it("holds status changes as destructive (always approval)", () => {
+    expect(toolRisk.write.tray_update_order_status).toBe("destructive");
+  });
+
   it("marks writes with a category and reads as read-only", () => {
     for (const name of names) {
       const risk = riskFor(name, toolRisk);

@@ -5,6 +5,7 @@
  *
  *   GET /api/dataentities/CL/search       Master Data v1 (Dynamic Storage › Read only documents)
  *   GET /api/oms/pvt/orders?q=…           fulltext on client email or document (OMS › List Orders)
+ *   GET /api/oms/pvt/orders/{orderId}     each hit, to keep only the customer's own orders
  */
 
 const { z } = require("zod");
@@ -18,7 +19,7 @@ const {
 const { vtexApi } = require("../lib/client");
 const { ok, fail, digits, text } = require("../lib/format");
 const { searchProfiles, shapeProfile, profileContacts } = require("../lib/customers");
-const { summarizeListItem } = require("../lib/orders");
+const { summarizeListItem, ownedRows } = require("../lib/orders");
 
 const LOOKUP = {
   email: z.string().optional().describe("Email the customer uses at the store."),
@@ -59,23 +60,38 @@ async function lookupKey(args, extra) {
   return { email: allowed.trim().toLowerCase() };
 }
 
-/** GET /api/oms/pvt/orders?q=… newest first. VTEX serves at most 30 pages. */
-async function listOrders(term, { perPage, page }) {
-  if (term.includes("+")) {
+/**
+ * The CL profiles of the customer searched for: the one already confirmed, or
+ * a search by email/document. Orders carry a Conversation Tracker alias
+ * instead of the email, so the profile id is what ties an order to them.
+ * Refuses an email VTEX's order search cannot take before calling anything.
+ */
+async function ownerProfiles(key) {
+  if ((key.email ?? "").includes("+")) {
     throw toolError(
       "BAD_INPUT",
       "VTEX order search cannot handle a '+' in an email. Search by the customer's CPF/CNPJ or " +
         "open the order by its number instead.",
     );
   }
+  if (key.profile) return [key.profile];
+  return searchProfiles(key.email ? { email: key.email } : { document: key.document });
+}
+
+/**
+ * GET /api/oms/pvt/orders?q=… newest first, keeping only the customer's own
+ * orders (see ownedRows). VTEX serves at most 30 pages.
+ */
+async function listOrders(key, profiles, { perPage, page }) {
   const res = await vtexApi("GET", "/api/oms/pvt/orders", {
-    query: { q: term, per_page: perPage, page, orderBy: "creationDate,desc" },
+    query: { q: key.email ?? key.document, per_page: perPage, page, orderBy: "creationDate,desc" },
   });
-  return {
-    items: (res?.list || []).map(summarizeListItem),
-    total: res?.paging?.total ?? 0,
-    pages: res?.paging?.pages ?? 0,
-  };
+  const rows = await ownedRows(res?.list || [], {
+    email: key.email,
+    document: key.document,
+    userIds: profiles.map((p) => p.userId),
+  });
+  return { items: rows.map(summarizeListItem), pages: res?.paging?.pages ?? 0 };
 }
 
 function registerCustomerTools(server) {
@@ -88,12 +104,8 @@ function registerCustomerTools(server) {
     async (args, extra) => {
       try {
         const key = await lookupKey(args, extra);
-        const [profiles, orders] = await Promise.all([
-          key.profile
-            ? [key.profile]
-            : searchProfiles(key.email ? { email: key.email } : { document: key.document }),
-          listOrders(key.email ?? key.document, { perPage: 5, page: 1 }),
-        ]);
+        const profiles = await ownerProfiles(key);
+        const orders = await listOrders(key, profiles, { perPage: 5, page: 1 });
         const profile = profiles[0] ?? null;
         if (!profile && !orders.items.length) {
           return ok({
@@ -107,7 +119,6 @@ function registerCustomerTools(server) {
           found: true,
           customer: profile ? shapeProfile(profile) : null,
           profilesFound: profiles.length,
-          ordersCount: orders.total,
           recentOrders: orders.items,
         });
       } catch (err) {
@@ -131,15 +142,12 @@ function registerCustomerTools(server) {
         const key = await lookupKey(args, extra);
         const perPage = Math.min(Math.max(args.limit ?? 10, 1), 20);
         const page = Math.min(Math.max(args.page ?? 1, 1), 30);
-        const { items, total, pages } = await listOrders(key.email ?? key.document, {
-          perPage,
-          page,
-        });
+        const profiles = await ownerProfiles(key);
+        const { items, pages } = await listOrders(key, profiles, { perPage, page });
         return ok({
           items,
           page,
           totalPages: Math.min(pages, 30),
-          total,
           ...(items.length ? {} : { message: "No orders found for that customer." }),
         });
       } catch (err) {

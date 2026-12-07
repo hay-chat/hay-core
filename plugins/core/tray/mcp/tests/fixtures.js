@@ -4,18 +4,13 @@
  * tables for the fetch stub. Paths include the store's /web_api root.
  */
 
-const { resetSession } = require("../lib/client");
-
 const API = "https://loja.test/web_api";
 const P = "/web_api";
 
 function useEnv(overrides = {}) {
   process.env.TRAY_API_ADDRESS = API;
   process.env.TRAY_ACCESS_TOKEN = "token-1";
-  process.env.TRAY_ACCESS_EXPIRES_AT = "2999-01-01T00:00:00Z";
-  process.env.TRAY_REFRESH_TOKEN = "refresh-1";
   Object.assign(process.env, overrides);
-  resetSession();
 }
 
 function makeCustomer(overrides = {}) {

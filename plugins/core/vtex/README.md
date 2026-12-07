@@ -42,7 +42,7 @@ section of each endpoint in the official OpenAPI specs (github.com/vtex/openapi-
 | Tool                        | Risk               | What it does                                                                                                                                                                                                                         |
 | --------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `vtex_find_customer`        | read, customerData | Email or CPF/CNPJ → CL profile (document masked) + 5 recent orders                                                                                                                                                                   |
-| `vtex_list_customer_orders` | read, customerData | Paged order list by email or CPF/CNPJ (OMS fulltext `q`), newest first                                                                                                                                                               |
+| `vtex_list_customer_orders` | read, customerData | Paged order list by email or CPF/CNPJ (OMS fulltext `q`, hits filtered to the customer), newest first                                                                                                                                                               |
 | `vtex_get_order`            | read               | Order by number (`1234567890123-01`, sequence `501456` → `seq501456`, or checkout number → order group) with items, payments (boleto/Pix link), address, delivery promise, invoices + tracking, return invoices and `supportSummary` |
 | `vtex_get_order_tracking`   | read               | Invoices, carrier, tracking number/link, last carrier event, stale flag, delivery estimate                                                                                                                                           |
 | `vtex_cancel_order`         | write: `cancel`    | Refuses invoiced, cancelled, incomplete and already-requested orders; `POST …/cancel` with the reason, then re-reads the status (`CANCELLED` / `CANCELLATION_REQUESTED` / `SUBMITTED`)                                               |
@@ -51,7 +51,10 @@ section of each endpoint in the official OpenAPI specs (github.com/vtex/openapi-
 | `vtex_check_inventory`      | read               | Per-warehouse available stock (total − reserved) for a SKU; resolves RefId/EAN/name, lists candidates when several SKUs match                                                                                                        |
 
 Order access: staff see any order; a verified customer sees their own; anyone else must give the
-email, phone or CPF/CNPJ on the order. VTEX usually stores a Conversation Tracker alias
+email or phone on the order. A CPF/CNPJ never opens an order on its own: when given, it must match
+as well. Customer order lists open each OMS fulltext hit and keep only orders whose email, CPF/CNPJ
+or CL profile id is the customer's (fulltext also matches names), so they need the Master Data
+permission too. VTEX usually stores a Conversation Tracker alias
 (`…@ct.vtex.com.br`) as the order email, so the real email is read from the CL profile
 (`userId = clientProfileData.userProfileId`).
 

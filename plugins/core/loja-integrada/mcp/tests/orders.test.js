@@ -44,26 +44,34 @@ describe("loja_integrada_get_order", () => {
     expect(calls[0].path).toBe("/v1/pedido/165");
   });
 
-  it("opens the order with the CPF on it, in any punctuation", async () => {
+  it("never opens the order on a CPF alone", async () => {
     mockFetch(orderRoutes(order()));
     const res = await server().call(
       "loja_integrada_get_order",
       { order_number: "165", cpf: "140.937.717-23" },
       NOBODY,
     );
-    expect(res.isError).toBe(false);
-    expect(res.data.supportSummary.isCancellable).toBe(true);
+    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    expect(res.text).not.toMatch(/Ana|14093771723|ana@example/);
   });
 
-  it("refuses a CPF that does not match, without leaking the order", async () => {
+  it("checks a CPF in addition to the email, in any punctuation", async () => {
     mockFetch(orderRoutes(order()));
-    const res = await server().call(
+    const both = await server().call(
       "loja_integrada_get_order",
-      { order_number: "165", cpf: "529.982.247-25" },
+      { order_number: "165", email: "ana@example.com", cpf: "140.937.717-23" },
       NOBODY,
     );
-    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
-    expect(res.text).not.toMatch(/Ana|14093771723|ana@example/);
+    expect(both.isError).toBe(false);
+    expect(both.data.supportSummary.isCancellable).toBe(true);
+
+    const wrong = await server().call(
+      "loja_integrada_get_order",
+      { order_number: "165", email: "ana@example.com", cpf: "529.982.247-25" },
+      NOBODY,
+    );
+    expect(wrong.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
+    expect(wrong.text).not.toMatch(/Ana|14093771723/);
   });
 
   it("asks for an identity when none was given", async () => {

@@ -14,7 +14,9 @@ module.exports = {
   ],
   write: {
     tray_cancel_order: "cancel",
-    tray_update_order_status: "other_write",
+    // Can move an order to a paid/shipped status: staff only, and always held
+    // for a person's approval.
+    tray_update_order_status: "destructive",
     tray_add_order_note: "note",
   },
   // Return a customer's profile or order history: core runs them only for a

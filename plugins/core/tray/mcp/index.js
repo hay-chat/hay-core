@@ -11,7 +11,7 @@
  * stdout carries JSON-RPC only — log to stderr.
  *
  * Env (injected by the plugin worker):
- *   TRAY_API_ADDRESS, TRAY_ACCESS_TOKEN, TRAY_ACCESS_EXPIRES_AT, TRAY_REFRESH_TOKEN
+ *   TRAY_API_ADDRESS, TRAY_ACCESS_TOKEN (the worker renews it and restarts this process)
  */
 
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");

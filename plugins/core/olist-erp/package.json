@@ -25,10 +25,6 @@
         "orders"
       ]
     },
-    "env": [
-      "OLIST_ERP_CLIENT_ID",
-      "OLIST_ERP_CLIENT_SECRET"
-    ],
     "network": {
       "egress": [
         "api.tiny.com.br"

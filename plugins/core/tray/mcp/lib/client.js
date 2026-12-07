@@ -6,17 +6,17 @@
  *
  * Env (injected by the plugin worker, read at call time so tests can require
  * the module without credentials):
- *   TRAY_API_ADDRESS        the store's own API root, e.g. https://www.loja.com.br/web_api
- *   TRAY_ACCESS_TOKEN       access token (lives about 3 hours)
- *   TRAY_ACCESS_EXPIRES_AT  ISO time the access token expires
- *   TRAY_REFRESH_TOKEN      refresh token (lives about 30 days)
+ *   TRAY_API_ADDRESS   the store's own API root, e.g. https://loja.commercesuite.com.br/web_api
+ *   TRAY_ACCESS_TOKEN  access token (lives about 3 hours)
  *
  * API quirks encoded here so tools don't have to care:
  *  - Every store has its own host; there is no shared API host.
  *  - The access token travels as the `access_token` query parameter.
- *  - It expires after a few hours: GET {api}/auth?refresh_token=… issues a new
- *    one. This process refreshes in memory (before expiry, and once on a 401);
- *    the worker refreshes and persists on every start.
+ *  - It expires after a few hours. Only the worker renews it, because only the
+ *    worker can save the new tokens (Tray may rotate the refresh token); the
+ *    SDK restarts this process with the new token.
+ *  - Writes are form-encoded with `["Order"]["field"]` keys, as in Tray's docs
+ *    (#atualizar-dados-do-pedido-put).
  *  - Lists wrap each row: `{ paging, Orders: [{ Order: {…} }] }`. An empty
  *    result can come back as 404 "No records found", so `trayList` reads a
  *    list 404 as an empty page.
@@ -37,13 +37,8 @@ const {
 
 const MAX_RETRIES = 3;
 const DEFAULT_TIMEOUT_MS = 30000;
-/** Refresh this long before the stated expiry (Tray states it in store-local time). */
-const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-let session = null;
-let refreshing = null;
 
 function apiAddress() {
   const address = (process.env.TRAY_API_ADDRESS || "").trim().replace(/\/+$/, "");
@@ -53,20 +48,12 @@ function apiAddress() {
   return address;
 }
 
-function currentSession() {
-  if (!session) {
-    const accessToken = (process.env.TRAY_ACCESS_TOKEN || "").trim();
-    if (!accessToken) {
-      throw toolError("INTERNAL", "The Tray connection is not configured (missing access token).");
-    }
-    const expiresAt = Date.parse(process.env.TRAY_ACCESS_EXPIRES_AT || "");
-    session = {
-      accessToken,
-      expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
-      refreshToken: (process.env.TRAY_REFRESH_TOKEN || "").trim() || null,
-    };
+function accessToken() {
+  const token = (process.env.TRAY_ACCESS_TOKEN || "").trim();
+  if (!token) {
+    throw toolError("INTERNAL", "The Tray connection is not configured (missing access token).");
   }
-  return session;
+  return token;
 }
 
 /**
@@ -82,68 +69,22 @@ function parseTrayDate(value) {
 }
 
 const AUTH_FAILED_MESSAGE =
-  "Tray rejected the store's access key and it could not be renewed. The store owner must " +
-  "reconnect Tray in Hay.chat (paste a new code from Meus aplicativos). Hand the conversation " +
-  "to the team meanwhile.";
+  "Tray rejected the store's access key. Hay.chat renews it on its own within a minute or two; " +
+  "if this keeps happening the store owner must reconnect Tray in Hay.chat (paste a new code " +
+  "from Meus aplicativos). Hand the conversation to the team meanwhile.";
 
-/** GET {api}/auth?refresh_token=… and keep the new tokens in memory. Single flight. */
-async function refreshAccessToken() {
-  if (refreshing) return refreshing;
-  const current = currentSession();
-  if (!current.refreshToken) throw toolError("AUTH_FAILED", AUTH_FAILED_MESSAGE);
-  refreshing = (async () => {
-    const url = new URL(`${apiAddress()}/auth`);
-    url.searchParams.set("refresh_token", current.refreshToken);
-    let response;
-    try {
-      response = await fetch(url, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
-      });
-    } catch (err) {
-      throw toolError("PROVIDER_DOWN", "The Tray store did not respond. Try again in a moment.", {
-        details: { cause: err?.message || String(err) },
-      });
-    }
-    const text = await response.text();
-    let body = null;
-    try {
-      body = text ? JSON.parse(text) : null;
-    } catch {
-      body = null;
-    }
-    if (!response.ok || !body?.access_token) {
-      if (response.status === 429) {
-        throw toolError("RATE_LIMITED", "Tray is throttling requests. Try again in a minute.");
-      }
-      if (response.status >= 500) {
-        throw toolError("PROVIDER_DOWN", "The Tray store did not respond. Try again in a moment.");
-      }
-      throw toolError("AUTH_FAILED", AUTH_FAILED_MESSAGE, {
-        details: { status: response.status },
-      });
-    }
-    session = {
-      accessToken: String(body.access_token),
-      expiresAt: parseTrayDate(body.date_expiration_access_token),
-      refreshToken: body.refresh_token ? String(body.refresh_token) : current.refreshToken,
-    };
-    console.error("[tray] access token refreshed");
-  })();
-  try {
-    await refreshing;
-  } finally {
-    refreshing = null;
+/**
+ * `{ Order: { status_id: "2" } }` → `["Order"]["status_id"]=2`, the form
+ * encoding Tray documents for writes (keys sent as written, values encoded).
+ */
+function formBody(body, prefix = "") {
+  const parts = [];
+  for (const [key, value] of Object.entries(body)) {
+    const name = `${prefix}["${key}"]`;
+    if (value !== null && typeof value === "object") parts.push(formBody(value, name));
+    else parts.push(`${name}=${encodeURIComponent(value ?? "")}`);
   }
-}
-
-async function freshAccessToken() {
-  const current = currentSession();
-  if (current.expiresAt !== null && Date.now() >= current.expiresAt - EXPIRY_MARGIN_MS) {
-    await refreshAccessToken();
-  }
-  return currentSession().accessToken;
+  return parts.filter(Boolean).join("&");
 }
 
 class TrayApiError extends ToolError {
@@ -187,7 +128,6 @@ function describe(status, rawBody) {
  */
 async function trayApi(method, path, { query, body } = {}) {
   let attempt = 0;
-  let renewed = false;
   while (true) {
     const url = new URL(`${apiAddress()}${path}`);
     if (query) {
@@ -196,17 +136,17 @@ async function trayApi(method, path, { query, body } = {}) {
         url.searchParams.set(key, String(value));
       }
     }
-    url.searchParams.set("access_token", await freshAccessToken());
+    url.searchParams.set("access_token", accessToken());
 
     const headers = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json; charset=utf-8";
+    if (body !== undefined) headers["Content-Type"] = "application/x-www-form-urlencoded";
 
     let response;
     try {
       response = await fetch(url, {
         method,
         headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: body !== undefined ? formBody(body) : undefined,
         signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
       });
     } catch (err) {
@@ -223,13 +163,6 @@ async function trayApi(method, path, { query, body } = {}) {
           : "Tray did not confirm whether this change went through. Check the order before trying again.",
         { details: { method, path, cause: err?.message || String(err) } },
       );
-    }
-
-    // A 401 was not processed: renew the token once and replay, whatever the method.
-    if (response.status === 401 && !renewed && currentSession().refreshToken) {
-      renewed = true;
-      await refreshAccessToken();
-      continue;
     }
 
     const retryable = response.status === 429 || (response.status >= 500 && method === "GET");
@@ -279,10 +212,4 @@ async function trayList(path, listKey, rowKey, query) {
   };
 }
 
-/** Tests only: forget the in-memory tokens so the next call re-reads the env. */
-function resetSession() {
-  session = null;
-  refreshing = null;
-}
-
-module.exports = { trayApi, trayList, TrayApiError, parseTrayDate, resetSession };
+module.exports = { trayApi, trayList, TrayApiError, parseTrayDate, formBody };

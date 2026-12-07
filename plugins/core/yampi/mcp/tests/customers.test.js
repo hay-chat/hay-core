@@ -119,6 +119,38 @@ describe("customer lookups are bound to the verified customer", () => {
     expect(data.items[0].number).toBe(1042);
   });
 
+  it("never lists someone else's orders for their own email plus another CPF", async () => {
+    const victimOrder = makeOrder({ id: 99, number: 5555, customer_id: 2 });
+    const { calls } = mockFetch([
+      { method: "GET", path: `${BASE}/search/customers`, reply: () => ({ data: [ana] }) },
+      {
+        method: "GET",
+        path: `${BASE}/orders`,
+        reply: ({ query }) => ({
+          data: query.get("customer_document") === "22222222222" ? [victimOrder] : [makeOrder()],
+          meta: { pagination: { total: 1, total_pages: 1 } },
+        }),
+      },
+    ]);
+    const res = await server.call(
+      "yampi_list_customer_orders",
+      { email: "ana@example.com", document: "22222222222" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(res.error.code).toBe("PRECONDITION");
+    expect(res.text).not.toMatch(/5555/);
+    expect(calls.some((c) => c.query.get("customer_document") === "22222222222")).toBe(false);
+
+    // Their own email alone lists by the account's own CPF.
+    const own = await server.call(
+      "yampi_list_customer_orders",
+      { email: "ana@example.com" },
+      verified({ email: "ana@example.com" }),
+    );
+    expect(own.data.items.map((o) => o.number)).toEqual([1042]);
+    expect(calls.at(-1).query.get("customer_document")).toBe("12345678909");
+  });
+
   it("refuses a CPF that belongs to someone else", async () => {
     mockFetch(routes());
     const res = await server.call(

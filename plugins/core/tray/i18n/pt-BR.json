@@ -17,7 +17,7 @@
     },
     "tray_get_order_tracking": {
       "label": "Ver Rastreio do Pedido",
-      "description": "Mostra a transportadora, o código e o link de rastreio, a data de envio e a previsão de entrega."
+      "description": "Mostra a transportadora, o código e o link de rastreio, a data de envio e a previsão de entrega, depois que o e-mail ou telefone do cliente confere com o pedido."
     },
     "tray_cancel_order": {
       "label": "Cancelar Pedido",
@@ -25,7 +25,7 @@
     },
     "tray_update_order_status": {
       "label": "Alterar Status do Pedido",
-      "description": "Muda o pedido para outro status da loja, pelo nome."
+      "description": "Muda o pedido para outro status da loja, pelo nome. Só para a equipe da loja; sempre precisa de aprovação."
     },
     "tray_add_order_note": {
       "label": "Adicionar Observação ao Pedido",
@@ -43,7 +43,7 @@
   "config": {
     "storeUrl": {
       "label": "Endereço da loja",
-      "description": "O endereço da sua loja, por exemplo https://www.minhaloja.com.br (ou o endereço da API terminado em /web_api)."
+      "description": "O endereço Tray da sua loja, terminado em .commercesuite.com.br, por exemplo https://minhaloja.commercesuite.com.br. Não use o seu domínio próprio."
     },
     "authCode": {
       "label": "Código de autorização",

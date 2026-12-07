@@ -54,7 +54,7 @@ function mockFetch(routes) {
   const fetchMock = async (input, init = {}) => {
     const url = new URL(String(input));
     const method = (init.method || "GET").toUpperCase();
-    const body = init.body ? JSON.parse(init.body) : undefined;
+    const body = init.body ? parseFormBody(init.body) : undefined;
     const ctx = { url, path: url.pathname, query: url.searchParams, body, init, method };
     calls.push(ctx);
     const route = routes.find(
@@ -73,6 +73,20 @@ function mockFetch(routes) {
   };
   global.fetch = fetchMock;
   return { calls, fetchMock };
+}
+
+/** `["Order"]["status_id"]=2&…` (Tray's form encoding) back into `{ Order: { status_id: "2" } }`. */
+function parseFormBody(raw) {
+  const out = {};
+  for (const pair of String(raw).split("&")) {
+    const eq = pair.indexOf("=");
+    const keys = [...pair.slice(0, eq).matchAll(/\["([^"]+)"\]/g)].map((m) => m[1]);
+    if (!keys.length) throw new Error(`not a Tray form body: ${raw}`);
+    let node = out;
+    for (const key of keys.slice(0, -1)) node = node[key] ??= {};
+    node[keys.at(-1)] = decodeURIComponent(pair.slice(eq + 1));
+  }
+  return out;
 }
 
 function response(status, body, headers = {}) {

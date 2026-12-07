@@ -5,7 +5,7 @@
   "tools": {
     "loja_integrada_get_order": {
       "label": "Get Order",
-      "description": "Get an order by number, checked against the customer's email, phone or CPF: status, items, payment, shipping, tracking and history."
+      "description": "Get an order by number, checked against the customer's email or phone: status, items, payment, shipping, tracking and history."
     },
     "loja_integrada_get_order_tracking": {
       "label": "Track Order",

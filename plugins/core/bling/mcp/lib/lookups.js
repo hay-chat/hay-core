@@ -174,9 +174,11 @@ function cleanReference(ref) {
 }
 
 /**
- * Resolve an order reference to the full order. Tries the Bling order number,
- * then the store / marketplace order number (numeroLoja). Several matches (two
- * business units can reuse a number) are returned as candidates, not guessed.
+ * Resolve an order reference. Tries the Bling order number, then the store /
+ * marketplace order number (numeroLoja). Returns `{ order }`, or
+ * `{ candidates }` (list rows) when several orders share the number (two
+ * business units can reuse one): resolveOrderFor decides what the caller may
+ * learn about them.
  *
  * @param {{ order_id?: string|number, order?: string }} args
  */
@@ -190,7 +192,7 @@ async function resolveOrder({ order_id, order }) {
         `No Bling order has id ${order_id}. Ask the customer for the order number instead.`,
       );
     }
-    return found;
+    return { order: found };
   }
 
   const ref = cleanReference(order);
@@ -218,48 +220,107 @@ async function resolveOrder({ order_id, order }) {
         "or look their orders up by email, phone or CPF/CNPJ with bling_find_customer_orders.",
     );
   }
-  if (matches.length > 1) {
-    throw toolError(
-      "PRECONDITION",
-      `${matches.length} Bling orders match ${ref}. Ask the customer for the order date or the ` +
-        "total to tell them apart, then call again with order_id.",
-      {
-        details: {
-          matches: matches.slice(0, 5).map((o) => ({
-            order_id: o.id,
-            number: o.numero,
-            storeOrderNumber: str(o.numeroLoja),
-            date: blingDate(o.data),
-            total: o.total,
-          })),
-        },
-      },
-    );
-  }
+  if (matches.length > 1) return { candidates: matches };
 
   const full = await getOrder(matches[0].id);
   if (!full) {
     throw toolError("NOT_FOUND", `Order ${ref} could not be opened in Bling. Try again shortly.`);
   }
-  return full;
+  return { order: full };
 }
+
+const DOCUMENT_MISMATCH =
+  "The CPF/CNPJ given does not match this order. Nothing about the order can be shared or " +
+  "changed; do not reveal or hint at any detail on it. Ask the customer to confirm the CPF used " +
+  "at checkout, or hand off to the team.";
 
 /**
  * Throw unless the caller may see this order (or invoice): staff, the verified
  * customer whose email/phone is on the contact, or a shopper who typed the
- * email, phone or CPF/CNPJ on it. The error never reveals the contact's data.
+ * email or phone on it. A CPF/CNPJ is printed on invoices and boletos, so it
+ * never opens an order on its own: when given it must also match, after the
+ * email/phone did. The error never reveals the contact's data.
  */
 function assertOrderAccess(identity, contact, args) {
-  if (contact && args.document && sameDocument(args.document, contact.numeroDocumento)) return;
   assertRecordAccess(identity, contactIdentity(contact), { email: args.email, phone: args.phone });
+  if (identity.trust === "staff" || !args.document) return;
+  if (!contact || !sameDocument(args.document, contact.numeroDocumento)) {
+    throw toolError("PRECONDITION", DOCUMENT_MISMATCH, {
+      details: { reason: "IDENTITY_MISMATCH" },
+    });
+  }
+}
+
+/** True when assertOrderAccess lets this caller see the order. */
+function mayAccess(identity, contact, args) {
+  try {
+    assertOrderAccess(identity, contact, args);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const candidateRow = (o) => ({
+  order_id: o.id,
+  number: o.numero,
+  storeOrderNumber: str(o.numeroLoja),
+  date: blingDate(o.data),
+  total: o.total,
+});
+
+/**
+ * Several orders share the number. Staff get the candidates to pick from.
+ * Anyone else learns nothing about orders that are not theirs: the candidates
+ * whose contact matches the caller are kept; one left is the order, several
+ * are listed, none gives only the count.
+ */
+async function pickCandidate(candidates, args, identity) {
+  const ref = cleanReference(args.order);
+  const ask =
+    "Ask the customer for the order date or the total to tell them apart, then call again " +
+    "with order_id.";
+  if (identity.trust === "staff") {
+    throw toolError("PRECONDITION", `${candidates.length} Bling orders match ${ref}. ${ask}`, {
+      details: { matches: candidates.slice(0, 5).map(candidateRow) },
+    });
+  }
+  const theirs = [];
+  for (const row of candidates.slice(0, 5)) {
+    const order = await getOrder(row.id);
+    if (!order) continue;
+    const contact = await getContact(order.contato?.id);
+    if (mayAccess(identity, contact, args)) theirs.push({ row, order, contact });
+  }
+  if (theirs.length === 1) return theirs[0];
+  if (theirs.length > 1) {
+    throw toolError("PRECONDITION", `${theirs.length} of this customer's orders match ${ref}. ${ask}`, {
+      details: { matches: theirs.map((t) => candidateRow(t.row)) },
+    });
+  }
+  // Same answers as for a single order, so the count is all that is revealed.
+  const given = args.email || args.phone;
+  throw toolError(
+    "PRECONDITION",
+    `${candidates.length} Bling orders match ${ref}. ` +
+      (given
+        ? "None of them matches the email/phone given. Do not reveal or hint at anything about " +
+          "them; ask the customer to confirm the email used at checkout, or hand off to the team."
+        : "Ask the customer for the email or phone used on the order first."),
+    { details: { reason: given ? "IDENTITY_MISMATCH" : "IDENTITY_REQUIRED", count: candidates.length } },
+  );
 }
 
 /** Resolve the order and its contact, then check the caller may see it. */
 async function resolveOrderFor(args, identity) {
-  const order = await resolveOrder(args);
-  const contact = await getContact(order.contato?.id);
+  const resolved = await resolveOrder(args);
+  if (resolved.candidates) {
+    const { order, contact } = await pickCandidate(resolved.candidates, args, identity);
+    return { order, contact };
+  }
+  const contact = await getContact(resolved.order.contato?.id);
   assertOrderAccess(identity, contact, args);
-  return { order, contact };
+  return { order: resolved.order, contact };
 }
 
 module.exports = {

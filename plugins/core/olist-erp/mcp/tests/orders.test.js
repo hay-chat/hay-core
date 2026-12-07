@@ -6,9 +6,9 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockFetch, verified, NOBODY } = require("./harness");
+const { createFakeServer, mockFetch, verified, NOBODY, STAFF } = require("./harness");
 const { registerOrderTools, appendNote } = require("../tools/orders");
-const { order, orderRow, contact, invoice, list } = require("./fixtures");
+const { order, orderRow, contact, customer, invoice, list } = require("./fixtures");
 
 let server;
 beforeEach(() => {
@@ -215,16 +215,43 @@ describe("olisterp_get_order", () => {
     expect(res.data.summary).toMatch(/it looks stuck/);
   });
 
-  it("returns candidates instead of guessing when several orders match", async () => {
+  it("returns candidates to staff instead of guessing when several orders match", async () => {
     mockFetch([
       {
         path: "/public-api/v3/pedidos",
         reply: () => list([orderRow({ id: 1 }), orderRow({ id: 2 })]),
       },
     ]);
-    const res = await server.call("olisterp_get_order", { reference: "NS-55821" }, MARIA);
+    const res = await server.call("olisterp_get_order", { reference: "NS-55821" }, STAFF);
     expect(error(res).code).toBe("BAD_INPUT");
     expect(error(res).details.matches.map((m) => m.order_id)).toEqual([1, 2]);
+  });
+
+  it("tells anyone else only how many orders share an ambiguous number", async () => {
+    const theirs = order({ id: 1 });
+    const other = order({
+      id: 2,
+      numeroPedido: 7777,
+      cliente: customer({ id: 502, nome: "Bia", email: "bia@example.com", telefone: null, celular: null }),
+    });
+    const routes = () => [
+      { path: "/public-api/v3/pedidos", reply: () => list([orderRow({ id: 1 }), orderRow({ id: 2 })]) },
+      { path: "/public-api/v3/pedidos/1", reply: () => theirs },
+      { path: "/public-api/v3/pedidos/2", reply: () => other },
+    ];
+
+    mockFetch(routes());
+    const anon = await server.call("olisterp_get_order", { reference: "NS-55821" }, NOBODY);
+    expect(error(anon)).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED", count: 2 } });
+    expect(error(anon).details.matches).toBeUndefined();
+    expect(anon.text).not.toMatch(/7777|1042|Nuvemshop|Bia|Maria/);
+
+    // The verified owner of one of them gets that order.
+    mockFetch(routes());
+    const own = await server.call("olisterp_get_order", { reference: "NS-55821" }, MARIA);
+    expect(own.isError).toBe(false);
+    expect(own.data.order_id).toBe(1);
+    expect(own.text).not.toMatch(/7777|Bia/);
   });
 
   it("asks for the email or phone when the customer is not verified, and hides the order", async () => {
@@ -308,8 +335,69 @@ describe("olisterp_add_order_note", () => {
     expect(put.observacoesInternas).toMatch(
       /^Cliente VIP\n\[Hay\.chat \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\] Cliente pediu troca do tamanho$/,
     );
+    // PUT /pedidos/{id} takes the whole AtualizarPedidoModelRequest: the
+    // payment installments and nature of operation go back, not cleared.
+    expect(put.pagamento.parcelas).toEqual([
+      { dias: null, data: null, valor: 69.93, observacoes: null, formaRecebimento: { id: 2 }, meioPagamento: { id: 5 } },
+      { dias: null, data: null, valor: 69.93, observacoes: null, formaRecebimento: { id: 2 }, meioPagamento: { id: 5 } },
+      { dias: null, data: null, valor: 69.94, observacoes: null, formaRecebimento: { id: 2 }, meioPagamento: { id: 5 } },
+    ]);
     expect(calls[2].body).toEqual([{ descricao: "troca" }]);
     expect(res.data).toMatchObject({ noteSaved: true, markerSaved: true });
+  });
+
+  it("sends every updatable field of the order back with the note", async () => {
+    const full = order({
+      naturezaOperacao: { id: 12, nome: "Venda de mercadoria" },
+      pagamento: {
+        parcelas: [
+          {
+            dias: 30,
+            data: "2026-12-19",
+            valor: 209.8,
+            observacoes: "boleto",
+            formaRecebimento: { id: 3, nome: "Boleto" },
+            meioPagamento: { id: 7, nome: "Banco" },
+            transacao: { id: 1 },
+          },
+        ],
+        categoria: { id: 44, descricao: "Vendas" },
+      },
+      pagamentosIntegrados: [
+        { valor: 209.8, tipoPagamento: 15, cnpjIntermediador: "00000000000191", codigoAutorizacao: "A1", codigoBandeira: 1 },
+      ],
+    });
+    const { calls } = mockFetch([
+      { path: "/public-api/v3/pedidos/9001", reply: () => full },
+      { method: "PUT", path: "/public-api/v3/pedidos/9001", reply: () => ({ status: 204, body: null }) },
+    ]);
+    await server.call("olisterp_add_order_note", { order_id: "9001", note: "x" }, MARIA);
+    const put = calls.find((c) => c.method === "PUT").body;
+    expect(put).toEqual({
+      dataPrevista: "2026-11-28",
+      dataEnvio: "2026-11-21 10:00:00",
+      observacoes: "Entregar em horário comercial",
+      observacoesInternas: expect.stringMatching(/\] x$/),
+      pagamento: {
+        parcelas: [
+          { dias: 30, data: "2026-12-19", valor: 209.8, observacoes: "boleto", formaRecebimento: { id: 3 }, meioPagamento: { id: 7 } },
+        ],
+        categoria: { id: 44 },
+      },
+      pagamentosIntegrados: [
+        { valor: 209.8, tipoPagamento: 15, cnpjIntermediador: "00000000000191", codigoAutorizacao: "A1", codigoBandeira: 1 },
+      ],
+      naturezaOperacao: { id: 12 },
+    });
+  });
+
+  it("does not write when the order cannot be re-read", async () => {
+    const { calls } = mockFetch([
+      { path: "/public-api/v3/pedidos/9001", reply: () => ({ status: 404, body: {} }) },
+    ]);
+    const res = await server.call("olisterp_add_order_note", { order_id: "9001", note: "x" }, MARIA);
+    expect(error(res).code).toBe("NOT_FOUND");
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
   });
 
   it("never writes when the order is not the customer's", async () => {

@@ -13,16 +13,25 @@
  * non-standard parameter names (consumer_key, callback, refresh via GET), so
  * core's generic OAuth2 flow cannot run them; the code is pasted instead.
  *
- * The MCP server (./mcp) gets the store's API address and the current tokens;
- * it refreshes the access token in memory while it runs.
+ * Hay.chat's partner secret is only ever sent to a store host Tray runs
+ * (*.commercesuite.com.br), never to an address on the merchant's own domain:
+ * see ./tray-auth.ts.
+ *
+ * The worker renews the tokens while it runs and saves them (startTokenKeeper);
+ * the MCP server (./mcp) gets the store's API address and the current access
+ * token through an env function, so the SDK restarts it when the token changes.
  */
 
 import { defineHayPlugin } from "@hay/plugin-sdk";
 import {
   ensureTokens,
   fetchStoreInfo,
+  isTrayHosted,
   normalizeApiAddress,
+  startTokenKeeper,
   TrayAuthError,
+  TRAY_HOST_SUFFIX,
+  type TokenKeeper,
   type TrayTokens,
 } from "./tray-auth.js";
 
@@ -48,12 +57,12 @@ function readSettings(config: ConfigReader): Settings {
     return { ok: false, missing: "Store address and Authorization code are required." };
   }
   const apiAddress = normalizeApiAddress(rawAddress);
-  if (!apiAddress) {
+  if (!apiAddress || !isTrayHosted(apiAddress)) {
     return {
       ok: false,
       missing:
-        "The store address is not valid. Use your store's https address, e.g. " +
-        "https://www.minhaloja.com.br.",
+        `Use your store's Tray address, ending in ${TRAY_HOST_SUFFIX}, e.g. ` +
+        `https://minhaloja${TRAY_HOST_SUFFIX}. An address on your own domain is not accepted.`,
     };
   }
   if (!consumerKey || !consumerSecret) {
@@ -68,13 +77,12 @@ function readSettings(config: ConfigReader): Settings {
 }
 
 export default defineHayPlugin((globalCtx) => {
+  let keeper: TokenKeeper | null = null;
+
   async function tokensFor(
     settings: ConnectionSettings,
     logger: { info: (msg: string, ctx?: Record<string, unknown>) => void },
   ): Promise<TrayTokens> {
-    if (!globalCtx.state) {
-      logger.info("Tray: no plugin state available; tokens are not kept across restarts");
-    }
     return ensureTokens({ state: globalCtx.state, ...settings, logger });
   }
 
@@ -87,9 +95,9 @@ export default defineHayPlugin((globalCtx) => {
           type: "string",
           label: "Store address",
           description:
-            "Your store's address, e.g. https://www.minhaloja.com.br (or its API address " +
-            "ending in /web_api).",
-          placeholder: "https://www.minhaloja.com.br",
+            "Your store's Tray address, ending in .commercesuite.com.br, e.g. " +
+            "https://minhaloja.commercesuite.com.br. Not your own domain.",
+          placeholder: "https://minhaloja.commercesuite.com.br",
           required: true,
         },
         authCode: {
@@ -152,6 +160,9 @@ export default defineHayPlugin((globalCtx) => {
         return;
       }
 
+      if (!globalCtx.state) {
+        ctx.logger.info("Tray: no plugin state available; tokens are not kept across restarts");
+      }
       let tokens: TrayTokens;
       try {
         tokens = await tokensFor(read.settings, ctx.logger);
@@ -163,18 +174,27 @@ export default defineHayPlugin((globalCtx) => {
         return;
       }
 
+      keeper?.stop();
+      const settings = read.settings;
+      const current = startTokenKeeper(tokens, () => tokensFor(settings, ctx.logger), {
+        onError: (error) =>
+          ctx.logger.error("Tray: could not renew the access key", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+      });
+      keeper = current;
+
       try {
         await ctx.mcp.startLocalStdio({
           id: "tray-mcp",
           command: "node",
           args: ["index.js"],
           cwd: "./mcp",
-          env: {
-            TRAY_API_ADDRESS: tokens.apiAddress,
-            TRAY_ACCESS_TOKEN: tokens.accessToken,
-            TRAY_ACCESS_EXPIRES_AT: tokens.accessExpiresAt ?? "",
-            TRAY_REFRESH_TOKEN: tokens.refreshToken ?? "",
-          },
+          // Read before every call: the keeper swaps in a renewed token.
+          env: () => ({
+            TRAY_API_ADDRESS: current.current().apiAddress,
+            TRAY_ACCESS_TOKEN: current.current().accessToken,
+          }),
         });
         ctx.logger.info("Tray MCP server started", { storeId: tokens.storeId });
       } catch (error) {
@@ -190,6 +210,8 @@ export default defineHayPlugin((globalCtx) => {
     },
 
     async onDisable(ctx) {
+      keeper?.stop();
+      keeper = null;
       ctx.logger.info("Tray plugin disabled for org", { orgId: ctx.org.id });
     },
   };

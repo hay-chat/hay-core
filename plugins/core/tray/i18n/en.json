@@ -17,7 +17,7 @@
     },
     "tray_get_order_tracking": {
       "label": "Get Order Tracking",
-      "description": "Gets an order's carrier, tracking code and link, shipping date and estimated delivery."
+      "description": "Gets an order's carrier, tracking code and link, shipping date and estimated delivery, once the customer's email or phone matches the order."
     },
     "tray_cancel_order": {
       "label": "Cancel Order",
@@ -25,7 +25,7 @@
     },
     "tray_update_order_status": {
       "label": "Change Order Status",
-      "description": "Moves an order to another of the store's statuses, by name."
+      "description": "Moves an order to another of the store's statuses, by name. Store team only; always needs approval."
     },
     "tray_add_order_note": {
       "label": "Add Order Note",
@@ -43,7 +43,7 @@
   "config": {
     "storeUrl": {
       "label": "Store address",
-      "description": "Your store's address, e.g. https://www.minhaloja.com.br (or its API address ending in /web_api)."
+      "description": "Your store's Tray address, ending in .commercesuite.com.br, e.g. https://minhaloja.commercesuite.com.br. Not your own domain."
     },
     "authCode": {
       "label": "Authorization code",

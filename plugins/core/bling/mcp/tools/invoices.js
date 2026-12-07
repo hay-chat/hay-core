@@ -46,8 +46,8 @@ function registerInvoiceTools(server) {
     "Get the invoice (NF-e) of an order, or an invoice by its number or access key: number, " +
       "series, state (authorized, pending, rejected, cancelled…), issue date, access key, total and " +
       "the DANFE/PDF link (only once authorized). Give either order (the customer's order number) " +
-      "or invoice_number. The customer must be verified, or give the email, phone or CPF/CNPJ on " +
-      "the order.",
+      "or invoice_number. The customer must be verified, or give the email or phone on the " +
+      "order.",
     {
       order: z
         .string()
@@ -61,7 +61,10 @@ function registerInvoiceTools(server) {
       series: z.string().optional().describe("The NF-e series, when the customer has it (e.g. 1)."),
       email: z.string().optional().describe(SHOPPER_EMAIL_HINT),
       phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
-      document: z.string().optional().describe("CPF or CNPJ the customer gave for this order."),
+      document: z
+        .string()
+        .optional()
+        .describe("Optional CPF or CNPJ the customer gave; checked in addition to the email or phone."),
     },
     handle(async (args, extra) => {
       const identity = callerIdentity(extra);

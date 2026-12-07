@@ -4,7 +4,7 @@
  *   tray_get_order            GET /orders/{id}/complete
  *   tray_get_order_tracking   GET /orders/{id}/complete (shipping fields only)
  *   tray_cancel_order         PUT /orders/cancel/{id}             not dispatched only
- *   tray_update_order_status  GET /orders/statuses + PUT /orders/{id} {Order.status_id}
+ *   tray_update_order_status  GET /orders/statuses + PUT /orders/{id} {Order.status_id}   staff only
  *   tray_add_order_note       PUT /orders/{id} {Order.store_note}  appends
  *
  * No store-wide order browsing on purpose: a customer-facing agent must only
@@ -12,11 +12,14 @@
  */
 
 const { z } = require("zod");
-const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  SHOPPER_EMAIL_HINT,
+  SHOPPER_PHONE_HINT,
+} = require("@hay/plugin-sdk/identity");
 const { trayApi, trayList } = require("../lib/client");
 const { ok, fail, toolError, fold, text, READ, WRITE, DESTRUCTIVE } = require("../lib/format");
 const {
-  getOrder,
   getOrderFor,
   statusOf,
   isCancelled,
@@ -138,14 +141,16 @@ function registerOrderTools(server) {
     {
       description:
         "Where is my order: an order's status, carrier, tracking code and tracking link, " +
-        "shipping date, estimated delivery and whether it was delivered. No personal data. " +
-        "trackingCode=null means the store has not dispatched it or recorded tracking yet.",
-      inputSchema: { order_number: ORDER_REF.order_number },
+        "shipping date, estimated delivery and whether it was delivered. " +
+        "trackingCode=null means the store has not dispatched it or recorded tracking yet. " +
+        "The customer's email or phone must match the order unless they are already verified.",
+      inputSchema: ORDER_REF,
       annotations: READ,
     },
-    async ({ order_number }) => {
+    async (args, extra) => {
       try {
-        const order = await getOrder(order_number);
+        // Order numbers are sequential: without this check anyone could walk them.
+        const order = await getOrderFor(args, extra);
         const shipping = shippingOf(order);
         let summary;
         if (isCancelled(order)) summary = `Order #${text(order.id)} was cancelled.`;
@@ -256,16 +261,25 @@ function registerOrderTools(server) {
       description:
         'Move an order to another of the store\'s statuses, by name (e.g. "A ENVIAR", ' +
         "\"AGUARDANDO PAGAMENTO\"; accents and case don't matter). Lists the store's statuses " +
-        "when the name matches none. Use tray_cancel_order to cancel, not this.",
+        "when the name matches none. Store staff only, never on a customer's request: a " +
+        "customer cannot mark their own order paid or shipped. Use tray_cancel_order to cancel.",
       inputSchema: {
         ...ORDER_REF,
         status: z.string().describe('Name of the store status to set, e.g. "A ENVIAR".'),
         reason: z.string().optional().describe("Why, in a few words; kept in the order's note."),
       },
-      annotations: WRITE,
+      annotations: DESTRUCTIVE,
     },
     async (args, extra) => {
       try {
+        if (callerIdentity(extra).trust !== "staff") {
+          throw toolError(
+            "PRECONDITION",
+            "Only the store's team can change an order's status. Tell the customer the team " +
+              "will look at it, add a note with tray_add_order_note, or hand the conversation " +
+              "to the team.",
+          );
+        }
         const wanted = String(args.status || "").trim();
         if (!wanted) throw toolError("BAD_INPUT", "Pass the status name to set.");
         const order = await getOrderFor(args, extra);

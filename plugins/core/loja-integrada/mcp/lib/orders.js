@@ -1,6 +1,6 @@
 /**
  * Shared order helpers: resolve an order by the number the shopper sees, gate
- * it on the shopper's identity (email, phone or CPF/CNPJ), read its status
+ * it on the shopper's identity (email or phone; a CPF/CNPJ only narrows), read its status
  * history and shipment tracking, and derive the support summary.
  *
  * Loja Integrada REST (https://api-docs.lojaintegrada.com.br/):
@@ -14,16 +14,10 @@
  * for numero 165), so there is no separate internal id to resolve.
  */
 
-const { liApi, liList, LojaIntegradaApiError } = require("./client");
+const { liApi, liList, idFromUri, LojaIntegradaApiError } = require("./client");
 const { money, toolError } = require("./format");
 const { staleTracking, stalestShipment } = require("@hay/plugin-sdk/stale-tracking");
-const {
-  callerIdentity,
-  ownsRecord,
-  assertRecordAccess,
-  hasIdentity,
-  digits,
-} = require("@hay/plugin-sdk/identity");
+const { callerIdentity, assertRecordAccess, digits } = require("@hay/plugin-sdk/identity");
 const { readReturnInstructions } = require("@hay/plugin-sdk/return-instructions");
 const { orderNotFoundError, detectMarketplace } = require("@hay/plugin-sdk/marketplace-orders");
 
@@ -142,24 +136,25 @@ function orderDocuments(order) {
 /**
  * Gate for a tool that reads or changes one order. Staff and the verified
  * customer the order belongs to pass; otherwise the shopper must have given a
- * matching email or phone (SDK identity rules) or the CPF/CNPJ on the order.
- * Errors never echo anything from the order.
+ * matching email or phone (SDK identity rules). A CPF/CNPJ is printed on
+ * invoices and boletos, so it never opens an order on its own: when given it
+ * must also match, after the email/phone did. Errors never echo anything from
+ * the order.
  */
 function assertOrderAccess(order, args, extra) {
   const identity = callerIdentity(extra);
-  if (ownsRecord(identity, orderContacts(order))) return;
+  assertRecordAccess(identity, orderContacts(order), { email: args.email, phone: args.phone });
+  if (identity.trust === "staff" || !args.cpf) return;
   const given = documentKey(args.cpf);
-  if (given && orderDocuments(order).includes(given)) return;
-  if (args.cpf && !hasIdentity(args)) {
+  if (!given || !orderDocuments(order).includes(given)) {
     throw toolError(
       "PRECONDITION",
       "The CPF/CNPJ given does not match this order. Nothing about the order can be shared " +
         "or changed; do not reveal or hint at any document, email, phone, name or address on " +
-        "the order. Ask the customer to confirm the email used at checkout, or hand off to the team.",
+        "the order. Ask the customer to confirm the CPF used at checkout, or hand off to the team.",
       { details: { reason: "IDENTITY_MISMATCH" } },
     );
   }
-  assertRecordAccess(identity, orderContacts(order), args);
 }
 
 /** Resolve an order for a tool call and check the caller may see it. */
@@ -384,9 +379,14 @@ function summarizeOrder(o) {
 /**
  * A customer's most recent orders, newest first. The search has no sort
  * option, so when there are more than one page the last page is read too.
+ * `cliente_id` is not among the documented filters of /v1/pedido/search, so
+ * every row is checked against the customer (`cliente` is the customer's
+ * resource URI) and rows of anyone else are dropped. `total` is the API's
+ * count only when every row read belonged to the customer, else null.
  */
 async function listOrdersForCustomer(clienteId, limit) {
   const pageSize = 50;
+  const owned = (rows) => rows.filter((o) => idFromUri(o.cliente) === String(clienteId));
   const first = await liList("/v1/pedido/search", { cliente_id: clienteId, limit: pageSize });
   let items = first.items;
   if (first.total !== null && first.total > pageSize) {
@@ -397,8 +397,13 @@ async function listOrdersForCustomer(clienteId, limit) {
     });
     items = last.items;
   }
-  const sorted = items.slice().sort((a, b) => Number(b.numero) - Number(a.numero));
-  return { orders: sorted.slice(0, limit), total: first.total ?? items.length };
+  const mine = owned(items);
+  const filterHonoured = mine.length === items.length && owned(first.items).length === first.items.length;
+  const sorted = mine.slice().sort((a, b) => Number(b.numero) - Number(a.numero));
+  return {
+    orders: sorted.slice(0, limit),
+    total: filterHonoured ? (first.total ?? items.length) : null,
+  };
 }
 
 module.exports = {

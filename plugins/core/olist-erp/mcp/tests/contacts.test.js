@@ -103,7 +103,12 @@ describe("olisterp_update_contact", () => {
     ]);
     expect(calls[2].body).toEqual({
       nome: "Maria Souza",
+      codigo: "C-501",
       tipoPessoa: "F",
+      cpfCnpj: "123.456.789-09",
+      telefone: "(11) 3333-0000",
+      email: "maria@example.com",
+      situacao: "B",
       celular: "(11) 98888-1111",
       endereco: {
         endereco: "Rua das Flores",
@@ -118,6 +123,56 @@ describe("olisterp_update_contact", () => {
     });
     expect(res.data.updated).toEqual(["mobile", "address"]);
     expect(res.data.summary).toMatch(/Orders already placed keep their original delivery address/);
+  });
+
+  it("sends the full current record back, so tax fields are not wiped", async () => {
+    const full = contact({
+      inscricaoEstadual: "123456789",
+      emailNfe: "nfe@example.com",
+      enderecoCobranca: { endereco: "Av. Paulista", numero: "1000", uf: "SP" },
+      dataNascimento: "1990-05-01",
+      observacoes: "VIP",
+      vendedor: { id: 9, nome: "João" },
+      tipos: [{ id: 1, descricao: "Cliente" }],
+      contatos: [{ id: 77, nome: "Financeiro", telefone: "1130000000", ramal: "2", email: "fin@example.com", setor: "Financeiro" }],
+      id: 501,
+      dataCriacao: "2025-01-01",
+      statusCrm: "C",
+    });
+    const { calls } = mockFetch([
+      { path: "/public-api/v3/contatos", reply: () => list([full]) },
+      { path: "/public-api/v3/contatos/501", reply: () => full },
+      { method: "PUT", path: "/public-api/v3/contatos/501", reply: () => ({ status: 204, body: null }) },
+    ]);
+    await server.call("olisterp_update_contact", { new_email: "maria.nova@example.com" }, MARIA);
+    const put = calls.find((c) => c.method === "PUT").body;
+    expect(put).toMatchObject({
+      email: "maria.nova@example.com",
+      cpfCnpj: "123.456.789-09",
+      inscricaoEstadual: "123456789",
+      emailNfe: "nfe@example.com",
+      enderecoCobranca: { endereco: "Av. Paulista", numero: "1000", uf: "SP" },
+      endereco: full.endereco,
+      dataNascimento: "1990-05-01",
+      observacoes: "VIP",
+      vendedor: { id: 9 },
+      tipos: [1],
+      contatos: [{ nome: "Financeiro", telefone: "1130000000", ramal: "2", email: "fin@example.com", setor: "Financeiro" }],
+    });
+    // Response-only fields are not sent.
+    expect(put).not.toHaveProperty("id");
+    expect(put).not.toHaveProperty("dataCriacao");
+    expect(put).not.toHaveProperty("statusCrm");
+  });
+
+  it("does not write when the contact cannot be re-read", async () => {
+    const { calls } = mockFetch([
+      { path: "/public-api/v3/contatos", reply: () => list([contact()]) },
+      { path: "/public-api/v3/contatos/501", reply: () => ({ status: 404, body: {} }) },
+    ]);
+    const res = await server.call("olisterp_update_contact", { new_phone: "1133334444" }, MARIA);
+    expect(error(res).code).toBe("NOT_FOUND");
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
   });
 
   it("validates the new details before calling Olist", async () => {

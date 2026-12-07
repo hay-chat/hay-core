@@ -11,7 +11,7 @@ API reference: <https://developers.tray.com.br/> (one page; anchors `#autorizaca
 
 ## How it connects
 
-Tray has no shared API host: every store answers on its own domain under `/web_api`, and access is
+Tray has no shared API host: every store answers on its own host under `/web_api`, and access is
 granted per store by an authorization `code`.
 
 1. Hay.chat is a Tray partner app. Its **consumer key** and **consumer secret** are set on the
@@ -19,29 +19,40 @@ granted per store by an authorization `code`.
    `consumerSecret`, advanced).
 2. The merchant installs the Hay.chat app in their store admin (**Meus aplicativos → Instalar
    novos aplicativos**), then opens it (**Acessar**) and copies the `code` shown.
-3. In Hay.chat they paste their **store address** and the **authorization code**.
+3. In Hay.chat they paste their store's **Tray address** (`https://<loja>.commercesuite.com.br`)
+   and the **authorization code**.
 4. The worker (`src/tray-auth.ts`) POSTs `consumer_key`, `consumer_secret` and `code`
    (form-encoded) to `{store}/web_api/auth` and gets an access token (about 3 hours), a refresh
    token (about 30 days), their expiry dates (Brasília time) and the store id. It checks them with
    `GET /info` and keeps them in `ctx.state` (capability `state`; encrypted at rest by core),
    keyed to the store address + code.
-5. On every start the worker reuses the stored access token while valid, else refreshes it
-   (`GET /web_api/auth?refresh_token=…`), else exchanges the code again. The MCP server gets the
-   current tokens and refreshes the access token in memory while it runs (before expiry, and once
-   on a 401).
+5. On every start, and every minute while it runs (`startTokenKeeper`), the worker reuses the
+   stored access token while valid, else refreshes it (`GET /web_api/auth?refresh_token=…`), else
+   exchanges the code again, and saves the result. Only the worker renews tokens, so a rotated
+   refresh token is never lost. The MCP server gets the API address and access token through an
+   env function, and the SDK restarts it when the token changes.
 
 Core's generic OAuth2 flow cannot run Tray's: the authorize page and token endpoint are on each
 store's own domain and use `consumer_key` / `callback` / GET refresh instead of the OAuth names.
 Hence the pasted code.
 
-Egress is declared as `{ "fromConfig": "storeUrl" }`, like Magento and WooCommerce: only the
-merchant's own host is reachable.
+### Why only `*.commercesuite.com.br`
+
+Step 4 sends Hay.chat's partner `consumer_secret`, the same for every store, to the store's API
+host. A host on the merchant's own domain is DNS the merchant controls, so it could be pointed at a
+server that keeps the secret. The worker therefore only accepts a store address on a host Tray runs
+(`isTrayHosted`, `TRAY_HOST_SUFFIX` in `src/tray-auth.ts`), and egress and credential hosts are
+declared as `{ "fromConfig": "storeUrl", "suffix": ".commercesuite.com.br" }`, so core's proxy
+refuses any other host too. Unverified against a live store: that every Tray store, including
+one on its own domain, answers the API on its `commercesuite.com.br` address. A core callback
+route receiving `api_address` from Tray would not lift this restriction on its own: that value
+arrives through the browser and still names the merchant's domain.
 
 ### Settings
 
 | Field            | Meaning                                                                  |
 | ---------------- | ------------------------------------------------------------------------ |
-| `storeUrl`       | Store address (`https://www.loja.com.br`) or its `…/web_api` API address |
+| `storeUrl`       | Tray address (`https://loja.commercesuite.com.br`), optionally `…/web_api` |
 | `authCode`       | The code from Meus aplicativos → Hay.chat → Acessar (secret)             |
 | `consumerKey`    | Hay.chat's Tray app key (server env `TRAY_CLIENT_ID`, advanced)          |
 | `consumerSecret` | Hay.chat's Tray app secret (server env `TRAY_CLIENT_SECRET`, advanced)   |
@@ -53,9 +64,9 @@ merchant's own host is reachable.
 | `tray_find_customer`        | read (customer data) | Email (exact) or CPF/CNPJ (with or without punctuation, digits must match) → profile + 5 most recent orders. No phone search in Tray's API                                                                                                |
 | `tray_list_customer_orders` | read (customer data) | Same lookup, 10 orders per page, newest first                                                                                                                                                                                             |
 | `tray_get_order`            | read                 | `GET /orders/{n}/complete` (in Tray the order id is the number the shopper sees): items, totals, payment (paid?, payment link when unpaid), shipping, tracking, delivery address, `supportSummary`                                        |
-| `tray_get_order_tracking`   | read                 | Carrier, tracking code + URL, shipping date, estimated delivery, delivered flag; no personal data                                                                                                                                         |
+| `tray_get_order_tracking`   | read                 | Carrier, tracking code + URL, shipping date, estimated delivery, delivered flag. Same identity check as `tray_get_order` (order numbers are sequential)                                                                                   |
 | `tray_cancel_order`         | cancel               | `PUT /orders/cancel/{n}`. Refused once the order is cancelled, closed, has a tracking code or shipping date, or its status reads shipped/delivered. Paid orders need `confirm_paid_cancellation`; never claims a refund. Notes the reason |
-| `tray_update_order_status`  | other_write          | Resolves the merchant's status name (accent/case-insensitive, unique partial match) from `GET /orders/statuses`, then `PUT /orders/{n}` `{Order:{status_id}}`. Refuses cancel statuses (use the cancel tool)                              |
+| `tray_update_order_status`  | destructive          | Staff only (refused for any shopper, verified or not). Resolves the merchant's status name (accent/case-insensitive, unique partial match) from `GET /orders/statuses`, then `PUT /orders/{n}` `{Order:{status_id}}`. Refuses cancel statuses (use the cancel tool)                              |
 | `tray_add_order_note`       | note                 | Appends a timestamped line to `store_note` (read first; PUT replaces the field)                                                                                                                                                           |
 | `tray_search_products`      | read                 | `name`, plus `reference` and `ean` for code-like terms; hides products not shown in the storefront                                                                                                                                        |
 | `tray_get_product`          | read                 | Product + variants (`GET /products/variants?product_id=`) with options, stock, price, running promotion; `option` narrows to e.g. "azul 38"                                                                                               |
@@ -69,7 +80,8 @@ verified customer's own record.
 - The token goes in the `access_token` query parameter.
 - Lists wrap rows (`{ Orders: [{ Order: {…} }] }`) and can answer 404 "No records found" for an
   empty result; `trayList` reads that as an empty page.
-- 401 → refresh once and replay (the request was not processed). 429 retried with `Retry-After` or
+- Writes are form-encoded with `["Order"]["field"]` keys, as in Tray's samples.
+- 401 → `AUTH_FAILED` (the worker renews the token; this process never does). 429 retried with `Retry-After` or
   backoff; 5xx and network errors replayed for GET only (a write may have gone through →
   `OUTCOME_UNKNOWN`).
 - Limits: 180 requests/minute, 10,000/day per store (50,000 for corporate stores).
@@ -84,8 +96,7 @@ npm test      --workspace=plugins/core/tray   # vitest: mocked-fetch tests + std
 `mcp/` is plain runtime JavaScript (`@modelcontextprotocol/sdk` + `zod` only);
 `scripts/build-plugins.sh` runs `npm install` inside it at build time.
 
-Not yet verified against a live store: that `PUT` bodies are accepted as JSON (the docs show the
-JSON structure but form-encoded samples), whether the `name` product filter is a partial match,
+Not yet verified against a live store: whether the `name` product filter is a partial match,
 the zone of the expiry dates, whether a refresh rotates the refresh token, whether the same `code`
 can be exchanged again after its tokens expire, and whether `PUT /orders/cancel` touches the
 payment.

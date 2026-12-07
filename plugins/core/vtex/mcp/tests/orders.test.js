@@ -77,18 +77,34 @@ describe("vtex_get_order", () => {
     expect(cl.query.get("userId")).toBe("user-123");
   });
 
-  it("accepts the CPF on the order in any formatting", async () => {
+  it("never opens an order on a CPF alone; a CPF only narrows an email match", async () => {
     const server = serverWithAllTools();
     mockFetch(routes());
-    const res = await server.call(
+    const cpfOnly = await server.call(
       "vtex_get_order",
       { order_number: ORDER_ID, document: "123.456.789-09" },
       NOBODY,
     );
-    expect(res.isError).toBe(false);
+    expect(cpfOnly.error.code).toBe("PRECONDITION");
+    expect(cpfOnly.error.details.reason).toBe("IDENTITY_REQUIRED");
+    expect(cpfOnly.text).not.toMatch(/Ana|Souza|example\.com/);
+
+    const both = await server.call(
+      "vtex_get_order",
+      { order_number: ORDER_ID, email: "ana@example.com", document: "123.456.789-09" },
+      NOBODY,
+    );
+    expect(both.isError).toBe(false);
+
+    const wrongCpf = await server.call(
+      "vtex_get_order",
+      { order_number: ORDER_ID, email: "ana@example.com", document: "98765432100" },
+      NOBODY,
+    );
+    expect(wrongCpf.error.details.reason).toBe("IDENTITY_MISMATCH");
   });
 
-  it("refuses without identity, and on a wrong CPF, without leaking order data", async () => {
+  it("refuses without identity, and on a wrong email, without leaking order data", async () => {
     const server = serverWithAllTools();
     mockFetch(routes());
     const none = await server.call("vtex_get_order", { order_number: ORDER_ID }, NOBODY);
@@ -97,7 +113,7 @@ describe("vtex_get_order", () => {
 
     const wrong = await server.call(
       "vtex_get_order",
-      { order_number: ORDER_ID, document: "98765432100" },
+      { order_number: ORDER_ID, email: "eve@example.org", document: "12345678909" },
       NOBODY,
     );
     expect(wrong.error.details.reason).toBe("IDENTITY_MISMATCH");

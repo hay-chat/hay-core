@@ -46,7 +46,7 @@ only by the store owner, for stores that build their own integration. This plugi
 
 | Tool | Risk | What it does |
 | --- | --- | --- |
-| `loja_integrada_get_order` | read | Order by number, gated on the shopper's email, phone or CPF/CNPJ (or a verified customer): status and meaning, items, BRL totals, payments, shipments with tracking, status history, `supportSummary` |
+| `loja_integrada_get_order` | read | Order by number, gated on the shopper's email or phone (or a verified customer); a CPF/CNPJ is checked in addition, never instead: status and meaning, items, BRL totals, payments, shipments with tracking, status history, `supportSummary` |
 | `loja_integrada_get_order_tracking` | read | Shipments of an order: method, delivery days, tracking code, Enviali carrier events |
 | `loja_integrada_find_customer` | read (customerData) | Account by email: name, phones, masked CPF/CNPJ, addresses, group, 5 recent orders |
 | `loja_integrada_list_customer_orders` | read (customerData) | Orders by email, newest first |
@@ -63,9 +63,11 @@ order creation, coupons and catalog edits.
 
 - An order's path id is its number (`GET /v1/pedido/{numero}`).
 - Customers can only be searched by email (`GET /v1/cliente/search?cliente_email=`). There is no
-  documented CPF or phone filter, so a CPF proves ownership of an order the shopper names by number;
-  it cannot list orders by itself.
+  documented CPF or phone filter. A CPF never proves ownership on its own (it is printed on invoices
+  and boletos): it is only checked in addition to the email or phone on the order.
 - `GET /v1/pedido/search` has no sort; a customer's newest orders come from reading the last page.
+  `cliente_id` is not a documented filter, so each row's `cliente` URI is checked against the
+  customer and other customers' rows are dropped.
 - There is no product name search (only `sku`, `ativo`, date filters), so a name query scans the
   first 200 active products and says so when the catalog is larger.
 - Carrier events come from `GET /enviali/v2/postage/tracking/{code}`, which only knows Enviali

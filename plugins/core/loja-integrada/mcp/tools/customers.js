@@ -118,12 +118,17 @@ function registerCustomerTools(server) {
           .flatMap((l) => l.orders)
           .sort((a, b) => Number(b.numero) - Number(a.numero))
           .slice(0, limit);
-        const total = lists.reduce((s, l) => s + (l.total ?? 0), 0);
+        const total = lists.every((l) => l.total !== null)
+          ? lists.reduce((s, l) => s + l.total, 0)
+          : null;
         return ok({
           email,
           total,
           orders: orders.map(summarizeOrder),
-          more: total > orders.length ? `${total - orders.length} older orders not shown.` : null,
+          more:
+            total !== null && total > orders.length
+              ? `${total - orders.length} older orders not shown.`
+              : null,
         });
       } catch (err) {
         return fail(err);

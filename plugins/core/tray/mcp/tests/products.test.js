@@ -103,8 +103,6 @@ describe("tray_search_products", () => {
   });
 
   it("maps a rejected token to AUTH_FAILED", async () => {
-    process.env.TRAY_REFRESH_TOKEN = "";
-    useEnv({ TRAY_REFRESH_TOKEN: "" });
     mockFetch([
       { method: "GET", path: `${P}/products`, reply: () => ({ status: 401, body: { code: 401 } }) },
     ]);

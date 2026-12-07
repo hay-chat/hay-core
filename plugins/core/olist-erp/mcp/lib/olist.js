@@ -11,6 +11,7 @@
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
+const { assertRecordAccess } = require("@hay/plugin-sdk/identity");
 const { staleTracking } = require("@hay/plugin-sdk/stale-tracking");
 const { olistApi, olistGetOrNull, OlistApiError } = require("./client");
 const { compact } = require("./format");
@@ -119,10 +120,13 @@ const orderNotFound = (ref) =>
 /**
  * Find an order from what the customer gave: the internal id, the ERP order
  * number, or the e-commerce/marketplace order number. Returns the full order.
- * Several orders can share an e-commerce number (different channels): those
- * come back as candidates instead of a guess.
+ * Several orders can share an e-commerce number (different channels): staff
+ * get the candidates instead of a guess, anyone else only the ones `owns`
+ * accepts (see pickCandidate).
+ * @param {{ order_id?: string, reference?: string }} args
+ * @param {{ staff?: boolean, owns?: (order: object) => boolean }} access
  */
-async function resolveOrder({ order_id, reference }) {
+async function resolveOrder({ order_id, reference }, { staff = false, owns = () => false } = {}) {
   if (order_id !== undefined && order_id !== null && String(order_id).trim()) {
     const id = digits(order_id);
     const order = id ? await olistGetOrNull(`/pedidos/${id}`) : null;
@@ -138,31 +142,73 @@ async function resolveOrder({ order_id, reference }) {
 
   for (const query of searches) {
     const found = await olistList("/pedidos", { ...query, limit: 5 });
-    if (found.length > 1) {
-      throw toolError(
-        "BAD_INPUT",
-        `More than one order matches "${ref}". Ask the customer which one they mean ` +
-          "(channel and date), then call again with order_id.",
-        {
-          details: {
-            matches: found.map((o) =>
-              compact({
-                order_id: o.id,
-                number: o.numeroPedido,
-                channel: o.ecommerce?.nome || o.ecommerce?.canalVenda,
-                createdAt: o.dataCriacao,
-              }),
-            ),
-          },
-        },
-      );
-    }
+    if (found.length > 1) return pickCandidate(found, ref, { staff, owns });
     if (found.length === 1) {
       const order = await olistGetOrNull(`/pedidos/${found[0].id}`);
       if (order) return order;
     }
   }
   throw orderNotFound(ref);
+}
+
+/**
+ * How resolveOrder may treat ambiguous references for this caller: staff see
+ * the candidates, anyone else only orders the access check accepts.
+ */
+function orderAccess(identity, given) {
+  return {
+    staff: identity.trust === "staff",
+    owns: (order) => {
+      try {
+        assertRecordAccess(identity, contactsOf(order.cliente), given);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
+const candidateRow = (o) =>
+  compact({
+    order_id: o.id,
+    number: o.numeroPedido,
+    channel: o.ecommerce?.nome || o.ecommerce?.canalVenda,
+    createdAt: o.dataCriacao,
+  });
+
+/**
+ * Several orders share the reference. Staff get the candidates to pick from.
+ * Anyone else learns nothing about orders that are not theirs: each candidate
+ * is opened and kept only if `owns` accepts it; one left is the order, several
+ * are listed, none gives only the count.
+ */
+async function pickCandidate(found, ref, { staff, owns }) {
+  const ask =
+    "Ask the customer which one they mean (channel and date), then call again with order_id.";
+  if (staff) {
+    throw toolError("BAD_INPUT", `More than one order matches "${ref}". ${ask}`, {
+      details: { matches: found.map(candidateRow) },
+    });
+  }
+  const theirs = [];
+  for (const row of found) {
+    const order = await olistGetOrNull(`/pedidos/${row.id}`);
+    if (order && owns(order)) theirs.push(order);
+  }
+  if (theirs.length === 1) return theirs[0];
+  if (theirs.length > 1) {
+    throw toolError("BAD_INPUT", `${theirs.length} of this customer's orders match "${ref}". ${ask}`, {
+      details: { matches: theirs.map(candidateRow) },
+    });
+  }
+  throw toolError(
+    "PRECONDITION",
+    `${found.length} orders match "${ref}", and none can be shown without the email or phone ` +
+      "used on it. Ask the customer for it (or to confirm it); do not reveal or hint at " +
+      "anything about these orders.",
+    { details: { reason: "IDENTITY_REQUIRED", count: found.length } },
+  );
 }
 
 /**
@@ -387,6 +433,124 @@ function byNewest(a, b) {
   return (Number(b.id) || 0) - (Number(a.id) || 0);
 }
 
+// --- Full-record updates ---------------------------------------------------
+//
+// PUT /contatos/{id} and PUT /pedidos/{id} take the whole record
+// (AtualizarContatoModelRequest / AtualizarPedidoModelRequest), so a field
+// left out may be cleared. Updates send every request field the GET returned,
+// with the changes on top. Nested references go back as `{ id }`.
+
+const idRef = (value) =>
+  value && value.id !== undefined && value.id !== null ? { id: value.id } : undefined;
+
+/** Request fields of CriarAtualizarContatoModelRequest copied as they are from the GET. */
+const CONTACT_FIELDS = [
+  "nome",
+  "codigo",
+  "fantasia",
+  "tipoPessoa",
+  "cpfCnpj",
+  "inscricaoEstadual",
+  "rg",
+  "telefone",
+  "celular",
+  "email",
+  "endereco",
+  "enderecoCobranca",
+  "inscricaoMunicipal",
+  "telefoneAdicional",
+  "emailNfe",
+  "site",
+  "regimeTributario",
+  "estadoCivil",
+  "profissao",
+  "sexo",
+  "dataNascimento",
+  "naturalidade",
+  "nomePai",
+  "nomeMae",
+  "cpfPai",
+  "cpfMae",
+  "limiteCredito",
+  "situacao",
+  "observacoes",
+  "observacoesDoContato",
+];
+
+/**
+ * The PUT /contatos/{id} body: the contact as GET /contatos/{id} returned it
+ * (ObterContatoModelResponse), in request shape, with `changes` applied.
+ * TODO(verify): whether PUT re-creates the `contatos` (people) it is sent;
+ * the spec models them as a full list, so they go back unchanged.
+ */
+function contactUpdateBody(current, changes) {
+  const body = {};
+  for (const field of CONTACT_FIELDS) {
+    if (current[field] !== undefined) body[field] = current[field];
+  }
+  const seller = idRef(current.vendedor);
+  if (seller) body.vendedor = seller;
+  if (Array.isArray(current.tipos)) {
+    body.tipos = current.tipos.map((t) => t?.id).filter((id) => id !== undefined && id !== null);
+  }
+  if (Array.isArray(current.contatos)) {
+    body.contatos = current.contatos.map(({ nome, telefone, ramal, email, setor }) => ({
+      nome,
+      telefone,
+      ramal,
+      email,
+      setor,
+    }));
+  }
+  return { ...body, ...changes };
+}
+
+/**
+ * The PUT /pedidos/{id} body: every field AtualizarPedidoModelRequest takes,
+ * from the order as GET /pedidos/{id} returned it, with `changes` applied.
+ */
+function orderUpdateBody(order, changes) {
+  const body = {
+    dataPrevista: order.dataPrevista ?? null,
+    dataEnvio: order.dataEnvio ?? null,
+    observacoes: order.observacoes ?? null,
+    observacoesInternas: order.observacoesInternas ?? null,
+  };
+  const payment = order.pagamento || {};
+  const pagamento = {};
+  if (Array.isArray(payment.parcelas)) {
+    // The response may carry the form/means of payment on the order's payment
+    // rather than on each installment; the request wants them per installment.
+    pagamento.parcelas = payment.parcelas.map((p) => {
+      const form = idRef(p.formaRecebimento) || idRef(payment.formaRecebimento);
+      const means = idRef(p.meioPagamento) || idRef(payment.meioPagamento);
+      return {
+        dias: p.dias ?? null,
+        data: p.data ?? null,
+        valor: p.valor ?? null,
+        observacoes: p.observacoes ?? null,
+        ...(form ? { formaRecebimento: form } : {}),
+        ...(means ? { meioPagamento: means } : {}),
+      };
+    });
+  }
+  if (idRef(payment.categoria)) pagamento.categoria = idRef(payment.categoria);
+  if (Object.keys(pagamento).length) body.pagamento = pagamento;
+  if (Array.isArray(order.pagamentosIntegrados)) {
+    body.pagamentosIntegrados = order.pagamentosIntegrados.map(
+      ({ valor, tipoPagamento, cnpjIntermediador, codigoAutorizacao, codigoBandeira }) => ({
+        valor,
+        tipoPagamento,
+        cnpjIntermediador,
+        codigoAutorizacao,
+        codigoBandeira,
+      }),
+    );
+  }
+  if (idRef(order.naturezaOperacao)) body.naturezaOperacao = idRef(order.naturezaOperacao);
+  return { ...body, ...changes };
+}
+
 module.exports = {
   MAX_ORDERS,
   ORDER_STATUS,
@@ -400,6 +564,9 @@ module.exports = {
   olistList,
   parseOrderReference,
   resolveOrder,
+  orderAccess,
+  contactUpdateBody,
+  orderUpdateBody,
   shapeOrderRow,
   shapeOrder,
   shapeInvoice,

@@ -30,6 +30,8 @@ const {
   contactsOf,
   olistList,
   resolveOrder,
+  orderAccess,
+  orderUpdateBody,
   shapeOrderRow,
   shapeOrder,
   invoiceLinkOf,
@@ -61,8 +63,9 @@ const ORDER_REF = {
 
 /** The order, once the caller has shown it is theirs (or is staff). */
 async function resolveOrderFor(args, extra) {
-  const order = await resolveOrder(args);
-  assertRecordAccess(callerIdentity(extra), contactsOf(order.cliente), args);
+  const identity = callerIdentity(extra);
+  const order = await resolveOrder(args, orderAccess(identity, args));
+  assertRecordAccess(identity, contactsOf(order.cliente), args);
   return order;
 }
 
@@ -204,16 +207,12 @@ function registerOrderTools(server) {
       const order = await resolveOrderFor(args, extra);
       const notes = appendNote(order.observacoesInternas, args.note);
 
-      // The four editable fields go back together, so a full-replace PUT keeps
-      // the delivery dates and the customer-facing note as they were.
-      // TODO(verify): whether PUT /pedidos/{id} treats omitted fields as unchanged.
+      // PUT takes the whole AtualizarPedidoModelRequest: everything the order
+      // has goes back (payment installments, nature of operation, dates, the
+      // customer-facing note) so nothing is cleared. `order` is the full
+      // GET /pedidos/{id}; resolveOrderFor fails before here if it cannot be read.
       await olistApi("PUT", `/pedidos/${order.id}`, {
-        body: {
-          dataPrevista: order.dataPrevista ?? null,
-          dataEnvio: order.dataEnvio ?? null,
-          observacoes: order.observacoes ?? null,
-          observacoesInternas: notes,
-        },
+        body: orderUpdateBody(order, { observacoesInternas: notes }),
       });
 
       const marker = args.marker?.trim();

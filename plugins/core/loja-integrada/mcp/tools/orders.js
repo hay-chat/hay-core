@@ -7,8 +7,8 @@
  *   loja_integrada_request_cancellation       PUT /v1/situacao/pedido/{n} {cancelamento_solicitado}
  *
  * No store-wide order browsing on purpose: a customer-facing agent only sees
- * orders whose owner it has matched (email, phone, CPF/CNPJ or a verified
- * customer). Money statuses (pago, devolvido) are never set from here: the
+ * orders whose owner it has matched (email or phone, or a verified customer;
+ * a CPF/CNPJ is checked in addition, never instead). Money statuses (pago, devolvido) are never set from here: the
  * payment provider moves money and sets them.
  */
 
@@ -38,7 +38,10 @@ const ORDER_REF = {
   cpf: z
     .string()
     .optional()
-    .describe('CPF or CNPJ the customer gave for this order, with or without punctuation, e.g. "123.456.789-09".'),
+    .describe(
+      'Optional CPF or CNPJ the customer gave, with or without punctuation, e.g. "123.456.789-09". ' +
+        "Checked in addition to the email or phone, never instead.",
+    ),
 };
 
 const HOW_REFUNDS_WORK =
@@ -59,8 +62,8 @@ function registerOrderTools(server) {
         "items, totals in BRL, payments (method, card brand, installments, amount paid), " +
         "shipping method, tracking codes with carrier events, status history and a " +
         "supportSummary (isPaid, awaitingPayment, isCancellable, dispatched, shippedAt, " +
-        "deliveredAt, stale tracking). Pass the email, phone or CPF/CNPJ the customer gave " +
-        "unless they are already verified.",
+        "deliveredAt, stale tracking). Pass the email or phone the customer gave unless they " +
+        "are already verified.",
       inputSchema: ORDER_REF,
       annotations: READ,
     },

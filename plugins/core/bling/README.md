@@ -59,7 +59,10 @@ One tool per support step, not per endpoint. All are prefixed `bling_`.
 | `bling_update_customer_contact` | write `customer_update`      | Changes the verified customer's phone, mobile or main address. Not email, name or CPF/CNPJ; orders already placed keep their delivery address                      |
 
 Ownership: an order or invoice is shown or changed only for staff, the verified customer whose
-email or phone is on the Bling contact, or a shopper who typed the email, phone or CPF/CNPJ on it.
+email or phone is on the Bling contact, or a shopper who typed the email or phone on it. A CPF/CNPJ
+never opens an order on its own (it is printed on invoices and boletos); when given it must match as
+well. When several orders share a number, staff get the candidates; anyone else gets the order that
+is theirs, or only the count.
 Customer-data tools run only for the verified customer and return only their records. There is no
 store-wide order browsing. An order number that is not in Bling but looks like a marketplace order
 (Mercado Livre, Shopee, Amazon…) gets the marketplace's after-sale route

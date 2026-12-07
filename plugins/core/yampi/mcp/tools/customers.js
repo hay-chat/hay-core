@@ -100,14 +100,21 @@ async function resolveSubject(identity, { email, document }) {
   } else if (lookupEmail) {
     account = await findCustomerByEmail(lookupEmail);
   }
-  if (account && identity.trust !== "staff") {
-    assertOwnsRecord(identity, { emails: [account.email], phones: phoneVariants(account.phone) });
+  if (identity.trust === "staff") {
+    return { account, email: account?.email || lookupEmail || null, doc };
   }
-  if (!account && doc && identity.trust !== "staff") {
-    // Nothing to check the document against: never list orders for an unmatched CPF.
-    return { account: null, email: lookupEmail, doc: null };
+  // Not staff: orders are only ever listed by the matched account's own
+  // document/email, never by a document the caller typed.
+  if (!account) return { account: null, email: lookupEmail, doc: null };
+  assertOwnsRecord(identity, { emails: [account.email], phones: phoneVariants(account.phone) });
+  if (doc && doc !== documentDigits(account.cpf || account.cnpj)) {
+    throw toolError(
+      "PRECONDITION",
+      "That CPF/CNPJ is not the one on this customer's account. Only their own records can be " +
+        "looked up; do not reveal or hint at anything about other customers.",
+    );
   }
-  return { account, email: account?.email || lookupEmail || null, doc };
+  return { account, email: account.email || lookupEmail || null, doc: null };
 }
 
 /** A customer's orders, newest first: by CPF/CNPJ when known, else by exact email. */

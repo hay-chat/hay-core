@@ -14,12 +14,7 @@
 const { staleTracking, stalestShipment } = require("@hay/plugin-sdk/stale-tracking");
 const { orderNotFoundError } = require("@hay/plugin-sdk/marketplace-orders");
 const { toolError, isToolError } = require("@hay/plugin-sdk/tool-errors");
-const {
-  callerIdentity,
-  ownsRecord,
-  hasIdentity,
-  assertRecordAccess,
-} = require("@hay/plugin-sdk/identity");
+const { callerIdentity, assertRecordAccess, sameEmail } = require("@hay/plugin-sdk/identity");
 const { vtexApi } = require("./client");
 const { money, digits, text } = require("./format");
 const { searchProfiles, profileContacts, isAliasEmail } = require("./customers");
@@ -144,8 +139,10 @@ async function orderContacts(order) {
 
 /**
  * Gate before an order is shown or changed. Staff see any order; a verified
- * customer sees their own; anyone else must give the email, phone or CPF/CNPJ
- * on the order. Never echoes anything from the order in a refusal.
+ * customer sees their own; anyone else must give the email or phone on the
+ * order. A CPF/CNPJ is printed on invoices and boletos, so it never proves
+ * ownership on its own: when given it must also match, after the email/phone
+ * did. Never echoes anything from the order in a refusal.
  * @param {object} order
  * @param {object} extra - MCP handler extra (carries the verified customer)
  * @param {{ email?: string, phone?: string, document?: string }} given
@@ -154,30 +151,45 @@ async function assertOrderAccess(order, extra, given = {}) {
   const identity = callerIdentity(extra);
   if (identity.trust === "staff") return;
   const contacts = await orderContacts(order);
-  if (ownsRecord(identity, contacts)) return;
-
+  assertRecordAccess(identity, contacts, { email: given.email, phone: given.phone });
   const document = digits(given.document);
-  if (document) {
-    const onOrder = digits(order?.clientProfileData?.document);
-    if (document.length >= 11 && document === onOrder) return;
-    if (!hasIdentity(given)) {
-      throw toolError(
-        "PRECONDITION",
-        "The CPF/CNPJ given does not match this order. Nothing about the order can be shared " +
-          "or changed; do not reveal or hint at any detail on the order. Ask the customer to " +
-          "confirm the email or CPF used at checkout, or hand off to the team.",
-        { details: { reason: "IDENTITY_MISMATCH" } },
-      );
-    }
-  } else if (!hasIdentity(given)) {
+  if (document && document !== digits(order?.clientProfileData?.document)) {
     throw toolError(
       "PRECONDITION",
-      "Ask the customer for the email, phone or CPF/CNPJ used on the order first; the order " +
-        "can only be opened or changed after it matches.",
-      { details: { reason: "IDENTITY_REQUIRED" } },
+      "The CPF/CNPJ given does not match this order. Nothing about the order can be shared " +
+        "or changed; do not reveal or hint at any detail on the order. Ask the customer to " +
+        "confirm the CPF used at checkout, or hand off to the team.",
+      { details: { reason: "IDENTITY_MISMATCH" } },
     );
   }
-  assertRecordAccess(identity, contacts, { email: given.email, phone: given.phone });
+}
+
+/**
+ * Keep only the list rows whose order belongs to the customer searched for.
+ * The OMS fulltext `q` also matches names and partial values, and list rows
+ * carry no email or document, so each order is opened and checked: its
+ * email, its CPF/CNPJ (document searches) or its CL profile id.
+ * @param {object[]} rows - raw rows of GET /api/oms/pvt/orders
+ * @param {{ email?: string, document?: string, userIds: string[] }} owner
+ */
+async function ownedRows(rows, owner) {
+  const userIds = new Set(owner.userIds.filter(Boolean));
+  const keep = await Promise.all(
+    rows.map(async (row) => {
+      let order;
+      try {
+        order = await vtexApi("GET", `/api/oms/pvt/orders/${encodeURIComponent(row.orderId)}`);
+      } catch (err) {
+        if (isNotFound(err)) return false;
+        throw err;
+      }
+      const profile = order?.clientProfileData || {};
+      if (profile.userProfileId && userIds.has(profile.userProfileId)) return true;
+      if (owner.email && sameEmail(profile.email, owner.email)) return true;
+      return Boolean(owner.document) && digits(profile.document) === owner.document;
+    }),
+  );
+  return rows.filter((_, i) => keep[i]);
 }
 
 /** Latest carrier event of a package (courierStatus.data), or null. */
@@ -403,6 +415,7 @@ module.exports = {
   resolveOrder,
   orderContacts,
   assertOrderAccess,
+  ownedRows,
   packagesOf,
   deliveryOf,
   cancelBlocker,

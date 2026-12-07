@@ -43,7 +43,10 @@ const SHOPPER_IDENTITY = {
   document: z
     .string()
     .optional()
-    .describe("CPF or CNPJ the customer gave for this order, with or without punctuation."),
+    .describe(
+      "Optional CPF or CNPJ the customer gave, with or without punctuation. Checked in addition " +
+        "to the email or phone, never instead.",
+    ),
 };
 
 const ORDER_REF = {
@@ -138,8 +141,8 @@ function registerOrderTools(server) {
     "Get one order from Bling by the number the customer has (store or marketplace order number, " +
       "or the Bling number) or by order_id: status, sales channel (store/marketplace), items, " +
       "totals, installments, carrier, delivery address, tracking codes, and the invoice (NF-e) " +
-      "number, state and DANFE link. The customer must be verified, or give the email, phone or " +
-      "CPF/CNPJ on the order; it is checked before anything is returned.",
+      "number, state and DANFE link. The customer must be verified, or give the email or phone on " +
+      "the order; it is checked before anything is returned.",
     ORDER_REF,
     handle(async (args, extra) => {
       const { order, contact } = await resolveOrderFor(args, callerIdentity(extra));

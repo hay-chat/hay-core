@@ -27,9 +27,10 @@ const CUSTOMER = {
   tipo: "PF",
 };
 
-function orderRow(numero) {
+function orderRow(numero, clienteId = CUSTOMER.id) {
   return {
     numero,
+    cliente: `/api/v1/cliente/${clienteId}`,
     situacao: { codigo: "pedido_pago", nome: "Pedido Pago" },
     data_criacao: `2026-10-${String(numero % 28 + 1).padStart(2, "0")}T10:00:00`,
     valor_total: "50.00",
@@ -126,6 +127,23 @@ describe("loja_integrada_list_customer_orders", () => {
     expect(res.data.orders.map((o) => o.number)).toEqual([60, 59, 58]);
     expect(res.data.total).toBe(60);
     expect(res.data.more).toMatch(/57 older/);
+  });
+
+  it("drops rows of other customers when the search ignores cliente_id", async () => {
+    const mixed = [orderRow(10), orderRow(11, 99999), orderRow(12), orderRow(13, 88888)];
+    mockFetch(routes({ total: 4, orders: mixed }).list);
+    const res = await server().call(
+      "loja_integrada_list_customer_orders",
+      {},
+      verified({ email: "joao@example.com" }),
+    );
+    expect(res.data.orders.map((o) => o.number)).toEqual([12, 10]);
+    expect(res.data.total).toBeNull();
+    expect(res.data.more).toBeNull();
+
+    const found = await server().call("loja_integrada_find_customer", {}, verified({ email: "joao@example.com" }));
+    expect(found.data.recentOrders.map((o) => o.number)).toEqual([12, 10]);
+    expect(found.data.orderCount).toBeNull();
   });
 
   it("validates the email shape", async () => {

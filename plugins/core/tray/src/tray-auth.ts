@@ -13,6 +13,12 @@
  * own host. The worker keeps the tokens in `ctx.state` (encrypted at rest by
  * core), keyed to the store address and code, so a restart reuses or
  * refreshes them instead of spending the code again.
+ *
+ * Step 2 sends Hay.chat's partner consumer_secret, shared by every store, to
+ * the store's API host. A host the merchant types could be their own server
+ * (a custom domain is DNS they control), so the secret only ever goes to a
+ * host Tray runs: a store address under TRAY_HOST_SUFFIX. The manifest's
+ * egress rule enforces the same suffix in core's proxy.
  */
 
 import { createHash } from "node:crypto";
@@ -39,6 +45,8 @@ export interface TrayStoreInfo {
 }
 
 const STATE_KEY = "tokens";
+/** Tray's own store hosts (e.g. https://trayparceiros.commercesuite.com.br/web_api in Tray's docs). */
+export const TRAY_HOST_SUFFIX = ".commercesuite.com.br";
 const TIMEOUT_MS = 20_000;
 /** Refresh an access token this close to its stated expiry. */
 const ACCESS_MARGIN_MS = 10 * 60 * 1000;
@@ -82,6 +90,16 @@ export function normalizeApiAddress(raw: string | undefined | null): string | nu
   }
   const path = url.pathname.replace(/\/+$/, "").replace(/\/web_api$/i, "");
   return `https://${url.host.toLowerCase()}${path}/web_api`;
+}
+
+/** True when the API address is on a host Tray runs (see TRAY_HOST_SUFFIX). */
+export function isTrayHosted(apiAddress: string): boolean {
+  try {
+    const url = new URL(apiAddress);
+    return url.protocol === "https:" && !url.port && url.hostname.endsWith(TRAY_HOST_SUFFIX);
+  } catch {
+    return false;
+  }
 }
 
 /** Tray dates ("2026-12-07 14:58:21") carry no zone; they are Brasília time (UTC-3). */
@@ -160,6 +178,14 @@ export async function exchangeCode(
   consumerSecret: string,
   code: string,
 ): Promise<TrayTokens> {
+  if (!isTrayHosted(apiAddress)) {
+    // Never send the partner secret anywhere but a Tray-run host.
+    throw new TrayAuthError(
+      `Use your store's Tray address, ending in ${TRAY_HOST_SUFFIX} (for example ` +
+        `https://minhaloja${TRAY_HOST_SUFFIX}).`,
+      400,
+    );
+  }
   const res = await fetch(`${apiAddress}/auth`, {
     method: "POST",
     headers: {
@@ -271,4 +297,41 @@ export async function ensureTokens(input: EnsureTokensInput): Promise<TrayTokens
     await state.set(STATE_KEY, tokens, ttlMs ? { ttlMs } : undefined);
   }
   return tokens;
+}
+
+export interface TokenKeeper {
+  /** The tokens as last obtained; read synchronously by the MCP env function. */
+  current: () => TrayTokens;
+  stop: () => void;
+}
+
+/**
+ * Keep the tokens fresh while the worker runs. The worker is the only place
+ * that renews them, because only it can save them to `ctx.state`: if the MCP
+ * server renewed in memory and Tray rotated the refresh token, the stored one
+ * would stop working and the store would disconnect at the next restart.
+ * `renew` is ensureTokens with the connection settings: it refreshes (and
+ * saves) only when the access token is about to expire.
+ */
+export function startTokenKeeper(
+  initial: TrayTokens,
+  renew: () => Promise<TrayTokens>,
+  { intervalMs = 60_000, onError }: { intervalMs?: number; onError: (error: unknown) => void },
+): TokenKeeper {
+  let tokens = initial;
+  let running = false;
+  const timer = setInterval(() => {
+    if (running) return;
+    running = true;
+    renew()
+      .then((next) => {
+        tokens = next;
+      })
+      .catch(onError)
+      .finally(() => {
+        running = false;
+      });
+  }, intervalMs);
+  timer.unref?.();
+  return { current: () => tokens, stop: () => clearInterval(timer) };
 }

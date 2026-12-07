@@ -3,14 +3,27 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { serverWithAllTools, mockFetch, verified, NOBODY } = require("./harness");
-const { PROFILE, orderList, listItem } = require("./fixtures");
+const { PROFILE, ORDER_ID, order, orderList, listItem } = require("./fixtures");
 
 const CL = "/api/dataentities/CL/search";
 const ORDERS = "/api/oms/pvt/orders";
 
-function routes({ profiles = [PROFILE], orders = orderList(), ordersStatus } = {}) {
+/** Order details by id; the default order belongs to PROFILE (userProfileId user-123). */
+function routes({
+  profiles = [PROFILE],
+  orders = orderList(),
+  ordersStatus,
+  details = { [ORDER_ID]: order() },
+} = {}) {
   return [
     { path: CL, reply: () => profiles },
+    {
+      path: /^\/api\/oms\/pvt\/orders\/.+/,
+      reply: (ctx) => {
+        const found = details[decodeURIComponent(ctx.path.split("/").pop())];
+        return found ?? { status: 404, body: { error: { message: "not found" } } };
+      },
+    },
     {
       path: ORDERS,
       reply: () => (ordersStatus ? { status: ordersStatus, body: "" } : orders),
@@ -122,7 +135,11 @@ describe("vtex_list_customer_orders", () => {
   it("pages a customer's orders, capping the page size", async () => {
     const server = serverWithAllTools();
     const items = [listItem(), listItem({ orderId: "1268540501457-01", status: "canceled" })];
-    const { calls } = mockFetch(routes({ orders: orderList(items, 42) }));
+    const details = {
+      [ORDER_ID]: order(),
+      "1268540501457-01": order({ orderId: "1268540501457-01", status: "canceled" }),
+    };
+    const { calls } = mockFetch(routes({ orders: orderList(items, 42), details }));
     const res = await server.call("vtex_list_customer_orders", {
       email: "ana@example.com",
       limit: 50,
@@ -130,10 +147,40 @@ describe("vtex_list_customer_orders", () => {
     });
     expect(res.data.items).toHaveLength(2);
     expect(res.data.items[1].statusLabel).toBe("Cancelled");
-    expect(res.data.total).toBe(42);
+    expect(res.data.total).toBeUndefined();
     const list = calls.find((c) => c.path === ORDERS);
     expect(list.query.get("per_page")).toBe("20");
     expect(list.query.get("page")).toBe("2");
+  });
+
+  it("drops fulltext hits that are not the customer's own orders", async () => {
+    const server = serverWithAllTools();
+    const stranger = {
+      email: "x1@ct.vtex.com.br",
+      document: "98765432100",
+      userProfileId: "user-999",
+      firstName: "Ana",
+      lastName: "Outra",
+    };
+    const items = [
+      listItem(),
+      listItem({ orderId: "2000000000001-01" }), // another Ana, matched by name
+      listItem({ orderId: "2000000000002-01" }), // gone since the search
+    ];
+    const details = {
+      [ORDER_ID]: order(),
+      "2000000000001-01": order({ orderId: "2000000000001-01", clientProfileData: stranger }),
+    };
+    mockFetch(routes({ orders: orderList(items, 3), details }));
+    const res = await server.call(
+      "vtex_list_customer_orders",
+      {},
+      verified({ email: "ana@example.com" }),
+    );
+    expect(res.data.items.map((i) => i.orderId)).toEqual([ORDER_ID]);
+
+    const byCpf = await server.call("vtex_find_customer", { document: "12345678909" });
+    expect(byCpf.data.recentOrders.map((i) => i.orderId)).toEqual([ORDER_ID]);
   });
 
   it("cannot search an email with a plus sign and says what to do instead", async () => {
@@ -148,6 +195,7 @@ describe("vtex_list_customer_orders", () => {
   it("reports rate limiting as retryable", async () => {
     const server = serverWithAllTools();
     mockFetch([
+      { path: CL, reply: () => [PROFILE] },
       { path: ORDERS, reply: () => ({ status: 429, body: "", headers: { "Retry-After": "0" } }) },
     ]);
     const res = await server.call("vtex_list_customer_orders", { email: "ana@example.com" });

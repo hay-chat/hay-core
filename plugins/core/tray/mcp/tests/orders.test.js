@@ -170,6 +170,28 @@ describe("tray_get_order_tracking", () => {
     const res = await server.call("tray_get_order_tracking", { order_number: "1167" });
     expect(res.data.summary).toMatch(/delivered on 2025-02-10/);
   });
+
+  it("is gated like tray_get_order: sequential numbers cannot be walked", async () => {
+    const shipped = makeOrder({ sending_code: "QB123456789BR", shipment_date: "2025-02-07" });
+    mockFetch(orderRoutes(shipped));
+    const none = await server.call("tray_get_order_tracking", { order_number: "1167" }, NOBODY);
+    expect(none.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    expect(none.text).not.toMatch(/QB123456789BR/);
+
+    const wrong = await server.call(
+      "tray_get_order_tracking",
+      { order_number: "1167", email: "eve@example.com" },
+      NOBODY,
+    );
+    expect(wrong.error.details.reason).toBe("IDENTITY_MISMATCH");
+
+    const own = await server.call(
+      "tray_get_order_tracking",
+      { order_number: "1167", email: "danilo@example.com" },
+      NOBODY,
+    );
+    expect(own.data.trackingCode).toBe("QB123456789BR");
+  });
 });
 
 describe("tray_cancel_order", () => {
@@ -246,6 +268,21 @@ describe("tray_cancel_order", () => {
 });
 
 describe("tray_update_order_status", () => {
+  it("is staff only: a shopper, even verified and owning the order, cannot change it", async () => {
+    const writes = [];
+    mockFetch([...orderRoutes(makeOrder(), { writes }), STATUSES]);
+    for (const caller of [NOBODY, verified({ email: "danilo@example.com" })]) {
+      const res = await server.call(
+        "tray_update_order_status",
+        { order_number: "1167", status: "enviado", email: "danilo@example.com" },
+        caller,
+      );
+      expect(res.error.code).toBe("PRECONDITION");
+      expect(res.error.message).toMatch(/Only the store's team/);
+    }
+    expect(writes).toEqual([]);
+  });
+
   it("resolves the status name leniently and writes status_id", async () => {
     const writes = [];
     mockFetch([...orderRoutes(makeOrder(), { writes }), STATUSES]);

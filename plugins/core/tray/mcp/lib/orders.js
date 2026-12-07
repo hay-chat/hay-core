@@ -142,6 +142,12 @@ function itemsOf(order) {
     }));
 }
 
+/**
+ * The delivery address. GET /orders/{id}/complete carries no address of the
+ * order's own (Tray docs, #dados-completo-do-pedido-get: only `billing_address`,
+ * `PickupLocation` and the customer's `CustomerAddresses`), so this is the
+ * customer's address flagged `type_delivery`, else their first one.
+ */
 function deliveryAddressOf(order) {
   const addresses = (order.Customer?.CustomerAddresses || [])
     .map((row) => row?.CustomerAddress)

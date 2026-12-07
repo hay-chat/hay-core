@@ -7,8 +7,8 @@
  *   vtex_add_order_note      POST /api/oms/pvt/orders/{id}/interactions  (Checkout › Orders Full Access)
  *
  * Every tool takes the order number as the customer gives it and checks the
- * caller may see the order (verified customer, or matching email/phone/CPF)
- * before anything is returned or changed.
+ * caller may see the order (verified customer, or matching email/phone; a
+ * CPF/CNPJ only narrows) before anything is returned or changed.
  */
 
 const { z } = require("zod");
@@ -44,7 +44,10 @@ const ORDER_REF = {
   document: z
     .string()
     .optional()
-    .describe("CPF or CNPJ the customer gave for this order (any formatting)."),
+    .describe(
+      "Optional CPF or CNPJ the customer gave (any formatting). Checked in addition to the " +
+        "email or phone, never instead.",
+    ),
 };
 
 /** When one checkout became several orders, say so and list them; nothing else happens. */
@@ -87,8 +90,8 @@ function registerOrderTools(server) {
       "payments (with the boleto/Pix link when unpaid), shipping address, delivery promise, " +
       "invoices with tracking, return invoices and a supportSummary (isCancellable + why not, " +
       "isPaid, isInvoiced, isDelivered, stale tracking). One call answers where-is-my-order, " +
-      "payment and cancellation questions. Needs the customer's email, phone or CPF/CNPJ on " +
-      "the order unless they are verified.",
+      "payment and cancellation questions. Needs the customer's email or phone on the order " +
+      "unless they are verified.",
     ORDER_REF,
     async (args, extra) => {
       try {

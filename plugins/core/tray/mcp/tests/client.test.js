@@ -4,18 +4,9 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { P, useEnv } = require("./fixtures");
 const { mockFetch } = require("./harness");
-const { trayApi, trayList, parseTrayDate } = require("../lib/client");
+const { trayApi, trayList, parseTrayDate, formBody } = require("../lib/client");
 
 beforeEach(() => useEnv());
-
-const REFRESHED = {
-  message: "Refreshed tokens",
-  code: "200",
-  access_token: "token-2",
-  refresh_token: "refresh-2",
-  date_expiration_access_token: "2999-01-01 12:00:00",
-  date_expiration_refresh_token: "2999-02-01 12:00:00",
-};
 
 describe("Tray client", () => {
   it("sends the token as the access_token query parameter", async () => {
@@ -25,43 +16,24 @@ describe("Tray client", () => {
     expect(calls[0].query.get("access_token")).toBe("token-1");
   });
 
-  it("refreshes before a request when the token has expired", async () => {
-    useEnv({ TRAY_ACCESS_EXPIRES_AT: "2000-01-01T00:00:00Z" });
+  it("never renews the token itself: a 401 is AUTH_FAILED and nothing is replayed", async () => {
     const { calls } = mockFetch([
-      { method: "GET", path: `${P}/auth`, reply: () => REFRESHED },
-      { method: "GET", path: `${P}/info`, reply: () => ({ id: "1" }) },
+      { method: "PUT", path: `${P}/orders/1`, reply: () => ({ status: 401, body: { code: 401 } }) },
     ]);
-    await trayApi("GET", "/info");
-    expect(calls[0].query.get("refresh_token")).toBe("refresh-1");
-    expect(calls[1].query.get("access_token")).toBe("token-2");
-    // The new refresh token is used next time.
-    useEnv({ TRAY_ACCESS_EXPIRES_AT: "2000-01-01T00:00:00Z" });
+    await expect(
+      trayApi("PUT", "/orders/1", { body: { Order: { store_note: "x" } } }),
+    ).rejects.toMatchObject({ code: "AUTH_FAILED" });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([`PUT ${P}/orders/1`]);
   });
 
-  it("renews once on a 401 and replays the request, even a write", async () => {
-    let first = true;
+  it("sends writes form-encoded with Tray's [\"Order\"][\"field\"] keys", async () => {
     const { calls } = mockFetch([
-      {
-        method: "PUT",
-        path: `${P}/orders/1`,
-        reply: () => {
-          if (first) {
-            first = false;
-            return { status: 401, body: { code: 401 } };
-          }
-          return { message: "Saved" };
-        },
-      },
-      { method: "GET", path: `${P}/auth`, reply: () => REFRESHED },
+      { method: "PUT", path: `${P}/orders/1`, reply: () => ({ message: "Saved" }) },
     ]);
-    await trayApi("PUT", "/orders/1", { body: { Order: { store_note: "x" } } });
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
-      `PUT ${P}/orders/1`,
-      `GET ${P}/auth`,
-      `PUT ${P}/orders/1`,
-    ]);
-    expect(calls[2].query.get("access_token")).toBe("token-2");
-    expect(calls[2].body).toEqual({ Order: { store_note: "x" } });
+    await trayApi("PUT", "/orders/1", { body: { Order: { status_id: "16", store_note: "a & b" } } });
+    expect(calls[0].init.headers["Content-Type"]).toBe("application/x-www-form-urlencoded");
+    expect(calls[0].init.body).toBe('["Order"]["status_id"]=16&["Order"]["store_note"]=a%20%26%20b');
+    expect(formBody({ Order: { status_id: 2 } })).toBe('["Order"]["status_id"]=2');
   });
 
   it("never replays a write after a 5xx", async () => {

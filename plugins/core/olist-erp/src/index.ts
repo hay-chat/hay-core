@@ -38,7 +38,6 @@ export default defineHayPlugin((globalCtx) => ({
           "From the app you created in Olist ERP under Configurações → Aplicativos (Chaves de " +
           "acesso).",
         required: true,
-        env: "OLIST_ERP_CLIENT_ID",
       },
       clientSecret: {
         type: "string",
@@ -46,7 +45,6 @@ export default defineHayPlugin((globalCtx) => ({
         description: "From the same app in Olist ERP. Stored encrypted.",
         required: true,
         encrypted: true,
-        env: "OLIST_ERP_CLIENT_SECRET",
       },
       staleTrackingDays: {
         type: "number",

@@ -19,7 +19,14 @@ const {
 } = require("@hay/plugin-sdk/identity");
 const { olistApi, olistGetOrNull } = require("../lib/client");
 const { handle, compact } = require("../lib/format");
-const { cleanDocument, maskDocument, contactsOf, findContacts, digits } = require("../lib/olist");
+const {
+  cleanDocument,
+  maskDocument,
+  contactsOf,
+  findContacts,
+  digits,
+  contactUpdateBody,
+} = require("../lib/olist");
 
 const FIND_SHAPE = {
   document: z.string().optional().describe("Customer's CPF or CNPJ, with or without punctuation."),
@@ -204,14 +211,14 @@ function registerContactTools(server) {
       if (!current) throw toolError("NOT_FOUND", "The contact no longer exists in Olist ERP.");
       assertOwnsRecord(identity, contactsOf(current));
 
-      // Name and person type always go back, and the address as a whole, so the
-      // update is safe whether the PUT merges or replaces the record.
-      // TODO(verify): whether PUT /contatos/{id} treats omitted fields as unchanged.
-      const body = compact({
-        nome: current.nome,
-        tipoPessoa: current.tipoPessoa,
+      // PUT takes the whole contact (AtualizarContatoModelRequest): the full
+      // record just read goes back with the changes on top, so CPF/CNPJ,
+      // inscrição estadual, NF-e email and the rest are not cleared.
+      const body = contactUpdateBody(current, {
         ...changes,
-        endereco: Object.keys(address).length ? { ...(current.endereco || {}), ...address } : null,
+        ...(Object.keys(address).length
+          ? { endereco: { ...(current.endereco || {}), ...address } }
+          : {}),
       });
       await olistApi("PUT", `/contatos/${current.id}`, { body });
 
@@ -227,7 +234,7 @@ function registerContactTools(server) {
         contact: shapeContact({
           ...current,
           ...changes,
-          endereco: body.endereco || current.endereco,
+          endereco: body.endereco,
         }),
         summary:
           `Updated the customer's ${changed.join(", ")} in Olist ERP. Orders already placed keep ` +

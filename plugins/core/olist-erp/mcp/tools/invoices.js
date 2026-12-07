@@ -23,6 +23,7 @@ const {
   contactsOf,
   olistList,
   resolveOrder,
+  orderAccess,
   shapeInvoice,
   invoiceLinkOf,
   invoiceStatus,
@@ -37,7 +38,7 @@ const notFound = (what) =>
   );
 
 /** The outgoing invoice for an invoice number or an order reference. */
-async function findInvoice({ invoice_number, reference, order_id }) {
+async function findInvoice({ invoice_number, reference, order_id }, access) {
   if (invoice_number && invoice_number.trim()) {
     const number = digits(invoice_number);
     if (!number) throw toolError("BAD_INPUT", "The invoice number should be digits, e.g. 4127.");
@@ -75,7 +76,7 @@ async function findInvoice({ invoice_number, reference, order_id }) {
     }
   }
 
-  const order = await resolveOrder({ reference, order_id });
+  const order = await resolveOrder({ reference, order_id }, access);
   const invoiceId = order.notaFiscal?.id || order.idNotaFiscal;
   const invoice = invoiceId ? await olistGetOrNull(`/notas/${invoiceId}`) : null;
   if (!invoice) {
@@ -110,8 +111,9 @@ function registerInvoiceTools(server) {
       phone: z.string().optional().describe(SHOPPER_PHONE_HINT),
     },
     handle(async (args, extra) => {
-      const invoice = await findInvoice(args);
-      assertRecordAccess(callerIdentity(extra), contactsOf(invoice.cliente), args);
+      const identity = callerIdentity(extra);
+      const invoice = await findInvoice(args, orderAccess(identity, args));
+      assertRecordAccess(identity, contactsOf(invoice.cliente), args);
 
       const link = await invoiceLinkOf(invoice.id, invoice.situacao);
       const shaped = {

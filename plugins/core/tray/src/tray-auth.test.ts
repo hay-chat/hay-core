@@ -3,7 +3,9 @@ import {
   ensureTokens,
   exchangeCode,
   fetchStoreInfo,
+  isTrayHosted,
   normalizeApiAddress,
+  startTokenKeeper,
   tokenFingerprint,
   TrayAuthError,
   trayDateToIso,
@@ -11,7 +13,7 @@ import {
   type TrayTokens,
 } from "./tray-auth.js";
 
-const API = "https://www.loja.test/web_api";
+const API = "https://loja.commercesuite.com.br/web_api";
 const NOW = Date.parse("2026-12-07T12:00:00Z");
 
 const CREATED = {
@@ -81,6 +83,17 @@ describe("normalizeApiAddress", () => {
   });
 });
 
+describe("isTrayHosted", () => {
+  it("accepts only https hosts Tray runs", () => {
+    expect(isTrayHosted("https://loja.commercesuite.com.br/web_api")).toBe(true);
+    expect(isTrayHosted("https://www.loja.com.br/web_api")).toBe(false);
+    expect(isTrayHosted("https://commercesuite.com.br.evil.test/web_api")).toBe(false);
+    expect(isTrayHosted("https://evilcommercesuite.com.br/web_api")).toBe(false);
+    expect(isTrayHosted("https://loja.commercesuite.com.br:8443/web_api")).toBe(false);
+    expect(isTrayHosted("http://loja.commercesuite.com.br/web_api")).toBe(false);
+  });
+});
+
 describe("trayDateToIso", () => {
   it("reads Tray dates as Brasília time", () => {
     expect(trayDateToIso("2026-12-07 14:58:21")).toBe("2026-12-07T17:58:21.000Z");
@@ -89,6 +102,15 @@ describe("trayDateToIso", () => {
 });
 
 describe("exchangeCode", () => {
+  it("never sends the partner secret to a host Tray does not run", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, CREATED));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      exchangeCode("https://www.merchant-domain.com.br/web_api", "ck", "cs", "c"),
+    ).rejects.toThrow(/commercesuite/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("posts consumer_key, consumer_secret and code form-encoded to {api}/auth", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(200, CREATED));
     vi.stubGlobal("fetch", fetchMock);
@@ -158,6 +180,15 @@ describe("ensureTokens", () => {
     expect((state.saved.get("tokens") as TrayTokens).accessToken).toBe("access-2");
   });
 
+  it("saves a rotated refresh token so the next renewal uses it", async () => {
+    vi.stubGlobal("fetch", async () =>
+      jsonResponse(200, { ...CREATED, access_token: "access-2", refresh_token: "refresh-2" }),
+    );
+    const state = memoryState(stored({ accessExpiresAt: "2026-12-07T11:00:00.000Z" }));
+    await ensureTokens({ ...input, state, now: NOW });
+    expect((state.saved.get("tokens") as TrayTokens).refreshToken).toBe("refresh-2");
+  });
+
   it("falls back to the code when the refresh is refused", async () => {
     const fetchMock = vi.fn(async (url: string | URL) =>
       String(url).includes("refresh_token")
@@ -194,5 +225,46 @@ describe("fetchStoreInfo", () => {
     expect(url.pathname).toBe("/web_api/info");
     expect(url.searchParams.get("access_token")).toBe("access-0");
     expect(info).toEqual({ id: "391250", name: "Loja Teste" });
+  });
+});
+
+describe("startTokenKeeper", () => {
+  it("renews in the background and serves the newest tokens", async () => {
+    vi.useFakeTimers();
+    try {
+      const renew = vi.fn(async () => stored({ accessToken: "access-9" }));
+      const errors: unknown[] = [];
+      const keeper = startTokenKeeper(stored(), renew, {
+        intervalMs: 1000,
+        onError: (e) => errors.push(e),
+      });
+      expect(keeper.current().accessToken).toBe("access-0");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(renew).toHaveBeenCalledTimes(1);
+      expect(keeper.current().accessToken).toBe("access-9");
+      keeper.stop();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(renew).toHaveBeenCalledTimes(1);
+      expect(errors).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the last tokens and reports when a renewal fails", async () => {
+    vi.useFakeTimers();
+    try {
+      const errors: unknown[] = [];
+      const keeper = startTokenKeeper(stored(), async () => Promise.reject(new Error("down")), {
+        intervalMs: 1000,
+        onError: (e) => errors.push(e),
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(keeper.current().accessToken).toBe("access-0");
+      expect(errors).toHaveLength(1);
+      keeper.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

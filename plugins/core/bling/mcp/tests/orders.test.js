@@ -171,10 +171,25 @@ describe("bling_get_order", () => {
     expect(calls.map((c) => c.query.getAll("numerosLojas[]")).flat()).toContain("2000012345678901");
   });
 
-  it("opens an order for an unverified shopper who gives the CPF on it", async () => {
+  it("never opens an order on a CPF alone; a CPF only narrows an email match", async () => {
     mockFetch(account());
-    const res = await server.call("bling_get_order", { order: "1042", document: "12345678909" }, NOBODY);
-    expect(res.data.number).toBe(1042);
+    const cpfOnly = await server.call("bling_get_order", { order: "1042", document: "12345678909" }, NOBODY);
+    expect(cpfOnly.data).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED" } });
+    expect(cpfOnly.text).not.toContain("Ana");
+
+    const both = await server.call(
+      "bling_get_order",
+      { order: "1042", email: "ana@example.com", document: "12345678909" },
+      NOBODY,
+    );
+    expect(both.data.number).toBe(1042);
+
+    const wrongCpf = await server.call(
+      "bling_get_order",
+      { order: "1042", email: "ana@example.com", document: "98765432100" },
+      NOBODY,
+    );
+    expect(wrongCpf.data).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
   });
 
   it("asks for identity first, and refuses a mismatch without revealing the order", async () => {
@@ -194,13 +209,42 @@ describe("bling_get_order", () => {
     expect(res.data.message).toMatch(/Mercado Livre/);
   });
 
-  it("returns candidates instead of guessing when a number is ambiguous", async () => {
+  it("returns candidates to staff instead of guessing when a number is ambiguous", async () => {
     mockFetch(account({
       routes: [{ path: "/pedidos/vendas", reply: () => ({ data: [ORDER_SUMMARY, { ...ORDER_SUMMARY, id: 9002 }] }) }],
     }));
     const res = await server.call("bling_get_order", { order: "1042" });
     expect(res.data.code).toBe("PRECONDITION");
     expect(res.data.details.matches.map((m) => m.order_id)).toEqual([9001, 9002]);
+  });
+
+  it("tells anyone else only how many orders share an ambiguous number", async () => {
+    const other = { ...clone(ORDER), id: 9002, numeroLoja: "X-1", total: 999, contato: { id: 502 } };
+    const ambiguous = () =>
+      account({
+        routes: [
+          { path: "/pedidos/vendas", reply: () => ({ data: [ORDER_SUMMARY, { ...ORDER_SUMMARY, id: 9002, numeroLoja: "X-1", total: 999 }] }) },
+          { path: "/pedidos/vendas/9002", reply: () => ({ data: other }) },
+          { path: "/contatos/502", reply: () => ({ data: { ...CONTACT, id: 502, email: "bia@example.com", telefone: "", celular: "" } }) },
+        ],
+      });
+
+    mockFetch(ambiguous());
+    const anon = await server.call("bling_get_order", { order: "1042" }, NOBODY);
+    expect(anon.data).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_REQUIRED", count: 2 } });
+    expect(anon.data.details.matches).toBeUndefined();
+    expect(anon.text).not.toMatch(/9001|9002|X-1|999|2000012345678901/);
+
+    mockFetch(ambiguous());
+    const stranger = await server.call("bling_get_order", { order: "1042" }, verified({ email: "eve@example.com" }));
+    expect(stranger.data).toMatchObject({ code: "PRECONDITION", details: { count: 2 } });
+    expect(stranger.text).not.toMatch(/9001|9002|X-1|999/);
+
+    // The verified owner of exactly one of them gets that order.
+    mockFetch(ambiguous());
+    const own = await server.call("bling_get_order", { order: "1042" }, ANA);
+    expect(own.isError).toBe(false);
+    expect(own.data.number).toBe(1042);
   });
 
   it("maps an expired token to AUTH_FAILED with what to do", async () => {

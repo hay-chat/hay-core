@@ -28,7 +28,6 @@ Access tokens last 4 hours and refresh tokens 1 day; core's refresh job renews t
 lifetime. The worker pulls the fresh token before each request and `src/index.ts` passes the MCP
 server's env as a function, so the SDK restarts the server when the token changes.
 
-Self-hosters with a single account can set `OLIST_ERP_CLIENT_ID` / `OLIST_ERP_CLIENT_SECRET`.
 
 The legacy v2 API (`api2/*.php` with a static token) still answers but gets no updates; it is not
 used.
