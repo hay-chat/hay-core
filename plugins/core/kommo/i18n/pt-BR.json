@@ -1,0 +1,45 @@
+{
+  "name": "Kommo",
+  "description": "Conecte seu CRM Kommo (antigo amoCRM) para que o agente encontre o contato e os leads do cliente, encaminhe conversas de vendas ao seu time como leads, mude a etapa de um lead, registre notas e crie tarefas.",
+  "summary": "Reconheça clientes pelo Kommo, encaminhe conversas de vendas ao time como leads e registre notas e tarefas.",
+  "tools": {
+    "kommo_find_contact": {
+      "label": "Buscar contato",
+      "description": "Verifica se o cliente verificado está no Kommo, pelo e-mail ou telefone, e mostra os contatos encontrados."
+    },
+    "kommo_get_contact": {
+      "label": "Consultar contato e leads",
+      "description": "Localiza o cliente verificado no Kommo e mostra os dados de contato e os leads dele, com funil, etapa e valor."
+    },
+    "kommo_list_pipelines": {
+      "label": "Listar funis",
+      "description": "Lista os funis de vendas do Kommo e as etapas de cada um, em ordem."
+    },
+    "kommo_create_lead": {
+      "label": "Criar lead para vendas",
+      "description": "Encaminha a conversa ao time comercial como um lead no Kommo, vinculado ao contato do cliente, com uma nota do que ele pediu."
+    },
+    "kommo_move_lead_stage": {
+      "label": "Mudar etapa do lead",
+      "description": "Move o lead do cliente para outra etapa do funil, ou fecha como ganho ou perdido."
+    },
+    "kommo_add_note": {
+      "label": "Adicionar nota",
+      "description": "Adiciona uma nota para o seu time no contato do cliente ou em um dos leads dele."
+    },
+    "kommo_create_task": {
+      "label": "Criar tarefa",
+      "description": "Cria uma tarefa de follow-up ou reunião para o seu time, com prazo, atribuída ao responsável pelo lead ou contato."
+    }
+  },
+  "config": {
+    "subdomain": {
+      "label": "Subdomínio do Kommo",
+      "description": "A parte antes de .kommo.com no endereço do seu Kommo, por exemplo acme para acme.kommo.com."
+    },
+    "accessToken": {
+      "label": "Token de longa duração",
+      "description": "No Kommo, como administrador: Configurações → Integrações → Criar integração (privada) e, na aba Chaves e escopos, clique em Gerar token de longa duração. O agente age com as permissões desse administrador."
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "Kommo",
+  "description": "Connect your Kommo CRM (formerly amoCRM) so the agent can find a customer's contact and leads, hand sales conversations to your team as leads, move a lead's stage, add notes and create tasks.",
+  "summary": "Recognise customers from your Kommo CRM, hand sales chats to your team as leads, and log notes and tasks.",
+  "tools": {
+    "kommo_find_contact": {
+      "label": "Find contact",
+      "description": "Checks whether the verified customer is in Kommo, by email or phone, and returns the matching contacts."
+    },
+    "kommo_get_contact": {
+      "label": "Look up contact and leads",
+      "description": "Finds the verified customer in Kommo and returns their contact details and leads with pipeline, stage and value."
+    },
+    "kommo_list_pipelines": {
+      "label": "List pipelines",
+      "description": "Lists your Kommo sales pipelines and their stages, in order."
+    },
+    "kommo_create_lead": {
+      "label": "Create lead for sales",
+      "description": "Hands the conversation to your sales team as a Kommo lead linked to the customer's contact, with a note of what they asked."
+    },
+    "kommo_move_lead_stage": {
+      "label": "Move lead stage",
+      "description": "Moves the customer's lead to another stage of the pipeline, or closes it as won or lost."
+    },
+    "kommo_add_note": {
+      "label": "Add note",
+      "description": "Adds a note for your team to the customer's contact or to one of their leads."
+    },
+    "kommo_create_task": {
+      "label": "Create task",
+      "description": "Creates a follow-up or meeting task for your team with a deadline, assigned to the person responsible for the lead or contact."
+    }
+  },
+  "config": {
+    "subdomain": {
+      "label": "Kommo subdomain",
+      "description": "The part before .kommo.com in your Kommo address, e.g. acme for acme.kommo.com."
+    },
+    "accessToken": {
+      "label": "Long-lived token",
+      "description": "In Kommo, as an administrator: Settings → Integrations → Create integration (private), then on its Keys and scopes tab click Generate long-lived token. The agent acts with that administrator's rights."
+    }
+  }
+}

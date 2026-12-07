@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-kommo-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Kommo: contact lookup, leads, pipeline stages, notes and tasks over the Kommo REST API v4. Spawned over stdio by the Kommo plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}
