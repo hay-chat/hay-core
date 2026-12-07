@@ -1,0 +1,45 @@
+{
+  "name": "Magalu",
+  "description": "Conecte sua loja no marketplace da Magalu para o agente consultar pedidos, acompanhar cada entrega e seu rastreio, e ler e responder os atendimentos (SAC) dos compradores.",
+  "summary": "Pedidos, rastreio de entregas e atendimentos SAC para lojistas do marketplace da Magalu.",
+  "tools": {
+    "magalu_find_orders": {
+      "label": "Buscar pedidos",
+      "description": "Busca os pedidos da loja na Magalu por número, status ou data da compra. Só para a equipe da loja."
+    },
+    "magalu_get_order": {
+      "label": "Consultar pedido",
+      "description": "Abre um pedido pelo número que o comprador vê: itens, valores, pagamento, entregas e atendimentos SAC."
+    },
+    "magalu_track_delivery": {
+      "label": "Rastrear entrega",
+      "description": "Status de cada pacote, transportadora, link de rastreio, prazo de entrega e últimas atualizações."
+    },
+    "magalu_list_tickets": {
+      "label": "Listar atendimentos SAC",
+      "description": "Lista os atendimentos SAC da loja, por padrão os que aguardam a sua resposta. Só para a equipe da loja."
+    },
+    "magalu_get_ticket": {
+      "label": "Consultar atendimento SAC",
+      "description": "Abre um atendimento SAC pelo protocolo ou pelo número do pedido: motivo, status, prazo e mensagens."
+    },
+    "magalu_answer_ticket": {
+      "label": "Responder atendimento SAC",
+      "description": "Publica a resposta da loja em um atendimento SAC aberto, para o comprador ou para a Magalu. Só para a equipe da loja."
+    }
+  },
+  "config": {
+    "ticketAuthorName": {
+      "label": "Nome nas respostas dos atendimentos",
+      "description": "O nome de autor que a Magalu registra nas respostas que o agente publica nos atendimentos SAC, por exemplo o nome da sua equipe de atendimento. Padrão: \"Atendimento\"."
+    },
+    "clientId": {
+      "label": "Client ID do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco, a menos que você rode seu próprio servidor do Hay.chat com seu próprio client no ID Magalu."
+    },
+    "clientSecret": {
+      "label": "Client secret do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco, a menos que você rode seu próprio servidor do Hay.chat."
+    }
+  }
+}
