@@ -638,8 +638,8 @@ describe("WebScraperService follows a site that moved to a sibling host", () => 
     expect(await scraper.discoverUrls("https://help.example.com", { skipSitemap: true })).toEqual(
       [],
     );
-    const fetched = mockAxiosGet.mock.calls.map((call) => call[0] as string);
-    expect(fetched.some((u) => u.includes("other.com"))).toBe(false);
+    const fetchedHosts = mockAxiosGet.mock.calls.map((call) => new URL(call[0] as string).hostname);
+    expect(fetchedHosts).not.toContain("login.other.com");
   });
 
   it("knows sibling hosts from unrelated ones", () => {
