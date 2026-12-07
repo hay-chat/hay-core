@@ -399,7 +399,28 @@ async function startServer() {
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
 
-    const { code, state, error } = req.query;
+    // A repeated query parameter arrives as an array; a callback never repeats one.
+    const single = (value: unknown): string | undefined =>
+      typeof value === "string" ? value : undefined;
+    const repeated = [req.query.code, req.query.state, req.query.error].some(
+      (value) => value !== undefined && typeof value !== "string",
+    );
+    const code = single(req.query.code);
+    const state = single(req.query.state);
+    const error = single(req.query.error);
+
+    if (repeated) {
+      return res.status(400).send(`
+        <html>
+          <head><title>OAuth Error</title></head>
+          <body>
+            <h1>OAuth Error</h1>
+            <p>Invalid callback parameters.</p>
+            <a href="${getDashboardUrl()}">Return to Dashboard</a>
+          </body>
+        </html>
+      `);
+    }
 
     if (!code && !error) {
       return res.status(400).send(`
@@ -415,11 +436,7 @@ async function startServer() {
     }
 
     try {
-      const result = await oauthService.handleCallback(
-        code as string,
-        state as string,
-        error as string | undefined,
-      );
+      const result = await oauthService.handleCallback(code ?? "", state ?? "", error);
 
       if (result.success) {
         // Back to the external page that started the connect (origin was

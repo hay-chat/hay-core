@@ -144,6 +144,18 @@ describe("httpIpRateLimit", () => {
     expect(Number(res.headers["Retry-After"])).toBeGreaterThan(0);
   });
 
+  it("counts plugin asset requests (thumbnails, public files, UI bundles) per client IP", async () => {
+    checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
+    await run("/plugins/thumbnails/some-plugin", "GET");
+    await run("/plugins/public/some-plugin/logo.png", "GET");
+    await run("/plugins/ui/some-plugin/ui.js", "GET");
+    expect(checkKeyRateLimit.mock.calls.map((call) => call[0])).toEqual([
+      "http:plugin-assets:ip:203.0.113.7",
+      "http:plugin-assets:ip:203.0.113.7",
+      "http:plugin-assets:ip:203.0.113.7",
+    ]);
+  });
+
   it("leaves other routes and CORS preflights alone", async () => {
     expect((await run("/v1/agents.list")).next).toHaveBeenCalled();
     expect((await run("/v1/plugins/p/x", "OPTIONS")).next).toHaveBeenCalled();

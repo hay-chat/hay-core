@@ -849,6 +849,17 @@ describe("__webhookRouterInternals", () => {
     expect(withPath({ a: 1 }, "b.c", 2)).toEqual({ a: 1, b: { c: 2 } });
   });
 
+  it("setPath and withPath refuse prototype segments and leave Object.prototype clean", () => {
+    const { setPath } = __webhookRouterInternals;
+
+    for (const path of ["__proto__.polluted", "a.constructor.prototype.polluted", "a.prototype"]) {
+      expect(() => setPath({}, path, true)).toThrow(/Unsafe path segment/);
+      expect(() => withPath({}, path, true)).toThrow(/Unsafe path segment/);
+    }
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(setPath({ a: 1 }, "b.c", 2)).toEqual({ a: 1, b: { c: 2 } });
+  });
+
   it("extractDedupeKey reads a header, a body path or the raw bytes", () => {
     const { extractDedupeKey } = __webhookRouterInternals;
     const req = { headers: { "x-delivery-id": "d-1" } } as never;

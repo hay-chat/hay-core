@@ -14,6 +14,8 @@ const HTTP_IP_LIMITS: Array<{ prefix: string; bucket: string; max: number }> = [
   // Includes provider webhooks (/v1/plugins/<id>/webhook), which arrive from a
   // few addresses in bursts; keep this high.
   { prefix: "/v1/plugins", bucket: "plugins", max: 3000 },
+  // Plugin thumbnails, public files and signed UI bundles, read from disk per request.
+  { prefix: "/plugins/", bucket: "plugin-assets", max: 1200 },
   // Public procedures and callbacks that look up a token or state from a link.
   { prefix: "/v1/invitations.getInvitationByToken", bucket: "link-tokens", max: 120 },
   { prefix: "/v1/invitations.acceptInvitation", bucket: "link-tokens", max: 120 },

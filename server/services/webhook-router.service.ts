@@ -711,6 +711,14 @@ function routingKey(
   return transform === "email-address" ? normalizeEmailAddressKey(key) : key;
 }
 
+const UNSAFE_PATH_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** A declared path must never name a prototype property: writing there would pollute Object.prototype. */
+function assertSafeSegments(segments: string[]): void {
+  const unsafe = segments.find((segment) => UNSAFE_PATH_SEGMENTS.has(segment));
+  if (unsafe) throw new Error(`Unsafe path segment "${unsafe}" in a webhook routing path`);
+}
+
 /**
  * Minimal dot-path setter that mutates and returns `target`, creating plain
  * intermediate objects as needed. Used to reconstruct a per-org body with only
@@ -722,6 +730,7 @@ function setPath(
   value: unknown,
 ): Record<string, unknown> {
   const segments = path.split(".");
+  assertSafeSegments(segments);
   let current: Record<string, unknown> = target;
   for (let i = 0; i < segments.length - 1; i++) {
     const segment = segments[i];
@@ -744,6 +753,7 @@ function setPath(
  */
 function withPath(source: unknown, path: string, value: unknown): Record<string, unknown> {
   const [head, ...rest] = path.split(".");
+  assertSafeSegments([head]);
   const base: Record<string, unknown> =
     typeof source === "object" && source !== null && !Array.isArray(source)
       ? { ...(source as Record<string, unknown>) }
