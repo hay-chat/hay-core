@@ -34,13 +34,21 @@ function compact(object) {
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
 
+/** Removes tags until none are left, so "<scr<b>ipt>" can't leave a tag behind. */
+function stripTags(text) {
+  let out = text;
+  let previous;
+  do {
+    previous = out;
+    out = out.replace(/<[^>]*>/g, "");
+  } while (out !== previous);
+  return out;
+}
+
 /** Intercom bodies are HTML; the agent reads plain text. */
 function htmlToText(html) {
   if (typeof html !== "string" || !html) return "";
-  return html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+  return stripTags(html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h[1-6])>/gi, "\n"))
     .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, name) => ENTITIES[name])
     .replace(/\n{3,}/g, "\n\n")
     .trim();

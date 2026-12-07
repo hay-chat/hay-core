@@ -107,12 +107,24 @@ function toNoteHtml(text) {
     .join("");
 }
 
+/** Removes tags until none are left, so "<scr<b>ipt>" can't leave a tag behind. */
+function stripTags(text) {
+  let out = text;
+  let previous;
+  do {
+    previous = out;
+    out = out.replace(/<[^>]*>/g, "");
+  } while (out !== previous);
+  return out;
+}
+
 /** A note's HTML as a short plain-text excerpt. */
 function excerpt(html, max = 280) {
-  const textOnly = String(html ?? "")
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/p>/gi, " ")
-    .replace(/<[^>]*>/g, "")
+  const textOnly = stripTags(
+    String(html ?? "")
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<\/p>/gi, " "),
+  )
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")

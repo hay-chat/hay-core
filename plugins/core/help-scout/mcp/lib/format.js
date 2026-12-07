@@ -34,15 +34,27 @@ function compact(object) {
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
+/** Removes tags until none are left, so "<scr<b>ipt>" can't leave a tag behind. */
+function stripTags(text) {
+  let out = text;
+  let previous;
+  do {
+    previous = out;
+    out = out.replace(/<[^>]*>/g, "");
+  } while (out !== previous);
+  return out;
+}
+
 /** Plain text from Help Scout's HTML bodies (threads, Docs articles). */
 function htmlToText(html) {
   if (typeof html !== "string" || !html) return "";
-  return html
-    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6]|tr|blockquote)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "- ")
-    .replace(/<[^>]+>/g, "")
+  return stripTags(
+    html
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|h[1-6]|tr|blockquote)>/gi, "\n")
+      .replace(/<li[^>]*>/gi, "- "),
+  )
     .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, entity) => {
       if (entity[0] === "#") {
         const code =
@@ -66,10 +78,7 @@ function truncate(text, max) {
 
 /** Plain text → the simple HTML Help Scout renders in thread bodies (paragraphs, line breaks). */
 function textToHtml(text) {
-  const escaped = String(text)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  const escaped = String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return escaped
     .split(/\n{2,}/)
     .map((paragraph) => `<p>${paragraph.replace(/\n/g, "<br>")}</p>`)

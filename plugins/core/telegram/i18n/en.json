@@ -6,7 +6,7 @@
   "config": {
     "botToken": {
       "label": "Bot token",
-      "description": "The token @BotFather gave you when you created the bot, e.g. 123456789:AAH…. Use a bot only Hay.chat answers for: connecting it replaces any webhook the bot already has."
+      "description": "The token {'@'}BotFather gave you when you created the bot, e.g. 123456789:AAH…. Use a bot only Hay.chat answers for: connecting it replaces any webhook the bot already has."
     }
   }
 }

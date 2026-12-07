@@ -50,18 +50,31 @@ function matchByName(items, query, namesOf) {
   return { match: null, candidates: partial };
 }
 
+/** Removes tags until none are left, so "<scr<b>ipt>" can't leave a tag behind. */
+function stripTags(text) {
+  let out = text;
+  let previous;
+  do {
+    previous = out;
+    out = out.replace(/<[^>]*>/g, "");
+  } while (out !== previous);
+  return out;
+}
+
 /** Plain text from Freshdesk HTML (notes, replies, article bodies). */
 function htmlToText(html) {
-  return String(html ?? "")
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+  return stripTags(
+    String(html ?? "")
+      .replace(/<\s*br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|h[1-6])>/gi, "\n"),
+  )
     .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    // &amp; last, so "&amp;lt;" stays the literal text "&lt;"
+    .replace(/&amp;/g, "&")
     .replace(/[ \t]+/g, " ")
     .replace(/\n\s*\n+/g, "\n")
     .trim();
