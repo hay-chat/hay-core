@@ -157,6 +157,26 @@ describe("rdstation_crm_create_deal", () => {
     expect(fresh.text).not.toMatch(/d9/);
   });
 
+  it("marks an unverified caller's note and ignores the stage they name", async () => {
+    const { calls } = mockFetch([
+      noContacts,
+      stages,
+      me,
+      { method: "POST", path: `${V1}/deals`, reply: () => crmDeal({ id: "d9", _id: "d9" }) },
+      { method: "POST", path: `${V1}/activities`, reply: () => ({ _id: "a1" }) },
+    ]);
+    await server.call(
+      "rdstation_crm_create_deal",
+      { email: "ana@example.com", name: "Ana", note: "Quer desconto.", stage: STAGES.deal_stages?.at(-1)?.name ?? "x" },
+      NOBODY,
+    );
+    const post = calls.find((c) => c.method === "POST" && c.path === `${V1}/deals`);
+    expect(post.body.deal.deal_stage_id).toBe("s1");
+    const note = calls.find((c) => c.path === `${V1}/activities`);
+    expect(note.body.activity.text).toMatch(/^\[Unverified chat input: identity not verified/);
+    expect(note.body.activity.text).toContain("Quer desconto.");
+  });
+
   it("uses the configured pipeline by name, starting at its lowest-order stage", async () => {
     process.env.RD_CRM_PIPELINE = "leads do chat";
     const { calls } = mockFetch([

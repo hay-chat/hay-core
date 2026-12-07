@@ -178,6 +178,13 @@ function registerCrmTools(server) {
         isVerifiedOwner(identity, keys) ||
         (contact ? maySee(identity, crm.emailsOf(contact), crm.phonesOf(contact)) : false);
 
+      // A note from a caller we could not tie to the record is marked for the sales team.
+      const noteText = args.note?.trim()
+        ? visible
+          ? args.note.trim()
+          : `[Unverified chat input: identity not verified. Check before acting on it.] ${args.note.trim()}`
+        : "";
+
       const duplicate = (contact?.deals || []).find((d) => isOpen(d) && fold(d.name) === fold(dealName));
       if (duplicate && visible) {
         return compact({
@@ -195,7 +202,7 @@ function registerCrmTools(server) {
         if (args.note?.trim()) {
           try {
             const user = await crm.me();
-            await crm.createNote({ deal_id: dealIdOf(duplicate), text: args.note.trim(), user_id: user?.id });
+            await crm.createNote({ deal_id: dealIdOf(duplicate), text: noteText, user_id: user?.id });
           } catch (err) {
             warnings.push(err.message);
           }
@@ -206,7 +213,8 @@ function registerCrmTools(server) {
       if (!placement.stages.length) {
         throw toolError("PRECONDITION", "The RD Station CRM sales pipeline has no stages to put the deal in.");
       }
-      const stage = args.stage
+      // Only staff choose the stage; everyone else starts at the first one.
+      const stage = args.stage && identity.trust === "staff"
         ? matchByName(placement.stages, args.stage, {
             what: "stage in this pipeline",
             alsoMatch: (s) => [s.nickname],
@@ -238,7 +246,7 @@ function registerCrmTools(server) {
       if (args.note?.trim()) {
         try {
           const user = await crm.me();
-          await crm.createNote({ deal_id: dealId, text: args.note.trim(), user_id: user?.id });
+          await crm.createNote({ deal_id: dealId, text: noteText, user_id: user?.id });
         } catch (err) {
           warnings.push(`The deal was created but the note was not saved (${err.message}). Add it with rdstation_crm_add_note.`);
         }
