@@ -1,0 +1,61 @@
+{
+  "name": "Hotmart",
+  "description": "Conecte sua conta de produtor Hotmart para que o assistente encontre as compras de um comprador e explique o status, reenvie o boleto, faça o reembolso dentro do prazo de garantia, consulte, cancele ou reative assinaturas e verifique o acesso e o progresso na Área de Membros.",
+  "summary": "Compras, boletos, reembolsos, assinaturas e acesso aos cursos dos seus compradores Hotmart.",
+  "tools": {
+    "hotmart_find_purchases": {
+      "label": "Buscar Compras",
+      "description": "Lista as compras do comprador verificado: produto, status, valor, forma de pagamento e se a garantia ainda está valendo."
+    },
+    "hotmart_get_purchase": {
+      "label": "Consultar Compra",
+      "description": "Abre uma compra pelo código da transação (HP…): status explicado, pagamento, prazo de garantia e assinatura."
+    },
+    "hotmart_send_boleto": {
+      "label": "Enviar Novo Boleto",
+      "description": "Gera um novo link de boleto para uma compra no boleto que ainda não foi paga."
+    },
+    "hotmart_request_refund": {
+      "label": "Solicitar Reembolso",
+      "description": "Reembolsa integralmente uma compra paga enquanto o prazo de garantia estiver aberto."
+    },
+    "hotmart_get_subscriptions": {
+      "label": "Consultar Assinaturas",
+      "description": "Mostra as assinaturas do comprador verificado: status, plano, valor, próxima cobrança e últimos pagamentos."
+    },
+    "hotmart_cancel_subscription": {
+      "label": "Cancelar Assinatura",
+      "description": "Cancela uma assinatura para que não haja novas cobranças; o acesso continua até o fim do período já pago."
+    },
+    "hotmart_reactivate_subscription": {
+      "label": "Reativar Assinatura",
+      "description": "Envia ao assinante o link da Hotmart para reativar uma assinatura cancelada."
+    },
+    "hotmart_get_course_access": {
+      "label": "Verificar Acesso ao Curso",
+      "description": "Verifica o acesso do comprador ao curso na Área de Membros: ativo ou bloqueado, progresso e próximas aulas."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "Na Hotmart: Ferramentas → Credenciais Developers → Criar credencial. Copie o Client ID."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "O Client Secret da mesma credencial da Hotmart. Fica guardado criptografado."
+    },
+    "basicToken": {
+      "label": "Token Basic",
+      "description": "O token Basic da mesma credencial da Hotmart (com ou sem a palavra Basic). Fica guardado criptografado."
+    },
+    "clubSubdomains": {
+      "label": "Cursos da Área de Membros",
+      "description": "Subdomínios dos seus cursos na Área de Membros da Hotmart, separados por vírgula (ex.: meu-curso para meu-curso.club.hotmart.com). Necessário para verificar o acesso e o progresso dos alunos; deixe em branco se você não usa a Área de Membros."
+    },
+    "sandbox": {
+      "label": "Credencial de Sandbox",
+      "description": "Ative só se a credencial foi criada com o tipo Sandbox, para testar com os dados fictícios da Hotmart."
+    }
+  }
+}

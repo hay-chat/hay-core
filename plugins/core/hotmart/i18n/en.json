@@ -1,0 +1,61 @@
+{
+  "name": "Hotmart",
+  "description": "Connect your Hotmart producer account so the assistant can find a buyer's purchases and explain their status, resend a boleto, refund within the guarantee period, show, cancel or reactivate subscriptions, and check Members Area access and progress.",
+  "summary": "Purchases, boletos, refunds, subscriptions and course access for your Hotmart buyers.",
+  "tools": {
+    "hotmart_find_purchases": {
+      "label": "Find Purchases",
+      "description": "List the verified buyer's purchases: product, status, amount, payment method and whether the guarantee is still open."
+    },
+    "hotmart_get_purchase": {
+      "label": "Get Purchase",
+      "description": "Open one purchase by its transaction code (HP…): status in plain words, payment, guarantee window and subscription."
+    },
+    "hotmart_send_boleto": {
+      "label": "Send New Boleto",
+      "description": "Issue a new boleto link for an unpaid boleto purchase."
+    },
+    "hotmart_request_refund": {
+      "label": "Request Refund",
+      "description": "Refund a paid purchase in full while its guarantee period is open."
+    },
+    "hotmart_get_subscriptions": {
+      "label": "Get Subscriptions",
+      "description": "Show the verified buyer's subscriptions: status, plan, price, next charge and last payments."
+    },
+    "hotmart_cancel_subscription": {
+      "label": "Cancel Subscription",
+      "description": "Cancel a subscription so it is not charged again; access continues until the paid period ends."
+    },
+    "hotmart_reactivate_subscription": {
+      "label": "Reactivate Subscription",
+      "description": "Send the subscriber Hotmart's link to reactivate a cancelled subscription."
+    },
+    "hotmart_get_course_access": {
+      "label": "Check Course Access",
+      "description": "Check the buyer's access to the course in the Members Area: active or blocked, progress and next lessons."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "From Hotmart: Tools → Developer Credentials → Create credential. Copy the Client ID."
+    },
+    "clientSecret": {
+      "label": "Client Secret",
+      "description": "The Client Secret of the same Hotmart credential. Stored encrypted."
+    },
+    "basicToken": {
+      "label": "Basic token",
+      "description": "The Basic token of the same Hotmart credential (with or without the word Basic). Stored encrypted."
+    },
+    "clubSubdomains": {
+      "label": "Members Area courses",
+      "description": "Subdomains of your courses in the Hotmart Members Area, separated by commas (e.g. my-course for my-course.club.hotmart.com). Needed to check students' access and progress; leave empty if you do not use the Members Area."
+    },
+    "sandbox": {
+      "label": "Sandbox credential",
+      "description": "Turn on only when the credential was created with the Sandbox type, to test with Hotmart's fictional data."
+    }
+  }
+}
