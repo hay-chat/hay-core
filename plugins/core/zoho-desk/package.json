@@ -1,0 +1,89 @@
+{
+  "name": "hay-plugin-zoho-desk",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Zoho Desk help desk so the agent can find a customer's tickets, read a ticket's thread, hand conversations to your team as tickets, reply or leave private comments, update status and priority, and answer from your knowledge base",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/zoho-desk/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Zoho Desk",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "tickets",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "saas",
+        "service",
+        "other"
+      ],
+      "group": "helpdesk"
+    },
+    "env": [
+      "ZOHO_DESK_CLIENT_ID",
+      "ZOHO_DESK_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "desk.zoho.com",
+        "desk.zoho.eu",
+        "desk.zoho.in",
+        "desk.zoho.com.au",
+        "desk.zoho.jp",
+        "desk.zohocloud.ca",
+        "desk.zoho.sa",
+        "desk.zoho.sg",
+        "desk.zoho.ae"
+      ]
+    },
+    "oauthHosts": [
+      "accounts.zoho.com",
+      "accounts.zoho.eu",
+      "accounts.zoho.in",
+      "accounts.zoho.com.au",
+      "accounts.zoho.jp",
+      "accounts.zohocloud.ca",
+      "accounts.zoho.sa",
+      "accounts.zoho.sg",
+      "accounts.zoho.ae"
+    ],
+    "credentials": [
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "desk.zoho.com",
+          "desk.zoho.eu",
+          "desk.zoho.in",
+          "desk.zoho.com.au",
+          "desk.zoho.jp",
+          "desk.zohocloud.ca",
+          "desk.zoho.sa",
+          "desk.zoho.sg",
+          "desk.zoho.ae"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

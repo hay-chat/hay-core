@@ -1,0 +1,53 @@
+{
+  "name": "Zoho Desk",
+  "description": "Connect your Zoho Desk so the agent can find a customer's tickets, read a ticket's thread, hand conversations to your team as tickets, reply or leave private comments, update status and priority, and answer from your knowledge base.",
+  "summary": "Find customers' tickets, hand off to your team, reply and answer from your Zoho Desk knowledge base.",
+  "tools": {
+    "zoho_desk_find_tickets": {
+      "label": "Find customer's tickets",
+      "description": "Finds the verified customer by email or phone, with their 10 most recently updated tickets."
+    },
+    "zoho_desk_get_ticket": {
+      "label": "Get ticket",
+      "description": "Opens a ticket by number: status, priority, department, assignment and the latest public messages."
+    },
+    "zoho_desk_create_ticket": {
+      "label": "Create ticket",
+      "description": "Opens a ticket for your team with a summary of what the customer needs and the conversation."
+    },
+    "zoho_desk_add_reply": {
+      "label": "Reply to ticket",
+      "description": "Sends a public reply on a ticket; Zoho Desk emails it to the customer."
+    },
+    "zoho_desk_add_comment": {
+      "label": "Add private comment",
+      "description": "Adds a comment to a ticket that only your team sees."
+    },
+    "zoho_desk_update_ticket": {
+      "label": "Update ticket",
+      "description": "Changes a ticket's status (open, on hold, escalated, closed) or priority."
+    },
+    "zoho_desk_search_articles": {
+      "label": "Search help articles",
+      "description": "Searches the public articles of your knowledge base and returns the most relevant ones."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "defaultDepartment": {
+      "label": "Default department",
+      "description": "The department new tickets go to, exactly as named in Zoho Desk, e.g. \"Support\". Leave empty to use your portal's default department."
+    },
+    "orgId": {
+      "label": "Organization ID",
+      "description": "Only if requests fail with an organization error: your Zoho Desk organization ID (Setup → Developer Space → API). Leave empty otherwise."
+    }
+  }
+}
