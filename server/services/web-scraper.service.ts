@@ -88,6 +88,21 @@ export function isSamePageRedirect(from: URL, to: URL): boolean {
 }
 
 /**
+ * Two hosts of one site: apex and www, or two subdomains of the same parent
+ * (help.acme.com and docs.acme.com). There is no public-suffix list here, so a two-label
+ * parent that looks like a country suffix (co.uk, com.br) does not count.
+ */
+export function isSiblingHost(a: string, b: string): boolean {
+  if (a === b || /^[\d.]+$/.test(a) || a.includes(":")) return false;
+  const bare = (host: string) => host.replace(/^www\./, "");
+  if (bare(a) === bare(b)) return true;
+  const parent = (host: string) => host.split(".").slice(1);
+  const labels = parent(a);
+  if (labels.join(".") !== parent(b).join(".") || labels.length < 2) return false;
+  return !(labels.length === 2 && labels[1].length === 2 && labels[0].length <= 3);
+}
+
+/**
  * The document's own <title>. `$("title")` alone also matches the <title>
  * elements inside inline SVG icons and concatenates them all ("Sketchicon-close").
  */
@@ -599,7 +614,48 @@ export class WebScraperService extends EventEmitter {
   async getSitemapEntries(siteUrl: string, scope: DiscoveryScope = {}): Promise<SitemapEntry[]> {
     await validateUrlForSSRF(siteUrl);
     this.baseUrl = new URL(siteUrl);
+    const entries = await this.discoverSitemap(scope);
+    if (entries.length > 0 || !(await this.followSiteMove(siteUrl))) return entries;
     return this.discoverSitemap(scope);
+  }
+
+  /**
+   * A help center that moved to a sibling host (help.acme.com redirects to docs.acme.com)
+   * has every sitemap entry and every link on the new host, so nothing is "on this site" and
+   * the site comes back empty. When `url` redirects to a sibling host, that host becomes the
+   * site: returns the URL it redirects to, else null. Each hop is SSRF-checked by `get`.
+   */
+  private async followSiteMove(url: string): Promise<string | null> {
+    const hop: { last?: URL } = {};
+    try {
+      const response = await this.get(
+        url,
+        {
+          timeout: 10000,
+          maxContentLength: 5 * 1024 * 1024,
+          headers: { "User-Agent": HAY_USER_AGENT },
+        },
+        (from, to) => {
+          if (isSamePageRedirect(from, to)) return true;
+          if (!isSiblingHost(from.hostname, to.hostname)) return false;
+          hop.last = to;
+          return true;
+        },
+      );
+      const target = hop.last;
+      if (!target || target.hostname === this.baseUrl.hostname || response.status >= 400) {
+        return null;
+      }
+      logger.info(
+        { from: this.baseUrl.hostname, to: target.hostname },
+        "Site moved to another host",
+      );
+      this.baseUrl = target;
+      return target.href;
+    } catch (error) {
+      logger.debug({ err: error, url }, "Could not check whether the site moved");
+      return null;
+    }
   }
 
   /** Fetch a single page's HTML + title + Last-Modified header. Returns null on failure. */
@@ -908,6 +964,16 @@ export class WebScraperService extends EventEmitter {
         // page the crawl starts at: help centers send "/" to "/en/", and with the only queued
         // URL skipped the whole site would come back empty.
         if (url === entryUrl) {
+          // A site that moved to a sibling host (help.acme.com → docs.acme.com) is crawled there.
+          const location: unknown = response.headers["location"];
+          if (response.status >= 300 && response.status < 400 && typeof location === "string") {
+            try {
+              const moved = new URL(location, url);
+              if (isSiblingHost(new URL(url).hostname, moved.hostname)) this.baseUrl = moved;
+            } catch {
+              // Not a URL: redirectTarget ignores it too.
+            }
+          }
           const target = this.redirectTarget(url, response);
           if (target && entryRedirectsLeft-- > 0) {
             entryUrl = target;
