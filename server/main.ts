@@ -419,6 +419,7 @@ async function startServer() {
         code as string,
         state as string,
         error as string | undefined,
+        req.query,
       );
 
       if (result.success) {

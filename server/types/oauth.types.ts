@@ -16,6 +16,8 @@ export interface OAuthTokenData {
   scope?: string;
   /** Non-standard scalar token-response fields (e.g. a provider store id), stringified. */
   extra?: Record<string, string>;
+  /** Accounts-server origin the code was exchanged at, when the callback named one. */
+  token_origin?: string;
 }
 
 export interface OAuthState {
@@ -55,7 +57,8 @@ export type OAuthTokenRequestOptions = Pick<
 export interface OAuthTokenResponseFields {
   access_token: string;
   refresh_token?: string;
-  expires_in?: number;
+  /** Seconds; some providers send the number as a string. Read it with `tokenLifetimeSeconds`. */
+  expires_in?: unknown;
   token_type?: string;
   scope?: string;
 }

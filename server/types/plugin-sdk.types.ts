@@ -267,6 +267,13 @@ export interface AuthState {
 
   /** Connected external account reported by the plugin's onConnected hook (display only, not encrypted). */
   account?: ConnectedAccount;
+
+  /**
+   * Origin (`https://host`) of the accounts server that issued this OAuth
+   * connection, when the provider named one on the callback (see
+   * `tokenHostFromCallbackParam`). The refresh goes there. Not a secret.
+   */
+  oauthTokenOrigin?: string;
 }
 
 /** External account an OAuth connection belongs to, as reported by the plugin. */
@@ -382,17 +389,36 @@ export interface AuthMethodDescriptor {
   /** For OAuth2 auth: endpoint of the refresh_token grant (defaults to tokenUrl). */
   refreshTokenUrl?: string;
 
-  /** For OAuth2 auth: client credentials in the token request body (default) or as HTTP Basic. */
-  tokenEndpointAuth?: "body" | "basic";
+  /** For OAuth2 auth: client credentials in the token request body (default), as HTTP Basic, or in two named headers. */
+  tokenEndpointAuth?: "body" | "basic" | OAuthTokenEndpointHeaderAuth;
 
   /** For OAuth2 auth: extra static headers on the code exchange and refresh. */
   tokenRequestHeaders?: Record<string, string>;
+
+  /** For OAuth2 auth: token-request headers whose value core reads from a server env var the manifest declares. */
+  tokenRequestEnvHeaders?: Record<string, OAuthEnvHeader>;
+
+  /** For OAuth2 auth: callback query parameter naming the accounts server (origin) to exchange and refresh at. */
+  tokenHostFromCallbackParam?: string;
 
   /** For OAuth2 auth: one-time token transform run after the code exchange (e.g. short→long). */
   tokenExchange?: OAuthTokenOpDescriptor;
 
   /** For OAuth2 auth: custom refresh strategy used instead of the standard refresh_token grant. */
   tokenRefresh?: OAuthTokenOpDescriptor;
+}
+
+/** Client credentials as two named headers. Mirrors the SDK's OAuthTokenEndpointHeaderAuth. */
+export interface OAuthTokenEndpointHeaderAuth {
+  type: "headers";
+  idHeader: string;
+  secretHeader: string;
+}
+
+/** A token-request header read from a server env var. Mirrors the SDK's OAuthEnvHeader. */
+export interface OAuthEnvHeader {
+  env: string;
+  prefix?: string;
 }
 
 /** Wrapped token response. Mirrors the SDK's OAuthTokenResponseEnvelope. */

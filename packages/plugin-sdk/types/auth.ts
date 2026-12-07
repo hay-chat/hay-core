@@ -264,8 +264,13 @@ export interface OAuth2AuthOptions {
    * - `"body"`: `client_id` and `client_secret` fields in the request body.
    * - `"basic"`: an `Authorization: Basic base64(client_id:client_secret)`
    *   header, and neither field in the body.
+   * - `{ type: "headers", idHeader, secretHeader }`: the client id and the
+   *   client secret each in a header of that name, and neither field in the
+   *   body.
+   *
+   * @example { type: "headers", idHeader: "X_CLIENT_ID", secretHeader: "X_CLIENT_SECRET" }
    */
-  tokenEndpointAuth?: "body" | "basic";
+  tokenEndpointAuth?: "body" | "basic" | OAuthTokenEndpointHeaderAuth;
 
   /**
    * Extra static headers sent with the code exchange and the refresh
@@ -275,6 +280,45 @@ export interface OAuth2AuthOptions {
    * @example { "enable-jwt": "1" }
    */
   tokenRequestHeaders?: Record<string, string>;
+
+  /**
+   * Headers of the code exchange and the refresh whose value is a secret the
+   * Hay server holds in an environment variable, e.g. an app-owner token the
+   * provider wants beside the client credentials (optional). The value never
+   * reaches the plugin: the platform reads it when it calls the token
+   * endpoint.
+   *
+   * @remarks
+   * - The variable must be listed in the plugin's manifest `env` array
+   *   (`package.json` → `hay-plugin.env`), and the token endpoint's host in
+   *   `hay-plugin.oauthHosts`; otherwise the connect fails without calling
+   *   the provider. It also fails when the variable is not set.
+   * - `Authorization` may be declared here (not with `tokenEndpointAuth:
+   *   "basic"`, which sets it). `Content-Type`, `Content-Length`, `Accept`,
+   *   `Host` and `Cookie` cannot.
+   * - `prefix` is put before the value, e.g. `"Bearer "`.
+   *
+   * @example { Authorization: { env: "MY_PLUGIN_OWNER_TOKEN", prefix: "Bearer " } }
+   */
+  tokenRequestEnvHeaders?: Record<string, OAuthEnvHeader>;
+
+  /**
+   * Name of a callback query parameter in which the provider names the
+   * accounts server that issued the code, for providers with one server per
+   * region (optional). When the provider sends it, the code exchange and every
+   * later refresh go to that origin, with the path of `tokenUrl` (or
+   * `refreshTokenUrl`); when it does not, they go to the declared URLs.
+   *
+   * @remarks
+   * The value must be a plain `https://host` origin whose host is listed in
+   * the plugin's manifest `oauthHosts` (`package.json` →
+   * `hay-plugin.oauthHosts`); anything else fails the connect. The origin is
+   * stored with the connection. `tokenExchange` and `tokenRefresh` URLs are
+   * not changed.
+   *
+   * @example "accounts-server"
+   */
+  tokenHostFromCallbackParam?: string;
 
   /**
    * Body encoding of the token-endpoint POSTs, i.e. the authorization-code
@@ -290,6 +334,23 @@ export interface OAuth2AuthOptions {
   tokenRequestFormat?: "form" | "json";
 
   // Future: PKCE, redirect paths, etc.
+}
+
+/** Client credentials sent to the token endpoint as two named headers. */
+export interface OAuthTokenEndpointHeaderAuth {
+  type: "headers";
+  /** Header carrying the client id. */
+  idHeader: string;
+  /** Header carrying the client secret. */
+  secretHeader: string;
+}
+
+/** A token-request header whose value the Hay server reads from an environment variable. */
+export interface OAuthEnvHeader {
+  /** Server environment variable holding the value; must be in the manifest `env` array. */
+  env: string;
+  /** Text put before the value, e.g. `"Bearer "` (optional). */
+  prefix?: string;
 }
 
 /**
