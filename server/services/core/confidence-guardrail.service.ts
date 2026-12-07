@@ -6,6 +6,7 @@ import { Message } from "@server/database/entities/message.entity";
 import { createLogger } from "@server/lib/logger";
 import { isUuid } from "@server/services/media-url.service";
 import { policyExcerpt } from "@server/services/dispute-evidence/timeline";
+import { replyIsGrounded } from "@server/services/jev/jev-checks";
 
 const logger = createLogger("confidence-guardrail");
 
@@ -213,6 +214,16 @@ export class ConfidenceGuardrailService {
               return `[Document ${idx + 1}: ${doc.document.title}]\n${doc.document.content}\n`;
             })
             .join("\n---\n\n");
+
+    // Fast pass: Jev can confirm a reply is grounded (or claim-free), never the
+    // opposite. Anything it does not confirm gets the full LLM check below.
+    const fastScore = await replyIsGrounded({
+      response: context.response,
+      customerQuery: context.customerQuery,
+      sources: documentContext,
+      organizationId: context.organizationId,
+    });
+    if (fastScore !== null) return fastScore;
 
     // Get prompt from PromptService
     const evaluationPrompt = await this.promptService.getPrompt("execution/confidence-grounding", {
