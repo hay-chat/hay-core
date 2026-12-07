@@ -9,7 +9,7 @@
     },
     "helpscout_get_conversation": {
       "label": "Get conversation",
-      "description": "Opens a conversation by its number or link: status, assignee, tags and the latest messages."
+      "description": "Opens a verified customer's own conversation by its number or link: status, assignee, tags and the latest messages."
     },
     "helpscout_create_conversation": {
       "label": "Hand off to the team",

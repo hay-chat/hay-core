@@ -41,7 +41,7 @@
     },
     "mercadolivre_send_message": {
       "label": "Reply to Buyer",
-      "description": "Reply in a conversation the buyer started, within Mercado Livre's messaging rules."
+      "description": "Reply in a conversation the buyer started, within Mercado Livre's messaging rules. For the seller's own team."
     }
   },
   "config": {

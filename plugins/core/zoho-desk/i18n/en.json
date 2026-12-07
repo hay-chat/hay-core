@@ -13,7 +13,7 @@
     },
     "zoho_desk_create_ticket": {
       "label": "Create ticket",
-      "description": "Opens a ticket for your team with a summary of what the customer needs and the conversation."
+      "description": "Opens a ticket for your team, with a private comment summarising what the customer needs and the conversation."
     },
     "zoho_desk_add_reply": {
       "label": "Reply to ticket",

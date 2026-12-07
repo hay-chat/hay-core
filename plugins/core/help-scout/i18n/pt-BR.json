@@ -9,7 +9,7 @@
     },
     "helpscout_get_conversation": {
       "label": "Ver conversa",
-      "description": "Abre uma conversa pelo número ou link: status, responsável, tags e as últimas mensagens."
+      "description": "Abre uma conversa do próprio cliente verificado pelo número ou link: status, responsável, tags e as últimas mensagens."
     },
     "helpscout_create_conversation": {
       "label": "Passar para a equipe",

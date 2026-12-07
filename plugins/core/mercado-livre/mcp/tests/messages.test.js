@@ -35,6 +35,18 @@ const sellerAnswered = F.message(F.SELLER_ID, "Chega amanhã!", "2026-11-10T11:0
 
 const conversationRoute = (conv) => ({ path: CONV_PATH, reply: () => conv });
 const postRoute = (reply) => ({ method: "POST", path: CONV_PATH, reply });
+/** A signed webchat customer: verified for the store, but not as this Mercado Livre buyer. */
+const VERIFIED_WEB = {
+  _meta: {
+    "chat.hay/customer": {
+      trust: "verified",
+      source: "webchat_signature",
+      externalId: "ext-1",
+      email: "ana@example.com",
+      phone: null,
+    },
+  },
+};
 
 describe("mercadolivre_get_messages", () => {
   it("reads the conversation without marking it read and says the seller can reply", async () => {
@@ -85,6 +97,27 @@ describe("mercadolivre_get_messages", () => {
 });
 
 describe("mercadolivre_send_message", () => {
+  it("refuses anyone but the seller's team, even with the right sale number and nickname", async () => {
+    const { calls } = mockFetch([
+      ...F.saleRoutes(),
+      conversationRoute(F.conversation({ messages: [buyerAsked] })),
+      postRoute(() => ({ id: "abc", status: "available" })),
+    ]);
+    for (const args of [
+      { order_id: F.ORDER_ID, text: "Olá!", buyer_nickname: "ana_souza" },
+      { order_id: F.ORDER_ID, text: "Olá!" },
+      { order_id: "999999999999", text: "Olá!", buyer_nickname: "ana_souza" },
+    ]) {
+      for (const caller of [ANON, VERIFIED_WEB]) {
+        const res = await server.call("mercadolivre_send_message", args, caller);
+        expect(res.error.code).toBe("PRECONDITION");
+        expect(res.error.message).toMatch(/seller's team/);
+      }
+    }
+    // Refused before Mercado Livre was asked anything: no existence oracle, nothing posted.
+    expect(calls).toEqual([]);
+  });
+
   it("replies to the buyer through the Brazilian messaging agent", async () => {
     const { calls } = mockFetch([
       ...F.saleRoutes(),

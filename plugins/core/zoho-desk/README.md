@@ -44,7 +44,7 @@ department access.
 | --------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | `zoho_desk_find_tickets`    | read, customer data     | Email or phone → contact + 10 most recently updated tickets                                        |
 | `zoho_desk_get_ticket`      | read, customer data     | Ticket by number (or id): status, priority, department, assignee, description, last 5 public messages |
-| `zoho_desk_create_ticket`   | write (`note`)          | Hand-off: subject, summary (+ transcript), priority, department by name; creates the contact if new |
+| `zoho_desk_create_ticket`   | write (`note`)          | Hand-off: subject, neutral description, summary (+ transcript) as a private comment; creates the contact if new |
 | `zoho_desk_add_reply`       | write (`other_write`)   | Public email reply from the department's support address                                           |
 | `zoho_desk_add_comment`     | write (`note`)          | Private comment for the team                                                                       |
 | `zoho_desk_update_ticket`   | write (`other_write`)   | Status (open / on hold / escalated / closed, also PT words) and priority (low / medium / high)      |
@@ -59,7 +59,12 @@ Identity rules (`@hay/plugin-sdk/identity`):
   on the ticket or its contact. An email typed in the chat is never enough. Nothing is written
   otherwise.
 - A verified customer can only open a ticket as themselves; an unverified visitor can open one
-  (it only adds a ticket for the team).
+  (it only adds a ticket for the team). The description the customer sees is a neutral line; the
+  agent's summary and transcript go in a private comment, which starts with "Identity not
+  verified" when nobody verified the caller (Zoho Desk files the ticket under the contact with the
+  typed email/phone). A failed comment is reported, never retried as a second ticket.
+- When several contacts share the customer's email or phone, only staff see the candidates.
+- Not marked by tag: Zoho Desk tags need a separate call and scope not verified against the docs.
 
 Private threads and comments are never returned by `zoho_desk_get_ticket`.
 

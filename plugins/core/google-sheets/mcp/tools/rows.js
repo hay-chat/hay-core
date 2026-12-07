@@ -3,7 +3,8 @@
  * "change my phone number on my booking".
  *
  *   google_sheets_find_rows   values.get the tab, match in code
- *   google_sheets_append_row  values.append (tabs the business allowed)
+ *   google_sheets_append_row  values.append (tabs the business allowed; rows per caller
+ *                             capped per process, lib/append-limit.js)
  *   google_sheets_update_row  values.get the tab, find the row, values.batchUpdate
  *                             (only the columns the business listed)
  *
@@ -39,6 +40,7 @@ const {
 } = require("../lib/sheet");
 const { settings } = require("../lib/settings");
 const { readScope, updateScope, ownerValueForNewRow, ownsRow } = require("../lib/access");
+const { takeAppendSlot } = require("../lib/append-limit");
 
 /** Headers filled with the current date and time on a new row when left empty. */
 const DATE_HEADERS = new Set(["date", "data", "created", "created at", "timestamp", "criado em", "data e hora"]);
@@ -213,7 +215,8 @@ function registerRowTools(server) {
       "(google_sheets_list_sheets shows them); a Date column is filled in automatically. Confirm the " +
       "details with the customer first. On tabs that hold customers' rows the verified customer's " +
       "email is filled in for them; for an unverified customer the email they gave is marked as not " +
-      "verified. Text is always saved as text, never as a formula.",
+      "verified. Text is always saved as text, never as a formula. A customer conversation can only " +
+      "add a few rows in a short time; past that, hand off instead of retrying.",
     { tab: TAB, values: VALUES },
     handle(async (args, extra) => {
       const tab = await pickTab(args.tab, "append");
@@ -233,6 +236,8 @@ function registerRowTools(server) {
         const given = mapped.find((m) => m.isOwner);
         cells[owner.index] = safeCell(owner.name, ownerValueForNewRow(owner, given && given.value, extra));
       }
+      // Last check before writing: only calls that would really add a row use a slot.
+      takeAppendSlot(extra);
       const dateColumn = columns.find((c) => DATE_HEADERS.has(norm(c.name)));
       if (dateColumn && !mapped.some((m) => m.column.index === dateColumn.index)) {
         cells[dateColumn.index] = nowIn((await spreadsheetMeta()).timeZone);

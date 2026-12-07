@@ -3,7 +3,7 @@
  *
  *   zoho_desk_find_tickets   contacts/search (email|phone|mobile) → tickets/search?contactId
  *   zoho_desk_get_ticket     (tickets/search?ticketNumber) → GET ticket → threads → thread text
- *   zoho_desk_create_ticket  departments → POST tickets (contact created when new)
+ *   zoho_desk_create_ticket  departments → POST tickets (contact created when new) → POST comments (private)
  *   zoho_desk_add_reply      GET ticket → supportEmailAddress → POST sendReply (emails the customer)
  *   zoho_desk_add_comment    GET ticket → POST comments (private)
  *   zoho_desk_update_ticket  GET ticket → PATCH ticket (status, priority)
@@ -11,6 +11,12 @@
  * Every tool that opens or changes an existing ticket loads it with its
  * contact first and continues only for staff or the verified customer on it
  * (lib/desk.js loadTicket), before anything is returned or written.
+ *
+ * A new ticket's description, which the customer sees as their own message,
+ * is a neutral line: the summary and transcript the agent wrote go in a
+ * private comment. When nobody verified the caller, Zoho Desk still files the
+ * ticket under the contact with the typed email/phone, so the comment starts
+ * with "Identity not verified".
  *
  * Docs: https://desk.zoho.com/DeskAPIDocument (Tickets, Threads, Ticket
  * Comments, Search, Departments, SupportEmailAddress)
@@ -35,6 +41,14 @@ const ticketRef = {
     .union([z.string(), z.number()])
     .describe("The ticket number the customer sees, e.g. 101 or #101."),
 };
+
+/** The customer-visible description of a ticket Hay.chat opens; the details go in a private comment. */
+const NEUTRAL_DESCRIPTION =
+  "Hay.chat opened this request from a chat conversation. Our team will reply here.";
+
+const UNVERIFIED_NOTE =
+  "Identity not verified: Hay.chat could not confirm that the person in the chat owns this " +
+  "email/phone. Check before sharing account details.";
 
 const PUBLIC_MESSAGES = 5;
 const FULL_TEXT_MESSAGES = 3;
@@ -132,6 +146,16 @@ function registerTicketTools(server) {
         };
       }
       if (contacts.length > 1) {
+        // Only staff see the candidates: a shared phone can match other people's contacts.
+        if (identity.trust !== "staff") {
+          return {
+            found: true,
+            multiple: true,
+            message:
+              "More than one Zoho Desk contact has this customer's email or phone, so their " +
+              "tickets cannot be told apart here. Ask for the ticket number, or hand off to the team.",
+          };
+        }
         return {
           found: true,
           multiple: true,
@@ -195,7 +219,8 @@ function registerTicketTools(server) {
     "Open a Zoho Desk ticket so the team can take over: a subject, a summary of what the " +
       "customer needs (written for the team) and how to reach them (email, or phone with a " +
       "name). Optionally the conversation transcript, a priority and a department. Creates the " +
-      "contact when the customer is new. Returns the ticket number to give the customer.",
+      "contact when the customer is new. The summary and transcript go in a private comment; " +
+      "the customer only sees a neutral line. Returns the ticket number to give the customer.",
     {
       subject: z.string().describe("One line, e.g. 'Refund for damaged mug, order #1001'."),
       summary: z
@@ -259,14 +284,13 @@ function registerTicketTools(server) {
       if (email) contact.email = email.toLowerCase();
       if (phone) contact.phone = phone;
 
+      // Nobody verified who typed this email/phone: the team must see it was not confirmed.
+      const unverified = identity.trust === "none";
       const transcript = clean(args.transcript);
       const ticket = {
         subject: subject.slice(0, 255),
         departmentId: department.id,
-        description: (transcript ? `${summary}\n\nConversation:\n${transcript}` : summary).slice(
-          0,
-          65535,
-        ),
+        description: NEUTRAL_DESCRIPTION,
         channel: "Chat",
         contact,
         ...(email ? { email: email.toLowerCase() } : {}),
@@ -274,15 +298,40 @@ function registerTicketTools(server) {
         ...(priority ? { priority } : {}),
       };
       const created = await zdApi("POST", "/tickets", { body: ticket });
+      const comment = [
+        unverified ? UNVERIFIED_NOTE : null,
+        summary,
+        transcript ? `Conversation:\n${transcript}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 65535);
+      // The ticket exists from here on: a failed comment is reported, never retried as a new ticket.
+      let commentAdded = false;
+      if (created?.id) {
+        try {
+          await zdApi("POST", `/tickets/${created.id}/comments`, {
+            body: { content: comment, isPublic: false, contentType: "plainText" },
+          });
+          commentAdded = true;
+        } catch {
+          commentAdded = false;
+        }
+      }
       return {
         created: true,
         ticketNumber: created?.ticketNumber ?? null,
         ticketId: created?.id ?? null,
         department: department.name,
         status: created?.status ?? null,
+        identityVerified: !unverified,
+        commentAdded,
         summary:
           `Opened ticket #${created?.ticketNumber} in ${department.name}. The team will follow up` +
-          (email ? ` by email at ${email}.` : ` by phone at ${phone}.`),
+          (email ? ` by email at ${email}.` : ` by phone at ${phone}.`) +
+          (commentAdded
+            ? ""
+            : " The summary could not be saved as a private comment; add it with zoho_desk_add_comment."),
       };
     }),
   );

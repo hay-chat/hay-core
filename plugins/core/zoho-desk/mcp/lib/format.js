@@ -32,13 +32,35 @@ function norm(value) {
     .trim();
 }
 
-/** Plain text from Zoho Desk HTML (thread content, article answers). */
+/** Removes tags until none are left (`<scr<script>ipt>` cannot rebuild one in a single pass). */
+function stripTags(text) {
+  let out = text;
+  let previous;
+  do {
+    previous = out;
+    out = out.replace(/<[^>]*>/g, "");
+  } while (out !== previous);
+  return out;
+}
+
+/** Removes script and style blocks until none are left. */
+function stripScriptBlocks(text) {
+  let out = text;
+  let previous;
+  do {
+    previous = out;
+    out = out.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
+  } while (out !== previous);
+  return out;
+}
+
+/** Plain text from Zoho Desk HTML (thread content, article answers). `&amp;` is decoded last. */
 function htmlToText(html) {
-  return String(html ?? "")
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
-    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<[^>]+>/g, "")
+  return stripTags(
+    stripScriptBlocks(String(html ?? ""))
+      .replace(/<\s*br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n"),
+  )
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")

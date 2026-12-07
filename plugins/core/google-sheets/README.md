@@ -68,6 +68,10 @@ be added without changing the scope.
 - Appends: verified customer → email column is their verified email (another one is refused);
   unverified caller → the typed email is written followed by "(identity not verified)", so the row
   is never matched as a verified customer's.
+- Append cap per MCP process (`mcp/lib/append-limit.js`): in any 10 minutes, a verified customer may
+  add 10 rows (per email) and all unverified callers together 30; staff are not capped. Past that the
+  tool refuses with PRECONDITION (`details.reason: APPEND_LIMIT`, not retryable) and tells the agent
+  to hand off, so a chat cannot flood the sheet or use up the Google app's shared write quota.
 - Updates: only the columns listed for that tab in "Columns the assistant may change", never the
   email column; staff any row, a verified customer only their own row on a customers' tab, nobody
   else. Old and new values are returned.

@@ -23,7 +23,8 @@ module.exports = {
     helpscout_set_conversation_status: "other_write",
     helpscout_reply_to_customer: "other_write",
   },
-  // Returns a customer's profile and history by email: core runs it only for a
-  // verified customer, and it returns only that customer's record.
-  customerData: ["helpscout_find_customer"],
+  // Return a customer's profile and history, or a conversation's thread: core
+  // runs them only for a verified customer, and they return only that
+  // customer's own (staff see any).
+  customerData: ["helpscout_find_customer", "helpscout_get_conversation"],
 };

@@ -11,9 +11,10 @@
  *
  * Every tool on an existing conversation checks it belongs to the customer
  * asking before reading or changing anything; staff (the dashboard) may act on
- * any conversation. Reading and internal notes accept core's verified customer
- * or the email the customer typed; replies, assignment, tags and status need
- * the verified customer. A conversation opened for an unverified caller gets a
+ * any conversation. Internal notes accept core's verified customer or the email
+ * the customer typed; reading the thread, replies, assignment, tags and status
+ * need the verified customer (conversation numbers are sequential and an email
+ * is easy to know). A conversation opened for an unverified caller gets a
  * neutral customer thread (never model-written text as the customer's own
  * words), UNVERIFIED_TAG, and an "Identity not verified" note.
  *
@@ -26,7 +27,7 @@
 
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { callerIdentity, sameEmail } = require("@hay/plugin-sdk/identity");
+const { callerIdentity, sameEmail, NOT_VERIFIED } = require("@hay/plugin-sdk/identity");
 const { handle, compact, textToHtml, fold } = require("../lib/format");
 const { hsWrite } = require("../lib/client");
 const {
@@ -56,22 +57,27 @@ const customerEmailArg = z
   .string()
   .optional()
   .describe(
-    "Email the customer gave you. Needed when the customer is not verified: the conversation " +
-      "is only opened or changed when it matches the conversation's customer.",
+    "Email the customer gave you. Needed when the customer is not verified: the note is only " +
+      "added when it matches the conversation's customer.",
   );
 
-/** Resolve a conversation and check the caller may read it or add a note. */
-async function conversationFor(reference, customerEmail, extra, options) {
+/** Resolve a conversation and check the caller may add a note to it. */
+async function conversationFor(reference, customerEmail, extra) {
   const identity = callerIdentity(extra);
-  const conversation = await findConversation(reference, options);
+  const conversation = await findConversation(reference);
   assertConversationAccess(identity, conversation, customerEmail);
   return { identity, conversation };
 }
 
-/** Resolve a conversation only staff or its verified customer may change. */
-async function ownConversation(reference, extra) {
+/**
+ * Resolve a conversation only staff or its verified customer may read or change.
+ * A caller nobody verified is refused before Help Scout is asked, so the answer
+ * does not depend on whether the number exists.
+ */
+async function ownConversation(reference, extra, options) {
   const identity = callerIdentity(extra);
-  const conversation = await findConversation(reference);
+  if (identity.trust === "none") throw toolError("PRECONDITION", NOT_VERIFIED);
+  const conversation = await findConversation(reference, options);
   assertConversationOwner(identity, conversation);
   return { identity, conversation };
 }
@@ -111,16 +117,13 @@ function registerConversationTools(server) {
     "helpscout_get_conversation",
     "Open a Help Scout conversation by its number (e.g. #1234) or link: status (active, " +
       "pending, closed), assignee, tags, dates and the latest messages. Use it when a customer " +
-      "asks about the state of a request they already made. A customer who is not verified " +
-      "must give the email the conversation was opened with.",
-    { conversation: conversationArg, customer_email: customerEmailArg },
-    handle(async ({ conversation, customer_email }, extra) => {
-      const { identity, conversation: found } = await conversationFor(
-        conversation,
-        customer_email,
-        extra,
-        { threads: true },
-      );
+      "asks about the state of a request they already made." +
+      ONLY_VERIFIED,
+    { conversation: conversationArg },
+    handle(async ({ conversation }, extra) => {
+      const { identity, conversation: found } = await ownConversation(conversation, extra, {
+        threads: true,
+      });
       const shaped = shapeConversation(found, { staff: identity.trust === "staff", threads: true });
       return { conversation: shaped, summary: conversationSummary(shaped) };
     }),

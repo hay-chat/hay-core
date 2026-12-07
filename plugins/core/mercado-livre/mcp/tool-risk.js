@@ -6,8 +6,9 @@
  * seller: `destructive`, so core always holds it for a person's approval, and
  * the tool itself runs only for the seller's own team (staff).
  * mercadolivre_send_message replies to the buyer in the sale's private
- * conversation and moves no money: `other_write`, gated in the tool by the
- * sale number + buyer nickname (or staff). Both enforce Mercado Livre's rules
+ * conversation and moves no money: `other_write`, and the tool itself runs
+ * only for the seller's own team (staff): a sale number + public nickname is
+ * no proof of being the buyer. Both enforce Mercado Livre's rules
  * in code before posting (an unanswered question only; a reply only in a
  * buyer-started, unblocked conversation whose latest message is the buyer's;
  * length, characters, contact data and links).

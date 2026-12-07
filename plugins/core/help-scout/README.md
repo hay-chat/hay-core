@@ -53,7 +53,7 @@ One tool per support step, not per endpoint. Names are prefixed `helpscout_`.
 | Tool                                | Risk          | What it does                                                                                                                                     |
 | ----------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `helpscout_find_customer`           | read, customer data | Email → profile (name, emails, phones, company, conversation count) + 5 most recent conversations, open ones in the summary. Verified customer only |
-| `helpscout_get_conversation`        | read          | Number (`#1234`), id or Help Scout link → status, assignee, tags, dates, latest messages                                                         |
+| `helpscout_get_conversation`        | read, customer data | Number (`#1234`), id or Help Scout link → status, assignee, tags, dates, latest messages. Verified customer's own only                      |
 | `helpscout_create_conversation`     | write: note   | Hand-off: creates the conversation (customer thread with their words; a neutral line if unverified) in the right inbox, then an internal note with the agent's summary; tag `hay-handoff` |
 | `helpscout_add_note`                | write: note   | Internal note on a conversation                                                                                                                  |
 | `helpscout_reply_to_customer`       | write: other_write | Reply emailed to the customer (or a draft for the team); optional status after                                                              |
@@ -70,9 +70,12 @@ Who may act on what (checked in the tools, before any write):
 - A verified customer only reaches conversations whose customer email is theirs, and only sees the
   messages they were sent (no notes, phone call logs, line items, forwards or drafts). Ambiguous
   teammate matches list ids and names only, never teammates' emails.
-- Replies, assignment, tags and status need staff or the conversation's verified customer.
-- An unverified visitor can read a conversation or add an internal note only after giving the email
-  the conversation was opened with (`customer_email`), matched with `@hay/plugin-sdk/identity`.
+- Reading a conversation, replies, assignment, tags and status need staff or the conversation's
+  verified customer. A typed email is not enough (numbers are sequential, emails easy to know), and an
+  unverified caller is refused before Help Scout is asked, so the answer is the same whether or not
+  the number exists.
+- An unverified visitor can add an internal note only after giving the email the conversation was
+  opened with (`customer_email`), matched with `@hay/plugin-sdk/identity`.
 - Anyone can hand off with the email they give (the team replies to that address). When nobody
   verified the caller owns it, the conversation's customer thread is a neutral line (Help Scout files
   it under the existing customer with that email, so nothing model-written appears in their name),

@@ -41,7 +41,7 @@ and expire after 6 months or 4 months without API use.
 | `mercadolivre_get_item` | read | A listing by id/link, SKU or title words: price, real stock per variation, status, details. |
 | `mercadolivre_get_claims` | read | Claims/mediations/returns of a sale, one claim, or (team) all open claims. |
 | `mercadolivre_get_messages` | read | A sale's post-sale conversation (not marked read), block reason, can-reply; (team) unread list. |
-| `mercadolivre_send_message` | other_write | Reply in a buyer-started conversation, within Mercado Livre's rules. Never retried. |
+| `mercadolivre_send_message` | other_write | Reply in a buyer-started conversation, within Mercado Livre's rules. Seller's team only. Never retried. |
 
 ### Who may open a sale
 
@@ -51,6 +51,11 @@ Mercado Livre does not give sellers the buyer's email or phone, so
 number and the buyer's Mercado Livre nickname, matched against the buyer on
 the sale. Nicknames are public, so there is no customer-facing search by
 nickname. Errors never echo sale data.
+
+Sending a post-sale message (`mercadolivre_send_message`) is staff-only: the
+sale number and nickname are typed claims, and core has no verified Mercado
+Livre buyer identity to match, so a chat visitor can never post in the
+buyer-seller thread. It is refused before Mercado Livre is called.
 
 ### Post-sale messaging rules (`mcp/lib/messaging.js`)
 

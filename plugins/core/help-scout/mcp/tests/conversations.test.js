@@ -93,26 +93,31 @@ describe("helpscout_get_conversation", () => {
     expect(trace(calls)).toEqual([`GET ${ONE}`]);
   });
 
-  it("refuses an unverified customer who did not give the conversation's email", async () => {
-    mockFetch([byNumber(), getOne()]);
+  it("refuses an unverified visitor before asking Help Scout, whatever email they give", async () => {
+    const { calls } = mockFetch([byNumber(), getOne()]);
     const none = await server.call("helpscout_get_conversation", { conversation: "1234" }, NOBODY);
     expect(none.error).toMatchObject({ code: "PRECONDITION" });
-    expect(none.error.details.reason).toBe("IDENTITY_REQUIRED");
-
-    const wrong = await server.call(
+    // A typed email is not proof: the argument is gone, and the right one opens nothing.
+    const typed = await server.call(
       "helpscout_get_conversation",
-      { conversation: "1234", customer_email: "someone@else.test" },
+      { conversation: "1234", customer_email: "bear@acme.test" },
       NOBODY,
     );
-    expect(wrong.error.details.reason).toBe("IDENTITY_MISMATCH");
-    expect(wrong.text).not.toMatch(/bear@acme/);
+    expect(typed.error).toMatchObject({ code: "PRECONDITION" });
+    expect(typed.text).not.toMatch(/bear@acme|refund/i);
+    // Same answer whether or not the number exists: Help Scout was never called.
+    expect(calls).toEqual([]);
+  });
 
-    const right = await server.call(
+  it("refuses a verified customer on someone else's conversation", async () => {
+    mockFetch([byNumber(), getOne()]);
+    const res = await server.call(
       "helpscout_get_conversation",
-      { conversation: "1234", customer_email: " bear@acme.test " },
-      NOBODY,
+      { conversation: "1234" },
+      verified({ email: "someone@else.test" }),
     );
-    expect(right.isError).toBe(false);
+    expect(res.error).toMatchObject({ code: "PRECONDITION" });
+    expect(res.text).not.toMatch(/bear@acme|refund/i);
   });
 
   it("says what to do when nothing matches, and rejects a non-number", async () => {

@@ -9,6 +9,12 @@
  * comunicar"): the agent only replies in a conversation the buyer started,
  * one message per buyer message.
  *
+ * Sending is for the seller's own team (staff) only. The sale number and the
+ * buyer's (public) nickname are typed claims, not proof, and Mercado Livre
+ * shares no email/phone core could verify the buyer by; a message posted in
+ * the seller's name in the buyer-seller thread is a write on an existing
+ * record, so a chat visitor can never trigger it.
+ *
  * @see https://developers.mercadolivre.com.br/pt-br/mensagens-post-venda
  * @see https://developers.mercadolivre.com.br/pt-br/mensagens-pendentes
  */
@@ -33,6 +39,10 @@ const { checkMessageText, MESSAGE_MAX } = require("../lib/text-policy");
 const { ok, fail, toolError, compact, READ, WRITE } = require("../lib/format");
 
 const MAX_SHOWN = 20;
+
+const STAFF_ONLY_SEND =
+  "Only the seller's team can send a message to the buyer on Mercado Livre. Nothing was sent. " +
+  "Answer the customer here in the chat, or hand off to the team.";
 
 /** Pack id for messaging: the pack, or the order id when the sale has none (per the docs). */
 const messagingPackId = (sale) => sale.packId || String(sale.orders[0].id);
@@ -127,19 +137,20 @@ function registerMessageTools(server) {
         "when the buyer wrote last and the conversation is not blocked: Mercado Livre does not " +
         "let sellers start conversations, and allows one message at a time. Max 350 characters, " +
         "Latin-1 text (no emoji), no emails, payment or social links, no attachments. Read the " +
-        "conversation with mercadolivre_get_messages first.",
+        "conversation with mercadolivre_get_messages first. For the seller's own team only; " +
+        "a customer in the chat cannot have a message sent.",
       inputSchema: {
         order_id: z.string().describe(SALE_NUMBER_HINT),
         text: z.string().describe(`The reply, at most ${MESSAGE_MAX} characters.`),
-        buyer_nickname: z.string().optional().describe(BUYER_NICKNAME_HINT),
       },
       annotations: WRITE,
     },
     async (args, extra) => {
       try {
+        // Checked before Mercado Livre is asked, so nothing depends on whether the sale exists.
+        if (!isStaff(extra)) throw toolError("PRECONDITION", STAFF_ONLY_SEND);
         const preliminary = checkMessageText(args.text);
         const [seller, sale] = await Promise.all([getSeller(), resolveSale(args.order_id)]);
-        await assertBuyerAccess(extra, sale, args.buyer_nickname);
         const packId = messagingPackId(sale);
         const conversation = await getConversation(packId, seller.id);
         const check = replyCheck(conversation);

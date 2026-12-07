@@ -41,7 +41,7 @@
     },
     "mercadolivre_send_message": {
       "label": "Responder ao comprador",
-      "description": "Responde numa conversa iniciada pelo comprador, dentro das regras de mensagens do Mercado Livre."
+      "description": "Responde numa conversa iniciada pelo comprador, dentro das regras do Mercado Livre. Só para a equipe do vendedor."
     }
   },
   "config": {

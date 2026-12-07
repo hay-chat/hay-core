@@ -7,6 +7,7 @@ const { setEnv, sheetsRoutes, ROOT } = require("./fixtures");
 const { resetCaches } = require("../lib/sheet");
 const { setTiming } = require("../lib/client");
 const { registerRowTools } = require("../tools/rows");
+const { resetAppendLimit, VERIFIED_MAX, UNVERIFIED_MAX, WINDOW_MS, takeAppendSlot } = require("../lib/append-limit");
 
 const AS_ANA = asVerified("ANA@example.com");
 const writes = (calls) => calls.filter((c) => c.method !== "GET");
@@ -15,6 +16,7 @@ let server;
 beforeEach(() => {
   setEnv();
   resetCaches();
+  resetAppendLimit();
   setTiming({ backoffMs: 1 });
   server = createFakeServer();
   registerRowTools(server);
@@ -146,6 +148,36 @@ describe("google_sheets_append_row", () => {
     expect((await server.call("google_sheets_append_row", { values: { Cost: "1" } })).error.code).toBe("PRECONDITION");
     expect((await server.call("google_sheets_append_row", { tab: "Prices", values: { Product: "x" } })).error.code).toBe("PRECONDITION");
     expect(writes(calls)).toHaveLength(1);
+  });
+
+  it("caps how many rows customer conversations can add, staff excepted", async () => {
+    const { calls } = mockFetch(sheetsRoutes());
+    const add = (who) => server.call("google_sheets_append_row", { values: { Request: "Callback" } }, who);
+    for (let i = 0; i < UNVERIFIED_MAX; i += 1) expect((await add(ANONYMOUS)).isError).toBe(false);
+    const flooded = await add(ANONYMOUS);
+    expect(flooded.error).toMatchObject({ code: "PRECONDITION", retryable: false });
+    expect(flooded.error.details.reason).toBe("APPEND_LIMIT");
+    expect(writes(calls)).toHaveLength(UNVERIFIED_MAX);
+
+    // A verified customer has their own budget, and the team is never capped.
+    for (let i = 0; i < VERIFIED_MAX; i += 1) expect((await add(AS_ANA)).isError).toBe(false);
+    expect((await add(AS_ANA)).error.details.reason).toBe("APPEND_LIMIT");
+    expect((await add(AS_STAFF)).isError).toBe(false);
+    expect(writes(calls)).toHaveLength(UNVERIFIED_MAX + VERIFIED_MAX + 1);
+  });
+
+  it("does not use a slot for a call refused before writing, and frees slots after the window", async () => {
+    mockFetch(sheetsRoutes());
+    for (let i = 0; i < UNVERIFIED_MAX + 5; i += 1) {
+      await server.call("google_sheets_append_row", { values: { Colour: "red" } }, ANONYMOUS);
+    }
+    expect((await server.call("google_sheets_append_row", { values: { Request: "x" } }, ANONYMOUS)).isError).toBe(false);
+
+    resetAppendLimit();
+    const start = 1_000_000;
+    for (let i = 0; i < UNVERIFIED_MAX; i += 1) takeAppendSlot(ANONYMOUS, start);
+    expect(() => takeAppendSlot(ANONYMOUS, start + 1)).toThrow(/Too many rows/);
+    expect(() => takeAppendSlot(ANONYMOUS, start + WINDOW_MS)).not.toThrow();
   });
 
   it("does not replay an append that failed with a 5xx or a network error", async () => {

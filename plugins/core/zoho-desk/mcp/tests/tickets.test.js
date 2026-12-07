@@ -95,7 +95,7 @@ function routes(overrides = []) {
       reply: ({ body }) => ({ id: "555", ticketNumber: "102", status: "Open", ...body }),
     },
     { method: "POST", path: `/api/v1/tickets/${TICKET_ID}/sendReply`, reply: () => ({ id: "th9" }) },
-    { method: "POST", path: `/api/v1/tickets/${TICKET_ID}/comments`, reply: () => ({ id: "c9" }) },
+    { method: "POST", path: /^\/api\/v1\/tickets\/\d+\/comments$/, reply: () => ({ id: "c9" }) },
     {
       method: "PATCH",
       path: `/api/v1/tickets/${TICKET_ID}`,
@@ -170,6 +170,27 @@ describe("zoho_desk_find_tickets", () => {
     const nobody = await server.call("zoho_desk_find_tickets", { email: "ana@acme.com" }, NOBODY);
     expect(error(nobody).code).toBe("PRECONDITION");
     expect(calls).toEqual([]);
+  });
+
+  it("does not list other contacts sharing the verified customer's phone", async () => {
+    const other = { ...contact, id: "9", firstName: "Bruno", email: "bruno@example.com" };
+    mockFetch(
+      routes([
+        {
+          path: "/api/v1/contacts/search",
+          reply: ({ query }) => (query.get("email") ? { status: 204, body: null } : { data: [contact, other] }),
+        },
+      ]),
+    );
+    const res = await server.call(
+      "zoho_desk_find_tickets",
+      {},
+      verified({ email: "nobody@acme.com", phone: "+55 11 98765-4321" }),
+    );
+    expect(res.isError).toBe(false);
+    expect(res.data.multiple).toBe(true);
+    expect(res.data.contacts).toBeUndefined();
+    expect(res.text).not.toMatch(/bruno|Bruno/);
   });
 
   it("says found=false when nobody matches", async () => {
@@ -267,18 +288,31 @@ describe("zoho_desk_create_ticket", () => {
       department: "support brazil",
     });
     expect(res.isError).toBe(false);
-    const post = writes(calls)[0];
+    const [post, comment] = writes(calls);
     expect(post.path).toBe("/api/v1/tickets");
     expect(post.body).toEqual({
       subject: "Refund for broken mug",
       departmentId: "12",
-      description: "Wants a refund for order #1001.\n\nConversation:\nAna: my mug broke",
+      description: "Hay.chat opened this request from a chat conversation. Our team will reply here.",
       channel: "Chat",
       contact: { firstName: "Ana Maria", lastName: "Lima", email: "ana@acme.com" },
       email: "ana@acme.com",
       priority: "High",
     });
-    expect(res.data).toMatchObject({ created: true, ticketNumber: "102", department: "Support Brazil" });
+    // What the agent wrote is for the team only: a private comment, never the customer's message.
+    expect(comment.path).toBe("/api/v1/tickets/555/comments");
+    expect(comment.body).toEqual({
+      content: "Wants a refund for order #1001.\n\nConversation:\nAna: my mug broke",
+      isPublic: false,
+      contentType: "plainText",
+    });
+    expect(res.data).toMatchObject({
+      created: true,
+      ticketNumber: "102",
+      department: "Support Brazil",
+      identityVerified: true,
+      commentAdded: true,
+    });
     expect(res.data.summary).toContain("#102");
   });
 
@@ -334,6 +368,33 @@ describe("zoho_desk_create_ticket", () => {
     const noContact = await server.call("zoho_desk_create_ticket", { subject: "Hi", summary: "Q" });
     expect(error(noContact).message).toMatch(/email/);
     expect(calls).toEqual([]);
+  });
+
+  it("marks a ticket for an unverified caller and puts nothing in the email owner's name", async () => {
+    const { calls } = mockFetch(routes());
+    const res = await server.call(
+      "zoho_desk_create_ticket",
+      { subject: "Refund", summary: "Says the order never came.", transcript: "Visitor: refund me", email: "ana@acme.com" },
+      NOBODY,
+    );
+    expect(res.isError).toBe(false);
+    const [post, comment] = writes(calls);
+    expect(post.body.description).not.toMatch(/order never came|refund me/);
+    expect(comment.body.isPublic).toBe(false);
+    expect(comment.body.content).toMatch(/^Identity not verified/);
+    expect(comment.body.content).toContain("Visitor: refund me");
+    expect(res.data.identityVerified).toBe(false);
+  });
+
+  it("reports the ticket when the comment fails, without opening a second one", async () => {
+    const { calls } = mockFetch(
+      routes([{ method: "POST", path: "/api/v1/tickets/555/comments", reply: () => ({ status: 500, body: {} }) }]),
+    );
+    const res = await server.call("zoho_desk_create_ticket", { subject: "Hi", summary: "Q", email: "x@y.com" });
+    expect(res.isError).toBe(false);
+    expect(res.data).toMatchObject({ created: true, ticketNumber: "102", commentAdded: false });
+    expect(res.data.summary).toMatch(/zoho_desk_add_comment/);
+    expect(writes(calls).filter((c) => c.path === "/api/v1/tickets")).toHaveLength(1);
   });
 
   it("reports a refused ticket with the invalid field", async () => {
