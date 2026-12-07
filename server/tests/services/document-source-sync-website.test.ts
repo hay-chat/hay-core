@@ -229,6 +229,34 @@ describe("website source sync", () => {
     expect(outcome).toEqual({ continueNow: true });
   });
 
+  it("reports progress while a slow crawl is still enumerating", async () => {
+    const { WebsiteImporter } = jest.requireMock("@server/services/importers/website-importer") as {
+      WebsiteImporter: jest.Mock;
+    };
+    const { jobRepository } = jest.requireMock("@server/repositories/job.repository") as {
+      jobRepository: { update: jest.Mock };
+    };
+    mockDiscover.mockImplementation(async () => {
+      const onCrawlProgress = WebsiteImporter.mock.calls[0][1] as (p: unknown) => void;
+      ms += 60_000;
+      onCrawlProgress({ discovered: 42, currentUrl: "https://docs.test/p42" });
+      return { pages: [], total: 0 };
+    });
+
+    await service().processSyncJob(job);
+
+    expect(jobRepository.update).toHaveBeenCalledWith("job-1", "org-1", {
+      data: expect.objectContaining({
+        progress: expect.objectContaining({
+          phase: "discovering",
+          discovered: 42,
+          currentUrl: "https://docs.test/p42",
+          updatedAt: expect.any(String),
+        }),
+      }),
+    });
+  });
+
   it("gives up on a page that hangs instead of holding the worker", async () => {
     jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate"] });
     try {
