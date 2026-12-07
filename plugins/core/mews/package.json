@@ -10,7 +10,7 @@
     "entry": "./dist/index.js",
     "displayName": "Mews",
     "category": "integration",
-    "marketplaceCategory": "knowledge",
+    "marketplaceCategory": "booking",
     "capabilities": [
       "mcp",
       "auth",

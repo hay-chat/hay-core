@@ -981,6 +981,7 @@ export class OAuthService {
         tokenRequestHeaders: oauth2Method.tokenRequestHeaders,
         tokenResponse: oauth2Method.tokenResponse,
         codeParam: oauth2Method.codeParam,
+        codeGrantType: oauth2Method.codeGrantType,
       };
 
       logger.debug({ tokenUrl: oauthConfig.tokenUrl }, "OAuth token URL resolved");
@@ -1164,10 +1165,13 @@ export class OAuthService {
     envHeaders?: Record<string, string>,
   ): Promise<OAuthTokenData> {
     // Form-encoded per OAuth 2.0 unless the plugin declares a JSON exchange.
+    // A plugin may declare another grant type for providers whose code exchange
+    // is not the standard one (e.g. a code swapped for a permanent API key).
+    const grantType = oauthConfig.codeGrantType || "authorization_code";
     const json = oauthConfig.tokenRequestFormat === "json";
     const request = buildTokenRequest(
       {
-        grant_type: "authorization_code",
+        grant_type: grantType,
         [oauthConfig.codeParam || "code"]: code,
         redirect_uri: redirectUri,
       },
@@ -1183,7 +1187,7 @@ export class OAuthService {
     logger.debug(
       {
         tokenUrl: oauthConfig.tokenUrl,
-        grantType: "authorization_code",
+        grantType,
         format: json ? "json" : "form",
         redirectUri,
         hasClientSecret: !!credentials.clientSecret,

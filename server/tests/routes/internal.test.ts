@@ -46,6 +46,9 @@ jest.mock("@server/services/organization.service", () => ({
   organizationService: { findOne: mockFindOne, deleteWithData: mockDeleteWithData },
 }));
 
+const mockCopyWebsite = jest.fn<(input: unknown) => Promise<unknown>>();
+jest.mock("@server/services/website-copy.service", () => ({ copyWebsite: mockCopyWebsite }));
+
 jest.mock("@server/database/data-source", () => ({ AppDataSource: {} }));
 jest.mock("@server/lib/auth/utils/hashing", () => ({
   generateApiKey: () => "key",
@@ -337,5 +340,41 @@ describe("internal.organizations.provisionOperatorAccess", () => {
     const days = (expiresAt.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(89);
     expect(days).toBeLessThanOrEqual(90);
+  });
+});
+
+describe("internal.organizations.copyWebsite", () => {
+  const input = {
+    organizationId: ORG_ID,
+    fromOrganizationId: "22222222-2222-4222-8222-222222222222",
+    sourceId: "33333333-3333-4333-8333-333333333333",
+  };
+  const call = (args = input, secret?: string) =>
+    internalRouter.createCaller(ctx(secret)).organizations.copyWebsite(args);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFindOne.mockImplementation(async () => ({ id: ORG_ID }));
+  });
+
+  it("starts the copy and says how many pages are coming", async () => {
+    mockCopyWebsite.mockResolvedValue({ source: { id: "copy" }, pages: 12 });
+
+    await expect(call()).resolves.toEqual({ sourceId: "copy", pages: 12 });
+    expect(mockCopyWebsite).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fromOrganizationId: input.fromOrganizationId,
+        toOrganizationId: ORG_ID,
+      }),
+    );
+  });
+
+  it("refuses without the secret, onto itself, into a missing organization, or with nothing to copy", async () => {
+    mockCopyWebsite.mockResolvedValue(null);
+    await expect(call(input, "wrong")).rejects.toThrow();
+    await expect(call({ ...input, fromOrganizationId: ORG_ID })).rejects.toThrow("onto itself");
+    await expect(call()).rejects.toThrow("No imported website");
+    mockFindOne.mockImplementation(async () => null);
+    await expect(call()).rejects.toThrow("Organization not found");
   });
 });

@@ -525,3 +525,40 @@ describe("PluginHttpServer before runtime data is set", () => {
     }
   });
 });
+
+describe("PluginHttpServer /metadata auth methods", () => {
+  it("passes an OAuth2 method's codeGrantType on to core, and leaves it out by default", async () => {
+    const oauth2 = {
+      type: "oauth2" as const,
+      label: "Connect",
+      authorizationUrl: "https://provider.test/oauth",
+      tokenUrl: "https://provider.test/access_token",
+      clientId: { name: "clientId" },
+      clientSecret: { name: "clientSecret" },
+    };
+    const registry = new PluginRegistry();
+    registry.registerAuthMethod({
+      ...oauth2,
+      id: "key",
+      codeGrantType: "urn:ietf:params:oauth:grant-type:api-key",
+    });
+    registry.registerAuthMethod({ ...oauth2, id: "standard" });
+    const server = new PluginHttpServer(0, registry, silentLogger);
+    await server.start();
+    const address = (server as unknown as { server: { address(): AddressInfo } }).server.address();
+    try {
+      const response = await fetch(`http://127.0.0.1:${address.port}/metadata`);
+      const { authMethods } = (await response.json()) as {
+        authMethods: Array<{ id: string; codeGrantType?: string }>;
+      };
+      expect(authMethods.find((method) => method.id === "key")?.codeGrantType).toBe(
+        "urn:ietf:params:oauth:grant-type:api-key",
+      );
+      expect(authMethods.find((method) => method.id === "standard")).not.toHaveProperty(
+        "codeGrantType",
+      );
+    } finally {
+      await server.stop();
+    }
+  });
+});

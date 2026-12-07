@@ -105,7 +105,20 @@ export class WebsiteImporter implements DocumentImporterContract {
   private readonly htmlProcessor = new HtmlProcessor();
   private enumeration?: EnumeratedPage[];
 
-  constructor(private readonly source: DocumentSource) {}
+  /**
+   * `onCrawlProgress` is called for every page a no-sitemap crawl fetches: such a crawl takes
+   * minutes, and whoever waits for the sync must be able to tell it from a hung one.
+   */
+  constructor(
+    private readonly source: DocumentSource,
+    onCrawlProgress?: (progress: { discovered: number; currentUrl?: string }) => void,
+  ) {
+    if (onCrawlProgress) {
+      this.scraper.on("discovery-progress", (p: { processed: number; currentUrl?: string }) =>
+        onCrawlProgress({ discovered: p.processed, currentUrl: p.currentUrl }),
+      );
+    }
+  }
 
   /** The site URL to crawl, from config.url (falls back to externalRootId). */
   private baseUrl(): string {

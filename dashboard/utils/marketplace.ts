@@ -9,8 +9,10 @@ export const MARKETPLACE_SECTIONS = [
   "channels",
   "commerce",
   "payments",
+  "shipping",
   "crm",
   "knowledge",
+  "booking",
   "security",
   "other",
 ] as const;

@@ -1,5 +1,6 @@
 import type { EntityManager } from "typeorm";
 import { AppDataSource } from "./data-source";
+import type { SilenceLimited } from "./guarded-client";
 
 /** Long enough for any scheduled job; the job scheduler enforces its own limit too. */
 export const LONG_JOB_STATEMENT_TIMEOUT_MS = 30 * 60 * 1000;
@@ -16,7 +17,14 @@ export function withLongStatementTimeout<T>(
 ): Promise<T> {
   return AppDataSource.transaction(async (manager) => {
     await setLocal(manager, "statement_timeout", LONG_JOB_STATEMENT_TIMEOUT_MS);
-    return work(manager);
+    // The client would otherwise take the quiet of a long statement for a dead server.
+    const client: Partial<SilenceLimited> | undefined = await manager.queryRunner?.connect();
+    client?.setSilenceLimit?.(LONG_JOB_STATEMENT_TIMEOUT_MS + 30_000);
+    try {
+      return await work(manager);
+    } finally {
+      client?.resetSilenceLimit?.();
+    }
   });
 }
 

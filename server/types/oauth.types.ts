@@ -45,6 +45,7 @@ export interface OAuthManifestConfig extends OAuthTokenRequestOptions {
   tokenRefresh?: OAuthTokenOpConfig; // Custom refresh strategy (non-standard, e.g. Instagram)
   clientIdParam?: string; // Authorize-URL parameter carrying the client id (defaults to client_id)
   codeParam?: string; // Code-exchange field carrying the code (defaults to code)
+  codeGrantType?: string; // grant_type of the code exchange (defaults to authorization_code)
 }
 
 /** How a plugin's token endpoint is called and read; see AuthMethodDescriptor. */

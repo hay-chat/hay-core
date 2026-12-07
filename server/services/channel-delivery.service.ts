@@ -75,6 +75,22 @@ interface PluginDeliverResponse {
 /** Worker answers meaning "nothing was sent, try again later" (the /deliver contract). */
 const RETRYABLE_WORKER_STATUSES = new Set([429, 503]);
 
+/** Longest wait a worker's `Retry-After` can ask for; a longer one is cut to this. */
+export const MAX_RETRY_AFTER_MS = 5 * 60 * 1000;
+
+/**
+ * How long a retryable worker answer asks core to wait: its `Retry-After`
+ * header in whole seconds, capped at MAX_RETRY_AFTER_MS. Undefined when the
+ * answer is not retryable or carries no usable header (the HTTP-date form is
+ * not supported).
+ */
+export function retryAfterMs(response: Pick<Response, "status" | "headers">): number | undefined {
+  if (!RETRYABLE_WORKER_STATUSES.has(response.status)) return undefined;
+  const header = response.headers.get("retry-after")?.trim();
+  if (!header || !/^\d+$/.test(header)) return undefined;
+  return Math.min(Number(header) * 1000, MAX_RETRY_AFTER_MS);
+}
+
 /** Budget for one call to the channel worker (deliver / escalate). */
 const WORKER_REQUEST_TIMEOUT_MS = 30_000;
 
@@ -88,13 +104,18 @@ const SWEEP_BATCH = 100;
 /** Deliveries sent per sweep without the queue; each may take a full worker timeout. */
 const DIRECT_SWEEP_BATCH = 20;
 
-type DeliveryAttemptOutcome =
-  | { kind: "delivered"; providerMessageId?: string }
-  | { kind: "failed"; retryable: boolean; error: string };
+/** `retryAfterMs`: the least the worker asked core to wait before the next try. */
+interface FailedAttempt {
+  kind: "failed";
+  retryable: boolean;
+  error: string;
+  retryAfterMs?: number;
+}
+
+type DeliveryAttemptOutcome = { kind: "delivered"; providerMessageId?: string } | FailedAttempt;
 
 /** What one claim of a delivery came to. */
-type DeliveryAttempt =
-  { kind: "delivered" } | { kind: "failed"; retryable: boolean; error: string; channel?: string };
+type DeliveryAttempt = { kind: "delivered" } | (FailedAttempt & { channel?: string });
 
 /** done/skipped: ack; retry: on a delay queue; dead: gave up after every retry. */
 export type DeliveryResult = "done" | "skipped" | "retry" | "dead";
@@ -197,7 +218,14 @@ export class ChannelDeliveryService {
   }
 
   private async onDeliverMessage(msg: ConsumeMessage): Promise<void> {
-    const { messageId } = this.rabbit.parseMessage<ChannelDeliveryQueueMessage>(msg);
+    const { messageId, waitMs } = this.rabbit.parseMessage<ChannelDeliveryQueueMessage>(msg);
+    if (waitMs && waitMs > 0) {
+      // Part-way through a wait longer than one delay queue: back for the rest.
+      // If this publish is lost, the sweep picks the delivery up once it is due.
+      await this.queue.publishRetry(messageId, waitMs);
+      this.rabbit.ack(msg);
+      return;
+    }
     const result = await this.processDelivery(messageId);
     // A nack goes to the dead-letter queue, whose consumer tells the team.
     if (result === "dead") this.rabbit.nack(msg, false);
@@ -222,6 +250,8 @@ export class ChannelDeliveryService {
    *     these only while nothing was accepted; once one part went out it
    *     reports success),
    *   - the worker could not be started or the connection to it was refused.
+   * A 503 or 429 may carry `Retry-After` (seconds): the retry then waits at
+   * least that long (at most MAX_RETRY_AFTER_MS), never less than the backoff.
    * Anything else is final. After the last retry the message keeps
    * `providerStatus: failed` and the dead-letter consumer alerts the org's
    * owners and admins.
@@ -243,7 +273,7 @@ export class ChannelDeliveryService {
 
     const retryIndex = delivery.attempts - 1;
     if (attempt.retryable && retryIndex < this.retryDelaysMs.length) {
-      const delayMs = this.retryDelaysMs[retryIndex];
+      const delayMs = Math.max(this.retryDelaysMs[retryIndex], attempt.retryAfterMs ?? 0);
       logger.warn(
         { id, kind: delivery.kind, error: attempt.error, attempt: delivery.attempts, delayMs },
         "Channel delivery failed transiently — retrying",
@@ -569,6 +599,7 @@ export class ChannelDeliveryService {
         kind: "failed",
         retryable: RETRYABLE_WORKER_STATUSES.has(response.status),
         error: `escalate_http_${response.status}`,
+        retryAfterMs: retryAfterMs(response),
       };
     }
     return { kind: "delivered" };
@@ -737,6 +768,7 @@ export class ChannelDeliveryService {
       kind: "failed",
       retryable: RETRYABLE_WORKER_STATUSES.has(response.status),
       error: result.error ?? "delivery_failed",
+      retryAfterMs: retryAfterMs(response),
     };
   }
 

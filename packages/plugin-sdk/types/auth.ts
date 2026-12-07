@@ -333,6 +333,24 @@ export interface OAuth2AuthOptions {
    */
   tokenRequestFormat?: "form" | "json";
 
+  /**
+   * `grant_type` sent when the authorization code is exchanged at `tokenUrl`
+   * (optional, defaults to `"authorization_code"`).
+   *
+   * @remarks
+   * For providers whose code exchange takes another grant type: the same
+   * request (code, redirect URI, client id and secret), with this value as
+   * `grant_type`. The response must still carry `access_token`. When it has no
+   * `expires_in` and no `refresh_token` (a permanent key), the platform stores
+   * the credential without an expiry and never refreshes it.
+   *
+   * Only the code exchange changes: a refresh still uses `refresh_token`, or
+   * `tokenRefresh` when declared.
+   *
+   * @example "urn:ietf:params:oauth:grant-type:api-key"
+   */
+  codeGrantType?: string;
+
   // Future: PKCE, redirect paths, etc.
 }
 

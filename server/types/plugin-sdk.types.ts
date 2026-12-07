@@ -401,6 +401,9 @@ export interface AuthMethodDescriptor {
   /** For OAuth2 auth: callback query parameter naming the accounts server (origin) to exchange and refresh at. */
   tokenHostFromCallbackParam?: string;
 
+  /** For OAuth2 auth: grant_type sent with the code exchange (defaults to "authorization_code"). */
+  codeGrantType?: string;
+
   /** For OAuth2 auth: one-time token transform run after the code exchange (e.g. short→long). */
   tokenExchange?: OAuthTokenOpDescriptor;
 

@@ -910,6 +910,14 @@ function validateOAuth2AuthOptions(
     throw new Error('OAuth2 auth tokenRequestFormat must be "form" or "json"');
   }
 
+  // A grant type is a short name or an absolute URI: never empty, never spaced.
+  if (
+    options.codeGrantType !== undefined &&
+    (typeof options.codeGrantType !== "string" || !/^\S+$/.test(options.codeGrantType))
+  ) {
+    throw new Error("OAuth2 auth codeGrantType must be a non-empty string without spaces");
+  }
+
   // Validate the non-standard flow options (if provided)
   for (const key of ["clientIdParam", "codeParam"] as const) {
     const value = options[key];

@@ -10,7 +10,7 @@
     "entry": "./dist/index.js",
     "displayName": "Frenet",
     "category": "integration",
-    "marketplaceCategory": "payments",
+    "marketplaceCategory": "shipping",
     "capabilities": [
       "mcp",
       "auth",
