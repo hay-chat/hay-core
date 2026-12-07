@@ -14,7 +14,7 @@
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { assertOwnsRecord, NOT_VERIFIED } = require("@hay/plugin-sdk/identity");
+const { ownsRecord, NOT_VERIFIED } = require("@hay/plugin-sdk/identity");
 const { mdApi } = require("./client");
 
 /** Every ticket Hay.chat raises carries this tag, so the team can build views and triggers on it. */
@@ -224,8 +224,24 @@ function ticketContacts(ticket) {
 async function loadOwnTicket(ticketId, identity) {
   // Refuse an unverified caller before spending a request (10 per minute).
   if (identity.trust === "none") throw toolError("PRECONDITION", NOT_VERIFIED);
-  const ticket = await fetchTicket(ticketId);
-  assertOwnsRecord(identity, ticketContacts(ticket));
+  if (identity.trust === "staff") return fetchTicket(ticketId);
+  // A verified customer gets the same answer for a ticket that does not exist
+  // and one that is not theirs, so ticket numbers cannot be probed.
+  const notTheirs = () =>
+    toolError(
+      "NOT_FOUND",
+      `The customer has no ticket #${parseTicketId(ticketId)} updated in the last 90 days. ` +
+        "Do not say whether that ticket exists. Look their tickets up with " +
+        "movidesk_find_customer, or hand off.",
+    );
+  let ticket;
+  try {
+    ticket = await fetchTicket(ticketId);
+  } catch (err) {
+    if (err?.code === "NOT_FOUND") throw notTheirs();
+    throw err;
+  }
+  if (!ownsRecord(identity, ticketContacts(ticket))) throw notTheirs();
   return ticket;
 }
 

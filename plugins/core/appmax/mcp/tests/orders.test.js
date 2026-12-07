@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
 const require = createRequire(import.meta.url);
 const { createFakeServer, mockFetch } = require("./harness");
-const { registerOrderTools, resetRecentRefunds } = require("../tools/orders");
+const { registerOrderTools } = require("../tools/orders");
 const client = require("../lib/client");
 const { verified, staff, anonymous, tokenRoute, cardOrder, pixOrder } = require("./fixtures");
 
@@ -21,7 +21,6 @@ beforeEach(() => {
   delete process.env.APPMAX_ENVIRONMENT;
   client.settings.retryDelayMs = 0;
   client.resetToken();
-  resetRecentRefunds();
   server = createFakeServer();
   registerOrderTools(server);
 });
@@ -30,12 +29,30 @@ afterEach(() => {
   process.env = savedEnv;
 });
 
+/**
+ * The order is served from one object whose metadata PATCH /v1/orders/{id}
+ * merges into (as Appmax does: sent keys replace, "" deletes, the rest stay),
+ * so a marker written by one call is seen by the next, as after a restart.
+ */
 function orderRoutes(order, extra = []) {
-  return mockFetch([
+  const stored = { ...order, order: { ...order.order, metadata: { ...(order.order?.metadata || {}) } } };
+  const mocked = mockFetch([
     tokenRoute,
-    { path: /^\/v1\/orders\/\d+$/, reply: () => ({ data: order }) },
+    { path: /^\/v1\/orders\/\d+$/, reply: () => ({ data: stored }) },
+    {
+      method: "PATCH",
+      path: /^\/v1\/orders\/\d+$/,
+      reply: ({ body }) => {
+        for (const [key, value] of Object.entries(body.metadata)) {
+          if (value === "" || value === null) delete stored.order.metadata[key];
+          else stored.order.metadata[key] = value;
+        }
+        return { data: { order: { id: stored.order.id, status: stored.order.status, metadata: stored.order.metadata } } };
+      },
+    },
     ...extra,
   ]);
+  return { ...mocked, stored };
 }
 
 describe("appmax_get_order", () => {
@@ -107,7 +124,7 @@ describe("appmax_get_order", () => {
       { order_id: 3531, email: "19100000000" },
       anonymous,
     );
-    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "IDENTITY_MISMATCH" } });
+    expect(res.error.code).toBe("NOT_FOUND");
     expect(res.text).not.toContain("Ana");
     expect(res.text).not.toContain("ana@example.com");
   });
@@ -115,7 +132,20 @@ describe("appmax_get_order", () => {
   it("does not open another customer's order for a verified customer", async () => {
     orderRoutes(cardOrder());
     const res = await server.call("appmax_get_order", { order_id: 3531 }, verified("bruno@example.com"));
-    expect(res.error.code).toBe("PRECONDITION");
+    expect(res.error.code).toBe("NOT_FOUND");
+  });
+
+  it("answers a wrong email and a missing order the same way, so order numbers cannot be probed", async () => {
+    orderRoutes(cardOrder());
+    const mismatch = await server.call("appmax_get_order", { order_id: 3531, email: "x@example.com" }, anonymous);
+    mockFetch([
+      tokenRoute,
+      { path: "/v1/orders/9", reply: () => ({ status: 404, body: { error: { message: "Order not found" } } }) },
+    ]);
+    const missing = await server.call("appmax_get_order", { order_id: 9, email: "x@example.com" }, anonymous);
+    expect(mismatch.text).toBe(missing.text);
+    const verifiedMismatch = await server.call("appmax_get_order", { order_id: 9 }, verified("bruno@example.com"));
+    expect(verifiedMismatch.text).toBe(missing.text);
   });
 
   it("rejects something that is not an order number", async () => {
@@ -237,8 +267,8 @@ describe("appmax_refund_order", () => {
   it("refuses a verified customer who is not the customer of record", async () => {
     const { calls } = refundRoutes(cardOrder());
     const res = await server.call("appmax_refund_order", { order_id: 3531 }, verified("bruno@example.com"));
-    expect(res.error.code).toBe("PRECONDITION");
-    expect(calls.some((c) => c.method === "POST" && c.path === "/v1/orders/refund-request")).toBe(false);
+    expect(res.error.code).toBe("NOT_FOUND");
+    expect(calls.some((c) => c.method !== "GET" && c.path.startsWith("/v1/orders"))).toBe(false);
   });
 
   it.each([
@@ -260,14 +290,54 @@ describe("appmax_refund_order", () => {
     expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "OVER_REFUND" } });
   });
 
-  it("refuses a second refund on the same order", async () => {
-    refundRoutes(cardOrder());
+  it("marks the order before refunding and records the refund id on it", async () => {
+    const { calls, stored } = refundRoutes(cardOrder());
+    const res = await server.call("appmax_refund_order", { order_id: 3531 }, staff);
+    expect(res.isError).toBe(false);
+    const writes = calls.filter((c) => c.method !== "GET" && c.path !== "/oauth2/token");
+    expect(writes.map((c) => `${c.method} ${c.path}`)).toEqual([
+      "PATCH /v1/orders/3531",
+      "POST /v1/orders/refund-request",
+      "PATCH /v1/orders/3531",
+    ]);
+    expect(Object.keys(writes[0].body.metadata)).toEqual(["hay_refund_requested_at", "hay_refund_id"]);
+    expect(stored.order.metadata).toMatchObject({ hay_refund_id: "845", internal_note: "vip-should-never-appear" });
+    expect(stored.order.metadata.hay_refund_requested_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("refuses a second refund on the same order, also after a restart (the marker lives on the order)", async () => {
+    const { calls } = refundRoutes(cardOrder());
     expect((await server.call("appmax_refund_order", { order_id: 3531, amount: 10 }, staff)).isError).toBe(false);
+    // A fresh server stands in for a restarted MCP process: nothing is kept in memory.
+    server = createFakeServer();
+    registerOrderTools(server);
     const again = await server.call("appmax_refund_order", { order_id: 3531, amount: 10 }, staff);
     expect(again.error).toMatchObject({
       code: "PRECONDITION",
-      details: { reason: "RECENT_REFUND_REQUEST", refundId: 845 },
+      details: { reason: "REFUND_ALREADY_REQUESTED", refundId: "845" },
     });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/orders/refund-request")).toHaveLength(1);
+  });
+
+  it("refuses an order that already carries a marker from an earlier request", async () => {
+    const { calls } = refundRoutes(
+      cardOrder({ order: { metadata: { hay_refund_requested_at: "2026-12-01T10:00:00.000Z" } } }),
+    );
+    const res = await server.call("appmax_refund_order", { order_id: 3531 }, staff);
+    expect(res.error.details).toMatchObject({ reason: "REFUND_ALREADY_REQUESTED", refundId: null });
+    expect(calls.some((c) => c.method !== "GET" && c.path !== "/oauth2/token")).toBe(false);
+  });
+
+  it("refunds nothing when the marker cannot be written", async () => {
+    const { calls } = mockFetch([
+      tokenRoute,
+      { path: "/v1/orders/3531", reply: () => ({ data: cardOrder() }) },
+      { method: "PATCH", path: "/v1/orders/3531", reply: () => ({ status: 503, body: {} }) },
+      { method: "POST", path: "/v1/orders/refund-request", reply: () => ({ status: 201, body: {} }) },
+    ]);
+    const res = await server.call("appmax_refund_order", { order_id: 3531 }, staff);
+    expect(res.error.details.reason).toBe("MARK_FAILED");
+    expect(calls.some((c) => c.method === "POST" && c.path === "/v1/orders/refund-request")).toBe(false);
   });
 
   it("does not replay a refund on a 5xx: OUTCOME_UNKNOWN, and a retry is refused", async () => {
@@ -285,9 +355,33 @@ describe("appmax_refund_order", () => {
     const res = await server.call("appmax_refund_order", { order_id: 3531 }, staff);
     expect(res.error.code).toBe("OUTCOME_UNKNOWN");
     expect(posts).toBe(1);
+    server = createFakeServer();
+    registerOrderTools(server);
     const again = await server.call("appmax_refund_order", { order_id: 3531 }, staff);
-    expect(again.error.details.reason).toBe("RECENT_REFUND_REQUEST");
+    expect(again.error.details.reason).toBe("REFUND_ALREADY_REQUESTED");
     expect(posts).toBe(1);
+  });
+
+  it("lifts the marker when Appmax clearly refuses, so a corrected request can be made", async () => {
+    let posts = 0;
+    const { stored } = orderRoutes(cardOrder(), [
+      {
+        method: "POST",
+        path: "/v1/orders/refund-request",
+        reply: () => {
+          posts += 1;
+          return posts === 1
+            ? { status: 400, body: { error: { message: "Invalid value" } } }
+            : { status: 201, body: { data: { refund: { id: 900, order_id: 3531, status: "pending" } } } };
+        },
+      },
+    ]);
+    const first = await server.call("appmax_refund_order", { order_id: 3531, amount: 5 }, staff);
+    expect(first.error.code).toBe("BAD_INPUT");
+    expect(stored.order.metadata.hay_refund_requested_at).toBeUndefined();
+    const second = await server.call("appmax_refund_order", { order_id: 3531, amount: 5 }, staff);
+    expect(second.isError).toBe(false);
+    expect(posts).toBe(2);
   });
 
   it("maps a 400 business refusal from Appmax", async () => {
@@ -373,7 +467,7 @@ describe("appmax_refund_status", () => {
   it("shares nothing with a non-matching email", async () => {
     statusRoutes(cardOrder(), refund);
     const res = await server.call("appmax_refund_status", { refund_id: 845, email: "x@example.com" }, anonymous);
-    expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
+    expect(res.error.code).toBe("NOT_FOUND");
     expect(res.text).not.toContain("5000");
   });
 

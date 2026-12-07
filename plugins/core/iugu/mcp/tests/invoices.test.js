@@ -506,6 +506,33 @@ describe("iugu_refund", () => {
     expect(posts(calls)).toHaveLength(0);
   });
 
+  it("holds back a different amount right after a refund: Iugu keeps only a running total", async () => {
+    // Two partial refunds of R$ 20 make a total of R$ 40, so a repeat of R$ 20
+    // no longer equals the total; the recent refund still blocks it.
+    const { calls } = mockFetch([
+      invoiceRoute(f.paidCard({ refunded_cents: 4000, refunded_at_iso: new Date().toISOString() })),
+      refundRoute(() => f.paidCard()),
+    ]);
+    const res = await refund({ amount: 20 }, STAFF);
+    expect(res.error).toMatchObject({
+      code: "PRECONDITION",
+      details: { reason: "RECENT_REFUND", refundedAmount: 40 },
+    });
+    expect(posts(calls)).toHaveLength(0);
+  });
+
+  it("allows a further partial card refund once the last one is older than the window", async () => {
+    const { calls } = mockFetch([
+      invoiceRoute(
+        f.paidCard({ refunded_cents: 2000, refunded_at_iso: f.iso(Date.now() - 60 * 60 * 1000) }),
+      ),
+      refundRoute(() => f.paidCard({ refunded_cents: 4000, refunded_at_iso: new Date().toISOString() })),
+    ]);
+    const res = await refund({ amount: 20 }, STAFF);
+    expect(res.isError).toBe(false);
+    expect(posts(calls)).toHaveLength(1);
+  });
+
   it("refuses another currency, and maps a timeout on the POST to OUTCOME_UNKNOWN without retrying", async () => {
     const { calls } = mockFetch([invoiceRoute(f.paidPix())]);
     expect((await refund({ currency: "USD" }, STAFF)).error.details.reason).toBe(

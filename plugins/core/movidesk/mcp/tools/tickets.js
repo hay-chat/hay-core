@@ -151,17 +151,29 @@ function registerTicketTools(server) {
       }
 
       const author = { id: agentId() };
-      const client = await findOrCreateClient({ email, phone, name });
-
       // Nobody verified who typed this email/phone: Movidesk files the ticket
       // under that customer, so the team must see it was not confirmed.
       const unverified = identity.trust === "none";
+      // With an email, an unverified caller's typed phone stays out of the client
+      // record: a new person is then created from the same fields whether or not the
+      // email is known, so a phone Movidesk rejects cannot reveal which emails exist.
+      // The team still sees the phone in the internal action.
+      const client = await findOrCreateClient({
+        email,
+        phone: unverified && email ? undefined : phone,
+        name,
+      });
+
+      const reachBy = [email ? `Email: ${email}` : null, phone ? `Phone: ${phone}` : null]
+        .filter(Boolean)
+        .join(" · ");
       const note = [
         unverified
           ? "Identity not verified: Hay.chat could not confirm that the person in the chat owns " +
             "this email/phone. Check before sharing account details."
           : null,
         summary,
+        `Customer: ${[name, reachBy].filter(Boolean).join(" · ")}`,
         args.transcript?.trim() ? `--- Conversation ---\n${args.transcript.trim()}` : null,
       ]
         .filter(Boolean)

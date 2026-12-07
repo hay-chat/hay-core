@@ -52,8 +52,13 @@ Identity rules (`@hay/plugin-sdk/identity`):
   any request is made.
 - A verified customer can only open a ticket as themselves. A ticket opened for an unverified caller
   is tagged `hay_identity_unverified` and its internal action starts with "Identity not verified".
+  The internal action always lists the email/phone given. For an unverified caller who gave an
+  email, the typed phone is kept out of the client person record (so a new person is built from
+  the same fields whether or not the email is known).
   The public action is always a neutral line, never model-written text. The tool answers the same
   whether or not a client with that email already existed.
+- A verified customer gets the same `NOT_FOUND` for a ticket that does not exist and one that is
+  not theirs, so ticket numbers cannot be probed.
 - A person whose profile is agent-only is never used as a ticket's client.
 - `movidesk_get_ticket` returns no internal actions, deleted actions, tags, owner team, or staff
   names/emails.

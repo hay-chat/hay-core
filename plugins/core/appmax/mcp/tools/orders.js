@@ -10,13 +10,20 @@
  *
  * Appmax has no order search: an order is opened by its number, and only for
  * staff, the verified customer of record, or a shopper whose email matches the
- * order's (a CPF never opens one). A refund needs staff or the verified
- * customer of record; a typed email is not enough for a write.
+ * order's (a CPF never opens one). Anyone but staff gets the same answer for an
+ * order that does not exist and one that is not theirs, so order numbers cannot
+ * be probed. A refund needs staff or the verified customer of record; a typed
+ * email is not enough for a write.
  *
- * The API documents no idempotency key for refunds and reports only the date
- * of a refund on the order, so a refund request is remembered per order in
- * this process and a second one is refused for a day (also after an unclear
- * outcome). Boleto refunds are panel-only.
+ * The API documents no idempotency key for refunds, and the order shows only
+ * the date of an approved refund (a pending one leaves no trace on it). So
+ * before asking for a refund the server writes a marker into the order's own
+ * metadata (PATCH /v1/orders/{id}, which merges keys and changes nothing else):
+ * it survives restarts, and any later refund request on that order is refused
+ * (also after an unclear outcome). A refusal Appmax states clearly removes the
+ * marker again. Boleto refunds are panel-only.
+ *   @see https://docs.appmax.com.br/api-reference/orders/atualizar-metadata
+ *   @see https://docs.appmax.com.br/guides/metadata
  */
 
 const { z } = require("zod");
@@ -41,10 +48,17 @@ const {
 
 const ok = (payload) => ({ content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] });
 
-/** How long a refund request on an order blocks another one from this server. */
-const REPEAT_WINDOW_MS = 24 * 60 * 60 * 1000;
-/** orderId → { at, refundId } of refund requests made (or possibly made) by this process. */
-const recentRefunds = new Map();
+/** Order metadata keys this server writes before and after a refund request. */
+const MARK_AT = "hay_refund_requested_at";
+const MARK_ID = "hay_refund_id";
+/** Orders with a refund request in progress in this process (two calls at once). */
+const inFlight = new Set();
+
+/** Same answer for "no such order" and "not yours", for anyone but staff. */
+const NOT_SHOWN =
+  "No order with this number matches the details given. Nothing about it can be shared or " +
+  "changed; do not say whether the order exists. Ask the customer to check the order number " +
+  "and the email used at checkout, or hand off to the team.";
 
 const ORDER_ID = z
   .union([z.string(), z.number()])
@@ -84,6 +98,34 @@ async function loadOrder(orderId) {
   }
 }
 
+/**
+ * Load an order for this caller. Staff see any order and a plain NOT_FOUND;
+ * everyone else gets NOT_SHOWN both when the order does not exist and when it
+ * is not theirs. `check` is the identity gate to run on the loaded order.
+ */
+async function loadOrderFor(identity, orderId, check) {
+  let data;
+  try {
+    data = await loadOrder(orderId);
+  } catch (err) {
+    if (err?.code === "NOT_FOUND" && identity.trust !== "staff") {
+      throw toolError("NOT_FOUND", NOT_SHOWN);
+    }
+    throw err;
+  }
+  try {
+    check(orderIdentity(data));
+  } catch {
+    throw toolError("NOT_FOUND", NOT_SHOWN);
+  }
+  return data;
+}
+
+/** Write (or with "" clear) this server's refund marker keys on the order. */
+function markOrder(orderId, metadata) {
+  return appmaxApi("PATCH", `/v1/orders/${orderId}`, { body: { metadata } });
+}
+
 /** Refuse before any request when the caller could never be allowed to see an order. */
 function requireSomeIdentity(identity, email) {
   if (identity.trust === "staff" || identity.trust === "verified" || email) return;
@@ -113,8 +155,9 @@ function registerOrderTools(server) {
         const orderId = orderIdOf(order_id);
         const identity = callerIdentity(extra);
         requireSomeIdentity(identity, email);
-        const data = await loadOrder(orderId);
-        assertRecordAccess(identity, orderIdentity(data), { email });
+        const data = await loadOrderFor(identity, orderId, (onRecord) =>
+          assertRecordAccess(identity, onRecord, { email }),
+        );
         return ok(shapeOrder(data));
       } catch (err) {
         return toolErrorResult(err);
@@ -131,9 +174,10 @@ function registerOrderTools(server) {
         "Boleto orders cannot be refunded through the API (the store team refunds them in the " +
         "Appmax panel with the customer's bank details): hand off. An order already refunded, " +
         "under chargeback or not paid is refused. Appmax answers status=pending first: tell the " +
-        "customer it is being processed, then follow it with appmax_refund_status. A second " +
-        "refund on the same order within a day is refused (RECENT_REFUND_REQUEST); on an " +
-        "OUTCOME_UNKNOWN error, check the order with appmax_get_order and hand off, do not retry.",
+        "customer it is being processed, then follow it with appmax_refund_status. Only one " +
+        "refund per order goes through Hay.chat: another is refused (REFUND_ALREADY_REQUESTED), " +
+        "hand off. On an OUTCOME_UNKNOWN error, check the order with appmax_get_order and hand " +
+        "off, do not retry.",
       inputSchema: {
         order_id: ORDER_ID,
         amount: z
@@ -148,8 +192,9 @@ function registerOrderTools(server) {
         const orderId = orderIdOf(order_id);
         const identity = callerIdentity(extra);
         if (identity.trust === "none") throw toolError("PRECONDITION", NOT_VERIFIED);
-        const data = await loadOrder(orderId);
-        assertOwnsRecord(identity, orderIdentity(data));
+        const data = await loadOrderFor(identity, orderId, (onRecord) =>
+          assertOwnsRecord(identity, onRecord),
+        );
 
         const order = shapeOrder(data);
         if (order.payment.method === "boleto") {
@@ -211,14 +256,22 @@ function registerOrderTools(server) {
           );
         }
 
-        const previous = recentRefunds.get(orderId);
-        if (previous && Date.now() - previous.at < REPEAT_WINDOW_MS) {
+        const marked = data?.order?.metadata?.[MARK_AT];
+        if (marked || inFlight.has(orderId)) {
+          const refundId = data?.order?.metadata?.[MARK_ID] || null;
           throw toolError(
             "PRECONDITION",
-            "A refund was already requested on this order today" +
-              (previous.refundId ? ` (refund ${previous.refundId})` : " and its outcome was unclear") +
-              ". Nothing was refunded. Check it with appmax_refund_status or hand off to the team.",
-            { details: { reason: "RECENT_REFUND_REQUEST", refundId: previous.refundId } },
+            "A refund was already requested on this order through Hay.chat" +
+              (refundId ? ` (refund ${refundId})` : "") +
+              ". Nothing was refunded. Check it with appmax_refund_status if you have the refund " +
+              "id, or hand off to the team.",
+            {
+              details: {
+                reason: "REFUND_ALREADY_REQUESTED",
+                refundId,
+                requestedAt: marked || null,
+              },
+            },
           );
         }
 
@@ -226,18 +279,38 @@ function registerOrderTools(server) {
         const body = full
           ? { order_id: Number(orderId), type: "total" }
           : { order_id: Number(orderId), type: "partial", value: requestedCents };
+        inFlight.add(orderId);
         let res;
         try {
-          res = await appmaxApi("POST", "/v1/orders/refund-request", { body });
-        } catch (err) {
-          // It may have gone through: block a blind retry.
-          if (err?.code === "OUTCOME_UNKNOWN") {
-            recentRefunds.set(orderId, { at: Date.now(), refundId: null });
+          // The marker goes on the order first: if it cannot be written, nothing is refunded.
+          try {
+            await markOrder(orderId, { [MARK_AT]: new Date().toISOString(), [MARK_ID]: "" });
+          } catch (err) {
+            throw toolError(
+              err?.code === "RATE_LIMITED" ? "RATE_LIMITED" : "PROVIDER_DOWN",
+              "Appmax could not record the refund request on the order, so nothing was " +
+                "refunded. Try again in a moment, or hand off to the team.",
+              { details: { reason: "MARK_FAILED", status: err?.status ?? null } },
+            );
           }
-          throw err;
+          try {
+            res = await appmaxApi("POST", "/v1/orders/refund-request", { body });
+          } catch (err) {
+            // A clear refusal was never processed: lift the marker so a corrected request
+            // can be made. An unclear outcome keeps it, so a blind retry is refused.
+            if (err instanceof AppmaxApiError && err.status < 500) {
+              await markOrder(orderId, { [MARK_AT]: "" }).catch(() => {});
+            }
+            throw err;
+          }
+        } finally {
+          inFlight.delete(orderId);
         }
         const refund = shapeRefund(res?.data?.refund || {});
-        recentRefunds.set(orderId, { at: Date.now(), refundId: refund.refundId });
+        if (refund.refundId !== null) {
+          // Best effort: the marker alone already blocks a second request.
+          await markOrder(orderId, { [MARK_ID]: String(refund.refundId) }).catch(() => {});
+        }
         return ok({
           orderId: order.orderId,
           method: order.payment.method,
@@ -283,7 +356,10 @@ function registerOrderTools(server) {
           res = await appmaxApi("GET", `/v1/refunds/${refundId}`);
         } catch (err) {
           if (err instanceof AppmaxApiError && err.status === 404) {
-            throw toolError("NOT_FOUND", `Appmax has no refund ${refundId} in this store.`);
+            throw toolError(
+              "NOT_FOUND",
+              identity.trust === "staff" ? `Appmax has no refund ${refundId} in this store.` : NOT_SHOWN,
+            );
           }
           throw err;
         }
@@ -291,8 +367,9 @@ function registerOrderTools(server) {
         if (refund.orderId === null) {
           throw toolError("NOT_FOUND", `Appmax returned no order for refund ${refundId}.`);
         }
-        const data = await loadOrder(orderIdOf(refund.orderId));
-        assertRecordAccess(identity, orderIdentity(data), { email });
+        const data = await loadOrderFor(identity, orderIdOf(refund.orderId), (onRecord) =>
+          assertRecordAccess(identity, onRecord, { email }),
+        );
         const order = shapeOrder(data);
         return ok({
           ...refund,
@@ -308,9 +385,4 @@ function registerOrderTools(server) {
   );
 }
 
-/** Tests only: forget the refund requests this process made. */
-function resetRecentRefunds() {
-  recentRefunds.clear();
-}
-
-module.exports = { registerOrderTools, resetRecentRefunds };
+module.exports = { registerOrderTools };

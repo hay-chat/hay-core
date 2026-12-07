@@ -35,10 +35,16 @@ are not supported: they cannot call the transactional API.
 
 - A CPF never opens an order: the only proof accepted is the verified customer
   core sends, staff, or the checkout email on the order (orders carry no phone).
-- Appmax documents no idempotency key for refunds and reports only `refunded_at`
-  on an order. The server remembers each refund request per order for 24 hours
-  (also after an `OUTCOME_UNKNOWN`) and refuses another; this memory is lost on
-  restart. Any order that already shows a refund date is refused.
+- Appmax documents no idempotency key for refunds, and an order shows only the
+  `refunded_at` of an approved refund (a pending one leaves no trace). Before
+  the refund POST the server writes `hay_refund_requested_at` into the order's
+  own metadata (`PATCH /v1/orders/{id}`, which merges keys); after it,
+  `hay_refund_id`. Any order carrying the marker is refused
+  (`REFUND_ALREADY_REQUESTED`), across restarts and after an `OUTCOME_UNKNOWN`.
+  If the marker cannot be written, nothing is refunded. A clear 4xx refusal from
+  Appmax lifts the marker. Any order that already shows a refund date is refused.
+- Anyone but staff gets the same `NOT_FOUND` answer for a missing order (or
+  refund) and one that is not theirs, so order numbers cannot be probed.
 - Refund POSTs are never replayed on a timeout or 5xx. 429 has no `Retry-After`
   header: reads back off 1s, 2s.
 
@@ -60,6 +66,7 @@ are not supported: they cannot call the transactional API.
 - Rate limit: https://docs.appmax.com.br/guides/rate-limit
 - Order: https://docs.appmax.com.br/api-reference/orders/consultar-pedido
 - Order statuses: https://docs.appmax.com.br/guides/status-pedidos
+- Order metadata: https://docs.appmax.com.br/api-reference/orders/atualizar-metadata, https://docs.appmax.com.br/guides/metadata
 - Refund: https://docs.appmax.com.br/api-reference/refunds/criar-estorno, https://docs.appmax.com.br/api-reference/refunds/consultar-estorno
 - Subscriptions: https://docs.appmax.com.br/api-reference/subscriptions/listar-assinaturas
 - Merchant: https://docs.appmax.com.br/api-reference/merchant/consultar-lojista

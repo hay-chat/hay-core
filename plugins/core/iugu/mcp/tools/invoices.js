@@ -58,6 +58,8 @@ const MAX_DUE_DAYS = 30;
 /** Iugu's refund windows, counted from the payment date. */
 const REFUND_WINDOW_DAYS = { pix: 90, card: 180 };
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A refund recorded this recently blocks another one on the same invoice. */
+const RECENT_REFUND_MS = 10 * 60 * 1000;
 
 const ok = (payload) => ({ content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] });
 
@@ -356,7 +358,8 @@ function registerInvoiceTools(server) {
         "Refund a paid Iugu invoice. Card: in full (no amount) or in part, within 180 days of " +
         "payment. Pix: in full only, within 90 days. Boleto payments cannot be refunded through " +
         "Iugu: hand off so the business returns the money by bank transfer. Never more than " +
-        "what is still refundable; a repeated call does not refund twice. Only for the verified " +
+        "what is still refundable; a repeated call does not refund twice, and no new refund is " +
+        "sent within 10 minutes of the last one (RECENT_REFUND). Only for the verified " +
         "customer of the invoice, or staff; a person on the team approves every refund. The " +
         "business needs balance in Iugu for it. On an OUTCOME_UNKNOWN error, call " +
         "iugu_refund_status before retrying.",
@@ -473,6 +476,19 @@ function registerInvoiceTools(server) {
             refund: duplicate,
             note: `A refund of this amount was already made; no second refund was sent. ${refundNote(p.method)}`,
           });
+        }
+        // Iugu keeps one refunded total per invoice, not one record per refund, so a
+        // repeat after two partial refunds no longer equals that total. Any refund
+        // recorded in the last few minutes holds another one back.
+        const lastRefundAge = Date.now() - Date.parse(invoice.refunded_at_iso || "");
+        if (refundedBefore > 0 && Number.isFinite(lastRefundAge) && lastRefundAge <= RECENT_REFUND_MS) {
+          throw toolError(
+            "PRECONDITION",
+            `A refund was recorded on this invoice a few minutes ago (${brl(fromCents(refundedBefore))} ` +
+              "refunded so far). No further refund was sent, so the customer is not refunded twice. " +
+              "Check iugu_refund_status, and hand off if another refund is really needed.",
+            { details: { reason: "RECENT_REFUND", refundedAmount: fromCents(refundedBefore) } },
+          );
         }
 
         const updated = await iuguApi(

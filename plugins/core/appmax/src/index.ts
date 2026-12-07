@@ -31,6 +31,9 @@ const HOSTS: Record<Environment, { auth: string; api: string }> = {
   sandbox: { auth: "https://auth.sandboxappmax.com.br", api: "https://api.sandboxappmax.com.br" },
 };
 
+/** onValidateAuth gives up on Appmax after this long. */
+const VALIDATE_TIMEOUT_MS = 15000;
+
 type ConfigReader = { getOptional<T>(key: string): T | undefined };
 
 function settingsOf(
@@ -105,6 +108,7 @@ export default defineHayPlugin((globalCtx) => ({
         client_id: settings.clientId,
         client_secret: settings.clientSecret,
       }).toString(),
+      signal: AbortSignal.timeout(VALIDATE_TIMEOUT_MS),
     });
     const token = tokenRes.ok
       ? ((await tokenRes.json()) as { access_token?: string }).access_token
@@ -123,6 +127,7 @@ export default defineHayPlugin((globalCtx) => ({
     // Cheapest authenticated read: the store these credentials belong to.
     const res = await fetch(`${hosts.api}/v1/merchant`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(VALIDATE_TIMEOUT_MS),
     });
     if (res.status === 401 || res.status === 403) {
       throw new Error(

@@ -71,8 +71,16 @@ describe("movidesk_get_ticket", () => {
       { ticket_id: 42 },
       asVerified("bob@x.com"),
     );
-    expect(res.error.code).toBe("PRECONDITION");
+    expect(res.error.code).toBe("NOT_FOUND");
     expect(res.text).not.toContain("Caneca");
+  });
+
+  it("answers a verified customer the same for a missing ticket and someone else's", async () => {
+    mockFetch([ticketRoute()]);
+    const theirs = await server.call("movidesk_get_ticket", { ticket_id: 42 }, asVerified("bob@x.com"));
+    mockFetch([{ path: "/tickets", reply: () => ({ status: 404, body: "" }) }]);
+    const missing = await server.call("movidesk_get_ticket", { ticket_id: 42 }, asVerified("bob@x.com"));
+    expect(theirs.text).toBe(missing.text);
   });
 
   it("lets staff read any ticket", async () => {
@@ -163,6 +171,25 @@ describe("movidesk_create_ticket", () => {
       emails: [{ email: "ana@example.com", isDefault: true }],
     });
     expect(unknown.writes[1].body.clients).toEqual([{ id: "900", personType: 1, profileType: 2 }]);
+  });
+
+  it("keeps an unverified caller's phone out of the client record when an email is given", async () => {
+    // Otherwise a phone Movidesk rejects would fail only for unknown emails (an oracle).
+    const { writes } = mockFetch([
+      { path: "/persons", reply: () => [] },
+      { method: "POST", path: "/persons", reply: () => ({ status: 200, body: { id: "902" } }) },
+      { method: "POST", path: "/tickets", reply: () => ({ status: 200, body: 57 }) },
+    ]);
+    const res = await server.call(
+      "movidesk_create_ticket",
+      { subject: "x", summary: "y", email: "new@example.com", phone: "+55 11 98888-7777" },
+      ANONYMOUS,
+    );
+    expect(res.isError).toBe(false);
+    const [person, ticket] = writes();
+    expect(person.body.contacts).toBeUndefined();
+    expect(ticket.body.actions[1].description).toContain("Phone: +55 11 98888-7777");
+    expect(ticket.body.actions[1].description).toContain("Email: new@example.com");
   });
 
   it("never files a ticket under an agent who shares the email", async () => {
@@ -270,7 +297,7 @@ describe("movidesk_add_reply / movidesk_add_note", () => {
 
       mock = mockFetch([ticketRoute(), patchRoute()]);
       res = await server.call(tool, args, asVerified("bob@x.com"));
-      expect(res.error.code).toBe("PRECONDITION");
+      expect(res.error.code).toBe("NOT_FOUND");
       expect(mock.writes()).toHaveLength(0);
     }
   });

@@ -60,6 +60,9 @@ token.
 
 - Iugu has **no idempotency key**. Refunds use the contract's bound and the
   duplicate check against the invoice's `refunded_cents` / `refunded_at_iso`.
+  Iugu keeps only a running refunded total, so a repeat after two partial
+  refunds no longer equals it: any refund recorded in the last 10 minutes
+  blocks another one on the invoice (`RECENT_REFUND`).
   POSTs and DELETEs are never replayed after a timeout or 5xx
   (`OUTCOME_UNKNOWN`). A 429 is retried after `Retry-After` (≤ 5 s).
 - Only `paid` invoices are refunded; `externally_paid` (paid outside Iugu) is
