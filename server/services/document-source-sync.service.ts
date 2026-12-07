@@ -301,7 +301,7 @@ export class DocumentSourceSyncService {
     const report = this.makeProgressReporter(job, source.organizationId);
 
     try {
-      const importer = await this.resolveImporter(source);
+      const importer = await this.resolveImporter(source, report);
 
       const forced = data.forceFullSweep ?? false;
       // An unfinished pass is continued as the same kind of pass. A forced full sweep replaces
@@ -826,9 +826,15 @@ export class DocumentSourceSyncService {
    * native importer; everything else resolves to a document_importer plugin's
    * tRPC router. This is the single seam that lets non-plugin importers exist.
    */
-  private async resolveImporter(source: DocumentSource): Promise<DocumentImporterContract> {
+  private async resolveImporter(
+    source: DocumentSource,
+    report: ProgressReporter,
+  ): Promise<DocumentImporterContract> {
     if (isWebsiteSource(source)) {
-      return new WebsiteImporter(source);
+      return new WebsiteImporter(source, (crawl) => {
+        // Best-effort and throttled; never rejects.
+        void report({ phase: "discovering", processed: 0, ...emptyStats(), ...crawl });
+      });
     }
     // Self-heal: register the plugin's router on demand if it wasn't loaded at
     // boot (e.g. the plugin was built/installed/enabled while the server ran).
