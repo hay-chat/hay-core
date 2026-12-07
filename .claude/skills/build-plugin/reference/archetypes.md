@@ -52,7 +52,8 @@ no MCP code — just authenticate and point at their URL.
 **Reference (OAuth — the clean OAuth pattern): `hubspot`.** Declares
 `register.auth.oauth2({ authorizationUrl, tokenUrl, scopes, clientId: ctx.config.field("clientId"),
 clientSecret: ctx.config.field("clientSecret") })`; `onStart` reads
-`ctx.auth.get().credentials.accessToken` and passes it as `authHeaders` to `startExternal`.
+`ctx.auth.get().credentials.accessToken` inside an `authHeaders: () => ({ … })` function passed to
+`startExternal`, so every request carries the current token.
 The platform runs the whole OAuth dance and refreshes tokens — the plugin never touches OAuth
 endpoints directly.
 

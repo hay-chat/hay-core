@@ -376,17 +376,62 @@ const mcp = await ctx.mcp.startLocal(async () => {
 });
 ```
 
-#### mcp.startExternal(options)
+#### mcp.startLocalStdio(options)
 
-Connect to an external MCP server:
+Run a bundled MCP server as a child process that talks over stdin/stdout:
 
 ```typescript
-const mcp = await ctx.mcp.startExternal({
-  command: "npx",
-  args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
-  env: { PATH: process.env.PATH },
+await ctx.mcp.startLocalStdio({
+  id: "my-service-mcp",
+  command: "node",
+  args: ["index.js"],
+  cwd: "./mcp",
+  env: { MY_SERVICE_API_KEY: ctx.config.get<string>("apiKey") },
 });
 ```
+
+#### mcp.startExternal(options)
+
+Connect to an MCP server the provider hosts:
+
+```typescript
+await ctx.mcp.startExternal({
+  id: "my-service-mcp",
+  url: "https://mcp.example.com",
+  authHeaders: { Authorization: `Bearer ${ctx.config.get<string>("apiKey")}` },
+});
+```
+
+#### OAuth tokens: pass `env` / `authHeaders` as a function
+
+Core refreshes OAuth access tokens while the worker runs (a worker can live 20 hours, a token
+often less than one). An object is read once, at start, so it would keep the first token. Pass a
+function that reads `ctx.auth` / `ctx.config` inside it: the SDK calls it before every request.
+For `startLocalStdio` it starts a new process when the result changed (the old one finishes its
+in-flight calls first); for `startExternal` it sends the new headers.
+
+```typescript
+await ctx.mcp.startLocalStdio({
+  id: "my-service-mcp",
+  command: "node",
+  args: ["index.js"],
+  cwd: "./mcp",
+  env: () => ({
+    MY_SERVICE_ACCESS_TOKEN: String(ctx.auth.get()?.credentials.accessToken ?? ""),
+  }),
+});
+
+await ctx.mcp.startExternal({
+  id: "my-service-mcp",
+  url: "https://mcp.example.com",
+  authHeaders: () => ({
+    Authorization: `Bearer ${String(ctx.auth.get()?.credentials.accessToken ?? "")}`,
+  }),
+});
+```
+
+Keep the function cheap and free of side effects, and return the same values while nothing
+changed: any difference restarts the stdio server.
 
 #### logger
 
@@ -520,22 +565,10 @@ const mcp = await ctx.mcp.startLocal(async () => {
 console.log(mcp.transport); // 'stdio'
 ```
 
-### External MCP Server
+### Stdio and hosted MCP servers
 
-Connect to an external MCP server process:
-
-```typescript
-const mcp = await ctx.mcp.startExternal({
-  command: "node",
-  args: ["./external-mcp-server.js"],
-  env: {
-    API_KEY: ctx.config.get("apiKey"),
-    PATH: process.env.PATH,
-  },
-});
-
-console.log(mcp.transport); // 'stdio'
-```
+See `mcp.startLocalStdio(options)` and `mcp.startExternal(options)` above. With OAuth, pass `env` /
+`authHeaders` as a function so a refreshed token reaches the server.
 
 ### Tool errors (`@hay/plugin-sdk/tool-errors`)
 
