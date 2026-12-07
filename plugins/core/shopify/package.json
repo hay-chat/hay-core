@@ -33,7 +33,8 @@
     },
     "env": [
       "SHOPIFY_OAUTH_CLIENT_ID",
-      "SHOPIFY_OAUTH_CLIENT_SECRET"
+      "SHOPIFY_OAUTH_CLIENT_SECRET",
+      "SHOPIFY_APP_PRIVATE_KEY"
     ],
     "network": {
       "egress": [
