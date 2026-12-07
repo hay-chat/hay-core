@@ -22,6 +22,7 @@ jest.mock("@server/utils/ssrf", () => {
 import {
   WebScraperService,
   isSamePageRedirect,
+  isSiblingHost,
   isCrawlableUrl,
   isImportableUrl,
 } from "@server/services/web-scraper.service";
@@ -168,8 +169,9 @@ describe("WebScraperService sitemap fetches", () => {
     );
     await new WebScraperService().getSitemapEntries("https://site.example/");
 
-    // robots.txt + 5 root + 3 nested sitemap paths, each at most 1 request + 5 followed redirects.
-    expect(mockAxiosGet.mock.calls.length).toBeLessThanOrEqual(9 * 6);
+    // robots.txt + 5 root + 3 nested sitemap paths + the moved-site check, each at most
+    // 1 request + 5 followed redirects.
+    expect(mockAxiosGet.mock.calls.length).toBeLessThanOrEqual(10 * 6);
   });
 });
 
@@ -577,6 +579,79 @@ describe("WebScraperService scoped crawl", () => {
       skipSitemap: true,
     });
     expect(pages.map((p) => p.url)).toEqual(["https://help.example/hc/en-us"]);
+  });
+});
+
+describe("WebScraperService follows a site that moved to a sibling host", () => {
+  const moved = (to: string) => reply(301, "", { location: to });
+  const link = (href: string) =>
+    reply(
+      200,
+      `<html><head><title>T</title></head><body><a href="${href}">x</a></body></html>`,
+      HTML,
+    );
+
+  it("reads the new host's sitemap when the old host redirects to it", async () => {
+    const sitemap = urlset(["https://docs.example.com/a", "https://docs.example.com/b"]);
+    serve({
+      // The old host serves the new host's sitemap: every entry is off-site.
+      "https://help.example.com/sitemap.xml": reply(200, sitemap),
+      "https://help.example.com": moved("https://docs.example.com/"),
+      "https://docs.example.com/": link("/a"),
+      "https://docs.example.com/sitemap.xml": reply(200, sitemap),
+    });
+
+    const entries = await new WebScraperService().getSitemapEntries("https://help.example.com");
+
+    expect(entries.map((e) => e.url)).toEqual([
+      "https://docs.example.com/a",
+      "https://docs.example.com/b",
+    ]);
+  });
+
+  it("crawls the new host when there is no sitemap", async () => {
+    serve({
+      "https://help.example.com": moved("https://docs.example.com/"),
+      "https://docs.example.com/": link("/a"),
+      "https://docs.example.com/a": link("/"),
+    });
+
+    const pages = await new WebScraperService().discoverUrls("https://help.example.com", {
+      skipSitemap: true,
+    });
+
+    expect(pages.map((p) => p.url)).toEqual([
+      "https://docs.example.com/",
+      "https://docs.example.com/a",
+    ]);
+  });
+
+  it("does not follow a redirect to an unrelated host", async () => {
+    serve({
+      "https://help.example.com": moved("https://login.other.com/"),
+      "https://login.other.com/": link("/a"),
+      "https://login.other.com/a": link("/"),
+    });
+
+    const scraper = new WebScraperService();
+    expect(await scraper.getSitemapEntries("https://help.example.com")).toEqual([]);
+    expect(await scraper.discoverUrls("https://help.example.com", { skipSitemap: true })).toEqual(
+      [],
+    );
+    const fetchedHosts = mockAxiosGet.mock.calls.map((call) => new URL(call[0] as string).hostname);
+    expect(fetchedHosts).not.toContain("login.other.com");
+  });
+
+  it("knows sibling hosts from unrelated ones", () => {
+    expect(isSiblingHost("help.acme.com", "docs.acme.com")).toBe(true);
+    expect(isSiblingHost("acme.com", "www.acme.com")).toBe(true);
+    expect(isSiblingHost("www.acme.com", "acme.com")).toBe(true);
+    expect(isSiblingHost("help.acme.co.uk", "docs.acme.co.uk")).toBe(true);
+    expect(isSiblingHost("help.acme.com", "help.other.com")).toBe(false);
+    expect(isSiblingHost("acme.co.uk", "other.co.uk")).toBe(false);
+    expect(isSiblingHost("acme.com.br", "other.com.br")).toBe(false);
+    expect(isSiblingHost("acme.com", "other.com")).toBe(false);
+    expect(isSiblingHost("10.0.0.1", "11.0.0.1")).toBe(false);
   });
 });
 
