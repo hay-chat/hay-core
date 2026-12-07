@@ -1,0 +1,69 @@
+{
+  "name": "Attio",
+  "description": "Conecte seu CRM Attio para o agente encontrar o cliente com a empresa e os negócios dele, salvar dados de contato, localizar ou cadastrar empresas, abrir ou mover negócios, registrar notas, criar tarefas e colocar leads do chat em uma lista.",
+  "summary": "Reconheça clientes pelo CRM, atualize contatos e negócios e envie leads do chat para uma lista do Attio.",
+  "tools": {
+    "attio_get_contact": {
+      "label": "Consultar contato",
+      "description": "Encontra o cliente verificado no Attio pelo e-mail ou telefone: pessoa, empresa, negócios com etapa e valor, e as listas em que ele está."
+    },
+    "attio_save_contact": {
+      "label": "Salvar contato",
+      "description": "Cria o registro do cliente ou acrescenta nome, e-mail, telefone, cargo ou empresa ao registro que já existe."
+    },
+    "attio_find_or_create_company": {
+      "label": "Localizar ou cadastrar empresa",
+      "description": "Encontra a empresa do cliente pelo domínio do site ou a cadastra no Attio."
+    },
+    "attio_find_or_create_deal": {
+      "label": "Localizar ou abrir negócio",
+      "description": "Reaproveita o negócio em aberto do cliente com nome parecido ou abre um novo na etapa escolhida."
+    },
+    "attio_move_deal_stage": {
+      "label": "Mudar etapa do negócio",
+      "description": "Move o negócio do cliente para outra etapa, inclusive ganho ou perdido."
+    },
+    "attio_add_note": {
+      "label": "Adicionar nota",
+      "description": "Adiciona uma nota para a equipe no registro do cliente ou em um dos negócios dele."
+    },
+    "attio_create_task": {
+      "label": "Criar tarefa",
+      "description": "Cria uma tarefa de retorno ligada ao cliente, com prazo opcional, atribuída ao responsável pelo negócio ou ao responsável padrão."
+    },
+    "attio_add_to_list": {
+      "label": "Adicionar lead à lista",
+      "description": "Coloca o visitante em uma lista do Attio, como o funil de leads, cadastrando-o se preciso, com uma nota do que ele pediu."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Modo de conexão",
+      "description": "Conectar com o Attio: um admin do workspace aprova o Hay.chat com um clique. Token de acesso: cole um token gerado nas configurações de desenvolvedor do Attio.",
+      "options": {
+        "oauth": "Conectar com o Attio (recomendado)",
+        "token": "Token de acesso"
+      }
+    },
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "apiKey": {
+      "label": "Token de acesso",
+      "description": "No Attio, abra Workspace settings → Developers, crie uma integração com os escopos listados na documentação do Hay.chat e copie o token de acesso."
+    },
+    "dealOwnerEmail": {
+      "label": "Responsável padrão",
+      "description": "E-mail do membro do workspace no Attio que fica responsável pelos negócios e tarefas criados pelo agente. Em branco: quem conectou o Attio."
+    },
+    "leadList": {
+      "label": "Lista de leads",
+      "description": "Nome da lista do Attio que recebe os leads do chat, por exemplo \"Inbound leads\". Em branco: o agente precisa indicar a lista."
+    }
+  }
+}

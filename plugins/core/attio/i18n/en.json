@@ -1,0 +1,69 @@
+{
+  "name": "Attio",
+  "description": "Connect your Attio CRM so the agent can look up a customer with their company and deals, save contact details, find or create companies, open or move deals, log notes, create tasks and add chat leads to a list.",
+  "summary": "Recognise customers from your CRM, update contacts and deals, and send chat leads to an Attio list.",
+  "tools": {
+    "attio_get_contact": {
+      "label": "Look up contact",
+      "description": "Finds the verified customer in Attio by email or phone: person, company, deals with stage and value, and the lists they are on."
+    },
+    "attio_save_contact": {
+      "label": "Save contact",
+      "description": "Creates the customer's person record, or adds a new name, email, phone, job title or company to their existing one."
+    },
+    "attio_find_or_create_company": {
+      "label": "Find or create company",
+      "description": "Finds the customer's company by its website domain, or adds it to Attio."
+    },
+    "attio_find_or_create_deal": {
+      "label": "Find or open deal",
+      "description": "Reuses the customer's open deal with a matching name, or opens a new one at the chosen stage."
+    },
+    "attio_move_deal_stage": {
+      "label": "Move deal stage",
+      "description": "Moves the customer's deal to another stage, including won or lost."
+    },
+    "attio_add_note": {
+      "label": "Add note",
+      "description": "Adds a note for the team to the customer's record, or to one of their deals."
+    },
+    "attio_create_task": {
+      "label": "Create task",
+      "description": "Creates a follow-up task linked to the customer, with an optional deadline, assigned to the deal or default owner."
+    },
+    "attio_add_to_list": {
+      "label": "Add lead to list",
+      "description": "Adds a visitor to an Attio list such as your inbound leads pipeline, creating them if needed, with a note of what they asked."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Connection mode",
+      "description": "Connect with Attio: a workspace admin approves Hay.chat in one click. Access token: paste a token generated in Attio's developer settings.",
+      "options": {
+        "oauth": "Connect with Attio (recommended)",
+        "token": "Access token"
+      }
+    },
+    "clientId": {
+      "label": "OAuth client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "OAuth client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "apiKey": {
+      "label": "Access token",
+      "description": "In Attio open Workspace settings → Developers, create an integration, give it the scopes listed in the Hay.chat docs and copy its access token."
+    },
+    "dealOwnerEmail": {
+      "label": "Default owner",
+      "description": "Email of the Attio workspace member who owns deals and tasks the agent creates. Empty: the member who connected Attio."
+    },
+    "leadList": {
+      "label": "Lead list",
+      "description": "Name of the Attio list chat leads go to, e.g. \"Inbound leads\". Empty: the agent must name a list."
+    }
+  }
+}
