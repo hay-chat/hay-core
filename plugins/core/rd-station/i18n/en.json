@@ -1,0 +1,75 @@
+{
+  "name": "RD Station",
+  "description": "Connect RD Station Marketing and RD Station CRM so the agent can find a customer's contact, lifecycle stage and deals, capture leads from the chat as conversions, keep contact fields and tags current, open deals and leave the sales team notes and follow-up tasks. Each product is optional.",
+  "summary": "Capture leads from the chat, update contacts and tags, and open deals, notes and tasks in RD Station.",
+  "tools": {
+    "rdstation_find_contact": {
+      "label": "Find contact",
+      "description": "Looks up the customer by email or phone in RD Station Marketing (profile, tags, lifecycle stage, latest conversions) and RD Station CRM (contact and deals with their stage)."
+    },
+    "rdstation_record_conversion": {
+      "label": "Record conversion",
+      "description": "Records a conversion in RD Station Marketing, creating or updating the lead: a lead captured in the chat, or a customer who talked to support."
+    },
+    "rdstation_save_contact": {
+      "label": "Save contact",
+      "description": "Creates or updates the customer's RD Station Marketing contact: name, job title, company, phone, city and custom fields."
+    },
+    "rdstation_tag_contact": {
+      "label": "Tag contact",
+      "description": "Adds or removes tags on the customer's RD Station Marketing contact."
+    },
+    "rdstation_crm_create_deal": {
+      "label": "Create deal",
+      "description": "Opens a deal in RD Station CRM for the customer, in the configured pipeline, creating or linking their contact. Returns the open deal instead if one with the same name exists."
+    },
+    "rdstation_crm_add_note": {
+      "label": "Add note to deal",
+      "description": "Adds a note to the customer's open deal in RD Station CRM so the sales team sees what was said in the chat."
+    },
+    "rdstation_crm_create_task": {
+      "label": "Create follow-up task",
+      "description": "Creates a follow-up task (call, email, WhatsApp, meeting…) on the customer's deal in RD Station CRM, assigned to the deal's owner."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "RD Station Marketing app client ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "clientSecret": {
+      "label": "RD Station Marketing app client secret",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "crmApiToken": {
+      "label": "RD Station CRM token",
+      "description": "Only if you use RD Station CRM. In RD Station CRM open your profile and copy the token under Token da instância. Deals, notes and tasks are created as this user."
+    },
+    "conversionIdentifier": {
+      "label": "Conversion name",
+      "description": "Name of the conversion that leads captured in the chat get in RD Station Marketing. Use it in segmentations and automation flows."
+    },
+    "crmPipeline": {
+      "label": "CRM sales pipeline",
+      "description": "Name of the RD Station CRM sales pipeline new deals go to. Empty: your default pipeline. Deals start in the pipeline's first stage."
+    }
+  },
+  "setupSteps": {
+    "marketing": {
+      "title": "Connect RD Station Marketing",
+      "description": "Approve Hay.chat in your RD Station Marketing account to look up contacts, capture leads and manage tags. Skip it if you only use RD Station CRM."
+    },
+    "crm": {
+      "title": "Add your RD Station CRM token",
+      "description": "Paste the token from your RD Station CRM profile to look up and open deals, notes and tasks. Skip it if you only use RD Station Marketing."
+    },
+    "leads": {
+      "title": "Where leads go",
+      "description": "Name the conversion chat leads get in RD Station Marketing and the CRM pipeline new deals go to."
+    },
+    "verify": {
+      "title": "Check the connection",
+      "description": "Hay.chat checks that it can reach each product you connected."
+    }
+  }
+}
