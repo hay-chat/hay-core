@@ -269,6 +269,23 @@ ctx.register.auth.oauth2({
 });
 ```
 
+Providers that depart from OAuth 2.0 declare the difference; every option is optional and
+defaults to the standard behaviour (see `OAuth2AuthOptions` in `types/auth.ts`):
+
+| Option | Default | For providers that |
+|---|---|---|
+| `clientIdParam` | `"client_id"` | name the client id differently on the authorize URL (`"client_key"`) |
+| `redirectUriTrailingSlash` | `false` | require the redirect URI to end with `/` |
+| `codeParam` | `"code"` | name the code differently in the code exchange (`"auth_code"`) |
+| `tokenRequestFormat` | `"form"` | take the code exchange and the refresh as JSON (`"json"`) |
+| `tokenEndpointAuth` | `"body"` | take the client credentials only as HTTP Basic (`"basic"`) |
+| `tokenRequestHeaders` | none | need extra headers on the code exchange and the refresh |
+| `tokenResponse` | top level | wrap the tokens: `{ dataPath: "data", errorCodePath: "code" }` reads them from `data` and fails on a non-zero `code` |
+| `refreshTokenUrl` | `tokenUrl` | refresh at another endpoint |
+
+Scalar fields of the token response other than the standard ones (an account or store id) are
+kept in the stored credentials under the provider's name.
+
 #### register.route(path, method, handler)
 
 Register a custom HTTP route:

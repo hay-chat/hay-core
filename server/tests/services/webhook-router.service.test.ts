@@ -470,6 +470,100 @@ describe("webhookRouterService.handle signature formats", () => {
 
     expect(res.statusCode).toBe(401);
   });
+
+  describe("sha256-hmac-timestamped", () => {
+    const secret = "shared-app-secret";
+    const eventBody = '{"event":"im_receive_msg","user_openid":"biz-1","content":"olá"}';
+    const timestampedRouting = {
+      signature: {
+        header: "TikTok-Signature",
+        format: "sha256-hmac-timestamped" as const,
+        signatureKey: "s",
+        secretEnv: "TEST_TS_SECRET",
+      },
+      routeKeyPath: { itemsPath: ".", keyPath: "user_openid" },
+    };
+    const sign = (ts: number | string, body: string, key = secret): string =>
+      require("crypto").createHmac("sha256", key).update(`${ts}.${body}`).digest("hex");
+    const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+    async function post(signatureHeader: string | undefined, body = eventBody) {
+      const headers: Record<string, string> = {};
+      if (signatureHeader !== undefined) headers["tiktok-signature"] = signatureHeader;
+      const res = makeRes();
+      await webhookRouterService.handle(
+        { method: "POST", headers, rawBody: body } as never,
+        res as never,
+        "p",
+        timestampedRouting,
+      );
+      return res;
+    }
+
+    beforeEach(() => {
+      process.env.TEST_TS_SECRET = secret;
+      declareEnv("TEST_TS_SECRET");
+    });
+
+    afterEach(() => {
+      delete process.env.TEST_TS_SECRET;
+    });
+
+    it("accepts a request signed over `<t>.<raw body>` and routes it by its key", async () => {
+      const ts = nowSeconds();
+      const res = await post(`t=${ts},s=${sign(ts, eventBody)}`);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ received: true });
+      expect(findByKey).toHaveBeenCalledWith("p", "biz-1");
+      // The plain-HMAC verifier is mocked in this file and must not be the one deciding.
+      expect(verifyHmacSha256).not.toHaveBeenCalled();
+    });
+
+    it("rejects a signature made with another secret", async () => {
+      const ts = nowSeconds();
+      const res = await post(`t=${ts},s=${sign(ts, eventBody, "another-secret")}`);
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+
+    it("rejects a stale timestamp even when its signature is valid", async () => {
+      const ts = nowSeconds() - 301;
+      const res = await post(`t=${ts},s=${sign(ts, eventBody)}`);
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["no header", undefined],
+      ["no timestamp", `s=${"a".repeat(64)}`],
+      ["no signature", `t=${Math.floor(Date.now() / 1000)}`],
+      ["a non-numeric timestamp", `t=soon,s=${"a".repeat(64)}`],
+      ["a bare value", "a".repeat(64)],
+      [
+        "the signature under another key",
+        `t=${Math.floor(Date.now() / 1000)},v1=${"a".repeat(64)}`,
+      ],
+    ])("rejects a malformed header: %s", async (_name, header) => {
+      const res = await post(header);
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+
+    it("rejects a body changed after signing", async () => {
+      const ts = nowSeconds();
+      const res = await post(
+        `t=${ts},s=${sign(ts, eventBody)}`,
+        eventBody.replace("biz-1", "biz-2"),
+      );
+
+      expect(res.statusCode).toBe(401);
+      expect(findByKey).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("webhookRouterService.handle plugin-declared dedupe", () => {

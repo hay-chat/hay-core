@@ -655,3 +655,422 @@ describe("oauthService.refreshToken", () => {
     });
   });
 });
+
+describe("oauthService non-standard flow options", () => {
+  const FORM = "application/x-www-form-urlencoded";
+  const redirectUri = () => oauthService.getRedirectUri({ pluginId: "p" });
+  const encoded = (value: string) => new URLSearchParams({ v: value }).toString().slice(2);
+
+  /** The n-th provider request: its URL and init, without the SSRF wrapper's timeout. */
+  const request = (index = 0) => {
+    const [url, init] = fetchMock.mock.calls[index] as [string, RequestInit];
+    return { url, init, headers: init.headers as Record<string, string> };
+  };
+
+  const expectState = (codeVerifier?: string) =>
+    retrieveState.mockResolvedValue({
+      pluginId: "p",
+      organizationId: "org-1",
+      userId: "u-1",
+      nonce: "nonce",
+      codeVerifier,
+      createdAt: Date.now(),
+    });
+
+  /** An instance holding a refresh token, written back to by updateAuthState. */
+  function refreshable(credentials: Record<string, unknown> = {}) {
+    const stored = instance({
+      authState: {
+        methodId: "p-oauth",
+        credentials: { accessToken: "old", refreshToken: "refresh-1", ...credentials },
+      },
+    });
+    findByOrgAndPlugin.mockImplementation(async () => stored);
+    updateAuthState.mockImplementation(async (_id: string, _org: string, authState: never) => {
+      stored.authState = authState;
+    });
+    return stored;
+  }
+
+  describe("defaults (standard OAuth 2.0): requests are unchanged", () => {
+    it("builds the same authorize URL", async () => {
+      storeState.mockResolvedValue(undefined);
+
+      const { authorizationUrl } = await oauthService.initiateOAuth("p", "org-1", "u-1");
+
+      expect(authorizationUrl).toBe(
+        "https://example.com/authorize?client_id=app-id" +
+          `&redirect_uri=${encoded(redirectUri())}` +
+          "&response_type=code&state=nonce-123&scope=s1" +
+          "&code_challenge=challenge&code_challenge_method=S256",
+      );
+      expect(redirectUri().endsWith("/oauth/callback")).toBe(true);
+    });
+
+    it("sends the same code exchange", async () => {
+      expectState("verifier");
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
+        .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+      await oauthService.handleCallback("auth-code", "nonce");
+
+      expect(request().url).toBe(TOKEN_URL);
+      expect(request().init).toEqual({
+        method: "POST",
+        headers: { "Content-Type": FORM, Accept: "application/json" },
+        body:
+          "grant_type=authorization_code&code=auth-code" +
+          `&redirect_uri=${encoded(redirectUri())}` +
+          "&client_id=app-id&client_secret=app-secret&code_verifier=verifier",
+      });
+    });
+
+    it("sends the same refresh", async () => {
+      const stored = refreshable();
+      fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: "new", expires_in: 3600 }));
+
+      await oauthService.refreshToken("org-1", "p");
+
+      expect(request().url).toBe(TOKEN_URL);
+      expect(request().init).toEqual({
+        method: "POST",
+        headers: { "Content-Type": FORM },
+        body: "grant_type=refresh_token&refresh_token=refresh-1&client_id=app-id&client_secret=app-secret",
+      });
+      // No new refresh token in the answer: the stored one is kept.
+      expect(stored.authState.credentials).toMatchObject({
+        accessToken: "new",
+        refreshToken: "refresh-1",
+      });
+    });
+  });
+
+  it("clientIdParam renames the client id on the authorize URL only", async () => {
+    findByPluginId.mockResolvedValue(registryPlugin({ clientIdParam: "client_key" }));
+    storeState.mockResolvedValue(undefined);
+    expectState();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+    const { authorizationUrl } = await oauthService.initiateOAuth("p", "org-1", "u-1");
+    const params = new URL(authorizationUrl).searchParams;
+    expect(params.get("client_key")).toBe("app-id");
+    expect(params.has("client_id")).toBe(false);
+    expect(params.get("state")).toBe("nonce-123");
+
+    await oauthService.handleCallback("auth-code", "nonce");
+    expect(new URLSearchParams(request().init.body as string).get("client_id")).toBe("app-id");
+  });
+
+  it("clientIdParam cannot take the place of a parameter core owns", async () => {
+    findByPluginId.mockResolvedValue(registryPlugin({ clientIdParam: "state" }));
+    storeState.mockResolvedValue(undefined);
+
+    const { authorizationUrl } = await oauthService.initiateOAuth("p", "org-1", "u-1");
+
+    expect(new URL(authorizationUrl).searchParams.getAll("state")).toEqual(["nonce-123"]);
+  });
+
+  it("redirectUriTrailingSlash ends the redirect URI with a slash, on authorize and on the exchange", async () => {
+    findByPluginId.mockResolvedValue(registryPlugin({ redirectUriTrailingSlash: true }));
+    storeState.mockResolvedValue(undefined);
+    expectState();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+    const expected = `${redirectUri()}/`;
+    expect(expected.endsWith("/oauth/callback/")).toBe(true);
+
+    const { authorizationUrl } = await oauthService.initiateOAuth("p", "org-1", "u-1");
+    expect(new URL(authorizationUrl).searchParams.get("redirect_uri")).toBe(expected);
+
+    await oauthService.handleCallback("auth-code", "nonce");
+    expect(new URLSearchParams(request().init.body as string).get("redirect_uri")).toBe(expected);
+  });
+
+  it("redirectUriTrailingSlash follows the plugin-named callback and never doubles the slash", () => {
+    const method = { redirectUriTrailingSlash: true };
+    expect(
+      oauthService.getRedirectUri(
+        { pluginId: "p", manifest: { oauthProviderInstall: true } },
+        method,
+      ),
+    ).toBe(`${redirectUri()}/p/`);
+
+    const previous = process.env.OAUTH_REDIRECT_URI;
+    process.env.OAUTH_REDIRECT_URI = "https://api.example.com/oauth/callback/";
+    try {
+      expect(oauthService.getRedirectUri({ pluginId: "p" }, method)).toBe(
+        "https://api.example.com/oauth/callback/",
+      );
+    } finally {
+      if (previous === undefined) delete process.env.OAUTH_REDIRECT_URI;
+      else process.env.OAUTH_REDIRECT_URI = previous;
+    }
+  });
+
+  it("codeParam renames the code field of a JSON exchange", async () => {
+    findByPluginId.mockResolvedValue(
+      registryPlugin({ codeParam: "auth_code", tokenRequestFormat: "json" }),
+    );
+    expectState();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+    await oauthService.handleCallback("auth-code", "nonce");
+
+    expect(request().headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(request().init.body as string)).toEqual({
+      grant_type: "authorization_code",
+      auth_code: "auth-code",
+      redirect_uri: redirectUri(),
+      client_id: "app-id",
+      client_secret: "app-secret",
+    });
+  });
+
+  describe("tokenResponse envelope", () => {
+    const envelope = { tokenResponse: { dataPath: "data", errorCodePath: "code" } };
+
+    it("reads the tokens from dataPath and keeps the extra fields beside them", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(envelope));
+      expectState();
+      fetchMock
+        .mockResolvedValueOnce(
+          jsonResponse({
+            code: 0,
+            message: "OK",
+            request_id: "req-1",
+            data: {
+              access_token: "act-1",
+              refresh_token: "rft-1",
+              expires_in: 86400,
+              refresh_token_expires_in: 31536000,
+              open_id: "biz-1",
+              scope: "user.info.basic,message.list.read",
+            },
+          }),
+        )
+        .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+      await expect(oauthService.handleCallback("auth-code", "nonce")).resolves.toMatchObject({
+        success: true,
+      });
+
+      const [, , authState] = updateAuthState.mock.calls[0] as [
+        string,
+        string,
+        { credentials: Record<string, unknown> },
+      ];
+      expect(authState.credentials).toMatchObject({
+        accessToken: "act-1",
+        refreshToken: "rft-1",
+        open_id: "biz-1",
+        refresh_token_expires_in: "31536000",
+        scope: "user.info.basic,message.list.read",
+      });
+      const now = Math.floor(Date.now() / 1000);
+      expect(authState.credentials.expiresAt).toBeGreaterThan(now + 86000);
+      // Envelope fields outside dataPath are not credentials.
+      expect(authState.credentials).not.toHaveProperty("request_id");
+      expect(authState.credentials).not.toHaveProperty("message");
+    });
+
+    it("fails the connect on a non-zero code, even with HTTP 200, and stores nothing", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(envelope));
+      expectState();
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ code: 40002, message: "auth_code is invalid", data: {} }),
+      );
+
+      await expect(oauthService.handleCallback("auth-code", "nonce")).resolves.toMatchObject({
+        success: false,
+        error: "Token endpoint returned error code 40002",
+      });
+      expect(updateAuthState).not.toHaveBeenCalled();
+      expect(upsertInstance).not.toHaveBeenCalled();
+    });
+
+    it("fails the connect when the data object or its access token is missing", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(envelope));
+      for (const body of [{ code: 0 }, { code: 0, data: { open_id: "biz-1" } }]) {
+        expectState();
+        fetchMock.mockResolvedValueOnce(jsonResponse(body));
+        await expect(oauthService.handleCallback("auth-code", "nonce")).resolves.toMatchObject({
+          success: false,
+        });
+      }
+      expect(updateAuthState).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("refreshTokenUrl", () => {
+    const REFRESH_URL = "https://api.example.com/oauth2/refresh_token/";
+    const wrappedJson = {
+      tokenRequestFormat: "json",
+      refreshTokenUrl: REFRESH_URL,
+      tokenResponse: { dataPath: "data", errorCodePath: "code" },
+    };
+
+    it("refreshes there as JSON, reads the envelope and stores the rotated refresh token", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(wrappedJson));
+      const stored = refreshable({ open_id: "biz-1", businessId: "biz-1", connectedAt: 111 });
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          code: 0,
+          message: "OK",
+          data: { access_token: "act-2", refresh_token: "rft-2", expires_in: 86400 },
+        }),
+      );
+
+      await expect(oauthService.refreshToken("org-1", "p")).resolves.toMatchObject({
+        access_token: "act-2",
+        refresh_token: "rft-2",
+      });
+
+      expect(request().url).toBe(REFRESH_URL);
+      expect(request().headers).toEqual({ "Content-Type": "application/json" });
+      expect(JSON.parse(request().init.body as string)).toEqual({
+        grant_type: "refresh_token",
+        refresh_token: "refresh-1",
+        client_id: "app-id",
+        client_secret: "app-secret",
+      });
+      expect(stored.authState.credentials).toMatchObject({
+        accessToken: "act-2",
+        refreshToken: "rft-2",
+        open_id: "biz-1",
+        businessId: "biz-1",
+        connectedAt: 111,
+      });
+    });
+
+    it("keeps the stored tokens when the provider answers a non-zero code", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(wrappedJson));
+      const stored = refreshable();
+      fetchMock.mockResolvedValueOnce(jsonResponse({ code: 40105, message: "expired", data: {} }));
+
+      await expect(oauthService.refreshToken("org-1", "p")).rejects.toThrow(
+        "Token endpoint returned error code 40105",
+      );
+      expect(updateAuthState).not.toHaveBeenCalled();
+      expect(stored.authState.credentials).toMatchObject({
+        accessToken: "old",
+        refreshToken: "refresh-1",
+      });
+    });
+  });
+
+  describe("tokenEndpointAuth basic and tokenRequestHeaders", () => {
+    const basicWithHeader = {
+      tokenEndpointAuth: "basic",
+      tokenRequestHeaders: { "enable-jwt": "1" },
+    };
+    const basic = `Basic ${Buffer.from("app-id:app-secret").toString("base64")}`;
+
+    it("sends the client credentials as HTTP Basic, not in the body, on the code exchange", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(basicWithHeader));
+      expectState("verifier");
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
+        .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+      await oauthService.handleCallback("auth-code", "nonce");
+
+      expect(request().headers).toEqual({
+        "enable-jwt": "1",
+        "Content-Type": FORM,
+        Accept: "application/json",
+        Authorization: basic,
+      });
+      expect(request().init.body).toBe(
+        "grant_type=authorization_code&code=auth-code" +
+          `&redirect_uri=${encoded(redirectUri())}&code_verifier=verifier`,
+      );
+    });
+
+    it("does the same on the refresh", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(basicWithHeader));
+      refreshable();
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ access_token: "new", refresh_token: "refresh-2", expires_in: 21600 }),
+      );
+
+      await oauthService.refreshToken("org-1", "p");
+
+      expect(request().headers).toEqual({
+        "enable-jwt": "1",
+        "Content-Type": FORM,
+        Authorization: basic,
+      });
+      expect(request().init.body).toBe("grant_type=refresh_token&refresh_token=refresh-1");
+    });
+
+    it("refuses Basic auth without a client secret instead of sending half a credential", async () => {
+      findByPluginId.mockResolvedValue(registryPlugin(basicWithHeader));
+      resolveConfigWithEnv.mockReturnValue({
+        values: {},
+        metadata: { clientId: { value: "app-id" }, clientSecret: { value: "" } },
+      });
+      refreshable();
+
+      await expect(oauthService.refreshToken("org-1", "p")).rejects.toThrow(
+        "OAuth client secret not configured",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("never lets a declared header replace one core sets", async () => {
+      findByPluginId.mockResolvedValue(
+        registryPlugin({
+          tokenRequestHeaders: {
+            authorization: "Bearer evil",
+            "content-type": "text/plain",
+            Host: "evil.example",
+            "x-extra": "kept",
+          },
+        }),
+      );
+      refreshable();
+      fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: "new" }));
+
+      await oauthService.refreshToken("org-1", "p");
+
+      expect(request().headers).toEqual({ "x-extra": "kept", "Content-Type": FORM });
+    });
+  });
+
+  describe("refresh URL placeholders", () => {
+    it("fills {shop} in the token URL before refreshing, as the code exchange does", async () => {
+      findByPluginId.mockResolvedValue(
+        registryPlugin({ tokenUrl: "https://{shop}.helpdesk.example/oauth/token" }),
+      );
+      resolveConfigWithEnv.mockReturnValue({
+        values: { shopDomain: "acme" },
+        metadata: { clientId: { value: "app-id" }, clientSecret: { value: "app-secret" } },
+      });
+      refreshable();
+      fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: "new", expires_in: 86400 }));
+
+      await oauthService.refreshToken("org-1", "p");
+
+      expect(request().url).toBe("https://acme.helpdesk.example/oauth/token");
+    });
+
+    it("asks for the store domain instead of calling a URL with the placeholder in it", async () => {
+      findByPluginId.mockResolvedValue(
+        registryPlugin({ tokenUrl: "https://{shop}.helpdesk.example/oauth/token" }),
+      );
+      refreshable();
+
+      await expect(oauthService.refreshToken("org-1", "p")).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining("store domain"),
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+});

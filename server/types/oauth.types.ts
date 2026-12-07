@@ -1,4 +1,4 @@
-import type { ConnectedAccount } from "./plugin-sdk.types";
+import type { AuthMethodDescriptor, ConnectedAccount } from "./plugin-sdk.types";
 
 /**
  * OAuth types and interfaces for plugin authentication
@@ -29,7 +29,7 @@ export interface OAuthState {
   returnTo?: string;
 }
 
-export interface OAuthManifestConfig {
+export interface OAuthManifestConfig extends OAuthTokenRequestOptions {
   authorizationUrl: string;
   tokenUrl: string;
   scopes?: string[]; // Required scopes
@@ -41,7 +41,23 @@ export interface OAuthManifestConfig {
   scopeSeparator?: string; // Delimiter used to join scopes in the authorize URL (defaults to a space)
   tokenExchange?: OAuthTokenOpConfig; // One-time post-callback token transform (e.g. short→long)
   tokenRefresh?: OAuthTokenOpConfig; // Custom refresh strategy (non-standard, e.g. Instagram)
-  tokenRequestFormat?: "form" | "json"; // Code-exchange body encoding (defaults to form)
+  clientIdParam?: string; // Authorize-URL parameter carrying the client id (defaults to client_id)
+  codeParam?: string; // Code-exchange field carrying the code (defaults to code)
+}
+
+/** How a plugin's token endpoint is called and read; see AuthMethodDescriptor. */
+export type OAuthTokenRequestOptions = Pick<
+  AuthMethodDescriptor,
+  "tokenRequestFormat" | "tokenEndpointAuth" | "tokenRequestHeaders" | "tokenResponse"
+>;
+
+/** The standard fields of a token response, as the provider's JSON is trusted to carry them. */
+export interface OAuthTokenResponseFields {
+  access_token: string;
+  refresh_token?: string;
+  expires_in?: number;
+  token_type?: string;
+  scope?: string;
 }
 
 /** Declarative token op executed as a GET request; see OAuthTokenOpDescriptor. */

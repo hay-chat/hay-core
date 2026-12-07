@@ -368,7 +368,9 @@ async function startServer() {
   // OAuth callback route - handle OAuth redirects from providers.
   // `/oauth/callback/<pluginId>` is the redirect URL to register with a provider
   // whose app store can start the install itself: that callback has no state,
-  // so the path is the only thing naming the plugin.
+  // so the path is the only thing naming the plugin. Both also answer with a
+  // trailing slash (Express's default non-strict routing), which is the URL
+  // sent for plugins that declare `redirectUriTrailingSlash`.
   server.get(["/oauth/callback", "/oauth/callback/:pluginId"], async (req, res) => {
     logger.debug("OAuth callback endpoint hit");
 

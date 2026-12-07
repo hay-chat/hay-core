@@ -15,9 +15,16 @@ import type {
   OAuthTokenData,
   OAuthManifestConfig,
   OAuthConnectionStatus,
+  OAuthTokenRequestOptions,
+  OAuthTokenResponseFields,
 } from "../types/oauth.types";
 import type { HayPluginManifest } from "../types/plugin.types";
-import type { AuthMethodDescriptor, ConfigFieldDescriptor } from "../types/plugin-sdk.types";
+import type {
+  AuthMethodDescriptor,
+  ConfigFieldDescriptor,
+  OAuthTokenResponseEnvelope,
+} from "../types/plugin-sdk.types";
+import { getPath } from "../lib/dot-path";
 import { parseConnectedAccount, parseConnectedCredentials } from "../lib/connected-account";
 import { createLogger } from "@server/lib/logger";
 import { safeFetch } from "@server/utils/ssrf";
@@ -118,18 +125,128 @@ export function tokenResponseExtras(data: unknown): Record<string, string> | und
   return count > 0 ? extras : undefined;
 }
 
+/**
+ * Read the standard token fields out of a token endpoint's JSON response.
+ *
+ * Without an envelope the response itself holds them (OAuth 2.0). With one
+ * (providers that answer `{ code, message, data: { access_token, … } }`), a
+ * non-zero value at `errorCodePath` is a failure even on HTTP 200, and the
+ * fields are read from the object at `dataPath`, which must carry an access
+ * token. Error text never includes the response body: it may hold tokens.
+ */
+export function readTokenResponse(
+  body: unknown,
+  envelope?: OAuthTokenResponseEnvelope,
+): OAuthTokenResponseFields {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("Token endpoint did not return a JSON object");
+  }
+  if (!envelope) {
+    return body as OAuthTokenResponseFields;
+  }
+
+  if (envelope.errorCodePath) {
+    const errorCode = getPath(body, envelope.errorCodePath);
+    if (errorCode !== undefined && errorCode !== 0 && errorCode !== "0") {
+      const shown =
+        typeof errorCode === "string" || typeof errorCode === "number"
+          ? String(errorCode).slice(0, 64)
+          : "unknown";
+      throw new Error(`Token endpoint returned error code ${shown}`);
+    }
+  }
+
+  const data = getPath(body, envelope.dataPath);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Token endpoint response carried no token data");
+  }
+  const fields = data as OAuthTokenResponseFields;
+  if (typeof fields.access_token !== "string" || fields.access_token.length === 0) {
+    throw new Error("Token endpoint response carried no access token");
+  }
+  return fields;
+}
+
+/** Token-request headers core sets itself; a plugin's extra headers cannot replace them. */
+const RESERVED_TOKEN_REQUEST_HEADERS = new Set([
+  "authorization",
+  "content-type",
+  "content-length",
+  "accept",
+  "host",
+  "cookie",
+]);
+
+/**
+ * Headers and body of a token-endpoint POST (code exchange or refresh).
+ *
+ * `grantFields` are the grant's own fields. The client credentials follow them
+ * in the body (OAuth 2.0 default), or go in an HTTP Basic header when the
+ * plugin declares `tokenEndpointAuth: "basic"`. `trailingFields` come last.
+ */
+export function buildTokenRequest(
+  grantFields: Record<string, string>,
+  credentials: { clientId: string; clientSecret: string | null },
+  options: OAuthTokenRequestOptions,
+  extra: { accept?: boolean; trailingFields?: Record<string, string> } = {},
+): { headers: Record<string, string>; body: string } {
+  const json = options.tokenRequestFormat === "json";
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(options.tokenRequestHeaders ?? {})) {
+    // The declaration comes from the plugin worker: keep only well-formed
+    // name/value pairs, and never a header core sets.
+    if (
+      typeof value === "string" &&
+      /^[a-zA-Z0-9-]+$/.test(name) &&
+      !/[\r\n]/.test(value) &&
+      !RESERVED_TOKEN_REQUEST_HEADERS.has(name.toLowerCase())
+    ) {
+      headers[name] = value;
+    }
+  }
+  headers["Content-Type"] = json ? "application/json" : "application/x-www-form-urlencoded";
+  if (extra.accept) {
+    headers.Accept = "application/json";
+  }
+
+  const fields: Record<string, string> = { ...grantFields };
+  if (options.tokenEndpointAuth === "basic") {
+    if (!credentials.clientSecret) {
+      throw new Error("OAuth client secret not configured");
+    }
+    const basic = Buffer.from(`${credentials.clientId}:${credentials.clientSecret}`).toString(
+      "base64",
+    );
+    headers.Authorization = `Basic ${basic}`;
+  } else {
+    fields.client_id = credentials.clientId;
+    // Only add client_secret for traditional OAuth (not CIMD)
+    if (credentials.clientSecret) {
+      fields.client_secret = credentials.clientSecret;
+    }
+  }
+  Object.assign(fields, extra.trailingFields);
+
+  return { headers, body: json ? JSON.stringify(fields) : new URLSearchParams(fields).toString() };
+}
+
 export class OAuthService {
   /**
    * The redirect URI sent to the provider. Plugins whose provider can start
    * the install itself (manifest `oauthProviderInstall`) register a URL that
    * names the plugin, and providers that check `redirect_uri` want exactly
-   * that one.
+   * that one. A method that declares `redirectUriTrailingSlash` gets the same
+   * URL ending in "/" (the callback route answers both).
    */
-  getRedirectUri(plugin: { pluginId: string; manifest?: unknown }): string {
+  getRedirectUri(
+    plugin: { pluginId: string; manifest?: unknown },
+    oauth2Method?: Pick<AuthMethodDescriptor, "redirectUriTrailingSlash">,
+  ): string {
     const base = process.env.OAUTH_REDIRECT_URI || `${getApiUrl()}/oauth/callback`;
-    return (plugin.manifest as HayPluginManifest | undefined)?.oauthProviderInstall
+    const uri = (plugin.manifest as HayPluginManifest | undefined)?.oauthProviderInstall
       ? `${base}/${encodeURIComponent(plugin.pluginId)}`
       : base;
+    return oauth2Method?.redirectUriTrailingSlash && !uri.endsWith("/") ? `${uri}/` : uri;
   }
 
   /**
@@ -454,6 +571,7 @@ export class OAuthService {
       scopeSeparator: oauth2Method.scopeSeparator,
       tokenExchange: oauth2Method.tokenExchange,
       tokenRefresh: oauth2Method.tokenRefresh,
+      clientIdParam: oauth2Method.clientIdParam,
     };
 
     // Note: client_secret is optional (for CIMD, client_id is the redirect URI itself)
@@ -493,13 +611,14 @@ export class OAuthService {
     assertOAuthEndpoint(oauthConfig.authorizationUrl, endpointPolicy);
 
     // Build authorization URL
-    const redirectUri = this.getRedirectUri(plugin);
-    const params = new URLSearchParams({
-      client_id: validCredentials.clientId,
-      redirect_uri: redirectUri,
-      response_type: "code",
-      state: nonce,
-    });
+    // The client id goes first, under the name the provider uses for it; the
+    // parameters core owns are set after it, so that name cannot replace one.
+    const redirectUri = this.getRedirectUri(plugin, oauth2Method);
+    const params = new URLSearchParams();
+    params.set(oauthConfig.clientIdParam || "client_id", validCredentials.clientId);
+    params.set("redirect_uri", redirectUri);
+    params.set("response_type", "code");
+    params.set("state", nonce);
 
     // Add required scopes. Most providers use a space delimiter (OAuth 2.0
     // standard); some (e.g. Instagram Business Login) require a comma.
@@ -661,6 +780,10 @@ export class OAuthService {
         pkce: true,
         tokenExchange: oauth2Method.tokenExchange,
         tokenRequestFormat: oauth2Method.tokenRequestFormat,
+        tokenEndpointAuth: oauth2Method.tokenEndpointAuth,
+        tokenRequestHeaders: oauth2Method.tokenRequestHeaders,
+        tokenResponse: oauth2Method.tokenResponse,
+        codeParam: oauth2Method.codeParam,
       };
 
       logger.debug({ tokenUrl: oauthConfig.tokenUrl }, "OAuth token URL resolved");
@@ -680,7 +803,7 @@ export class OAuthService {
         code,
         oauthConfig,
         validCredentials,
-        this.getRedirectUri(plugin),
+        this.getRedirectUri(plugin, oauth2Method),
         codeVerifier,
       );
       logger.info(
@@ -842,24 +965,18 @@ export class OAuthService {
     redirectUri: string,
     codeVerifier?: string,
   ): Promise<OAuthTokenData> {
-    const fields: Record<string, string> = {
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: redirectUri,
-      client_id: credentials.clientId,
-    };
-
-    // Only add client_secret for traditional OAuth (not CIMD)
-    if (credentials.clientSecret) {
-      fields.client_secret = credentials.clientSecret;
-    }
-
-    if (codeVerifier) {
-      fields.code_verifier = codeVerifier;
-    }
-
     // Form-encoded per OAuth 2.0 unless the plugin declares a JSON exchange.
     const json = oauthConfig.tokenRequestFormat === "json";
+    const request = buildTokenRequest(
+      {
+        grant_type: "authorization_code",
+        [oauthConfig.codeParam || "code"]: code,
+        redirect_uri: redirectUri,
+      },
+      credentials,
+      oauthConfig,
+      { accept: true, trailingFields: codeVerifier ? { code_verifier: codeVerifier } : undefined },
+    );
 
     logger.debug(
       {
@@ -876,11 +993,8 @@ export class OAuthService {
     const response = await safeFetch(oauthConfig.tokenUrl, {
       timeoutMs: TOKEN_REQUEST_TIMEOUT_MS,
       method: "POST",
-      headers: {
-        "Content-Type": json ? "application/json" : "application/x-www-form-urlencoded",
-        Accept: "application/json",
-      },
-      body: json ? JSON.stringify(fields) : new URLSearchParams(fields).toString(),
+      headers: request.headers,
+      body: request.body,
     });
 
     logger.debug(
@@ -894,7 +1008,7 @@ export class OAuthService {
       throw new Error(`Token exchange failed: ${response.status} ${errorText}`);
     }
 
-    const data = await response.json();
+    const data = readTokenResponse(await response.json(), oauthConfig.tokenResponse);
     logger.debug(
       {
         hasAccessToken: !!data.access_token,
@@ -1250,7 +1364,7 @@ export class OAuthService {
     pluginId: string,
     options: { onlyIfExpiringWithinSeconds?: number },
   ): Promise<OAuthTokenData | null> {
-    const { instance, oauth2Method, clientId, clientSecret, endpointPolicy } =
+    const { instance, oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
       await this.resolveOAuthContext(organizationId, pluginId);
 
     const storedExpiresAt = instance.authState?.credentials?.expiresAt;
@@ -1272,13 +1386,12 @@ export class OAuthService {
       throw new Error("OAuth not configured for this plugin instance");
     }
 
-    if (!customRefresh && !oauth2Method.tokenUrl) {
+    // The refresh_token grant goes to the token URL unless the plugin names
+    // another endpoint for it.
+    const declaredRefreshUrl = oauth2Method.refreshTokenUrl || oauth2Method.tokenUrl;
+    if (!customRefresh && !declaredRefreshUrl) {
       throw new Error(`OAuth2 method missing tokenUrl`);
     }
-
-    const oauthConfig = {
-      tokenUrl: oauth2Method.tokenUrl,
-    };
 
     const oldScope = instance.authState?.credentials?.scope;
 
@@ -1328,32 +1441,29 @@ export class OAuthService {
     }
 
     // --- Standard OAuth2 refresh_token grant ---
-    if (!oauthConfig.tokenUrl) {
+    if (!declaredRefreshUrl) {
       throw new Error(`OAuth2 method missing tokenUrl`);
     }
+    // Resolve the {shop} / {client_id} placeholders, as the code exchange does.
+    const refreshUrl = substituteUrlPlaceholders(declaredRefreshUrl, {
+      shopDomain: resolved.values.shopDomain,
+      clientId,
+    });
     // Get refresh token from authState (already decrypted by TypeORM transformer)
     const refreshToken = instance.authState!.credentials!.refreshToken as string;
 
-    // Refresh token
-    const body = new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      client_id: validCredentials.clientId,
-    });
+    const request = buildTokenRequest(
+      { grant_type: "refresh_token", refresh_token: refreshToken },
+      validCredentials,
+      oauth2Method,
+    );
 
-    // Only add client_secret if available (optional for CIMD)
-    if (validCredentials.clientSecret) {
-      body.append("client_secret", validCredentials.clientSecret);
-    }
-
-    assertOAuthEndpoint(oauthConfig.tokenUrl, endpointPolicy);
-    const response = await safeFetch(oauthConfig.tokenUrl, {
+    assertOAuthEndpoint(refreshUrl, endpointPolicy);
+    const response = await safeFetch(refreshUrl, {
       timeoutMs: TOKEN_REQUEST_TIMEOUT_MS,
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: body.toString(),
+      headers: request.headers,
+      body: request.body,
     });
 
     if (!response.ok) {
@@ -1361,7 +1471,7 @@ export class OAuthService {
       throw new Error(`Token refresh failed: ${response.status} ${errorText}`);
     }
 
-    const data = await response.json();
+    const data = readTokenResponse(await response.json(), oauth2Method.tokenResponse);
 
     // Calculate expires_at
     let expiresAt: number | undefined;
@@ -1375,7 +1485,7 @@ export class OAuthService {
       expires_in: data.expires_in,
       expires_at: expiresAt,
       token_type: data.token_type || "Bearer",
-      scope: data.scope || oldScope,
+      scope: data.scope || (oldScope as string | undefined),
     };
 
     // Update authState with refreshed tokens
