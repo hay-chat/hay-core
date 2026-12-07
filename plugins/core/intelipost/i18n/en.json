@@ -1,0 +1,29 @@
+{
+  "name": "Intelipost",
+  "description": "Connect your Intelipost account so the agent can track a shipment by tracking code or order number (status, carrier, events, estimated delivery) and quote freight to a CEP with your Intelipost shipping rules.",
+  "summary": "Track shipments by tracking code or order number and quote freight to a CEP.",
+  "tools": {
+    "intelipost_track_shipment": {
+      "label": "Track shipment",
+      "description": "Tracks a shipment by tracking code or order number: status per parcel, latest event and history, carrier, estimated delivery and whether it has stopped moving. Order numbers need the customer's email or phone, or a verified customer."
+    },
+    "intelipost_quote_shipping": {
+      "label": "Quote shipping",
+      "description": "Quotes shipping to a CEP for the given items with your Intelipost carriers and freight rules: price and delivery time per option, cheapest and fastest."
+    }
+  },
+  "config": {
+    "apiKey": {
+      "label": "API key",
+      "description": "Your Intelipost API key (api-key). Intelipost support or your account manager issues it."
+    },
+    "originCep": {
+      "label": "Origin CEP",
+      "description": "The CEP you ship from (your warehouse). Freight quotes start here unless the agent is given another one."
+    },
+    "staleTrackingDays": {
+      "label": "Stale tracking (days)",
+      "description": "Treat a shipped parcel as stuck when its tracking has not moved for more than this many days."
+    }
+  }
+}
