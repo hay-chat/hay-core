@@ -1,5 +1,6 @@
 import { ConversationRepository } from "@server/repositories/conversation.repository";
 import { Conversation } from "@server/database/entities/conversation.entity";
+import type { Organization } from "@server/entities/organization.entity";
 import { metrics } from "@server/lib/metrics";
 import { withSpan } from "@server/lib/tracing";
 import { config } from "@server/config/env";
@@ -14,6 +15,7 @@ import { recheckAiReply } from "./reply-guard";
 import { createLogger } from "@server/lib/logger";
 import {
   WEB_INACTIVITY,
+  orgCloseMinutes,
   resolveInactivityThresholds,
   type InactivityTiming,
 } from "@server/lib/inactivity-timing";
@@ -111,6 +113,18 @@ export class Orchestrator {
         }
         return timingByChannel.get(key);
       };
+      // The organization's own close time per channel, when it set one.
+      const { organizationService } = await import("@server/services/organization.service");
+      const settingsByOrg = new Map<string, Promise<Organization["settings"]>>();
+      const orgSettings = (organizationId: string) => {
+        if (!settingsByOrg.has(organizationId)) {
+          settingsByOrg.set(
+            organizationId,
+            organizationService.findOne(organizationId).then((org) => org?.settings),
+          );
+        }
+        return settingsByOrg.get(organizationId)!;
+      };
 
       for (const conversation of openConversations) {
         const log = logger.child({
@@ -130,6 +144,7 @@ export class Orchestrator {
           } = resolveInactivityThresholds(
             await channelTiming(conversation.organization_id, conversation.channel),
             config.conversation.inactivityInterval,
+            orgCloseMinutes(await orgSettings(conversation.organization_id), conversation.channel),
           );
 
           // A channel reply window (WhatsApp's 24 h) that has closed refuses the

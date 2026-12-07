@@ -53,6 +53,7 @@ const stubs = {
   AiProcessingCard: true,
   AiDisclosureCard: true,
   MediaSettingsCard: true,
+  ConversationCloseCard: true,
 };
 const saved = {
   name: "Acme",

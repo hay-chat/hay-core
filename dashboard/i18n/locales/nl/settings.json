@@ -1072,5 +1072,20 @@
       "copyFailed": "Kopiëren mislukt. Selecteer het token en kopieer het handmatig.",
       "rules": "Alleen adressen op je geverifieerde domeinen kunnen worden geprovisioned. Eigenaren worden nooit via SCIM gewijzigd of verwijderd. Als je iemand verwijdert, worden de sessies hier beëindigd, de open verbindingen gesloten en de API-tokens voor deze organisatie ingetrokken; was dit de enige organisatie van die persoon, dan wordt het account gedeactiveerd. Groepsnamen worden via de groepskoppeling hierboven aan rollen gekoppeld, nooit aan eigenaar."
     }
+  },
+  "conversationClose": {
+    "title": "Stille gesprekken sluiten",
+    "description": "Hoe lang een gesprek open blijft nadat de klant niet meer reageert. Bij het sluiten stuurt de AI een korte afsluiting. In Web Chat vraagt de AI eerst na 15 minuten stilte of de klant er nog is. Het maximum is 3 dagen.",
+    "closeAfter": "sluiten na",
+    "webChat": "Web Chat",
+    "default": "Standaard",
+    "defaultWith": "Standaard ({duration})",
+    "minutes": "{n} minuut | {n} minuten",
+    "hours": "{n} uur | {n} uur",
+    "days": "{n} dag | {n} dagen",
+    "save": "Opslaan",
+    "saveSuccess": "Sluittijden opgeslagen",
+    "saveFailed": "Sluittijden opslaan mislukt",
+    "loadFailed": "Sluittijden laden mislukt"
   }
 }
