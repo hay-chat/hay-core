@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-monday-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for monday.com: find, read and create items, add updates and change status on the boards the business allowed, over the monday.com GraphQL API. Spawned over stdio by the monday.com plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}
