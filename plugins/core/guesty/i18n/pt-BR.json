@@ -1,0 +1,49 @@
+{
+  "name": "Guesty",
+  "description": "Conecte sua conta Guesty para o assistente encontrar a reserva de um hóspede vinda do Airbnb, Booking.com, Vrbo ou do seu site, tirar dúvidas sobre os seus imóveis, passar as instruções de check-in a hóspedes com reserva confirmada, consultar disponibilidade e preços e encaminhar pedidos e problemas para a sua equipe.",
+  "summary": "Encontre reservas, tire dúvidas sobre imóveis e envie instruções de check-in pelo Guesty.",
+  "tools": {
+    "guesty_find_reservation": {
+      "label": "Buscar reserva",
+      "description": "Encontra a reserva do hóspede pelo código de confirmação e pelo e-mail, telefone ou sobrenome: imóvel, datas, status, canal, hóspedes e pagamento."
+    },
+    "guesty_get_check_in_details": {
+      "label": "Ver instruções de check-in",
+      "description": "Endereço, instruções de entrada e senha da porta de uma reserva confirmada, passados só ao próprio hóspede, perto da chegada."
+    },
+    "guesty_get_listing_info": {
+      "label": "Ver informações do imóvel",
+      "description": "Descrição, comodidades, regras da casa, horários de check-in e check-out e políticas do imóvel. Nunca o endereço."
+    },
+    "guesty_check_availability": {
+      "label": "Consultar disponibilidade",
+      "description": "Se o imóvel está livre nas datas do hóspede e o preço para reserva direta, ou quais imóveis estão livres."
+    },
+    "guesty_add_reservation_note": {
+      "label": "Adicionar nota à reserva",
+      "description": "Adiciona uma nota interna à reserva do hóspede no Guesty. O hóspede não vê a nota."
+    },
+    "guesty_hand_off_to_team": {
+      "label": "Encaminhar para a equipe",
+      "description": "Passa o pedido do hóspede para a sua equipe como nota interna na conversa da reserva na caixa de entrada do Guesty."
+    },
+    "guesty_report_issue": {
+      "label": "Relatar problema no imóvel",
+      "description": "Cria uma tarefa no Guesty para a sua equipe sobre um problema no imóvel, como falta de água quente ou fechadura quebrada."
+    }
+  },
+  "config": {
+    "clientId": {
+      "label": "Client ID",
+      "description": "No Guesty, abra Integrations, Developer tools, OAuth applications, crie um aplicativo e copie o client ID."
+    },
+    "clientSecret": {
+      "label": "Client secret",
+      "description": "O client secret do mesmo aplicativo. O Guesty mostra ele só uma vez. Fica guardado criptografado."
+    },
+    "checkInDetailsDaysBefore": {
+      "label": "Enviar instruções de check-in a partir de (dias antes da chegada)",
+      "description": "Quantos dias antes do check-in o assistente pode passar a um hóspede verificado o endereço, as instruções de entrada e a senha da porta. 0 significa só no dia da chegada."
+    }
+  }
+}
