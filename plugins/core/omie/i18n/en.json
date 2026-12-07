@@ -1,0 +1,41 @@
+{
+  "name": "Omie",
+  "description": "Connect your Omie ERP so the agent can find a customer by CPF/CNPJ or email, give the status of their sales orders, share the NF-e with its DANFE and XML links, send the boleto of an open bill again, and check product prices and stock.",
+  "summary": "Customers, orders, NF-e, boletos and stock from your Omie ERP.",
+  "tools": {
+    "omie_find_customer": {
+      "label": "Find customer",
+      "description": "Finds the verified customer's registration by CPF/CNPJ, email or phone: name, contacts and address on file."
+    },
+    "omie_list_customer_orders": {
+      "label": "List customer orders",
+      "description": "Lists a verified customer's sales orders, newest first, with status, billing step, total and tracking code."
+    },
+    "omie_get_order": {
+      "label": "Get order",
+      "description": "Gets a sales order by its number: status, dates, items, totals, installments and tracking."
+    },
+    "omie_get_invoice": {
+      "label": "Get invoice (NF-e)",
+      "description": "Gets the NF-e of a purchase by invoice or order number: status, access key, DANFE link and the portal link with the XML."
+    },
+    "omie_list_receivables": {
+      "label": "List receivables and boletos",
+      "description": "Lists the verified customer's open bills with amount, due date and status, and the boleto link where one was issued."
+    },
+    "omie_search_products": {
+      "label": "Search products",
+      "description": "Finds active products by barcode, code or name, with sale price and today's stock."
+    }
+  },
+  "config": {
+    "appKey": {
+      "label": "App Key",
+      "description": "In Omie, open Meus Aplicativos, click the gear on your company's app, choose Resumo do App and copy the App Key from Chave de Integração (API). Only administrators see it."
+    },
+    "appSecret": {
+      "label": "App Secret",
+      "description": "From the same place: click Exibir next to the App Secret and copy it. Stored encrypted."
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "name": "hay-plugin-omie",
+  "version": "1.0.0",
+  "description": "Connect your Omie ERP account so the agent can find a customer by CPF/CNPJ or email, list their sales orders with status, share the NF-e details with the DANFE and XML links, list their receivables with the boleto link, and check products and stock",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/omie/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Omie",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "service"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders",
+        "billing"
+      ]
+    },
+    "network": {
+      "egress": [
+        "app.omie.com.br"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "appSecret",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "app.omie.com.br"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "app.omie.com.br"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}
