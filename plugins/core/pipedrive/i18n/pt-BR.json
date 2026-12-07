@@ -1,0 +1,61 @@
+{
+  "name": "Pipedrive",
+  "description": "Conecte seu CRM Pipedrive para que o agente consulte o contato, a empresa e os negócios do cliente, salve dados de contato, abra ou avance negócios, registre notas, agende follow-ups e transforme uma conversa em lead.",
+  "summary": "Reconheça clientes pelo CRM, atualize contatos e negócios e encaminhe dúvidas comerciais ao time como leads.",
+  "tools": {
+    "pipedrive_get_contact": {
+      "label": "Consultar contato",
+      "description": "Localiza o cliente verificado no Pipedrive pelo e-mail ou telefone: dados de contato, organização, negócios com etapa e valor, leads em aberto e próximas atividades."
+    },
+    "pipedrive_save_contact": {
+      "label": "Salvar contato",
+      "description": "Cria o contato do cliente, com a empresa dele, ou acrescenta nome, e-mail, telefone ou empresa ao contato que já existe."
+    },
+    "pipedrive_find_or_create_deal": {
+      "label": "Localizar ou abrir negócio",
+      "description": "Reaproveita o negócio em aberto do cliente com título parecido, ou abre um novo no funil e na etapa escolhidos."
+    },
+    "pipedrive_move_deal_stage": {
+      "label": "Mudar etapa do negócio",
+      "description": "Move o negócio do cliente para outra etapa do funil, ou marca como ganho ou perdido."
+    },
+    "pipedrive_add_note": {
+      "label": "Adicionar nota",
+      "description": "Adiciona uma nota para o time comercial no contato do cliente e, se quiser, no negócio ou lead dele."
+    },
+    "pipedrive_schedule_follow_up": {
+      "label": "Agendar follow-up",
+      "description": "Agenda uma ligação, e-mail, reunião ou tarefa para o responsável pela conta, com data e horário opcional."
+    },
+    "pipedrive_create_lead": {
+      "label": "Criar lead da conversa",
+      "description": "Transforma uma dúvida comercial em lead no Pipedrive, vinculado ao contato do visitante, com uma nota do que ele pediu."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Forma de conexão",
+      "description": "Conectar com o Pipedrive: aprove o Hay.chat na sua conta do Pipedrive com um clique. Token de API: cole seu token pessoal de API e o domínio da empresa.",
+      "options": {
+        "oauth": "Conectar com o Pipedrive (recomendado)",
+        "token": "Token de API"
+      }
+    },
+    "clientId": {
+      "label": "ID do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Segredo do cliente OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "companyDomain": {
+      "label": "Domínio da empresa",
+      "description": "A parte antes de .pipedrive.com no endereço do seu Pipedrive, por exemplo acme para acme.pipedrive.com."
+    },
+    "apiToken": {
+      "label": "Token de API",
+      "description": "Seu token pessoal de API: no Pipedrive, clique no nome da sua conta (canto superior direito) → Configurações da empresa → Preferências pessoais → API. O agente age como esse usuário e vê o que ele pode ver."
+    }
+  }
+}

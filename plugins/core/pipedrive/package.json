@@ -1,0 +1,89 @@
+{
+  "name": "hay-plugin-pipedrive",
+  "version": "1.0.0",
+  "description": "Connect your Pipedrive CRM so the agent can look up a customer's contact, company and deals, save contact details, open or move deals, log notes, schedule follow-ups and turn a chat into a lead",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/pipedrive/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Pipedrive",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "saas",
+        "service",
+        "other"
+      ],
+      "group": "crm"
+    },
+    "env": [
+      "PIPEDRIVE_CLIENT_ID",
+      "PIPEDRIVE_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        {
+          "fromConfig": "api_domain",
+          "suffix": ".pipedrive.com"
+        },
+        {
+          "fromConfig": "companyDomain",
+          "suffix": ".pipedrive.com"
+        }
+      ]
+    },
+    "oauthHosts": [
+      "oauth.pipedrive.com"
+    ],
+    "credentials": [
+      {
+        "name": "apiToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "companyDomain",
+            "suffix": ".pipedrive.com"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "api_domain",
+            "suffix": ".pipedrive.com"
+          },
+          {
+            "fromConfig": "companyDomain",
+            "suffix": ".pipedrive.com"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

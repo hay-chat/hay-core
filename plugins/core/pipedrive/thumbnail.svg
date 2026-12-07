@@ -1,0 +1,10 @@
+<svg width="76" height="76" viewBox="0 0 76 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="76" height="76" rx="16" fill="#1A1A1A"/>
+  <!-- A pipeline: three stage columns with a deal moving forward -->
+  <rect x="14" y="22" width="12" height="32" rx="3" fill="#FFFFFF" fill-opacity="0.25"/>
+  <rect x="32" y="22" width="12" height="32" rx="3" fill="#FFFFFF" fill-opacity="0.45"/>
+  <rect x="50" y="22" width="12" height="32" rx="3" fill="#FFFFFF" fill-opacity="0.7"/>
+  <circle cx="56" cy="32" r="4" fill="#2DCB73"/>
+  <path d="M20 44 H52" stroke="#2DCB73" stroke-width="3" stroke-linecap="round"/>
+  <path d="M48 40 L53 44 L48 48" stroke="#2DCB73" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

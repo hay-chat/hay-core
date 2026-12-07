@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-pipedrive-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Pipedrive: contact lookup, contact updates, deals, notes, follow-ups and leads over the Pipedrive REST API. Spawned over stdio by the Pipedrive plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}
