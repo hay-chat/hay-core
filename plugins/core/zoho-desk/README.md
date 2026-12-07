@@ -22,6 +22,15 @@ redirect URI is core's OAuth callback (`OAUTH_REDIRECT_URI`, default `<api>/oaut
   contact when the customer is new), `Desk.basic.READ` (departments, connection test),
   `Desk.search.READ`, `Desk.articles.READ`, `Desk.channels.email.READ` (the department's support
   address a reply is sent from). Nothing is ever deleted.
+- **Every data center connects.** Zoho sends a user of another data center back with `location`
+  and `accounts-server` (e.g. `https://accounts.zoho.eu`) on the callback, and the code exchange
+  and every refresh must go to that accounts server. The plugin declares
+  `tokenHostFromCallbackParam: "accounts-server"`: core replaces the origin of `tokenUrl` with
+  that value (path `/oauth/v2/token` kept), stores it with the connection and refreshes there.
+  Core only accepts an accounts server listed in `oauthHosts` (`package.json`); for any other
+  value the connection fails and nothing is sent. A callback without `accounts-server` uses
+  `accounts.zoho.com`. Adding a data center means adding its accounts server to `oauthHosts` and
+  its Desk host to `DATA_CENTERS`, `network.egress` and `credentials[].hosts`.
 - **Data centers.** The token response's `api_domain` (e.g. `https://www.zohoapis.eu`) names the
   account's data center; `src/connection.ts` maps it onto that data center's Zoho Desk host
   (`desk.zoho.com`, `.eu`, `.in`, `.com.au`, `.jp`, `desk.zohocloud.ca`, `.sa`, `.sg`, `.ae`) and
@@ -97,7 +106,8 @@ All from https://desk.zoho.com/DeskAPIDocument (checked 2026-12-07):
 - Multi-DC: https://www.zoho.com/accounts/protocol/oauth/multi-dc.html and
   `https://accounts.zoho.com/oauth/serverinfo`
 
-Not verified against a live portal: the exact `api_domain` value Zoho returns for each data center
+Not verified against a live portal: the Multi-DC callback (`accounts-server` as a full `https://`
+origin, per the Multi-DC doc) with a non-US account; the exact `api_domain` value Zoho returns for each data center
 (the mapping accepts `www.zohoapis.<dc>`, `zohoapis.<dc>`, `api.zoho.<dc>` and the Desk host);
 whether `Desk.contacts.CREATE` is required for a ticket that creates its contact; custom statuses
 and priorities (only the system values are accepted).

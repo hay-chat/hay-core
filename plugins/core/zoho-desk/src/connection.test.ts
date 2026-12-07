@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import {
+  ACCOUNTS_SERVER_CALLBACK_PARAM,
   DESK_HOSTS,
   OAUTH_SCOPES,
+  TOKEN_URL,
   checkConnection,
   deskUrlOf,
   orgIdOf,
@@ -10,8 +12,32 @@ import {
 } from "./connection.js";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
-  "hay-plugin": { network: { egress: string[] }; credentials: Array<{ hosts: string[] }> };
+  "hay-plugin": {
+    network: { egress: string[] };
+    oauthHosts: string[];
+    credentials: Array<{ hosts: string[] }>;
+  };
 };
+
+describe("accounts servers (Multi-DC)", () => {
+  const { oauthHosts } = pkg["hay-plugin"];
+
+  it("reads the accounts server from Zoho's callback parameter", () => {
+    expect(ACCOUNTS_SERVER_CALLBACK_PARAM).toBe("accounts-server");
+  });
+
+  it("declares one accounts server per supported data center, the default one included", () => {
+    expect(oauthHosts).toContain(new URL(TOKEN_URL).hostname);
+    expect(oauthHosts).toHaveLength(DESK_HOSTS.length);
+    expect(new Set(oauthHosts).size).toBe(oauthHosts.length);
+    // Each Desk host has the accounts server of the same domain.
+    expect([...oauthHosts].sort()).toEqual(
+      DESK_HOSTS.map((host) => host.replace(/^desk\./, "accounts.")).sort(),
+    );
+    // Exact hosts only: core would also honour a `*.suffix`.
+    expect(oauthHosts.every((host) => /^accounts\.[a-z.]+$/.test(host))).toBe(true);
+  });
+});
 
 const config = (values: Record<string, unknown> = {}) => ({
   getOptional: <T = unknown>(key: string) => values[key] as T | undefined,

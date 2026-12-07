@@ -11,6 +11,12 @@
  * the plugin maps the data center named by `api_domain` onto that host and
  * accepts nothing else.
  *
+ * Authorization starts at accounts.zoho.com, which sends users of other data
+ * centers on to their own accounts server (with Multi-DC enabled on the client)
+ * and names that server on the callback (`accounts-server`). Core exchanges the
+ * code and refreshes the token there, on the token URL's path, and only on an
+ * accounts server listed in the manifest's `oauthHosts`.
+ *
  * The token is bound to one Zoho Desk organization (portal) at consent time,
  * so the `orgId` header is optional; it is sent when the merchant set it.
  *
@@ -22,6 +28,8 @@
 export const ACCOUNTS_URL = "https://accounts.zoho.com";
 export const AUTHORIZATION_URL = `${ACCOUNTS_URL}/oauth/v2/auth`;
 export const TOKEN_URL = `${ACCOUNTS_URL}/oauth/v2/token`;
+/** Callback query parameter carrying the account's accounts server (Multi-DC). */
+export const ACCOUNTS_SERVER_CALLBACK_PARAM = "accounts-server";
 
 /**
  * What the tools and hand-off tickets need, and nothing more: read and search
