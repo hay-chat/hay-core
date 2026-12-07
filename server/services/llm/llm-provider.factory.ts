@@ -103,6 +103,15 @@ class LLMProviderFactory {
     };
   }
 
+  /**
+   * Whether an organization's calls are served by the default bundle: not EU-only
+   * and no provider of its own. Used to keep such orgs' data off processors they
+   * did not choose (see services/jev/jev.service.ts).
+   */
+  async usesManagedDefault(organizationId?: string): Promise<boolean> {
+    return (await this.forOrganization(organizationId)) === this.getDefaultBundle();
+  }
+
   /** Drop a cached bundle so the next call re-reads the org's settings. */
   invalidate(organizationId: string): void {
     this.cache.delete(organizationId);

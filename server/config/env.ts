@@ -338,6 +338,24 @@ export const config = {
   },
 
   /**
+   * Jev (TypeSafe System One): a fast typed classifier, not an LLM. When enabled,
+   * the steps that only classify ask Jev first: perception, playbook selection,
+   * closure validation, the spam classifier and a first pass on the reply
+   * guardrails. The LLM still runs whenever Jev is unsure, fails or times out.
+   * Only organizations on the default AI bundle use it (never EU-only orgs or orgs
+   * with their own provider). See services/jev/.
+   */
+  jev: {
+    enabled: process.env.JEV_ENABLED === "true",
+    apiKey: process.env.JEV_API_KEY || "",
+    baseUrl: (process.env.JEV_BASE_URL || "https://api.typesafe.ai").replace(/\/+$/, ""),
+    /** Pinned on purpose: the confidence thresholds were tuned against this version. */
+    model: process.env.JEV_MODEL || "jev-1.14.0",
+    /** A Jev call takes ~0.2 s. Past this the step falls back to the LLM. */
+    timeoutMs: Number(process.env.JEV_TIMEOUT_MS ?? 1500),
+  },
+
+  /**
    * Per-org AI processing region (Settings -> AI Models -> "EU only"). Orgs with
    * `settings.aiRegion = "eu"` send every chat, embedding and transcription call
    * here, never to the default bundle. Both values must be set for an org to be

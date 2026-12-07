@@ -4,6 +4,7 @@ import { LLMService } from "../services/core/llm.service";
 import { PromptService } from "../services/prompt.service";
 import { createLogger } from "@server/lib/logger";
 import { normalizeLanguage, type LanguageCode } from "@server/types/language.types";
+import { perceiveWithJev } from "./jev-steps";
 
 const logger = createLogger("perception");
 
@@ -37,6 +38,22 @@ export class PerceptionLayer {
       },
       "Starting intent and sentiment analysis",
     );
+
+    // Jev first (~0.2 s). Null means off, failed or unsure: the LLM answers below.
+    const fromJev = await perceiveWithJev(message, conversationId, organizationId);
+    if (fromJev) {
+      log.debug(
+        {
+          intent: fromJev.intent.label,
+          intentScore: fromJev.intent.score,
+          sentiment: fromJev.sentiment.label,
+          language: fromJev.language,
+          source: "jev",
+        },
+        "Perception analysis complete",
+      );
+      return fromJev;
+    }
 
     // Get prompt from PromptService with conversation's language
     const perceptionPrompt = await this.promptService.getPrompt(

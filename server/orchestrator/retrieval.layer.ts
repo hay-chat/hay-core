@@ -6,6 +6,7 @@ import { LLMService } from "../services/core/llm.service";
 import { vectorStoreService } from "@server/services/vector-store.service";
 import { PromptService } from "../services/prompt.service";
 import { createLogger } from "@server/lib/logger";
+import { selectPlaybookWithJev } from "./jev-steps";
 
 const logger = createLogger("retrieval");
 
@@ -42,6 +43,10 @@ export class RetrievalLayer {
       log.debug("No playbooks available, returning null");
       return null;
     }
+
+    // Jev first (~0.2 s). Null means off, failed or unsure: the LLM scores below.
+    const fromJev = await selectPlaybookWithJev(messages, playbooks, organizationId);
+    if (fromJev) return fromJev.playbook;
 
     const conversationContext = messages.map((msg) => msg.content).join(" ");
 
