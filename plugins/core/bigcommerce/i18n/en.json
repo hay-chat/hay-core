@@ -1,0 +1,49 @@
+{
+  "name": "BigCommerce",
+  "description": "Connect your BigCommerce store so the agent can find a customer's orders, explain status, items, shipments and tracking, answer price and stock questions, change the delivery address of an unshipped order, and cancel or refund orders with your approval.",
+  "summary": "Orders, tracking, product prices and stock, address changes, cancellations and refunds.",
+  "tools": {
+    "bigcommerce_find_customer": {
+      "label": "Find Customer",
+      "description": "Find the customer's store account by email or phone, with their most recent orders."
+    },
+    "bigcommerce_list_customer_orders": {
+      "label": "List Customer Orders",
+      "description": "List the customer's orders, including guest checkouts, newest first."
+    },
+    "bigcommerce_get_order": {
+      "label": "Get Order",
+      "description": "Get an order by number: status, payment, items, totals, shipments with tracking, address and what can still be done."
+    },
+    "bigcommerce_search_products": {
+      "label": "Search Products",
+      "description": "Search the catalog by name, keyword or SKU, with prices, sale prices and stock per variant."
+    },
+    "bigcommerce_update_shipping_address": {
+      "label": "Update Shipping Address",
+      "description": "Change the delivery address of an order that has not been packed or shipped (verified customer only)."
+    },
+    "bigcommerce_cancel_order": {
+      "label": "Cancel Order",
+      "description": "Cancel an order that has not been packed or shipped (verified customer only)."
+    },
+    "bigcommerce_calculate_refund": {
+      "label": "Calculate Refund",
+      "description": "Work out how much a refund would be and which payment it goes back to, without refunding."
+    },
+    "bigcommerce_create_refund": {
+      "label": "Create Refund",
+      "description": "Refund items, shipping or an amount to the customer's original payment (verified customer only)."
+    }
+  },
+  "config": {
+    "storeHash": {
+      "label": "Store hash",
+      "description": "The id in your store's API path, https://api.bigcommerce.com/stores/<store hash>/v3/, shown when you create the API account. Pasting the whole API path works too."
+    },
+    "accessToken": {
+      "label": "Access token",
+      "description": "In the BigCommerce control panel, open Settings → Store-level API accounts, create an account with the scopes listed in the guide and copy its access token. Treated as a secret."
+    }
+  }
+}
