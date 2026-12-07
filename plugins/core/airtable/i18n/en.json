@@ -1,0 +1,45 @@
+{
+  "name": "Airtable",
+  "description": "Connect Airtable so the assistant can look up rows such as orders, bookings or customers, add new rows and update fields, only in the tables you allow.",
+  "summary": "Look up, add and update rows in the Airtable tables you allow.",
+  "tools": {
+    "airtable_list_tables": {
+      "label": "List Tables",
+      "description": "See which Airtable tables the assistant may use, with their fields and options."
+    },
+    "airtable_find_records": {
+      "label": "Find Rows",
+      "description": "Look up rows by a field value, such as an order number, booking reference or email."
+    },
+    "airtable_create_record": {
+      "label": "Add Row",
+      "description": "Add a row to a table the assistant may change, such as a booking or a request."
+    },
+    "airtable_update_record": {
+      "label": "Update Row",
+      "description": "Change fields on one row of a table the assistant may change."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "Personal Access Token",
+      "description": "Create one at airtable.com/create/tokens with the scopes schema.bases:read and data.records:read (add data.records:write to let the assistant change rows), and add the bases it may use."
+    },
+    "tables": {
+      "label": "Tables the assistant may read",
+      "description": "One per line (or separated by \";\"): \"Base name / Table name\", or paste the table's URL from Airtable. The assistant cannot see any other table."
+    },
+    "writableTables": {
+      "label": "Tables the assistant may change",
+      "description": "Tables where the assistant may add rows and update fields, in the same format. Leave empty to keep Airtable read-only. These are readable too."
+    },
+    "ownerEmailField": {
+      "label": "Customer email field",
+      "description": "Name of the field that holds the customer's email, e.g. \"Email\". In tables that have it, the assistant only shows or changes the rows of the customer it verified in the conversation."
+    },
+    "hiddenFields": {
+      "label": "Hidden fields",
+      "description": "Field names the assistant never reads, searches or changes, separated by commas, e.g. \"Internal notes, Cost price\"."
+    }
+  }
+}

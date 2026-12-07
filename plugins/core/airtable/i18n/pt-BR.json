@@ -1,0 +1,45 @@
+{
+  "name": "Airtable",
+  "description": "Conecte o Airtable para o assistente consultar linhas como pedidos, reservas ou clientes, criar linhas novas e atualizar campos, só nas tabelas que você liberar.",
+  "summary": "Consulte, crie e atualize linhas nas tabelas do Airtable que você liberar.",
+  "tools": {
+    "airtable_list_tables": {
+      "label": "Listar tabelas",
+      "description": "Veja quais tabelas do Airtable o assistente pode usar, com os campos e as opções de cada uma."
+    },
+    "airtable_find_records": {
+      "label": "Buscar linhas",
+      "description": "Encontre linhas pelo valor de um campo, como número do pedido, código da reserva ou e-mail."
+    },
+    "airtable_create_record": {
+      "label": "Criar linha",
+      "description": "Crie uma linha numa tabela que o assistente pode alterar, como uma reserva ou uma solicitação."
+    },
+    "airtable_update_record": {
+      "label": "Atualizar linha",
+      "description": "Altere campos de uma linha numa tabela que o assistente pode alterar."
+    }
+  },
+  "config": {
+    "apiToken": {
+      "label": "Token de acesso pessoal",
+      "description": "Crie um em airtable.com/create/tokens com os escopos schema.bases:read e data.records:read (inclua data.records:write para o assistente poder alterar linhas) e adicione as bases que ele pode usar."
+    },
+    "tables": {
+      "label": "Tabelas que o assistente pode ler",
+      "description": "Uma por linha (ou separadas por \";\"): \"Nome da base / Nome da tabela\", ou cole o link da tabela no Airtable. O assistente não enxerga nenhuma outra tabela."
+    },
+    "writableTables": {
+      "label": "Tabelas que o assistente pode alterar",
+      "description": "Tabelas em que o assistente pode criar linhas e atualizar campos, no mesmo formato. Deixe em branco para o Airtable ficar só leitura. Essas tabelas também podem ser lidas."
+    },
+    "ownerEmailField": {
+      "label": "Campo de e-mail do cliente",
+      "description": "Nome do campo com o e-mail do cliente, por exemplo \"Email\". Nas tabelas que têm esse campo, o assistente só mostra ou altera as linhas do cliente verificado na conversa."
+    },
+    "hiddenFields": {
+      "label": "Campos ocultos",
+      "description": "Campos que o assistente nunca lê, busca nem altera, separados por vírgula, por exemplo \"Observações internas, Preço de custo\"."
+    }
+  }
+}

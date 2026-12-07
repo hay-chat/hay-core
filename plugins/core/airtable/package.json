@@ -1,0 +1,65 @@
+{
+  "name": "hay-plugin-airtable",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect Airtable so the assistant can look up rows (orders, bookings, customers), add new rows and update fields, only in the tables you allow",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/airtable/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Airtable",
+    "category": "integration",
+    "marketplaceCategory": "knowledge",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "network": {
+      "egress": [
+        "api.airtable.com"
+      ]
+    },
+    "setup": {
+      "businessTypes": [
+        "store",
+        "service",
+        "saas",
+        "other"
+      ],
+      "group": "knowledge"
+    },
+    "credentials": [
+      {
+        "name": "apiToken",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.airtable.com"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.airtable.com"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/node": "^26.6.11",
+    "vitest": "^5.1.2"
+  }
+}
