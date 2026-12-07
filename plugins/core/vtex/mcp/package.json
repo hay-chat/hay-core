@@ -1,0 +1,14 @@
+{
+  "name": "hay-plugin-vtex-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for VTEX: support actions over the VTEX OMS, Master Data, Catalog and Logistics APIs. Spawned over stdio by the VTEX plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}
