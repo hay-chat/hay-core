@@ -358,6 +358,9 @@ export interface AuthMethodDescriptor {
   /** For OAuth2 auth: body encoding of the code exchange POST ("form" default, or "json"). */
   tokenRequestFormat?: "form" | "json";
 
+  /** For OAuth2 auth: grant_type sent with the code exchange (defaults to "authorization_code"). */
+  codeGrantType?: string;
+
   /** For OAuth2 auth: one-time token transform run after the code exchange (e.g. short→long). */
   tokenExchange?: OAuthTokenOpDescriptor;
 

@@ -42,6 +42,7 @@ export interface OAuthManifestConfig {
   tokenExchange?: OAuthTokenOpConfig; // One-time post-callback token transform (e.g. short→long)
   tokenRefresh?: OAuthTokenOpConfig; // Custom refresh strategy (non-standard, e.g. Instagram)
   tokenRequestFormat?: "form" | "json"; // Code-exchange body encoding (defaults to form)
+  codeGrantType?: string; // grant_type of the code exchange (defaults to authorization_code)
 }
 
 /** Declarative token op executed as a GET request; see OAuthTokenOpDescriptor. */

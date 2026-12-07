@@ -326,6 +326,7 @@ export class PluginHttpServer {
                 tokenRefresh: method.tokenRefresh,
                 connectFlow: method.connectFlow,
                 tokenRequestFormat: method.tokenRequestFormat,
+                codeGrantType: method.codeGrantType,
               };
             }
           }),

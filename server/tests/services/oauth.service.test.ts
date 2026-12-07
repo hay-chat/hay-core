@@ -597,6 +597,35 @@ describe("oauthService.handleCallback exchange encoding", () => {
     );
   });
 
+  it("sends the method's codeGrantType and stores a key that never expires", async () => {
+    findByPluginId.mockResolvedValue(
+      registryPlugin({ codeGrantType: "urn:ietf:params:oauth:grant-type:api-key" }),
+    );
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "permanent-key", token_type: "Bearer" }))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+    const result = await oauthService.handleCallback("auth-code", "nonce");
+    expect(result).toMatchObject({ success: true });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = new URLSearchParams(init.body as string);
+    expect(body.get("grant_type")).toBe("urn:ietf:params:oauth:grant-type:api-key");
+    expect(body.get("code")).toBe("auth-code");
+    expect(body.get("client_id")).toBe("app-id");
+    expect(body.get("client_secret")).toBe("app-secret");
+    expect(body.get("redirect_uri")).toBe(oauthService.getRedirectUri({ pluginId: "p" }));
+
+    const [, , authState] = updateAuthState.mock.calls[0] as [
+      string,
+      string,
+      { credentials: Record<string, unknown> },
+    ];
+    expect(authState.credentials).toMatchObject({ accessToken: "permanent-key" });
+    expect(authState.credentials.expiresAt).toBeUndefined();
+    expect(authState.credentials.refreshToken).toBeUndefined();
+  });
+
   it("stays form-encoded by default", async () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))

@@ -313,6 +313,31 @@ describe("Register API", () => {
       ).toThrow('OAuth2 auth tokenRequestFormat must be "form" or "json"');
     });
 
+    it("accepts a custom codeGrantType and rejects empty or spaced ones", () => {
+      const base = {
+        type: "oauth2" as const,
+        label: "OAuth",
+        authorizationUrl: "https://example.com/oauth/authorize",
+        tokenUrl: "https://example.com/oauth/token",
+        clientId: { name: "clientId" },
+        clientSecret: { name: "clientSecret" },
+      };
+      registerAPI.auth.oauth2({
+        ...base,
+        id: "key",
+        codeGrantType: "urn:ietf:params:oauth:grant-type:api-key",
+      });
+      expect(registry.getAuthMethods()[0]).toMatchObject({
+        codeGrantType: "urn:ietf:params:oauth:grant-type:api-key",
+      });
+
+      for (const codeGrantType of ["", "api key", 42 as unknown as string]) {
+        expect(() => registerAPI.auth.oauth2({ ...base, id: "bad", codeGrantType })).toThrow(
+          "OAuth2 auth codeGrantType must be a non-empty string without spaces",
+        );
+      }
+    });
+
     it("should validate id is present", () => {
       expect(() => {
         registerAPI.auth.oauth2({
