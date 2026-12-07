@@ -1,0 +1,73 @@
+{
+  "name": "Gorgias",
+  "description": "Conecte seu helpdesk Gorgias para que o agente consulte clientes e seus tickets, transfira conversas para a sua equipe como tickets com um resumo e responda, anote, atribua, etiquete, feche ou adie tickets.",
+  "summary": "Consulte clientes e tickets, transfira para a sua equipe e trabalhe tickets no Gorgias.",
+  "tools": {
+    "gorgias_find_customer": {
+      "label": "Buscar cliente",
+      "description": "Busca um cliente pelo e-mail e mostra o perfil com os tickets mais recentes."
+    },
+    "gorgias_get_ticket": {
+      "label": "Ver ticket",
+      "description": "Lê um ticket: status, responsável, etiquetas e as últimas mensagens."
+    },
+    "gorgias_create_ticket": {
+      "label": "Criar ticket",
+      "description": "Transfere a conversa para a sua equipe como um novo ticket, com um resumo em nota interna."
+    },
+    "gorgias_add_note": {
+      "label": "Adicionar nota interna",
+      "description": "Adiciona ao ticket uma nota que só a sua equipe vê."
+    },
+    "gorgias_reply_to_ticket": {
+      "label": "Responder ticket",
+      "description": "Envia uma resposta pública no ticket, pelo canal em que o cliente escreveu por último."
+    },
+    "gorgias_assign_ticket": {
+      "label": "Atribuir ticket",
+      "description": "Atribui o ticket a uma equipe ou a um agente pelo nome, ou remove a atribuição."
+    },
+    "gorgias_tag_ticket": {
+      "label": "Etiquetar ticket",
+      "description": "Adiciona etiquetas ao ticket."
+    },
+    "gorgias_set_ticket_status": {
+      "label": "Mudar status do ticket",
+      "description": "Abre, fecha ou adia um ticket até uma data."
+    },
+    "gorgias_list_teams_and_agents": {
+      "label": "Listar equipes e agentes",
+      "description": "Lista as equipes e os agentes ativos do Gorgias, para escolher quem assume um ticket."
+    }
+  },
+  "config": {
+    "authMode": {
+      "label": "Modo de conexão",
+      "description": "Conectar com o Gorgias: autorize o Hay.chat no seu helpdesk com um clique. Chave de API: cole uma chave criada em Settings → REST API no Gorgias.",
+      "options": {
+        "oauth": "Conectar com o Gorgias (recomendado)",
+        "apiKey": "Chave de API"
+      }
+    },
+    "shopDomain": {
+      "label": "Subdomínio do Gorgias",
+      "description": "A primeira parte do endereço do seu helpdesk: \"acme\" para acme.gorgias.com."
+    },
+    "email": {
+      "label": "E-mail do usuário Gorgias",
+      "description": "E-mail do usuário do Gorgias dono da chave de API. Respostas e notas saem em nome desse usuário, com as permissões dele."
+    },
+    "apiKey": {
+      "label": "Chave de API",
+      "description": "Criada no Gorgias em Settings → REST API → Create API key."
+    },
+    "clientId": {
+      "label": "Client ID do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    },
+    "clientSecret": {
+      "label": "Client secret do OAuth",
+      "description": "Definido pelo servidor do Hay.chat. Deixe em branco."
+    }
+  }
+}
