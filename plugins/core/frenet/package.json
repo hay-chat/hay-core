@@ -1,0 +1,63 @@
+{
+  "name": "hay-plugin-frenet",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Frenet account so the agent can quote shipping by CEP across your carriers, track a parcel with its full event history, list the carriers and services you use, and look up an address by CEP",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/frenet/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Frenet",
+    "category": "integration",
+    "marketplaceCategory": "payments",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "shipping"
+    },
+    "env": [],
+    "network": {
+      "egress": [
+        "api.frenet.com.br"
+      ]
+    },
+    "credentials": [
+      {
+        "name": "token",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "api.frenet.com.br"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.frenet.com.br"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}

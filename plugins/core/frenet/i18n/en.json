@@ -1,0 +1,37 @@
+{
+  "name": "Frenet",
+  "description": "Connect your Frenet account so the agent can quote shipping by CEP across your carriers, track a parcel with its full event history, list the carriers you ship with, and look up an address by CEP.",
+  "summary": "Quote shipping, track parcels across carriers and check addresses by CEP.",
+  "tools": {
+    "frenet_quote_shipping": {
+      "label": "Quote shipping",
+      "description": "Quotes shipping to a CEP for the given items across your Frenet carriers: price and delivery days per service, cheapest and fastest."
+    },
+    "frenet_track_shipment": {
+      "label": "Track shipment",
+      "description": "Tracks a parcel by its tracking number for any carrier on your Frenet account: current status, latest event, history, delivery date and whether it has stopped moving."
+    },
+    "frenet_list_carriers": {
+      "label": "List carriers",
+      "description": "Lists the carriers and shipping services enabled on your Frenet account, with their service codes."
+    },
+    "frenet_lookup_cep": {
+      "label": "Look up CEP",
+      "description": "Finds the street, district, city and state of a CEP to confirm a delivery address."
+    }
+  },
+  "config": {
+    "token": {
+      "label": "API token",
+      "description": "Your Frenet access token. Find it in the Frenet panel (painel.frenet.com.br) under Dados cadastrais → Chave de acesso."
+    },
+    "originCep": {
+      "label": "Origin CEP",
+      "description": "The CEP you ship from. Shipping quotes are calculated from here unless the agent is given another one."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Stale tracking (days)",
+      "description": "Treat a shipment as stuck when its tracking has not moved for more than this many days."
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Frenet",
+  "description": "Conecte sua conta da Frenet para que o agente cote o frete por CEP nas suas transportadoras, rastreie uma encomenda com todo o histórico, liste as transportadoras que você usa e consulte endereços pelo CEP.",
+  "summary": "Cote frete, rastreie encomendas de várias transportadoras e confira endereços pelo CEP.",
+  "tools": {
+    "frenet_quote_shipping": {
+      "label": "Cotar frete",
+      "description": "Cota o frete até um CEP para os itens informados nas transportadoras da sua conta Frenet: preço e prazo de cada serviço, o mais barato e o mais rápido."
+    },
+    "frenet_track_shipment": {
+      "label": "Rastrear envio",
+      "description": "Rastreia uma encomenda pelo código de rastreio em qualquer transportadora da sua conta Frenet: status atual, último evento, histórico, data de entrega e se ela parou de andar."
+    },
+    "frenet_list_carriers": {
+      "label": "Listar transportadoras",
+      "description": "Lista as transportadoras e os serviços de entrega ativos na sua conta Frenet, com os códigos de serviço."
+    },
+    "frenet_lookup_cep": {
+      "label": "Consultar CEP",
+      "description": "Encontra rua, bairro, cidade e estado de um CEP para confirmar o endereço de entrega."
+    }
+  },
+  "config": {
+    "token": {
+      "label": "Token da API",
+      "description": "Seu token de acesso da Frenet. Ele fica no painel da Frenet (painel.frenet.com.br), em Dados cadastrais → Chave de acesso."
+    },
+    "originCep": {
+      "label": "CEP de origem",
+      "description": "O CEP de onde você envia. As cotações de frete partem daqui, a menos que o agente receba outro."
+    },
+    "staleTrackingDomesticDays": {
+      "label": "Rastreio parado (dias)",
+      "description": "Considera um envio parado quando o rastreio não tem movimentação há mais do que este número de dias."
+    }
+  }
+}
