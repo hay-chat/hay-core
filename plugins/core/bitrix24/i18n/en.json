@@ -1,0 +1,45 @@
+{
+  "name": "Bitrix24",
+  "description": "Connect your Bitrix24 CRM so the agent can recognise customers, capture leads, update contacts, open and move deals, and log comments and follow-ups for your team.",
+  "summary": "Recognise customers, capture leads, move deals and log follow-ups in Bitrix24.",
+  "config": {
+    "webhookUrl": {
+      "label": "Inbound webhook URL",
+      "description": "In Bitrix24 open Developer resources → Other → Inbound webhook, tick the CRM (crm) permission and copy the URL, e.g. https://yourcompany.bitrix24.com/rest/1/abc123xyz/. It contains a secret and is stored encrypted."
+    }
+  },
+  "tools": {
+    "bitrix24_find_customer": {
+      "label": "Find Customer",
+      "description": "Recognise the customer by email or phone: their contact, open deals with stage, and leads."
+    },
+    "bitrix24_update_contact": {
+      "label": "Update Contact",
+      "description": "Change the customer's name or job title, or add or remove an email or phone."
+    },
+    "bitrix24_create_lead": {
+      "label": "Create Lead",
+      "description": "Capture a new prospect from the chat as a lead for the sales team, without duplicates."
+    },
+    "bitrix24_find_or_create_deal": {
+      "label": "Find or Create Deal",
+      "description": "Return the customer's open deal in a pipeline, or open a new one linked to their contact."
+    },
+    "bitrix24_move_deal_stage": {
+      "label": "Move Deal Stage",
+      "description": "Move the customer's deal to another stage of its pipeline. Won, lost and reopening stay with the team."
+    },
+    "bitrix24_list_pipeline_stages": {
+      "label": "List Pipeline Stages",
+      "description": "List the deal pipelines and their stages in board order."
+    },
+    "bitrix24_add_comment": {
+      "label": "Add Comment",
+      "description": "Add a comment to the customer's timeline (contact, open lead, or a deal) for the team."
+    },
+    "bitrix24_schedule_follow_up": {
+      "label": "Schedule Follow-up",
+      "description": "Create a to-do with a deadline and reminder for the team on the customer's record."
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "name": "hay-plugin-bitrix24",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect your Bitrix24 CRM so the agent can recognise customers, capture leads, update contacts, open and move deals, and log comments and follow-ups",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/bitrix24/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Bitrix24",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store",
+        "saas",
+        "service"
+      ],
+      "group": "crm"
+    },
+    "env": [],
+    "network": {
+      "egress": [
+        {
+          "fromConfig": "webhookUrl"
+        }
+      ]
+    },
+    "credentials": [
+      {
+        "name": "webhookUrl",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "webhookUrl"
+          }
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "webhookUrl"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}
