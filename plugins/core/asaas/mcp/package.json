@@ -1,0 +1,15 @@
+{
+  "name": "asaas-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Node MCP server for Asaas: the Hay.chat payment_provider contract (charges, second copy of boleto/Pix, bounded refunds, refund status) plus customer billing, subscriptions and new charges. Spawned over stdio by the Asaas plugin.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../../packages/plugin-sdk",
+    "@modelcontextprotocol/sdk": "^1.25.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "Asaas",
+  "description": "Conecte o Asaas para que o agente consulte as cobranças e assinaturas de um cliente, envie a segunda via de um boleto ou Pix em aberto a um cliente verificado, crie cobranças, faça estornos dentro do valor pago e informe o status do estorno com honestidade.",
+  "summary": "Consulte cobranças e assinaturas, envie a segunda via de boleto ou Pix, crie cobranças e estorne dentro do valor pago.",
+  "tools": {
+    "asaas_find_customer": {
+      "label": "Consultar cobranças do cliente",
+      "description": "Encontra o cliente pelo CPF/CNPJ e mostra as cobranças em aberto e vencidas, os pagamentos recentes e as assinaturas, depois que o e-mail ou telefone confere."
+    },
+    "asaas_get_subscription": {
+      "label": "Consultar assinatura",
+      "description": "Mostra o status da assinatura, o valor, a periodicidade, o próximo vencimento e as últimas cobranças."
+    },
+    "asaas_get_payment": {
+      "label": "Consultar cobrança",
+      "description": "Consulta uma cobrança do Asaas: status, se está vencida, forma de pagamento, valor, vencimento e estornos. Nunca inclui o código Pix nem a linha digitável."
+    },
+    "asaas_find_payments": {
+      "label": "Encontrar cobranças de um pedido",
+      "description": "Encontra as cobranças do Asaas de um pedido ou agendamento pelo id da cobrança ou pela referência externa."
+    },
+    "asaas_resend_payment": {
+      "label": "Enviar segunda via (boleto / Pix)",
+      "description": "Traz o código Pix, a linha digitável do boleto e o link da fatura de uma cobrança em aberto, só depois que o e-mail ou telefone do cliente confere."
+    },
+    "asaas_refund": {
+      "label": "Estornar cobrança",
+      "description": "Estorna o total ou parte de uma cobrança paga (boleto só no valor total), nunca mais do que ainda pode ser estornado. Movimenta dinheiro."
+    },
+    "asaas_refund_status": {
+      "label": "Consultar status do estorno",
+      "description": "Mostra cada estorno de uma cobrança: em processamento, concluído ou cancelado, com valor, data e comprovante."
+    },
+    "asaas_create_charge": {
+      "label": "Criar cobrança",
+      "description": "Cria uma cobrança por Pix, boleto ou cartão para um cliente já cadastrado e traz o link de pagamento."
+    }
+  },
+  "config": {
+    "apiKey": {
+      "label": "Chave de API",
+      "description": "Sua chave de API do Asaas, gerada em Integrações → Chaves de API. Começa com $aact_prod_ (ou $aact_hmlg_ em uma conta sandbox)."
+    },
+    "sandbox": {
+      "label": "Conta sandbox",
+      "description": "Ative para conectar uma conta sandbox do Asaas com uma chave de teste. Deixe desativado para a sua conta real."
+    }
+  }
+}
