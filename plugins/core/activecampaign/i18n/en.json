@@ -1,0 +1,79 @@
+{
+  "name": "ActiveCampaign",
+  "description": "Connect ActiveCampaign so the assistant can look up a customer's contact, update their details, manage tags and list subscriptions, leave notes, record custom events and open or move deals.",
+  "summary": "Look up contacts, manage subscriptions and tags, add notes and work with deals.",
+  "config": {
+    "apiUrl": {
+      "label": "API URL",
+      "description": "Your account's API URL, from ActiveCampaign → Settings → Developer, e.g. https://youraccount.api-us1.com."
+    },
+    "apiKey": {
+      "label": "API Key",
+      "description": "The API key shown on the same Developer page. It acts as that user, so use a user allowed to edit contacts, lists, tags and deals. Stored encrypted."
+    },
+    "eventTrackingAccountId": {
+      "label": "Event tracking account ID",
+      "description": "Optional. The account ID (actid) shown under Settings → Tracking → Event Tracking API. Set it with the event key to let the assistant record custom events."
+    },
+    "eventTrackingKey": {
+      "label": "Event tracking key",
+      "description": "Optional. The event key from Settings → Tracking → Event Tracking. Stored encrypted."
+    }
+  },
+  "setupSteps": {
+    "account": {
+      "title": "Connect your account",
+      "description": "Paste the API URL and API key from Settings → Developer."
+    },
+    "events": {
+      "title": "Event tracking (optional)",
+      "description": "Add the event tracking account ID and key if you want the assistant to record custom events."
+    },
+    "verify": {
+      "title": "Check the connection",
+      "description": "Hay calls your ActiveCampaign account to make sure the key works."
+    }
+  },
+  "tools": {
+    "activecampaign_get_contact": {
+      "label": "Get Contact",
+      "description": "Find the customer's contact by email: lists, tags, custom fields and deals."
+    },
+    "activecampaign_update_contact": {
+      "label": "Update Contact",
+      "description": "Create or update the customer's name, phone and custom fields."
+    },
+    "activecampaign_add_tag": {
+      "label": "Add Tag",
+      "description": "Add one of your existing tags to the customer's contact."
+    },
+    "activecampaign_remove_tag": {
+      "label": "Remove Tag",
+      "description": "Remove a tag from the customer's contact."
+    },
+    "activecampaign_subscribe_to_list": {
+      "label": "Subscribe to List",
+      "description": "Subscribe the customer to a list they asked to receive, such as the newsletter."
+    },
+    "activecampaign_unsubscribe": {
+      "label": "Unsubscribe",
+      "description": "Unsubscribe the customer from one list or from all lists, straight away."
+    },
+    "activecampaign_add_note": {
+      "label": "Add Note",
+      "description": "Leave a note on the customer's contact or one of their deals."
+    },
+    "activecampaign_track_event": {
+      "label": "Track Event",
+      "description": "Record a custom event on the customer's contact so automations can react."
+    },
+    "activecampaign_create_deal": {
+      "label": "Create Deal",
+      "description": "Open a deal for the customer, or return the open one with the same title."
+    },
+    "activecampaign_move_deal_stage": {
+      "label": "Move Deal Stage",
+      "description": "Move one of the customer's open deals to another stage of its pipeline."
+    }
+  }
+}

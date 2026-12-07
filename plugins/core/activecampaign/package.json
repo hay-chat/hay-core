@@ -1,0 +1,81 @@
+{
+  "name": "hay-plugin-activecampaign",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect ActiveCampaign so the assistant can look up a contact, update their details, manage tags and list subscriptions, add notes, track events and open or move deals",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/activecampaign/",
+  "author": "Hay",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "ActiveCampaign",
+    "category": "integration",
+    "marketplaceCategory": "crm",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "network": {
+      "egress": [
+        {
+          "fromConfig": "apiUrl",
+          "suffix": ".api-us1.com"
+        },
+        "trackcmp.net"
+      ]
+    },
+    "setup": {
+      "businessTypes": [
+        "store",
+        "service"
+      ],
+      "group": "marketing"
+    },
+    "credentials": [
+      {
+        "name": "apiKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "apiUrl",
+            "suffix": ".api-us1.com"
+          }
+        ]
+      },
+      {
+        "name": "eventTrackingKey",
+        "source": "config",
+        "capability": "mcp",
+        "hosts": [
+          "trackcmp.net"
+        ]
+      },
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          {
+            "fromConfig": "apiUrl",
+            "suffix": ".api-us1.com"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/node": "^26.6.11",
+    "vitest": "^5.1.2"
+  }
+}

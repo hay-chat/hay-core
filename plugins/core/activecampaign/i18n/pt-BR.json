@@ -1,0 +1,79 @@
+{
+  "name": "ActiveCampaign",
+  "description": "Conecte o ActiveCampaign para que o assistente consulte o contato do cliente, atualize os dados dele, gerencie tags e inscrições em listas, deixe notas, registre eventos personalizados e abra ou mova negócios.",
+  "summary": "Consulte contatos, gerencie inscrições e tags, adicione notas e trabalhe com negócios.",
+  "config": {
+    "apiUrl": {
+      "label": "URL da API",
+      "description": "A URL da API da sua conta, em ActiveCampaign → Configurações → Desenvolvedor, por exemplo https://suaconta.api-us1.com."
+    },
+    "apiKey": {
+      "label": "Chave da API",
+      "description": "A chave da API que aparece na mesma página de Desenvolvedor. Ela age em nome desse usuário, então use um usuário com permissão para editar contatos, listas, tags e negócios. Fica guardada com criptografia."
+    },
+    "eventTrackingAccountId": {
+      "label": "ID da conta para rastreamento de eventos",
+      "description": "Opcional. O ID da conta (actid) que aparece em Configurações → Rastreamento → API de rastreamento de eventos. Preencha junto com a chave de eventos para o assistente registrar eventos personalizados."
+    },
+    "eventTrackingKey": {
+      "label": "Chave de rastreamento de eventos",
+      "description": "Opcional. A chave de eventos de Configurações → Rastreamento → Rastreamento de eventos. Fica guardada com criptografia."
+    }
+  },
+  "setupSteps": {
+    "account": {
+      "title": "Conecte sua conta",
+      "description": "Cole a URL da API e a chave da API que estão em Configurações → Desenvolvedor."
+    },
+    "events": {
+      "title": "Rastreamento de eventos (opcional)",
+      "description": "Informe o ID da conta e a chave de eventos se quiser que o assistente registre eventos personalizados."
+    },
+    "verify": {
+      "title": "Teste a conexão",
+      "description": "O Hay chama sua conta do ActiveCampaign para confirmar que a chave funciona."
+    }
+  },
+  "tools": {
+    "activecampaign_get_contact": {
+      "label": "Consultar Contato",
+      "description": "Encontra o contato do cliente pelo e-mail: listas, tags, campos personalizados e negócios."
+    },
+    "activecampaign_update_contact": {
+      "label": "Atualizar Contato",
+      "description": "Cria ou atualiza o nome, o telefone e os campos personalizados do cliente."
+    },
+    "activecampaign_add_tag": {
+      "label": "Adicionar Tag",
+      "description": "Adiciona ao contato do cliente uma das tags que você já tem."
+    },
+    "activecampaign_remove_tag": {
+      "label": "Remover Tag",
+      "description": "Remove uma tag do contato do cliente."
+    },
+    "activecampaign_subscribe_to_list": {
+      "label": "Inscrever em Lista",
+      "description": "Inscreve o cliente em uma lista que ele pediu para receber, como a newsletter."
+    },
+    "activecampaign_unsubscribe": {
+      "label": "Cancelar Inscrição",
+      "description": "Cancela na hora a inscrição do cliente em uma lista ou em todas."
+    },
+    "activecampaign_add_note": {
+      "label": "Adicionar Nota",
+      "description": "Deixa uma nota no contato do cliente ou em um dos negócios dele."
+    },
+    "activecampaign_track_event": {
+      "label": "Registrar Evento",
+      "description": "Registra um evento personalizado no contato do cliente para as automações reagirem."
+    },
+    "activecampaign_create_deal": {
+      "label": "Criar Negócio",
+      "description": "Abre um negócio para o cliente ou devolve o que já está aberto com o mesmo título."
+    },
+    "activecampaign_move_deal_stage": {
+      "label": "Mover Etapa do Negócio",
+      "description": "Move um negócio aberto do cliente para outra etapa do funil."
+    }
+  }
+}
