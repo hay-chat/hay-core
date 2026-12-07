@@ -1,0 +1,66 @@
+{
+  "name": "hay-plugin-bling",
+  "version": "1.0.0",
+  "description": "Connect your Bling ERP account so the agent can find a customer's orders by order number, marketplace order number, CPF/CNPJ, email or phone, explain an order's status and sales channel, share the NF-e number and DANFE link, track the shipment, answer product and stock questions, add internal order notes and update a customer's phone or address",
+  "homepage": "https://hay.chat/docs/user-guide/integrations/bling/",
+  "author": "Hay",
+  "type": "module",
+  "main": "dist/index.js",
+  "hay-plugin": {
+    "entry": "./dist/index.js",
+    "displayName": "Bling",
+    "category": "integration",
+    "marketplaceCategory": "commerce",
+    "capabilities": [
+      "mcp",
+      "auth",
+      "credentials"
+    ],
+    "setup": {
+      "businessTypes": [
+        "store"
+      ],
+      "group": "commerce",
+      "handles": [
+        "orders"
+      ]
+    },
+    "env": [
+      "BLING_OAUTH_CLIENT_ID",
+      "BLING_OAUTH_CLIENT_SECRET"
+    ],
+    "network": {
+      "egress": [
+        "api.bling.com.br"
+      ]
+    },
+    "oauthHosts": [
+      "www.bling.com.br",
+      "api.bling.com.br"
+    ],
+    "credentials": [
+      {
+        "name": "auth",
+        "source": "auth",
+        "capability": "mcp",
+        "hosts": [
+          "api.bling.com.br"
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hay/plugin-sdk": "file:../../../packages/plugin-sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.3.3",
+    "vitest": "^5.1.2"
+  }
+}
