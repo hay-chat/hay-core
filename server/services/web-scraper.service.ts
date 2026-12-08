@@ -224,11 +224,12 @@ export class WebScraperService extends EventEmitter {
       }
 
       // Step 3: Discover all URLs with basic metadata
+      this.firstSkip = null;
       await this.discoverPages();
 
       if (this.discoveredPages.length === 0) {
         logger.warn(
-          { url, visitedUrls: this.visitedUrls.size },
+          { url, visitedUrls: this.visitedUrls.size, firstSkip: this.firstSkip },
           "Discovery completed with no pages found. The site may be blocking automated requests or requires JavaScript rendering.",
         );
       }
@@ -887,6 +888,22 @@ export class WebScraperService extends EventEmitter {
     return false;
   }
 
+  /**
+   * Why the first URL of a crawl was dropped. The per-URL skips are mostly debug logs, so an
+   * empty crawl reports this one at warn level: it tells a moved site from a blocked one.
+   */
+  private firstSkip: { url: string; reason: string; status?: number; location?: string } | null =
+    null;
+
+  private noteSkip(url: string, reason: string, status?: number, location?: unknown): void {
+    this.firstSkip ??= {
+      url,
+      reason,
+      ...(status === undefined ? {} : { status }),
+      ...(typeof location === "string" ? { location } : {}),
+    };
+  }
+
   private async discoverPages(): Promise<void> {
     const initialQueueSize = this.urlQueue.length;
     let processedCount = 0;
@@ -957,12 +974,14 @@ export class WebScraperService extends EventEmitter {
         // Skip error pages (4xx, 5xx)
         if (response.status >= 400) {
           logger.warn({ url, status: response.status }, "Skipping URL: error status");
+          this.noteSkip(url, "error status", response.status);
           continue;
         }
 
         // A redirect to a different page comes back as its 3xx and is skipped, except from the
         // page the crawl starts at: help centers send "/" to "/en/", and with the only queued
         // URL skipped the whole site would come back empty.
+        let redirectFollowed = false;
         if (url === entryUrl) {
           // A site that moved to a sibling host (help.acme.com → docs.acme.com) is crawled there.
           const location: unknown = response.headers["location"];
@@ -978,7 +997,16 @@ export class WebScraperService extends EventEmitter {
           if (target && entryRedirectsLeft-- > 0) {
             entryUrl = target;
             this.urlQueue.push(target);
+            redirectFollowed = true;
           }
+        }
+        if (response.status >= 300 && response.status < 400 && !redirectFollowed) {
+          this.noteSkip(
+            url,
+            "redirect not followed",
+            response.status,
+            response.headers["location"],
+          );
         }
 
         if (response.status === 200) {
@@ -987,6 +1015,7 @@ export class WebScraperService extends EventEmitter {
 
           if (!kind || isBotChallenge(html, response.headers)) {
             logger.debug({ url }, "Skipping URL: not an HTML page or text document");
+            this.noteSkip(url, kind ? "bot-protection challenge" : "not HTML or text", 200);
             continue;
           }
 
@@ -1007,6 +1036,7 @@ export class WebScraperService extends EventEmitter {
           // Skip client-side redirects (meta refresh, "Redirecting..." pages)
           if (this.isClientSideRedirect(html)) {
             logger.debug({ url }, "Skipping URL: client-side redirect detected");
+            this.noteSkip(url, "client-side redirect", 200);
             continue;
           }
 
@@ -1047,6 +1077,7 @@ export class WebScraperService extends EventEmitter {
       } catch (error) {
         // Network errors, timeouts, etc. — skip entirely
         logger.error({ err: error, url }, "Failed to discover URL");
+        this.noteSkip(url, error instanceof Error ? error.message : "fetch failed");
       }
 
       // Delay between pages to avoid rate limiting
