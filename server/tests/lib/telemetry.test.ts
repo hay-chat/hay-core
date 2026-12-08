@@ -53,6 +53,18 @@ describe("Server telemetry", () => {
       await expect(telemetry.shutdownTelemetry()).resolves.toBeUndefined();
     });
 
+    it("swallows product events instead of throwing", async () => {
+      const telemetry = await loadTelemetry();
+      telemetry.initTelemetry();
+
+      expect(() =>
+        telemetry.captureEvent("first_playbook_published", {
+          userId: "user-1",
+          organizationId: "org-1",
+        }),
+      ).not.toThrow();
+    });
+
     it("is a no-op even when init was never called", async () => {
       const telemetry = await loadTelemetry();
 
@@ -70,6 +82,62 @@ describe("Server telemetry", () => {
 
       await telemetry.shutdownTelemetry();
       expect(telemetry.isTelemetryEnabled()).toBe(false);
+    });
+  });
+
+  describe("captureEvent", () => {
+    const capture = jest.fn();
+
+    beforeEach(() => {
+      capture.mockReset();
+      jest.doMock("posthog-node", () => ({
+        PostHog: class {
+          capture = capture;
+          shutdown = async () => undefined;
+        },
+      }));
+    });
+
+    afterEach(() => {
+      jest.dontMock("posthog-node");
+    });
+
+    it("sends the event for the user, grouped by organization", async () => {
+      const telemetry = await loadTelemetry("phc_test_key");
+      telemetry.initTelemetry();
+
+      telemetry.captureEvent("first_playbook_published", {
+        userId: "user-1",
+        organizationId: "org-1",
+        properties: { activation_source: "dashboard" },
+      });
+
+      expect(capture).toHaveBeenCalledWith({
+        distinctId: "user-1",
+        event: "first_playbook_published",
+        groups: { organization: "org-1" },
+        properties: expect.objectContaining({
+          activation_source: "dashboard",
+          source: "server",
+        }),
+      });
+      await telemetry.shutdownTelemetry();
+    });
+
+    it("never lets a PostHog failure reach the caller", async () => {
+      capture.mockImplementation(() => {
+        throw new Error("network down");
+      });
+      const telemetry = await loadTelemetry("phc_test_key");
+      telemetry.initTelemetry();
+
+      expect(() =>
+        telemetry.captureEvent("first_playbook_published", {
+          userId: "user-1",
+          organizationId: "org-1",
+        }),
+      ).not.toThrow();
+      await telemetry.shutdownTelemetry();
     });
   });
 });

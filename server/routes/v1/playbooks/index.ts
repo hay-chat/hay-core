@@ -1,7 +1,7 @@
 import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
 import { t, scopedProcedure } from "@server/trpc";
 import { z } from "zod";
-import { PlaybookService } from "../../../services/playbook.service";
+import { PlaybookService, type PlaybookActor } from "../../../services/playbook.service";
 import { PlaybookStatus } from "../../../database/entities/playbook.entity";
 import { TRPCError } from "@trpc/server";
 import type { AuditAction } from "@server/entities/audit-log.entity";
@@ -84,6 +84,11 @@ const updatePlaybookSchema = z.object({
 });
 
 /** Records a change to what the assistant is allowed to do. Never logs the instructions. */
+/** The signed-in user, for the first-playbook activation event. API keys have none. */
+function dashboardActor(ctx: Context): PlaybookActor | undefined {
+  return ctx.user ? { userId: ctx.user.id, source: "dashboard" } : undefined;
+}
+
 async function auditPlaybook(
   ctx: Context,
   action: AuditAction,
@@ -148,7 +153,11 @@ export const playbooksRouter = t.router({
   create: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.CREATE)
     .input(createPlaybookSchema)
     .mutation(async ({ ctx, input }) => {
-      const playbook = await playbookService.createPlaybook(ctx.organizationId!, input);
+      const playbook = await playbookService.createPlaybook(
+        ctx.organizationId!,
+        input,
+        dashboardActor(ctx),
+      );
       await auditPlaybook(ctx, "playbook.create", playbook.id, { title: playbook.title });
       const actionWarnings = await playbookService.validateReferencedActions(
         ctx.organizationId!,
@@ -169,6 +178,7 @@ export const playbooksRouter = t.router({
         ctx.organizationId!,
         input.id,
         input.data,
+        dashboardActor(ctx),
       );
 
       if (!playbook) {

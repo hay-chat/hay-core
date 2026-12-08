@@ -203,7 +203,7 @@ describe("turnOnPlaybook", () => {
       instructions: mention("shop:shop_get_order"),
     });
     await turnOnPlaybook("o", "u1", question);
-    expect(playbookApi.publishDraft).toHaveBeenCalledWith("o", "pb1", "u1");
+    expect(playbookApi.publishDraft).toHaveBeenCalledWith("o", "pb1", "u1", undefined, "setup");
     expect(playbookApi.updatePlaybook).not.toHaveBeenCalled();
   });
 

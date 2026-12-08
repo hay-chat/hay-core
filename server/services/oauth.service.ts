@@ -3,6 +3,7 @@ import { pluginRegistryRepository } from "../repositories/plugin-registry.reposi
 import { pluginWebhookRouteRepository } from "../repositories/plugin-webhook-route.repository";
 import { pluginManagerService } from "./plugin-manager.service";
 import { oauthStateService } from "./oauth-state.service";
+import { watchStoreConnection } from "./store-connection-events";
 import { resolveConfigWithEnv, resolveConfigForWorker } from "../lib/config-resolver";
 import { configEnvAllowList } from "../lib/plugin-env";
 import {
@@ -1062,8 +1063,14 @@ export class OAuthService {
 
       // Store tokens in plugin instance config
       logger.debug({ scopes: allScopes }, "Storing tokens in database");
+      const reportStoreConnected = await watchStoreConnection(
+        organizationId,
+        oauthState.userId,
+        pluginId,
+      );
       await this.storeTokens(organizationId, pluginId, tokens, allScopes);
       logger.info("Tokens stored successfully");
+      await reportStoreConnected();
 
       await this.stopWorkerForNewCredentials(organizationId, pluginId);
 

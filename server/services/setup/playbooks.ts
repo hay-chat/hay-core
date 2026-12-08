@@ -233,5 +233,5 @@ export async function turnOnPlaybook(
       message: "This playbook uses a tool that is no longer available",
     });
   }
-  await playbookService.publishDraft(organizationId, playbook.id, userId);
+  await playbookService.publishDraft(organizationId, playbook.id, userId, undefined, "setup");
 }
