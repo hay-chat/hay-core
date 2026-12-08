@@ -6,7 +6,7 @@ import { redactString } from "@server/lib/logger/redaction";
 const logger = createLogger("telemetry");
 
 /**
- * Server-side error telemetry.
+ * Server-side telemetry: error reports and a few product activation events.
  *
  * Entirely opt-in: without POSTHOG_KEY the client is never constructed and every
  * exported function returns immediately, so local development and self-hosted
@@ -86,6 +86,42 @@ export function captureException(error: unknown, context: ExceptionContext = {})
     });
   } catch (telemetryError) {
     logger.warn({ err: telemetryError }, "Failed to report exception to PostHog");
+  }
+}
+
+export interface EventContext {
+  /** The user who did it. Opaque id only: never an email or a name. */
+  userId: string;
+  organizationId: string;
+  /** Ids, plugin names and flags only — never request input or customer data. */
+  properties?: Record<string, unknown>;
+}
+
+/**
+ * Record a product event (e.g. a workspace's first published playbook) in PostHog.
+ *
+ * Same rules as {@link captureException}: a no-op without POSTHOG_KEY, never
+ * throws, never blocks the caller. Sent from the server so ad blockers can't
+ * drop it, and grouped by organization like the dashboard's own events.
+ */
+export function captureEvent(event: string, context: EventContext): void {
+  if (!client) {
+    return;
+  }
+
+  try {
+    client.capture({
+      distinctId: context.userId,
+      event,
+      groups: { organization: context.organizationId },
+      properties: {
+        ...context.properties,
+        source: "server",
+        environment: config.env,
+      },
+    });
+  } catch (telemetryError) {
+    logger.warn({ err: telemetryError, event }, "Failed to send event to PostHog");
   }
 }
 

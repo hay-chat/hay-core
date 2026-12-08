@@ -20,6 +20,7 @@ import { dropManagedOverrides, resolveConfigWithEnv } from "@server/lib/config-r
 import { configEnvAllowList } from "@server/lib/plugin-env";
 import { oauthService } from "@server/services/oauth.service";
 import { auditLogService } from "@server/services/audit-log.service";
+import { watchStoreConnection } from "@server/services/store-connection-events";
 import { createPluginInstallProgress } from "@server/lib/plugin-install-progress";
 import { v4 as uuidv4 } from "uuid";
 import type { HayPluginManifest } from "@server/types/plugin.types";
@@ -474,6 +475,11 @@ export const enablePlugin = pluginManageProcedure
       // Only enable plugin if installation and build succeeded
       logger.info({ pluginName: plugin.name }, "Enabling plugin for organization");
       progress.mark("enable", "active");
+      const reportStoreConnected = await watchStoreConnection(
+        ctx.organizationId!,
+        ctx.user?.id,
+        input.pluginId,
+      );
       const instance = await pluginInstanceRepository.enablePlugin(
         ctx.organizationId!,
         input.pluginId,
@@ -486,6 +492,7 @@ export const enablePlugin = pluginManageProcedure
       );
 
       logger.info({ pluginName: plugin.name }, "Plugin successfully enabled");
+      await reportStoreConnected();
       await auditLogService.record({
         userId: ctx.user?.id,
         organizationId: ctx.organizationId,
@@ -835,6 +842,12 @@ export const configurePlugin = pluginManageProcedure
       }
     }
 
+    const reportStoreConnected = await watchStoreConnection(
+      ctx.organizationId!,
+      ctx.user?.id,
+      input.pluginId,
+    );
+
     if (!instance) {
       // Create new instance if it doesn't exist
       const newInstance = await pluginInstanceRepository.enablePlugin(
@@ -851,6 +864,7 @@ export const configurePlugin = pluginManageProcedure
           authState,
         );
       }
+      await reportStoreConnected();
       await auditLogService.record({
         userId: ctx.user?.id,
         organizationId: ctx.organizationId,
@@ -879,6 +893,7 @@ export const configurePlugin = pluginManageProcedure
         ...(appGrant ? { appGrant } : {}),
       });
     }
+    await reportStoreConnected();
     await auditLogService.record({
       userId: ctx.user?.id,
       organizationId: ctx.organizationId,
@@ -1516,12 +1531,18 @@ export const completeOAuthWithCode = pluginManageProcedure
     }),
   )
   .mutation(async ({ ctx, input }) => {
+    const reportStoreConnected = await watchStoreConnection(
+      ctx.organizationId!,
+      ctx.user?.id,
+      input.pluginId,
+    );
     const result = await oauthService.completeWithCode(
       ctx.organizationId!,
       input.pluginId,
       input.code,
       input.extras,
     );
+    await reportStoreConnected();
     await auditLogService.record({
       userId: ctx.user?.id,
       organizationId: ctx.organizationId,

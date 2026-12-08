@@ -3,6 +3,7 @@ import { pluginRegistryRepository } from "../repositories/plugin-registry.reposi
 import { pluginWebhookRouteRepository } from "../repositories/plugin-webhook-route.repository";
 import { pluginManagerService } from "./plugin-manager.service";
 import { oauthStateService } from "./oauth-state.service";
+import { watchStoreConnection } from "./store-connection-events";
 import { resolveConfigWithEnv, resolveConfigForWorker } from "../lib/config-resolver";
 import { configEnvAllowList } from "../lib/plugin-env";
 import {
@@ -1150,6 +1151,11 @@ export class OAuthService {
       // With application access the exchange's refresh token is dropped: core
       // renews from the signing key, against the token URL just authorized.
       if (useAppTokens) tokens.refresh_token = undefined;
+      const reportStoreConnected = await watchStoreConnection(
+        organizationId,
+        oauthState.userId,
+        pluginId,
+      );
       await this.storeTokens(
         organizationId,
         pluginId,
@@ -1158,6 +1164,7 @@ export class OAuthService {
         useAppTokens ? { tokenUrl: oauthConfig.tokenUrl } : undefined,
       );
       logger.info("Tokens stored successfully");
+      await reportStoreConnected();
 
       await this.stopWorkerForNewCredentials(organizationId, pluginId);
 

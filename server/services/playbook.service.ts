@@ -9,6 +9,7 @@ import type { PlaybookInstructions } from "../database/entities/playbook.entity"
 import { AppDataSource } from "../database/data-source";
 import { analyzeTiptapInstructions } from "../utils/tiptap-formatter";
 import { createLogger } from "@server/lib/logger";
+import { captureEvent, isTelemetryEnabled } from "@server/lib/telemetry";
 import {
   asTiptapDocument,
   instructionsToMarkdown,
@@ -25,6 +26,15 @@ export interface VersionComparison {
 }
 
 const logger = createLogger("playbook-service");
+
+/** Where a playbook was turned on: the setup board, or the playbook pages and API. */
+export type PlaybookActivationSource = "setup" | "dashboard";
+
+/** Who turned a playbook on, for the `first_playbook_published` activation event. */
+export interface PlaybookActor {
+  userId: string;
+  source: PlaybookActivationSource;
+}
 
 type TiptapInstructionInput = Parameters<typeof analyzeTiptapInstructions>[0];
 
@@ -53,6 +63,19 @@ export class PlaybookService {
     } & Partial<
       Pick<Playbook, "kind" | "required_fields" | "prompt_template" | "approval_categories">
     >,
+    actor?: PlaybookActor,
+  ): Promise<Playbook> {
+    if (data.status === PlaybookStatus.ACTIVE) {
+      return this.reportingFirstPublished(organizationId, actor, () =>
+        this.createPlaybookRecord(organizationId, data),
+      );
+    }
+    return this.createPlaybookRecord(organizationId, data);
+  }
+
+  private async createPlaybookRecord(
+    organizationId: string,
+    data: Parameters<PlaybookService["createPlaybook"]>[1],
   ): Promise<Playbook> {
     // Store plain-text instructions as a Tiptap document so the editor can show them.
     const playbookData =
@@ -178,16 +201,61 @@ export class PlaybookService {
       status?: PlaybookStatus;
       approvalCategories?: string[];
     },
+    actor?: PlaybookActor,
   ): Promise<Playbook | null> {
     const { approvalCategories, ...updateData } = data;
 
-    return await this.playbookRepository.update(playbookId, organizationId, {
-      ...updateData,
-      ...(approvalCategories !== undefined && {
-        approval_categories:
-          approvalCategories.length > 0 ? [...new Set(approvalCategories)] : null,
-      }),
-    });
+    const update = () =>
+      this.playbookRepository.update(playbookId, organizationId, {
+        ...updateData,
+        ...(approvalCategories !== undefined && {
+          approval_categories:
+            approvalCategories.length > 0 ? [...new Set(approvalCategories)] : null,
+        }),
+      });
+
+    if (data.status === PlaybookStatus.ACTIVE) {
+      return this.reportingFirstPublished(organizationId, actor, update);
+    }
+    return await update();
+  }
+
+  /**
+   * Runs a change that turns a playbook on and, when the organization had no active
+   * playbook before it, reports `first_playbook_published`. Costs nothing without
+   * telemetry: the extra lookup only happens when POSTHOG_KEY is set.
+   */
+  private async reportingFirstPublished<T>(
+    organizationId: string,
+    actor: PlaybookActor | undefined,
+    activate: () => Promise<T>,
+  ): Promise<T> {
+    if (!actor || !isTelemetryEnabled()) {
+      return await activate();
+    }
+
+    let hadActivePlaybook = true;
+    try {
+      const active = await this.playbookRepository.findByStatus(
+        organizationId,
+        PlaybookStatus.ACTIVE,
+      );
+      hadActivePlaybook = active.length > 0;
+    } catch (error) {
+      logger.warn({ err: error }, "Could not check for active playbooks before publishing");
+    }
+
+    const result = await activate();
+
+    // A null result is an update that found no playbook: nothing was turned on.
+    if (!hadActivePlaybook && result !== null) {
+      captureEvent("first_playbook_published", {
+        userId: actor.userId,
+        organizationId,
+        properties: { activation_source: actor.source },
+      });
+    }
+    return result;
   }
 
   /**
@@ -418,6 +486,7 @@ export class PlaybookService {
     playbookId: string,
     userId: string,
     note?: string,
+    source: PlaybookActivationSource = "dashboard",
   ): Promise<PlaybookVersion> {
     const playbook = await this.playbookRepository.findById(playbookId);
     if (!playbook || playbook.organization_id !== organizationId) {
@@ -429,6 +498,18 @@ export class PlaybookService {
       throw new Error("No draft to publish");
     }
 
+    return await this.reportingFirstPublished(organizationId, { userId, source }, () =>
+      this.publishDraftVersion(organizationId, playbookId, userId, draft, note),
+    );
+  }
+
+  private async publishDraftVersion(
+    organizationId: string,
+    playbookId: string,
+    userId: string,
+    draft: PlaybookVersion,
+    note?: string,
+  ): Promise<PlaybookVersion> {
     return await AppDataSource.transaction(async () => {
       // 1. Archive current active version
       await this.playbookVersionRepository.archiveActiveByPlaybookId(playbookId);
