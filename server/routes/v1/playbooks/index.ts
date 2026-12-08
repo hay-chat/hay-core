@@ -83,12 +83,12 @@ const updatePlaybookSchema = z.object({
     .optional(),
 });
 
-/** Records a change to what the assistant is allowed to do. Never logs the instructions. */
 /** The signed-in user, for the first-playbook activation event. API keys have none. */
 function dashboardActor(ctx: Context): PlaybookActor | undefined {
   return ctx.user ? { userId: ctx.user.id, source: "dashboard" } : undefined;
 }
 
+/** Records a change to what the assistant is allowed to do. Never logs the instructions. */
 async function auditPlaybook(
   ctx: Context,
   action: AuditAction,
