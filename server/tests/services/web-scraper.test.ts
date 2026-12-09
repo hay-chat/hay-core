@@ -12,6 +12,10 @@ jest.mock("@server/lib/logger", () => ({
 
 const mockAxiosGet = jest.fn<(url: string, config: AxiosRequestConfig) => Promise<unknown>>();
 jest.mock("axios", () => ({ __esModule: true, default: { get: mockAxiosGet } }));
+const mockRenderPage = jest.fn<(url: string) => Promise<string>>();
+jest.mock("@server/services/headless-browser.service", () => ({
+  headlessBrowserService: { renderPage: mockRenderPage },
+}));
 
 const mockValidate = jest.fn<(url: string) => Promise<void>>(async () => undefined);
 jest.mock("@server/utils/ssrf", () => {
@@ -831,5 +835,70 @@ describe("WebScraperService.discoverUrls with extra start pages", () => {
       "https://shop.example/pages/help",
       "https://shop.example/pages/returns",
     ]);
+  });
+});
+
+describe("WebScraperService crawls a site drawn by JavaScript", () => {
+  const shell = reply(
+    200,
+    '<html><head><title>App</title></head><body><div id="root"></div></body></html>',
+    HTML,
+  );
+  const drawn = (title: string, hrefs: string[]) =>
+    `<html><head><title>${title}</title></head><body>${hrefs
+      .map((h) => `<a href="${h}">x</a>`)
+      .join("")}</body></html>`;
+  const crawl = (url: string) => new WebScraperService().discoverUrls(url, { skipSitemap: true });
+
+  beforeEach(() => mockRenderPage.mockReset());
+
+  it("reads links and titles from the rendered page when the HTML has none", async () => {
+    serve({
+      "https://help.example/": shell,
+      "https://help.example/a": shell,
+      "https://help.example/b": shell,
+    });
+    mockRenderPage.mockImplementation(async (url) =>
+      url === "https://help.example/"
+        ? drawn("Help", ["/a", "/b", "https://other.example/x"])
+        : drawn(`Article ${url.slice(-1)}`, ["/"]),
+    );
+
+    const pages = await crawl("https://help.example/");
+
+    expect(pages.map((p) => [p.url, p.title])).toEqual([
+      ["https://help.example/", "Help"],
+      ["https://help.example/a", "Article a"],
+      ["https://help.example/b", "Article b"],
+    ]);
+  });
+
+  it("does not render a page whose HTML already has links", async () => {
+    serve({
+      "https://site.example/": reply(200, drawn("Home", ["/a"]), HTML),
+      "https://site.example/a": reply(200, drawn("A", ["/"]), HTML),
+    });
+    await crawl("https://site.example/");
+    expect(mockRenderPage).not.toHaveBeenCalled();
+  });
+
+  it("stops rendering after three renders in a row find nothing", async () => {
+    const leaves = ["/1", "/2", "/3", "/4", "/5"];
+    serve({
+      "https://site.example/": reply(200, drawn("Home", leaves), HTML),
+      ...Object.fromEntries(leaves.map((l) => [`https://site.example${l}`, shell])),
+    });
+    mockRenderPage.mockResolvedValue(drawn("Leaf", []));
+
+    const pages = await crawl("https://site.example/");
+
+    expect(pages).toHaveLength(6);
+    expect(mockRenderPage).toHaveBeenCalledTimes(3);
+  });
+
+  it("carries on when rendering fails or meets a bot challenge", async () => {
+    serve({ "https://help.example/": shell });
+    mockRenderPage.mockRejectedValue(new Error("browser gone"));
+    expect((await crawl("https://help.example/")).map((p) => p.title)).toEqual(["App"]);
   });
 });
