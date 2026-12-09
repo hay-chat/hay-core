@@ -6,8 +6,14 @@
 import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 import type { AxiosRequestConfig } from "axios";
 
+const mockWarn = jest.fn();
 jest.mock("@server/lib/logger", () => ({
-  createLogger: () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
+  createLogger: () => ({
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: (...args: unknown[]) => mockWarn(...args),
+    error: jest.fn(),
+  }),
 }));
 
 const mockAxiosGet = jest.fn<(url: string, config: AxiosRequestConfig) => Promise<unknown>>();
@@ -640,6 +646,36 @@ describe("WebScraperService follows a site that moved to a sibling host", () => 
     );
     const fetchedHosts = mockAxiosGet.mock.calls.map((call) => new URL(call[0] as string).hostname);
     expect(fetchedHosts).not.toContain("login.other.com");
+    // The empty crawl says why: a help center that moved off-site is a list problem, not a block.
+    expect(mockWarn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        firstSkip: {
+          url: "https://help.example.com",
+          reason: "redirect not followed",
+          status: 301,
+          location: "https://login.other.com/",
+        },
+      }),
+      expect.stringContaining("no pages found"),
+    );
+  });
+
+  it("says why a crawl came back empty when the page is not HTML", async () => {
+    serve({
+      "https://help.example.com": reply(200, "%PDF-1.7", { "content-type": "application/pdf" }),
+    });
+
+    const pages = await new WebScraperService().discoverUrls("https://help.example.com", {
+      skipSitemap: true,
+    });
+
+    expect(pages).toEqual([]);
+    expect(mockWarn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        firstSkip: { url: "https://help.example.com", reason: "not HTML or text", status: 200 },
+      }),
+      expect.stringContaining("no pages found"),
+    );
   });
 
   it("knows sibling hosts from unrelated ones", () => {
