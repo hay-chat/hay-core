@@ -38,6 +38,19 @@ export async function findWebsiteSource(
   );
 }
 
+/** `candidate` without its fragment, when it is an http(s) page on `hostname`. */
+function sameHostPage(candidate: string | undefined, hostname: string): string | undefined {
+  if (!candidate) return undefined;
+  try {
+    const parsed = new URL(candidate);
+    if (!/^https?:$/.test(parsed.protocol) || parsed.hostname !== hostname) return undefined;
+    parsed.hash = "";
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Creates a website source and starts its first full sweep. SSRF-validates the URL first.
  * Shared by `documentSources.createWebsite` and in-app setup.
@@ -53,12 +66,17 @@ export async function createWebsiteSource(
     syncIntervalMs?: number | null;
     limitToPath?: boolean;
     maxPages?: number;
+    /** A page of the site to also start the crawl from; ignored unless it is on `url`'s host. */
+    startUrl?: string;
   } = {},
 ): Promise<{ source: DocumentSource; jobId: string }> {
   // Block SSRF (internal IPs, link-local, etc.) before we ever store or fetch.
   await validateUrlForSSRF(url);
   const { origin, hostname } = normalizeWebsiteUrl(url);
   const pathPrefix = options.limitToPath ? toPathPrefix(new URL(url).pathname) : undefined;
+
+  const startUrl = sameHostPage(options.startUrl, hostname);
+  if (startUrl) await validateUrlForSSRF(startUrl);
 
   const source = await documentSourceRepository.create({
     organizationId,
@@ -71,6 +89,7 @@ export async function createWebsiteSource(
       url: origin,
       ...(pathPrefix ? { pathPrefix } : {}),
       ...(options.maxPages ? { maxPages: options.maxPages } : {}),
+      ...(startUrl ? { startUrl } : {}),
     },
     syncIntervalMs:
       options.syncIntervalMs === undefined

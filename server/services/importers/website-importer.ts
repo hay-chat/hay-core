@@ -130,6 +130,12 @@ export class WebsiteImporter implements DocumentImporterContract {
     return url;
   }
 
+  /** The page the source was added with, when it is not the scope's root (config.startUrl). */
+  private startUrl(): string | undefined {
+    const value = (this.source.config ?? {}).startUrl;
+    return typeof value === "string" ? value : undefined;
+  }
+
   private scope(): WebsiteScope {
     const { pathPrefix, maxPages } = (this.source.config ?? {}) as Record<string, unknown>;
     return {
@@ -268,9 +274,13 @@ export class WebsiteImporter implements DocumentImporterContract {
    */
   private async enumerate(resuming = false): Promise<EnumeratedPage[]> {
     if (this.enumeration) return this.enumeration;
-    const base = this.baseUrl();
-    const { pathPrefix, maxPages } = this.scope();
-    const cacheKey = JSON.stringify([base, pathPrefix ?? null, maxPages ?? null]);
+    const configured = { base: this.baseUrl(), ...this.scope() };
+    const { maxPages } = configured;
+    const cacheKey = JSON.stringify([
+      configured.base,
+      configured.pathPrefix ?? null,
+      maxPages ?? null,
+    ]);
     // A run resumes when it was handed a cursor, or when the source still holds one from the run
     // before (a batch cut short by the budget restarts at its first page with a skip count).
     if (resuming || !!this.source.lastSyncCursor) {
@@ -280,7 +290,17 @@ export class WebsiteImporter implements DocumentImporterContract {
         return this.enumeration;
       }
     }
+    // The address the source was added with may only redirect (docs.acme.com to acme.com/docs):
+    // crawl where it leads, with the scope moved along.
+    const site = await this.scraper.resolveSite(
+      configured.base,
+      configured.pathPrefix,
+      this.startUrl(),
+    );
+    const base = site.url;
+    const pathPrefix = site.pathPrefix;
     const inScope = (page: EnumeratedPage) => isUnderPathPrefix(page.url, pathPrefix);
+    const startUrl = site.startUrl;
 
     // The scraper scopes the sitemap to pathPrefix BEFORE it prioritizes and caps, so a big
     // site's sitemap still yields every in-scope page; it comes back best-first.
@@ -302,6 +322,9 @@ export class WebsiteImporter implements DocumentImporterContract {
         maxPages,
         pathPrefix,
         skipSitemap: true,
+        // The scope's root is often not a page (amaro.com/pages is a 404, /pages/help is the
+        // help center): also start from the page the source was added with.
+        alsoStartAt: startUrl ? [startUrl] : undefined,
       });
       pages = crawled.map((p) => ({ url: p.url, title: p.title })).filter(inScope);
       from = "crawl";

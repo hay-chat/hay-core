@@ -237,6 +237,8 @@ export const documentSourcesRouter = t.router({
         limitToPath: z.boolean().optional(),
         /** Import at most this many pages (highest sitemap priority first). */
         maxPages: z.number().int().min(1).max(1500).optional(),
+        /** A page of the site to also crawl from, when the scope's root is not a page. */
+        startUrl: z.string().url().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -245,6 +247,7 @@ export const documentSourcesRouter = t.router({
         syncIntervalMs: input.syncIntervalMs,
         limitToPath: input.limitToPath,
         maxPages: input.maxPages,
+        startUrl: input.startUrl,
       });
 
       return { ...serialize(created), jobId };

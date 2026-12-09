@@ -706,3 +706,166 @@ describe("isCrawlableUrl", () => {
     expect(isImportableUrl("https://h.example/index.php?page=faq")).toBe(true);
   });
 });
+
+describe("WebScraperService.resolveSite follows the address a site was added with", () => {
+  const moved = (to: string) => reply(301, "", { location: to });
+  const page = reply(200, "<html><head><title>T</title></head><body>hi</body></html>", HTML);
+  const resolve = (url: string, pathPrefix?: string) =>
+    new WebScraperService().resolveSite(url, pathPrefix);
+
+  it("leaves a site that answers where it is alone", async () => {
+    serve({ "https://docs.example.com": page });
+    expect(await resolve("https://docs.example.com")).toEqual({
+      url: "https://docs.example.com",
+      pathPrefix: undefined,
+      startUrl: undefined,
+      moved: false,
+    });
+  });
+
+  it("scopes to the path when a docs host moved under the main site", async () => {
+    serve({
+      "https://docs.example.com": moved("https://example.com/docs"),
+      "https://example.com/docs": page,
+    });
+    expect(await resolve("https://docs.example.com")).toEqual({
+      url: "https://example.com/docs",
+      pathPrefix: "/docs",
+      moved: true,
+    });
+  });
+
+  it("follows a help center to a different domain", async () => {
+    serve({
+      "https://help.oldname.com": moved("https://help.newname.com/en/"),
+      "https://help.newname.com/en/": page,
+    });
+    expect(await resolve("https://help.oldname.com")).toEqual({
+      url: "https://help.newname.com/en",
+      pathPrefix: "/en",
+      moved: true,
+    });
+  });
+
+  it("moves the scope when the section was renamed on the same site", async () => {
+    serve({
+      "https://example.com/customer-support": moved(
+        "https://www.example.com/why/customer-support/",
+      ),
+      "https://www.example.com/why/customer-support/": page,
+    });
+    expect(await resolve("https://example.com", "/customer-support")).toEqual({
+      url: "https://www.example.com/why/customer-support",
+      pathPrefix: "/why/customer-support",
+      moved: true,
+    });
+  });
+
+  it("keeps the whole site when its home page only sends visitors to a locale", async () => {
+    serve({
+      "https://example.com": moved("https://example.com/en/"),
+      "https://example.com/en/": page,
+    });
+    expect((await resolve("https://example.com")).moved).toBe(false);
+  });
+
+  it("keeps the whole site when it moved between its bare and www host", async () => {
+    serve({
+      "https://example.com": moved("https://www.example.com/home"),
+      "https://www.example.com/home": page,
+    });
+    expect(await resolve("https://example.com")).toEqual({
+      url: "https://www.example.com",
+      pathPrefix: undefined,
+      moved: true,
+    });
+  });
+
+  it("keeps the scope when its root redirects to a page inside it", async () => {
+    serve({
+      "https://example.com/docs": moved("https://example.com/docs/intro"),
+      "https://example.com/docs/intro": page,
+    });
+    expect((await resolve("https://example.com", "/docs")).moved).toBe(false);
+  });
+
+  it("moves the scope to the start page's new folder when the scope's root is gone", async () => {
+    serve({
+      "https://example.com/help/en/articles": reply(404, "nope", HTML),
+      "https://example.com/help/en/articles/11-earn": moved(
+        "https://example.com/help/articles/11-earn",
+      ),
+      "https://example.com/help/articles/11-earn": page,
+      "https://example.com/pages/faq": moved("https://example.com/blog/posts/how-to-measure/"),
+      "https://example.com/pages": reply(404, "nope", HTML),
+      "https://example.com/blog/posts/how-to-measure/": page,
+    });
+    expect(
+      await new WebScraperService().resolveSite(
+        "https://example.com",
+        "/help/en/articles",
+        "https://example.com/help/en/articles/11-earn",
+      ),
+    ).toEqual({
+      url: "https://example.com/help/articles",
+      pathPrefix: "/help/articles",
+      startUrl: "https://example.com/help/articles/11-earn",
+      moved: true,
+    });
+    // A retired page redirected to something else is not a renamed section.
+    const retired = await new WebScraperService().resolveSite(
+      "https://example.com",
+      "/pages",
+      "https://example.com/pages/faq",
+    );
+    expect(retired.moved).toBe(false);
+  });
+
+  it("does not treat a sign-in redirect or an error as a move", async () => {
+    serve({
+      "https://app.example.com": moved("https://accounts.example.com/login?next=/"),
+      "https://accounts.example.com/login?next=/": page,
+      "https://gone.example.com": moved("https://example.com/404"),
+      "https://example.com/404": reply(404, "nope", HTML),
+    });
+    expect((await resolve("https://app.example.com")).moved).toBe(false);
+    expect((await resolve("https://gone.example.com")).moved).toBe(false);
+  });
+});
+
+describe("WebScraperService asks for pages the way a browser does", () => {
+  it("sends an HTML Accept header", async () => {
+    serve({ "https://site.example/": reply(200, "<html><body>hi</body></html>", HTML) });
+    await new WebScraperService().discoverUrls("https://site.example/", { skipSitemap: true });
+    const headers = (
+      (mockAxiosGet.mock.calls[0] as unknown[])[1] as { headers: Record<string, string> }
+    ).headers;
+    expect(headers.Accept).toMatch(/^text\/html/);
+  });
+});
+
+describe("WebScraperService.discoverUrls with extra start pages", () => {
+  const link = (href: string) =>
+    reply(
+      200,
+      `<html><head><title>T</title></head><body><a href="${href}">x</a></body></html>`,
+      HTML,
+    );
+
+  it("crawls from the given page when the scope's root is not a page", async () => {
+    serve({
+      "https://shop.example/pages": reply(404, "nope", HTML),
+      "https://shop.example/pages/help": link("/pages/returns"),
+      "https://shop.example/pages/returns": link("/pages/help"),
+    });
+    const pages = await new WebScraperService().discoverUrls("https://shop.example/pages", {
+      skipSitemap: true,
+      pathPrefix: "/pages",
+      alsoStartAt: ["https://shop.example/pages/help", "https://other.example/x"],
+    });
+    expect(pages.map((p) => p.url).sort()).toEqual([
+      "https://shop.example/pages/help",
+      "https://shop.example/pages/returns",
+    ]);
+  });
+});
