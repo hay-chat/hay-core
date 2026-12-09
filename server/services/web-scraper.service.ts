@@ -61,6 +61,13 @@ const HAY_USER_AGENT = "Mozilla/5.0 (compatible; HayDocumentImporter/1.0)";
 const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+/**
+ * What a browser asks for. Without it axios sends `Accept: application/json, text/plain, *\/*`,
+ * and some help centers negotiate on it: docs.wetransact.io answered the home page as JSON and
+ * its sitemap with a 404, so a site with 198 pages came back empty.
+ */
+const PAGE_ACCEPT =
+  "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7";
 const MAX_REDIRECTS = 5;
 /** Longest one response may take from request to last byte. */
 const MAX_RESPONSE_MS = 60_000;
@@ -141,6 +148,19 @@ const ROOT_SITEMAP_PATHS = [
 /** Help centers keep their sitemap below the site root (Zendesk `/hc`, Freshdesk `/support`). */
 const NESTED_SITEMAP_PATHS = ["/hc/sitemap.xml", "/support/sitemap.xml", "/docs/sitemap.xml"];
 
+/** Where to crawl a site from, after following the redirects of the address it was added with. */
+export interface DiscoveryStart {
+  url: string;
+  pathPrefix?: string;
+  /** A page to also start the crawl from, when the scope's root may not be a page. */
+  startUrl?: string;
+  /** True when the address redirected somewhere else and `url`/`pathPrefix` were replaced. */
+  moved: boolean;
+}
+
+/** A redirect that lands here asks for an account; it is not where the site moved to. */
+const SIGN_IN_PATH = /\/(login|log-in|signin|sign-in|sso|auth|oauth|access)(\/|$)/i;
+
 /** One sitemap discovery: its scope, its cap, and the sitemap fetches it has left. */
 interface SitemapContext {
   pathPrefix?: string;
@@ -179,7 +199,7 @@ export class WebScraperService extends EventEmitter {
    */
   async discoverUrls(
     url: string,
-    opts: DiscoveryScope & { skipSitemap?: boolean } = {},
+    opts: DiscoveryScope & { skipSitemap?: boolean; alsoStartAt?: string[] } = {},
   ): Promise<DiscoveredPage[]> {
     // Validate the base URL against SSRF before proceeding
     await validateUrlForSSRF(url);
@@ -188,7 +208,10 @@ export class WebScraperService extends EventEmitter {
 
     this.baseUrl = new URL(url);
     this.visitedUrls.clear();
-    this.urlQueue = [url];
+    // `alsoStartAt`: more places to start from, for when `url` (a scope's root) is not itself
+    // a page. Out-of-scope or off-site ones are dropped like any other link.
+    const extraStarts = (opts.alsoStartAt ?? []).filter((u) => u !== url && this.shouldQueue(u));
+    this.urlQueue = [url, ...extraStarts];
     this.discoveredPages = [];
     this.totalUrlsDiscovered = 0; // Reset counter
     this.hasSitemap = false; // Reset flag
@@ -620,6 +643,114 @@ export class WebScraperService extends EventEmitter {
   }
 
   /**
+   * Where a site really lives. The address a site is added with often just redirects:
+   * `docs.acme.com` to `acme.com/docs`, `help.oldname.com` to `help.newname.com/en/`,
+   * `acme.com/support` to `www.acme.com/company/support/`. Every sitemap entry and every link
+   * is then on the new address, so nothing is "on this site, under this path" and the import
+   * comes back empty. This follows the redirects of that one address, as a browser would, and
+   * returns the address and scope to crawl instead.
+   *
+   * Only the entry address is followed across hosts; links inside pages still are not. Each
+   * hop is SSRF-checked by `get`. The scope moves with it:
+   *  - same page (trailing slash, http to https): nothing changes;
+   *  - same host, and the new path is still inside the scope (or there is none): unchanged,
+   *    so "/" to "/en/" still imports the whole site;
+   *  - the whole site, moved between its bare and www host: still the whole site;
+   *  - otherwise the scope becomes the path it landed on, so a help center that moved under
+   *    a marketing site does not import the marketing site.
+   * A redirect to a sign-in page, or to an error, is not a move.
+   */
+  async resolveSite(url: string, pathPrefix?: string, startUrl?: string): Promise<DiscoveryStart> {
+    const start = pathPrefix ? new URL(pathPrefix, url).href : url;
+    const same: DiscoveryStart = { url, pathPrefix, startUrl, moved: false };
+    try {
+      const from = new URL(start);
+      const root = await this.followAddress(start);
+      if (root.status >= 400 && startUrl) return await this.resolveFromStartPage(same, startUrl);
+      const target = root.target;
+      if (!target || root.status >= 300 || isSamePageRedirect(from, target)) return same;
+      if (SIGN_IN_PATH.test(target.pathname)) return same;
+      if (target.hostname === from.hostname && isUnderPathPrefix(target.href, pathPrefix)) {
+        return same;
+      }
+      const landed = target.pathname.replace(/\/+$/, "");
+      // The whole site was asked for and it only moved between its bare and www host:
+      // still the whole site, wherever its home page sends visitors (/en/, /home).
+      const bare = (host: string) => host.replace(/^www\./, "");
+      const wholeSite =
+        landed === "" || (!pathPrefix && bare(target.hostname) === bare(from.hostname));
+      const moved: DiscoveryStart = {
+        url: wholeSite ? target.origin : target.origin + landed,
+        pathPrefix: wholeSite ? undefined : landed,
+        moved: true,
+      };
+      logger.info(
+        { from: start, to: moved.url, pathPrefix: moved.pathPrefix },
+        "Site address redirects; crawling where it leads",
+      );
+      return moved;
+    } catch (error) {
+      logger.debug({ err: error, url: start }, "Could not check where the site address leads");
+      return same;
+    }
+  }
+
+  /**
+   * The scope's root is gone but the page the source was added with still answers: when that
+   * page is the same page at a new address (same last path segment, same host), the section
+   * was renamed, so the scope is the folder it now sits in. linktr.ee/help/en/articles/<id>
+   * redirects to /help/articles/<id>, and nothing lives under /help/en/articles any more.
+   * A redirect to some other page (a retired FAQ sent to a blog post) is not followed.
+   */
+  private async resolveFromStartPage(
+    same: DiscoveryStart,
+    startUrl: string,
+  ): Promise<DiscoveryStart> {
+    const from = new URL(startUrl);
+    const { target, status } = await this.followAddress(startUrl);
+    const lastSegment = (u: URL) => u.pathname.replace(/\/+$/, "").split("/").pop();
+    if (
+      !target ||
+      status >= 300 ||
+      target.hostname !== from.hostname ||
+      isUnderPathPrefix(target.href, same.pathPrefix) ||
+      lastSegment(target) !== lastSegment(from)
+    ) {
+      return same;
+    }
+    const folder = target.pathname.replace(/\/+$/, "").split("/").slice(0, -1).join("/");
+    const moved: DiscoveryStart = {
+      url: folder ? target.origin + folder : target.origin,
+      pathPrefix: folder || undefined,
+      startUrl: target.href,
+      moved: true,
+    };
+    logger.info(
+      { from: startUrl, to: target.href, pathPrefix: moved.pathPrefix },
+      "Start page moved; crawling the folder it moved to",
+    );
+    return moved;
+  }
+
+  /** Fetch an address following every redirect: where it ended up (if it moved) and how. */
+  private async followAddress(address: string): Promise<{ target?: URL; status: number }> {
+    const hop: { last?: URL } = {};
+    const response = await this.get(
+      address,
+      {
+        timeout: 10000,
+        maxContentLength: 5 * 1024 * 1024,
+        headers: { "User-Agent": HAY_USER_AGENT },
+      },
+      (_from, to) => {
+        hop.last = to;
+        return true;
+      },
+    );
+    return { target: hop.last, status: response.status };
+  }
+
+  /**
    * A help center that moved to a sibling host (help.acme.com redirects to docs.acme.com)
    * has every sitemap entry and every link on the new host, so nothing is "on this site" and
    * the site comes back empty. When `url` redirects to a sibling host, that host becomes the
@@ -720,6 +851,7 @@ export class WebScraperService extends EventEmitter {
       await validateUrlForSSRF(current);
       const response = await axios.get(current, {
         ...config,
+        headers: { Accept: PAGE_ACCEPT, ...(config.headers as Record<string, string> | undefined) },
         ...PINNED_REQUEST_CONFIG,
         // `timeout` only bounds idle time; this bounds the whole response.
         signal: AbortSignal.timeout(MAX_RESPONSE_MS),

@@ -13,12 +13,14 @@ import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 const mockGetSitemapEntries = jest.fn();
 const mockFetchPageContent = jest.fn();
 const mockDiscoverUrls = jest.fn();
+const mockResolveSite = jest.fn();
 
 jest.mock("@server/services/web-scraper.service", () => ({
   WebScraperService: jest.fn().mockImplementation(() => ({
     getSitemapEntries: mockGetSitemapEntries,
     fetchPageContent: mockFetchPageContent,
     discoverUrls: mockDiscoverUrls,
+    resolveSite: mockResolveSite,
   })),
 }));
 
@@ -74,6 +76,73 @@ beforeEach(() => {
   clearWebsiteEnumerationCache();
   mockValidateUrlForSSRF.mockResolvedValue(undefined);
   mockIsExtractionPoor.mockReturnValue(false);
+  mockResolveSite.mockImplementation(
+    async (url: unknown, pathPrefix: unknown, startUrl: unknown) => ({
+      url,
+      pathPrefix,
+      startUrl,
+      moved: false,
+    }),
+  );
+});
+
+describe("WebsiteImporter follows the address the source was added with", () => {
+  it("reads the sitemap of where the address leads, with the scope moved along", async () => {
+    mockResolveSite.mockResolvedValue({
+      url: "https://example.com/docs",
+      pathPrefix: "/docs",
+      moved: true,
+    });
+    mockGetSitemapEntries.mockResolvedValue([
+      { url: "https://example.com/docs/a" },
+      { url: "https://example.com/pricing" },
+    ]);
+
+    const result = await new WebsiteImporter(makeSource()).discover({ cursor: undefined });
+
+    expect(mockResolveSite).toHaveBeenCalledWith("https://docs.example.com", undefined, undefined);
+    expect(mockGetSitemapEntries).toHaveBeenCalledWith("https://example.com/docs", {
+      pathPrefix: "/docs",
+      maxPages: undefined,
+    });
+    expect(result.pages.map((p) => p.externalId)).toEqual(["https://example.com/docs/a"]);
+  });
+
+  it("also crawls from the stored start page, unless the site moved", async () => {
+    const source = {
+      ...makeSource("https://shop.example"),
+      config: {
+        url: "https://shop.example",
+        pathPrefix: "/pages",
+        startUrl: "https://shop.example/pages/help",
+      },
+    } as unknown as DocumentSource;
+    mockGetSitemapEntries.mockResolvedValue([]);
+    mockDiscoverUrls.mockResolvedValue([{ url: "https://shop.example/pages/help", title: "Help" }]);
+
+    await new WebsiteImporter(source).discover({ cursor: undefined });
+    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://shop.example/pages", {
+      maxPages: undefined,
+      pathPrefix: "/pages",
+      skipSitemap: true,
+      alsoStartAt: ["https://shop.example/pages/help"],
+    });
+
+    clearWebsiteEnumerationCache();
+    mockDiscoverUrls.mockClear();
+    mockResolveSite.mockResolvedValue({
+      url: "https://new.example/help",
+      pathPrefix: "/help",
+      moved: true,
+    });
+    await new WebsiteImporter(source).discover({ cursor: undefined });
+    expect(mockDiscoverUrls).toHaveBeenCalledWith("https://new.example/help", {
+      maxPages: undefined,
+      pathPrefix: "/help",
+      skipSitemap: true,
+      alsoStartAt: undefined,
+    });
+  });
 });
 
 describe("WebsiteImporter.discover", () => {
