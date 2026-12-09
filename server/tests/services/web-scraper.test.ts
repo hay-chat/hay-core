@@ -332,6 +332,72 @@ describe("WebScraperService sitemap discovery", () => {
     expect(mockAxiosGet.mock.calls[0][0]).toBe("https://site.example/sitemap.xml");
   });
 
+  describe("WordPress media sitemaps", () => {
+    const index = (subs: string[]) =>
+      `<?xml version="1.0"?><sitemapindex>${subs
+        .map((s) => `<sitemap><loc>${s}</loc></sitemap>`)
+        .join("")}</sitemapindex>`;
+    const attachmentPages = [
+      "https://site.example/?attachment_id=7449",
+      "https://site.example/logo-copy-2/",
+      "https://site.example/a-post/header-2/",
+    ];
+
+    it("leaves attachment and image sitemaps out when the index has page sitemaps", async () => {
+      serve({
+        "https://site.example/sitemap.xml": reply(
+          200,
+          index([
+            "https://site.example/attachment-sitemap.xml",
+            "https://site.example/image-sitemap-index-1.xml",
+            "https://site.example/page-sitemap.xml",
+            "https://site.example/video-sitemap.xml",
+          ]),
+        ),
+        "https://site.example/attachment-sitemap.xml": reply(200, urlset(attachmentPages)),
+        "https://site.example/image-sitemap-index-1.xml": reply(
+          200,
+          index(["https://site.example/image-sitemap-1.xml"]),
+        ),
+        "https://site.example/image-sitemap-1.xml": reply(200, urlset(attachmentPages)),
+        "https://site.example/page-sitemap.xml": reply(
+          200,
+          urlset(["https://site.example/pricing/", "https://site.example/faq/"]),
+        ),
+        "https://site.example/video-sitemap.xml": reply(
+          200,
+          urlset(["https://site.example/video/demo/"]),
+        ),
+      });
+
+      const entries = await new WebScraperService().getSitemapEntries("https://site.example/");
+      expect(entries.map((e) => e.url).sort()).toEqual([
+        "https://site.example/faq/",
+        "https://site.example/pricing/",
+        "https://site.example/video/demo/",
+      ]);
+      const fetched = mockAxiosGet.mock.calls.map((call) => call[0]);
+      expect(fetched).not.toContain("https://site.example/attachment-sitemap.xml");
+      expect(fetched).not.toContain("https://site.example/image-sitemap-index-1.xml");
+    });
+
+    it("still reads a media sitemap when it is all the index has, minus ?attachment_id= pages", async () => {
+      serve({
+        "https://site.example/sitemap.xml": reply(
+          200,
+          index(["https://site.example/image-sitemap-1.xml"]),
+        ),
+        "https://site.example/image-sitemap-1.xml": reply(200, urlset(attachmentPages)),
+      });
+
+      const entries = await new WebScraperService().getSitemapEntries("https://site.example/");
+      expect(entries.map((e) => e.url).sort()).toEqual([
+        "https://site.example/a-post/header-2/",
+        "https://site.example/logo-copy-2/",
+      ]);
+    });
+  });
+
   it("prefers the root sitemap over a partial one declared in robots.txt", async () => {
     serve({
       "https://site.example/robots.txt": reply(
