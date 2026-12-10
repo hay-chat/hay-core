@@ -4,6 +4,7 @@ import type { Element } from "domhandler";
 import { URL } from "url";
 import { EventEmitter } from "events";
 import { createLogger } from "@server/lib/logger";
+import { headlessBrowserService } from "@server/services/headless-browser.service";
 import { removeHiddenElements } from "@server/utils/strip-hidden-html";
 import { ssrfSafeHttpAgent, ssrfSafeHttpsAgent, validateUrlForSSRF } from "@server/utils/ssrf";
 import {
@@ -70,6 +71,14 @@ const BROWSER_USER_AGENT =
 const PAGE_ACCEPT =
   "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7";
 const MAX_REDIRECTS = 5;
+/**
+ * How many pages one crawl may render in a browser to find links. On a site drawn by
+ * JavaScript every page needs it, and a render costs seconds of CPU, so this is also about
+ * how many pages such a site can yield.
+ */
+const MAX_RENDERED_DISCOVERY_PAGES = 150;
+/** Renders in a row that found no links before a crawl stops rendering. */
+const MAX_FRUITLESS_RENDERS = 3;
 /** Longest one response may take from request to last byte. */
 const MAX_RESPONSE_MS = 60_000;
 
@@ -187,6 +196,7 @@ export class WebScraperService extends EventEmitter {
   private totalUrlsDiscovered = 0; // Track total URLs found (sitemap + crawled)
   private hasSitemap = false; // Track if we found a sitemap
   private pathPrefix?: string; // Crawl scope: only URLs under this path are queued
+  private rendersLeft = 0; // Pages this crawl may still render to find links
 
   constructor() {
     super();
@@ -206,6 +216,7 @@ export class WebScraperService extends EventEmitter {
     await validateUrlForSSRF(url);
     this.maxPages = this.pageLimit(opts.maxPages);
     this.pathPrefix = opts.pathPrefix;
+    this.rendersLeft = MAX_RENDERED_DISCOVERY_PAGES;
 
     this.baseUrl = new URL(url);
     this.visitedUrls.clear();
@@ -1058,6 +1069,7 @@ export class WebScraperService extends EventEmitter {
     // The page a crawl starts from, and where it redirects to ("/" → "/en/").
     let entryUrl = this.hasSitemap ? null : this.urlQueue[0];
     let entryRedirectsLeft = MAX_REDIRECTS;
+    let fruitlessRenders = 0;
 
     // Emit initial progress with total URLs found from sitemap or initial crawl
     this.emitProgress("discovering", initialQueueSize, 0, this.baseUrl.href);
@@ -1185,7 +1197,24 @@ export class WebScraperService extends EventEmitter {
             continue;
           }
 
-          const $ = cheerio.load(html);
+          // A page drawn by JavaScript has no links in its HTML, so the crawl would stop here:
+          // read the links (and the title) from the rendered page instead.
+          let newUrls = this.extractUrls(html, url);
+          let pageHtml: string = html;
+          if (newUrls.length === 0 && !this.hasSitemap && this.rendersLeft > 0) {
+            this.rendersLeft--;
+            const rendered = await this.renderForLinks(url);
+            if (rendered) {
+              pageHtml = rendered;
+              newUrls = this.extractUrls(rendered, url);
+            }
+            // Rendering that keeps finding nothing is a site whose pages really have no links
+            // in scope (plain leaf pages), not one drawn by JavaScript: stop paying for it.
+            fruitlessRenders = newUrls.length === 0 ? fruitlessRenders + 1 : 0;
+            if (fruitlessRenders >= MAX_FRUITLESS_RENDERS) this.rendersLeft = 0;
+          }
+
+          const $ = cheerio.load(pageHtml);
 
           // Extract page metadata
           const title = pageTitle($);
@@ -1204,8 +1233,7 @@ export class WebScraperService extends EventEmitter {
             });
           }
 
-          // Extract and queue new URLs from the page
-          const newUrls = this.extractUrls(html, url);
+          // Queue the new URLs found on the page
           let newUrlsAdded = 0;
           for (const newUrl of newUrls) {
             if (!this.visitedUrls.has(newUrl) && !this.urlQueue.includes(newUrl)) {
@@ -1227,6 +1255,22 @@ export class WebScraperService extends EventEmitter {
 
       // Delay between pages to avoid rate limiting
       await this.delay(100);
+    }
+  }
+
+  /**
+   * The page as a browser draws it, for a page whose HTML has no links to follow. Undefined
+   * when rendering fails or lands on a bot challenge; the crawl then carries on without it.
+   */
+  private async renderForLinks(url: string): Promise<string | undefined> {
+    try {
+      const rendered = await headlessBrowserService.renderPage(url);
+      if (isBotChallenge(rendered)) return undefined;
+      logger.debug({ url }, "No links in the page's HTML; read them from the rendered page");
+      return rendered;
+    } catch (error) {
+      logger.debug({ err: error, url }, "Could not render page to find its links");
+      return undefined;
     }
   }
 
