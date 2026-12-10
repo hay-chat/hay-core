@@ -19,14 +19,22 @@ import type {
   OAuthTokenRequestOptions,
   OAuthTokenResponseFields,
 } from "../types/oauth.types";
+import type { PluginEnvSource } from "../lib/plugin-env";
 import type { HayPluginManifest } from "../types/plugin.types";
 import type {
   AuthMethodDescriptor,
+  AuthState,
   ConfigFieldDescriptor,
   OAuthTokenResponseEnvelope,
 } from "../types/plugin-sdk.types";
 import { getPath } from "../lib/dot-path";
 import { parseConnectedAccount, parseConnectedCredentials } from "../lib/connected-account";
+import {
+  assertTokenAccepted,
+  readSigningKey,
+  requestApplicationToken,
+  type SigningKey,
+} from "../lib/client-assertion";
 import { createLogger } from "@server/lib/logger";
 import { safeFetch } from "@server/utils/ssrf";
 import { TRPCError } from "@trpc/server";
@@ -39,6 +47,17 @@ const logger = createLogger("oauth");
 const TOKEN_REQUEST_TIMEOUT_MS = 15_000;
 /** Budget for the worker's on-connected hook. */
 const WORKER_HOOK_TIMEOUT_MS = 30_000;
+
+/** Fields core sets on a code exchange; a plugin's extra params cannot replace them. */
+const RESERVED_TOKEN_FIELDS = new Set([
+  "grant_type",
+  "code",
+  "redirect_uri",
+  "client_id",
+  "client_secret",
+  "code_verifier",
+  "refresh_token",
+]);
 
 /**
  * Coerce a resolved config/credential value (typed `unknown`) to a string,
@@ -337,6 +356,57 @@ export class OAuthService {
   }
 
   /**
+   * True for a connection made before application access existed for it: a
+   * stored token with no expiry that core has not moved over yet. Cheap, so
+   * callers can decide whether to call {@link refreshToken}, which does the move
+   * (or finds that it does not apply, e.g. the organization's own app).
+   */
+  awaitsApplicationToken(
+    plugin: { metadata?: { authMethods?: AuthMethodDescriptor[] } | null } | null | undefined,
+    instance: { authMethod?: string | null; authState?: AuthState | null },
+  ): boolean {
+    const assertion = plugin?.metadata?.authMethods?.find(
+      (m) => m.type === "oauth2",
+    )?.clientAssertion;
+    const credentials = instance.authState?.credentials;
+    return (
+      !!assertion?.existingTokenCheck &&
+      !!process.env[assertion.privateKeyEnv] &&
+      instance.authMethod === "oauth" &&
+      !instance.authState?.appGrant &&
+      !!credentials?.accessToken &&
+      !credentials.expiresAt &&
+      !credentials.refreshToken
+    );
+  }
+
+  /**
+   * Whether this connection uses application-only access, and with which key.
+   * Requires a core-shipped plugin that declares it and the platform's own app
+   * (client id from server env): a key proves nothing for an app the
+   * organization brought itself. `signingKey` is null when the key is unset.
+   */
+  private applicationAccess(
+    plugin: PluginEnvSource & { pluginId?: string },
+    oauth2Method: AuthMethodDescriptor,
+    clientIdSource: string | undefined,
+  ): {
+    assertion: NonNullable<AuthMethodDescriptor["clientAssertion"]>;
+    signingKey: SigningKey | null;
+  } | null {
+    const assertion = oauth2Method.clientAssertion;
+    if (!assertion || plugin.sourceType !== "core" || clientIdSource !== "env") return null;
+    if (!configEnvAllowList(plugin).has(assertion.privateKeyEnv)) {
+      logger.warn(
+        { pluginId: plugin.pluginId, env: assertion.privateKeyEnv },
+        "Client assertion key env var is not declared in the plugin manifest",
+      );
+      return null;
+    }
+    return { assertion, signingKey: readSigningKey(assertion.privateKeyEnv) };
+  }
+
+  /**
    * Check if OAuth is available for a plugin
    * OAuth is available if:
    * 1. Plugin manifest has auth.type === "oauth2"
@@ -427,6 +497,7 @@ export class OAuthService {
     endpointPolicy: OAuthEndpointPolicy;
     /** Only the hosts the static manifest lists, whoever owns the client secret. */
     declaredHostsPolicy: OAuthEndpointPolicy;
+    clientIdSource: string | undefined;
   }> {
     const plugin = await pluginRegistryRepository.findByPluginId(pluginId);
     if (!plugin) {
@@ -509,6 +580,8 @@ export class OAuthService {
     });
     const declaredHostsPolicy: OAuthEndpointPolicy = { allowedHosts: declaredHosts ?? [] };
 
+    const clientIdSource = resolved.metadata[clientIdFieldName]?.source;
+
     return {
       plugin,
       instance,
@@ -518,6 +591,7 @@ export class OAuthService {
       resolved,
       endpointPolicy,
       declaredHostsPolicy,
+      clientIdSource,
     };
   }
 
@@ -952,7 +1026,8 @@ export class OAuthService {
     try {
       logger.debug({ pluginId }, "Loading plugin for OAuth callback");
       const context = await this.resolveOAuthContext(organizationId, pluginId);
-      const { plugin, oauth2Method, clientId, clientSecret, endpointPolicy } = context;
+      const { plugin, oauth2Method, clientId, clientSecret, endpointPolicy, clientIdSource } =
+        context;
 
       // Validate required OAuth fields
       if (!oauth2Method.tokenUrl) {
@@ -994,6 +1069,15 @@ export class OAuthService {
       const tokenEndpoint = this.prepareTokenEndpoint(oauthConfig.tokenUrl, context, tokenOrigin);
       oauthConfig.tokenUrl = tokenEndpoint.url;
 
+      const appAccess = this.applicationAccess(plugin, oauth2Method, clientIdSource);
+      if (appAccess && !appAccess.signingKey) {
+        logger.warn(
+          { pluginId, env: appAccess.assertion.privateKeyEnv },
+          "Application access is not configured (key env var unset); keeping the token from this connect",
+        );
+      }
+      const useAppTokens = !!appAccess?.signingKey;
+
       logger.info("Exchanging authorization code for tokens");
       // Exchange code for tokens
       const tokens = await this.exchangeCodeForTokens(
@@ -1003,6 +1087,7 @@ export class OAuthService {
         this.getRedirectUri(plugin, oauth2Method),
         codeVerifier,
         tokenEndpoint.envHeaders,
+        useAppTokens ? appAccess.assertion.codeExchangeParams : undefined,
       );
       tokens.token_origin = tokenOrigin;
       logger.info(
@@ -1063,12 +1148,21 @@ export class OAuthService {
 
       // Store tokens in plugin instance config
       logger.debug({ scopes: allScopes }, "Storing tokens in database");
+      // With application access the exchange's refresh token is dropped: core
+      // renews from the signing key, against the token URL just authorized.
+      if (useAppTokens) tokens.refresh_token = undefined;
       const reportStoreConnected = await watchStoreConnection(
         organizationId,
         oauthState.userId,
         pluginId,
       );
-      await this.storeTokens(organizationId, pluginId, tokens, allScopes);
+      await this.storeTokens(
+        organizationId,
+        pluginId,
+        tokens,
+        allScopes,
+        useAppTokens ? { tokenUrl: oauthConfig.tokenUrl } : undefined,
+      );
       logger.info("Tokens stored successfully");
       await reportStoreConnected();
 
@@ -1170,6 +1264,7 @@ export class OAuthService {
     redirectUri: string,
     codeVerifier?: string,
     envHeaders?: Record<string, string>,
+    extraFields?: Record<string, string>,
   ): Promise<OAuthTokenData> {
     // Form-encoded per OAuth 2.0 unless the plugin declares a JSON exchange.
     // A plugin may declare another grant type for providers whose code exchange
@@ -1186,7 +1281,12 @@ export class OAuthService {
       oauthConfig,
       {
         accept: true,
-        trailingFields: codeVerifier ? { code_verifier: codeVerifier } : undefined,
+        trailingFields: {
+          ...Object.fromEntries(
+            Object.entries(extraFields ?? {}).filter(([key]) => !RESERVED_TOKEN_FIELDS.has(key)),
+          ),
+          ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
+        },
         envHeaders,
       },
     );
@@ -1258,6 +1358,7 @@ export class OAuthService {
     pluginId: string,
     tokens: OAuthTokenData,
     scopes?: string[],
+    appGrant?: AuthState["appGrant"],
   ): Promise<void> {
     logger.debug({ pluginId, organizationId }, "Storing OAuth tokens");
 
@@ -1302,6 +1403,7 @@ export class OAuthService {
       // A fresh connection replaces the whole state, so an earlier accounts
       // server never outlives the account it belonged to.
       ...(tokens.token_origin ? { oauthTokenOrigin: tokens.token_origin } : {}),
+      ...(appGrant ? { appGrant } : {}),
     };
 
     if (instance) {
@@ -1586,6 +1688,23 @@ export class OAuthService {
     const storedTokenOrigin = instance.authState?.oauthTokenOrigin;
     const keepTokenOrigin = storedTokenOrigin ? { oauthTokenOrigin: storedTokenOrigin } : {};
 
+    const appAccess = this.applicationAccess(context.plugin, oauth2Method, context.clientIdSource);
+    const appGrant = instance.authState?.appGrant;
+    if (appAccess && (appGrant || this.awaitsApplicationToken(context.plugin, instance))) {
+      return this.issueApplicationToken(context, appAccess, options);
+    }
+    // A grant left from the platform's app, on an organization that now uses its
+    // own: nothing to renew with, and not an error that should stop its worker.
+    if (appGrant && !appAccess) return null;
+    // Asked about a token with no expiry that stays as it is (own app, key unset).
+    if (
+      oauth2Method.clientAssertion &&
+      !instance.authState?.credentials?.expiresAt &&
+      !instance.authState?.credentials?.refreshToken
+    ) {
+      return null;
+    }
+
     const storedExpiresAt = instance.authState?.credentials?.expiresAt;
     if (
       options.onlyIfExpiringWithinSeconds !== undefined &&
@@ -1741,6 +1860,90 @@ export class OAuthService {
     logger.debug({ organizationId }, `Token refreshed for plugin ${pluginId}`);
 
     return newTokens;
+  }
+
+  /**
+   * Replace the connection's access token with a new application-only token,
+   * moving a connection that predates application access over on the first call.
+   * On any failure the stored credentials stay as they are.
+   */
+  private async issueApplicationToken(
+    context: Awaited<ReturnType<OAuthService["resolveOAuthContext"]>>,
+    appAccess: NonNullable<ReturnType<OAuthService["applicationAccess"]>>,
+    options: { onlyIfExpiringWithinSeconds?: number },
+  ): Promise<OAuthTokenData | null> {
+    const { instance, oauth2Method, clientId, resolved, endpointPolicy, plugin } = context;
+    const { assertion, signingKey } = appAccess;
+    const stored = instance.authState!.credentials;
+    const appGrant = instance.authState!.appGrant;
+
+    const expiresAt = stored.expiresAt;
+    if (
+      appGrant &&
+      options.onlyIfExpiringWithinSeconds !== undefined &&
+      typeof expiresAt === "number" &&
+      expiresAt - Math.floor(Date.now() / 1000) >= options.onlyIfExpiringWithinSeconds
+    ) {
+      return null;
+    }
+    if (!signingKey) {
+      throw new Error(
+        `Application access is not configured: set ${assertion.privateKeyEnv} on the server`,
+      );
+    }
+
+    const urlValues = { shopDomain: resolved.values.shopDomain, clientId };
+    const tokenUrl = substituteUrlPlaceholders(oauth2Method.tokenUrl || "", urlValues);
+    assertOAuthEndpoint(tokenUrl, endpointPolicy);
+
+    if (appGrant) {
+      // The domain is a setting the organization can edit; the grant is not.
+      if (appGrant.tokenUrl.toLowerCase() !== tokenUrl.toLowerCase()) {
+        throw new Error("The configured account is not the one that was connected; reconnect");
+      }
+    } else {
+      const check = assertion.existingTokenCheck!;
+      const checkUrl = substituteUrlPlaceholders(check.url, urlValues);
+      assertOAuthEndpoint(checkUrl, endpointPolicy);
+      await assertTokenAccepted(checkUrl, check.header, stored.accessToken as string);
+    }
+
+    const token = await requestApplicationToken({ tokenUrl, clientId, signingKey });
+
+    // A disconnect or reconnect during the requests above wins over this write.
+    const current = await pluginInstanceRepository.findByOrgAndPlugin(
+      instance.organizationId,
+      plugin.pluginId,
+    );
+    if (!current?.authState || current.authState.credentials.accessToken !== stored.accessToken) {
+      return null;
+    }
+
+    const scope = token.scope ?? (stored.scope as string | undefined);
+    const { refreshToken: _dropped, ...kept } = current.authState.credentials;
+    await pluginInstanceRepository.updateAuthState(instance.id, instance.organizationId, {
+      ...current.authState,
+      credentials: {
+        ...kept,
+        accessToken: token.accessToken,
+        expiresAt: token.expiresAt,
+        issuedAt: Math.floor(Date.now() / 1000),
+        scope,
+      },
+      appGrant: { tokenUrl },
+    });
+    if (!appGrant) {
+      logger.info(
+        { organizationId: instance.organizationId, pluginId: plugin.pluginId },
+        "Connection moved to application-only access",
+      );
+    }
+    return {
+      access_token: token.accessToken,
+      expires_at: token.expiresAt,
+      token_type: "Bearer",
+      scope,
+    };
   }
 }
 

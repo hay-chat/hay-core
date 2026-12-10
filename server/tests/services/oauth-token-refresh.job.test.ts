@@ -7,7 +7,10 @@ jest.mock("@server/repositories/plugin-instance.repository", () => ({
   pluginInstanceRepository: { findOAuthInstances },
 }));
 const refreshToken = jest.fn<(organizationId: string, pluginId: string) => Promise<unknown>>();
-jest.mock("@server/services/oauth.service", () => ({ oauthService: { refreshToken } }));
+const awaitsApplicationToken = jest.fn((..._args: unknown[]) => false);
+jest.mock("@server/services/oauth.service", () => ({
+  oauthService: { refreshToken, awaitsApplicationToken },
+}));
 const markFailing = jest.fn(async (..._args: unknown[]) => undefined);
 const markOk = jest.fn(async (..._args: unknown[]) => undefined);
 jest.mock("@server/services/channel-health.service", () => ({
@@ -89,5 +92,49 @@ describe("refreshOAuthTokens", () => {
       new Date(instance.authState.credentials.expiresAt * 1000).toISOString(),
     );
     expect(markOk).not.toHaveBeenCalled();
+  });
+
+  function appConnection(expiresAt?: number) {
+    return {
+      organizationId: "org-1",
+      plugin: { pluginId: "p", metadata: { authMethods: [] } },
+      authState: { appGrant: { tokenUrl: "u" }, credentials: { accessToken: "a", expiresAt } },
+    };
+  }
+
+  it("renews an application token that is about to expire or has expired", async () => {
+    findOAuthInstances.mockResolvedValue([
+      appConnection(nowSeconds() + 60),
+      appConnection(nowSeconds() - DAY),
+      appConnection(nowSeconds() + 3000),
+    ]);
+    refreshToken.mockResolvedValue({});
+    await refreshOAuthTokens();
+    expect(refreshToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("moves a connection that is waiting for application access", async () => {
+    awaitsApplicationToken.mockReturnValueOnce(true);
+    findOAuthInstances.mockResolvedValue([
+      {
+        organizationId: "org-1",
+        plugin: { pluginId: "p", metadata: {} },
+        authState: { credentials: { accessToken: "offline" } },
+      },
+    ]);
+    refreshToken.mockResolvedValue({});
+    await refreshOAuthTokens();
+    expect(refreshToken).toHaveBeenCalledWith("org-1", "p", expect.anything());
+  });
+
+  it("warns about an application connection only once its token has run out", async () => {
+    refreshToken.mockRejectedValue(new Error("provider refused"));
+    findOAuthInstances.mockResolvedValue([appConnection(nowSeconds() + 60)]);
+    await refreshOAuthTokens();
+    expect(markFailing).not.toHaveBeenCalled();
+
+    findOAuthInstances.mockResolvedValue([appConnection(nowSeconds() - 60)]);
+    await refreshOAuthTokens();
+    expect(markFailing).toHaveBeenCalledWith("org-1", "p", "token_expiring", expect.any(String));
   });
 });

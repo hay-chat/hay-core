@@ -886,7 +886,12 @@ export const configurePlugin = pluginManageProcedure
 
     // Update auth state separately if present
     if (authState) {
-      await pluginInstanceRepository.updateAuthState(instance.id, ctx.organizationId!, authState);
+      // appGrant is core's record of which account was authorized, not a setting.
+      const appGrant = instance.authState?.appGrant;
+      await pluginInstanceRepository.updateAuthState(instance.id, ctx.organizationId!, {
+        ...authState,
+        ...(appGrant ? { appGrant } : {}),
+      });
     }
     await reportStoreConnected();
     await auditLogService.record({
