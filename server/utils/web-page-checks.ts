@@ -57,7 +57,22 @@ export function isCrawlableUrl(url: string): boolean {
   if (FILE_EXTENSION.test(parsed.pathname) || ATTACHMENT_PATH.test(parsed.pathname)) {
     return false;
   }
+  // WordPress media-library item (`/?attachment_id=123`): a page around one uploaded file.
+  if (parsed.searchParams.has("attachment_id")) return false;
   return !VARIANT_QUERY_PARAMS.some((param) => parsed.searchParams.has(param));
+}
+
+/**
+ * True when a sub-sitemap lists a site's media rather than its pages, going by its file name:
+ * Yoast's `attachment-sitemap.xml`, `image-sitemap-1.xml`, `image-sitemap-index-1.xml`. On
+ * WordPress these list one "attachment page" per uploaded image, often many more than the site
+ * has pages, and they redirect to the file.
+ */
+export function isMediaSitemapUrl(url: string): boolean {
+  const parsed = parse(url);
+  if (!parsed) return false;
+  const file = parsed.pathname.split("/").pop() ?? "";
+  return /(^|[-_.])(attachments?|images?|media)[-_.]sitemap/i.test(file);
 }
 
 /**

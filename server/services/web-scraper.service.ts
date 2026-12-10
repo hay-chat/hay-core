@@ -11,6 +11,7 @@ import {
   isCrawlableUrl,
   isHtmlResponse,
   isImportableUrl,
+  isMediaSitemapUrl,
   isPaginationUrl,
   isUnderPathPrefix,
   responseKind,
@@ -494,15 +495,27 @@ export class WebScraperService extends EventEmitter {
       subSitemapUrls.sort((a, b) => relevance(a) - relevance(b));
 
       // Process sub-sitemaps in parallel (but limit concurrency)
-      const lists: SitemapEntry[][] = [];
-      const concurrencyLimit = 5;
-      for (let i = 0; i < subSitemapUrls.length && ctx.fetches > 0; i += concurrencyLimit) {
-        const batch = subSitemapUrls.slice(i, i + concurrencyLimit);
-        lists.push(
-          ...(await Promise.all(batch.map((sub) => this.readSitemap(sub, ctx, depth + 1)))),
-        );
+      const readAll = async (urls: string[]): Promise<SitemapEntry[]> => {
+        const lists: SitemapEntry[][] = [];
+        const concurrencyLimit = 5;
+        for (let i = 0; i < urls.length && ctx.fetches > 0; i += concurrencyLimit) {
+          const batch = urls.slice(i, i + concurrencyLimit);
+          lists.push(
+            ...(await Promise.all(batch.map((sub) => this.readSitemap(sub, ctx, depth + 1)))),
+          );
+        }
+        return this.mergeEntries(lists, ctx.limit);
+      };
+      // Media sitemaps (WordPress attachment pages) are read only when the page sitemaps gave
+      // nothing: their entries do not load as pages, outnumber the real ones, and a sync run
+      // made only of them ends the whole pass as "every page failed".
+      const mediaSitemaps = subSitemapUrls.filter(isMediaSitemapUrl);
+      let entries = await readAll(subSitemapUrls.filter((sub) => !isMediaSitemapUrl(sub)));
+      if (entries.length === 0 && mediaSitemaps.length > 0) {
+        entries = await readAll(mediaSitemaps);
+      } else if (mediaSitemaps.length > 0) {
+        logger.info({ sitemapUrl, skipped: mediaSitemaps }, "Skipped media sitemaps");
       }
-      const entries = this.mergeEntries(lists, ctx.limit);
       if (entries.length > 0) {
         logger.info({ count: entries.length }, "Total URLs from sitemap index");
         return entries;
