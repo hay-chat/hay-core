@@ -13,4 +13,7 @@ module.exports = {
     cancel_booking: "destructive",
     reschedule_booking: "other_write",
   },
+  // Return people's personal details: core runs them only when the customer in
+  // the conversation is verified (or for staff).
+  customerData: ["get_me", "list_bookings", "get_booking"],
 };

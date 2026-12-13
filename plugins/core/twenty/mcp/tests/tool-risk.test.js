@@ -64,4 +64,22 @@ describe("tool risk classification", () => {
       }
     }
   });
+  it("marks lookups of personal details as customer data", () => {
+    expect(toolRisk.customerData).toEqual([
+      "find_person_by_email",
+      "get_person",
+      "search_people",
+      "list_people_by_company",
+      "list_notes_by_person",
+      "list_notes_by_company",
+      "find_tasks",
+      "list_records",
+      "get_record",
+    ]);
+    for (const tool of tools) {
+      expect(tool._meta?.["chat.hay/customerData"] === true).toBe(
+        toolRisk.customerData.includes(tool.name),
+      );
+    }
+  });
 });
