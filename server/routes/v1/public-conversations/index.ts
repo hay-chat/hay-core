@@ -11,6 +11,7 @@ import {
   type GateOutcome,
 } from "@server/services/webchat/webchat-extensions.service";
 import { z } from "zod";
+import { boundedJsonRecord } from "@server/lib/validation/json-record";
 import { ConversationService } from "../../../services/conversation.service";
 import { MessageType, MessageDirection } from "../../../database/entities/message.entity";
 import type { Conversation } from "../../../database/entities/conversation.entity";
@@ -80,6 +81,9 @@ const organizationRepository = new OrganizationRepository();
 
 const conversationService = new ConversationService();
 
+// Ceiling on the JSON a widget may send as metadata or page context in one call.
+const PUBLIC_JSON_MAX_BYTES = 64 * 1024;
+
 // Schema for creating a public conversation with public JWK
 const createPublicConversationSchema = z.object({
   organizationId: z.string().uuid(),
@@ -93,7 +97,7 @@ const createPublicConversationSchema = z.object({
     alg: z.string().optional(),
     use: z.string().optional(),
   }),
-  metadata: z.record(z.string(), z.any()).optional(),
+  metadata: boundedJsonRecord(PUBLIC_JSON_MAX_BYTES).optional(),
   // The widget's UI locale (BCP-47, e.g. "pt-BR"). Sets the conversation
   // language so the greeting is written in it; unsupported languages are ignored.
   language: z
@@ -101,7 +105,7 @@ const createPublicConversationSchema = z.object({
     .max(35)
     .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/)
     .optional(),
-  context: z.record(z.string(), z.any()).optional(),
+  context: boundedJsonRecord(PUBLIC_JSON_MAX_BYTES).optional(),
   // The store's customer id, linked only when signed by the store's server
   // with the organization's identity secret (D1, webchat-identity.service).
   customerExternalId: z.string().max(255).optional(),
@@ -126,7 +130,7 @@ const sendMessageSchema = z.object({
   conversationId: z.string().uuid(),
   content: z.string().min(1).max(PUBLIC_WIDGET_LIMITS.maxMessageLength),
   proof: z.string(), // DPoP proof
-  context: z.record(z.string(), z.any()).optional(),
+  context: boundedJsonRecord(PUBLIC_JSON_MAX_BYTES).optional(),
   // The page the shopper is on now: the conversation follows them across pages.
   pageUrl: z.string().max(2048).optional(),
   clientMessageId: clientMessageIdSchema,
@@ -140,7 +144,7 @@ const sendAttachmentSchema = z.object({
   filename: z.string().min(1).max(255),
   caption: z.string().max(PUBLIC_WIDGET_LIMITS.maxMessageLength).optional(),
   proof: z.string(), // DPoP proof
-  context: z.record(z.string(), z.any()).optional(),
+  context: boundedJsonRecord(PUBLIC_JSON_MAX_BYTES).optional(),
   clientMessageId: clientMessageIdSchema,
 });
 
