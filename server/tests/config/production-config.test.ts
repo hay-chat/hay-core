@@ -76,6 +76,39 @@ describe("validateProductionConfig", () => {
     expect(warnings.join("\n")).toMatch(/DB_SSL_CA/);
   });
 
+  it("warns about settings that loosen the defaults", () => {
+    const warnings = load({
+      SSO_ALLOW_PRIVATE_PROVIDER_HOSTS: "true",
+      ALLOW_CUSTOM_PLUGIN_UI: "true",
+      CHROME_DISABLE_SANDBOX: "true",
+      JEV_ENABLED: "true",
+    })
+      .validateProductionConfig()
+      .join("\n");
+    for (const name of [
+      "SSO_ALLOW_PRIVATE_PROVIDER_HOSTS",
+      "ALLOW_CUSTOM_PLUGIN_UI",
+      "CHROME_DISABLE_SANDBOX",
+      "JEV_ENABLED",
+    ]) {
+      expect(warnings).toContain(name);
+    }
+  });
+
+  it("does not warn about the browser sandbox when the browser is its own service", () => {
+    const warnings = load({
+      CHROME_DISABLE_SANDBOX: "true",
+      CHROME_REMOTE_URL: "http://browser:9222",
+    }).validateProductionConfig();
+    expect(warnings.join("\n")).not.toContain("CHROME_DISABLE_SANDBOX");
+  });
+
+  it("refuses a Jev address that is not https", () => {
+    expect(() =>
+      load({ JEV_ENABLED: "true", JEV_BASE_URL: "http://jev.internal" }).validateProductionConfig(),
+    ).toThrow("JEV_BASE_URL");
+  });
+
   it.each([
     ["no TLS to a remote database", { DB_HOST: "db.example.com" }, "DB_SSL"],
     ["no CA for a remote database", { DB_HOST: "db.example.com", DB_SSL: "true" }, "DB_SSL_CA"],
@@ -101,7 +134,7 @@ describe("validateProductionConfig", () => {
     expect(() => load(custom).validateProductionConfig()).toThrow("PLUGIN_ISOLATION");
     expect(
       load({ ...custom, ALLOW_UNISOLATED_CUSTOM_PLUGINS: "true" }).validateProductionConfig(),
-    ).toEqual([]);
+    ).toEqual([expect.stringContaining("ALLOW_UNISOLATED_CUSTOM_PLUGINS")]);
   });
 
   it("accepts a remote database with TLS and a CA", () => {

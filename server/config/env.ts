@@ -767,6 +767,10 @@ export function validateProductionConfig(): string[] {
     );
   }
 
+  if (config.jev.enabled && !config.jev.baseUrl.startsWith("https://")) {
+    errors.push("JEV_BASE_URL must be an https:// address when JEV_ENABLED is on.");
+  }
+
   const tlsError = databaseTlsError();
   if (tlsError) {
     errors.push(tlsError);
@@ -798,5 +802,30 @@ export function validateProductionConfig(): string[] {
     );
   }
 
+  if (config.sso.allowPrivateProviderHosts) {
+    warnings.push(
+      "SSO_ALLOW_PRIVATE_PROVIDER_HOSTS is on; identity provider addresses on private networks are accepted. Use it on a single-tenant install only.",
+    );
+  }
+  if (config.plugins.allowCustomPluginUi) {
+    warnings.push(
+      "ALLOW_CUSTOM_PLUGIN_UI is on; uploaded plugin screens run inside the dashboard page.",
+    );
+  }
+  if (process.env.ALLOW_UNISOLATED_CUSTOM_PLUGINS === "true") {
+    warnings.push(
+      "ALLOW_UNISOLATED_CUSTOM_PLUGINS is on; uploaded plugin code runs without isolation. Use it on a single-tenant install only.",
+    );
+  }
+  if (config.scraper.chromeDisableSandbox && !config.scraper.chromeRemoteUrl) {
+    warnings.push(
+      "CHROME_DISABLE_SANDBOX is on without CHROME_REMOTE_URL; pages are rendered by an unsandboxed browser inside the server. Run the browser as its own service.",
+    );
+  }
+  if (config.jev.enabled) {
+    warnings.push(
+      "JEV_ENABLED is on; conversation text of organizations on the default AI setting is sent to the Jev service. Keep your list of processors up to date.",
+    );
+  }
   return warnings;
 }
