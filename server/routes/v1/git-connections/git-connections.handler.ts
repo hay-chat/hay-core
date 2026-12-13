@@ -7,9 +7,10 @@ import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
 import { auditLogService } from "@server/services/audit-log.service";
 import type { Context } from "@server/trpc/context";
+import type { AuditAction } from "@server/entities/audit-log.entity";
 
 /** Who connected an account, or installed, updated or removed plugin code from it. */
-function audit(ctx: Context, action: string, changes: Record<string, unknown>): Promise<void> {
+function audit(ctx: Context, action: AuditAction, changes: Record<string, unknown>): Promise<void> {
   return auditLogService.record({
     userId: ctx.user?.id,
     organizationId: ctx.organizationId,

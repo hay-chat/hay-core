@@ -16,6 +16,7 @@ import { extractPluginZip, validatePluginZip, withArchiveSlot } from "@server/li
 import { sha256Hex } from "@server/lib/plugin-pack";
 import { auditLogService } from "./audit-log.service";
 import { getClientIp } from "@server/lib/client-ip";
+import type { AuditAction } from "@server/entities/audit-log.entity";
 
 const logger = createLogger("plugin-upload");
 
@@ -75,7 +76,11 @@ export class PluginUploadService {
   }
 
   /** Who installed, replaced or removed which plugin code. */
-  private audit(req: Request, action: string, changes: Record<string, unknown>): Promise<void> {
+  private audit(
+    req: Request,
+    action: AuditAction,
+    changes: Record<string, unknown>,
+  ): Promise<void> {
     return auditLogService.record({
       userId: req.user?.id,
       organizationId: req.organizationId,
