@@ -347,7 +347,7 @@ When a deletion request is confirmed, the following actions are taken:
 
 ### Account Access
 
-- **Sessions and access:** The user's sessions, push subscriptions, auth codes, organization memberships and pending invitations are deleted and the token version is bumped, so no device stays signed in. User references on other records are cleared. _(Pending PR #133: until it lands, sign-in is blocked by the password and email reset below, but existing sessions are not revoked.)_
+- **Sessions and access:** The user's sessions, push subscriptions, auth codes, organization memberships and pending invitations are deleted and the token version is bumped, so no device stays signed in. User references on other records are cleared.
 - **API Keys:** API keys belong to the organization, not to a user, and are **not** deleted with a user account. Organization owners manage them under Settings → API keys; key creation, revocation and deletion are recorded in the audit log.
 
 ### Soft Deletion
