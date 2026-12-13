@@ -1,4 +1,5 @@
 import { redisService } from "./redis.service";
+import { decryptValue, encryptValue } from "@server/lib/auth/utils/encryption";
 
 const KEY_PREFIX = "hay:conv:secrets:";
 const TTL_SECONDS = 60 * 60 * 24; // 24 hours
@@ -11,7 +12,7 @@ export class ConversationSecretService {
   async setSecrets(conversationId: string, secrets: Record<string, string>): Promise<void> {
     const client = redisService.getClient();
     if (!client) throw new Error("Redis client not available");
-    await client.set(key(conversationId), JSON.stringify(secrets), "EX", TTL_SECONDS);
+    await client.set(key(conversationId), encryptValue(JSON.stringify(secrets)), "EX", TTL_SECONDS);
   }
 
   async getSecrets(conversationId: string): Promise<Record<string, string>> {
@@ -20,7 +21,9 @@ export class ConversationSecretService {
     const raw = await client.get(key(conversationId));
     if (!raw) return {};
     try {
-      return JSON.parse(raw) as Record<string, string>;
+      // TODO: drop the plain JSON branch one day after this ships (entries live 24 hours).
+      const json = raw.startsWith("{") ? raw : decryptValue(raw);
+      return JSON.parse(json) as Record<string, string>;
     } catch {
       return {};
     }
