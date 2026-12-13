@@ -34,13 +34,29 @@ describe("configEnvAllowList", () => {
     expect([...allowed]).toEqual(["ACME_REGION"]);
   });
 
+  it("refuses key-like names for non-core plugins", () => {
+    const allowed = configEnvAllowList(
+      customPlugin(["ACME_REGION", "ACME_API_KEY", "ACME_ACCESS_KEY_ID", "ACME_SIGNING_KEY"]),
+    );
+    expect([...allowed]).toEqual(["ACME_REGION"]);
+  });
+
   it("allows nothing without a static manifest declaration", () => {
     expect(configEnvAllowList(corePlugin([])).size).toBe(0);
     expect(configEnvAllowList(null).size).toBe(0);
   });
 
   it("treats core infrastructure names as reserved", () => {
-    for (const name of ["DB_HOST", "REDIS_PASSWORD", "OPENAI_API_KEY", "STRIPE_SECRET_KEY"]) {
+    for (const name of [
+      "DB_HOST",
+      "REDIS_PASSWORD",
+      "OPENAI_API_KEY",
+      "STRIPE_SECRET_KEY",
+      "JEV_API_KEY",
+      "S3_ACCESS_KEY_ID",
+      "AUDIT_SINK_ACCESS_KEY_ID",
+      "POSTHOG_KEY",
+    ]) {
       expect(isCoreReservedEnv(name)).toBe(true);
     }
     expect(isCoreReservedEnv("SHOPIFY_OAUTH_CLIENT_SECRET")).toBe(false);

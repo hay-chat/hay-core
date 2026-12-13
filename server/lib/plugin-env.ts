@@ -31,10 +31,25 @@ const CORE_RESERVED_ENV_PATTERNS = [
   /^RESEND_API_KEY$/i, // Core reads received mail for plugins; workers never hold it
   /^RESEND_EVENTS_WEBHOOK_SECRET$/i,
   /^OTEL_/i, // Collector endpoint and credentials
+  /^JEV_/i,
+  /^S3_/i,
+  /^AUDIT_SINK/i,
+  /^POSTHOG/i,
+  /^CLAMAV/i,
+  /^CHROME_/i,
   /^HAY_/i, // Prevent plugins from overriding SDK internals
 ];
 
-const SECRET_ENV_PATTERNS = [/SECRET/i, /PASSWORD/i, /TOKEN/i, /PRIVATE.?KEY/i, /CREDENTIAL/i];
+const SECRET_ENV_PATTERNS = [
+  /SECRET/i,
+  /PASSWORD/i,
+  /TOKEN/i,
+  /PRIVATE.?KEY/i,
+  /CREDENTIAL/i,
+  /API.?KEY/i,
+  /ACCESS.?KEY/i,
+  /SIGNING/i,
+];
 
 // Public identity values whose names match a denied pattern but hold no secret.
 const PUBLIC_ENV_EXCEPTIONS = new Set(["SMTP_FROM_EMAIL", "SMTP_FROM_NAME"]);
