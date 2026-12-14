@@ -178,6 +178,40 @@ describe("website source sync", () => {
     expect(outcome).toEqual({ continueNow: false });
   });
 
+  it("ends the pass when every fetched page failed, even with unchanged pages skipped in between", async () => {
+    // A daily re-sync: most pages are current and skipped without a fetch, and the site
+    // refuses (429) every page that does need fetching.
+    mockDiscover.mockResolvedValue({ pages: pages(20), nextCursor: "20", total: 700 });
+    const isCurrent = (externalId: string) => Number(externalId.split("/p")[1]) % 2 === 0;
+    mockFindByExternalId.mockImplementation(async (_src: string, externalId: string) =>
+      isCurrent(externalId)
+        ? {
+            id: externalId,
+            title: externalId,
+            externalUpdatedAt: new Date("2026-01-01T00:00:00.000Z"),
+            status: DocumentationStatus.PUBLISHED,
+          }
+        : null,
+    );
+    mockFetchPage.mockImplementation(async ({ externalId }: { externalId: string }) => {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      ms += 10_000;
+      throw new Error(`Failed to fetch page: ${externalId}`);
+    });
+
+    const outcome = await service().processSyncJob(job);
+
+    const [, recorded] = mockRecordSyncResult.mock.calls[0] as [
+      string,
+      { status: string; error: string; stats: { failed: number; skipped: number } },
+    ];
+    expect(recorded.stats.skipped).toBeGreaterThan(0);
+    expect(recorded.stats.failed).toBeGreaterThanOrEqual(8);
+    expect(recorded.status).toBe("error");
+    expect(recorded.error).toContain(`all ${recorded.stats.failed} pages`);
+    expect(outcome).toEqual({ continueNow: false });
+  });
+
   it("keeps going when some pages of a budget-cut run failed and others imported", async () => {
     mockDiscover.mockResolvedValue({ pages: pages(20), nextCursor: "20", total: 700 });
     const fetchPage = mockFetchPage.getMockImplementation()!;
