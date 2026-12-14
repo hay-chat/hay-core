@@ -101,6 +101,8 @@ function recordFailure(): void {
  */
 async function isEligible(organizationId?: string): Promise<boolean> {
   if (!config.jev.enabled || !config.jev.apiKey) return false;
+  // Without an organization there is no AI setting to read, so the LLM path decides.
+  if (!organizationId) return false;
   return llmProviderFactory.usesManagedDefault(organizationId);
 }
 
@@ -145,7 +147,7 @@ export async function askJev<Q extends Record<string, JevQuestion>>(
       signal: AbortSignal.timeout(config.jev.timeoutMs),
     });
     if (!response.ok) {
-      throw new Error(`Jev HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
+      throw new Error(`Jev HTTP ${response.status}`);
     }
 
     const body = (await response.json()) as {

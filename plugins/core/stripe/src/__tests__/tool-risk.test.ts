@@ -25,6 +25,18 @@ describe("Stripe tool risk", () => {
     });
   });
 
+  it("marks lookups of customer and billing records as customer data", () => {
+    const tools = withToolRisk(
+      [{ name: "list_customers" }, { name: "search_stripe_resources" }, { name: "list_products" }],
+      STRIPE_TOOL_RISK,
+    );
+    expect(tools.map((t: any) => t._meta?.["chat.hay/customerData"] === true)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
   it("leaves billing changes undeclared so they stay held", () => {
     const [tool] = withToolRisk([{ name: "update_subscription" }], STRIPE_TOOL_RISK);
     expect(tool.annotations).toBeUndefined();

@@ -35,4 +35,7 @@ module.exports = {
     create_email_template: "other_write",
     upload_image_from_url: "other_write",
   },
+  // Return people's personal details: core runs them only when the customer in
+  // the conversation is verified (or for staff).
+  customerData: ["get_profiles", "get_profile", "get_events"],
 };

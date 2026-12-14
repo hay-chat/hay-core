@@ -328,6 +328,8 @@ export async function webhookHandler(
       senderType: hayRole,
       externalConversationId: String(chatwootConversationId),
       metadata: {
+        // Core skips a message whose id it has already taken (retries, repeats).
+        mid: body.id != null ? `${body.account?.id ?? ""}:${body.id}` : undefined,
         chatwootContactId: contactId,
         chatwootConversationId,
         chatwootAccountId: body.account?.id,

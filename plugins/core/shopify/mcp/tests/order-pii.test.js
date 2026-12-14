@@ -91,6 +91,8 @@ describe("order and customer changes are bound to the record's owner", () => {
       },
     ],
     ["shopify_add_order_note", { order_id: "1002", note: "hello" }],
+    // Not a change, but it reads the order's items and amounts: same rule.
+    ["shopify_calculate_refund", { order_id: "1002", suggest_full_refund: true }],
   ];
   const register = () => {
     const server = createFakeServer();
@@ -157,6 +159,16 @@ describe("order and customer changes are bound to the record's owner", () => {
     const other = await register().call(tool, args, verified({ email: "eve@example.com" }));
     expect(other.isError).toBe(true);
     expect(calls.map((call) => call.op)).toEqual(["CustomerContacts"]);
+  });
+
+  it("shopify_get_returnable_items follows the same rule", async () => {
+    const server = createFakeServer();
+    registerReturnTools(server);
+    const { calls } = mockShopify({ OrderContacts: () => ({ order: contacts }) });
+    const res = await server.call("shopify_get_returnable_items", { order_id: "1002" }, NOBODY);
+    expect(res.isError).toBe(true);
+    expect(res.data.details).toMatchObject({ reason: "IDENTITY_REQUIRED" });
+    expect(calls.map((call) => call.op)).toEqual(["OrderContacts"]);
   });
 
   it("shopify_create_return follows the same rule", async () => {

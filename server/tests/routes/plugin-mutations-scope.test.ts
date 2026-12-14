@@ -9,7 +9,7 @@ jest.mock("@server/lib/logger", () => ({
   createLogger: () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
 }));
 jest.mock("@server/services/audit-log.service", () => ({
-  auditLogService: { logPermissionDenied: jest.fn() },
+  auditLogService: { logPermissionDenied: jest.fn(), record: jest.fn() },
 }));
 jest.mock("@server/trpc", () => {
   const auth = jest.requireActual<typeof import("@server/trpc/middleware/auth")>(

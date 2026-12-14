@@ -35,4 +35,17 @@ module.exports = {
     update_record: "other_write",
     delete_record: "destructive",
   },
+  // Return people's personal details: core runs them only when the customer in
+  // the conversation is verified (or for staff).
+  customerData: [
+    "find_person_by_email",
+    "get_person",
+    "search_people",
+    "list_people_by_company",
+    "list_notes_by_person",
+    "list_notes_by_company",
+    "find_tasks",
+    "list_records",
+    "get_record",
+  ],
 };

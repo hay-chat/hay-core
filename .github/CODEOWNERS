@@ -6,3 +6,14 @@
 /plugins/core/              @rgrjnr
 /Dockerfile                 @rgrjnr
 /selfhost/                  @rgrjnr
+/server/trpc/               @rgrjnr
+/server/routes/v1/auth/     @rgrjnr
+/server/config/             @rgrjnr
+/server/plugin-host/        @rgrjnr
+/server/utils/ssrf.ts       @rgrjnr
+/server/lib/hmac-signature.ts @rgrjnr
+/server/lib/plugin-env.ts   @rgrjnr
+/server/repositories/base.repository.ts @rgrjnr
+/server/services/webhook-router.service.ts @rgrjnr
+/packages/plugin-sdk/identity/ @rgrjnr
+/packages/plugin-sdk/runner/ @rgrjnr

@@ -14,6 +14,9 @@ import { pluginManagerService } from "./plugin-manager.service";
 import { createLogger } from "@server/lib/logger";
 import { extractPluginZip, validatePluginZip, withArchiveSlot } from "@server/lib/plugin-archive";
 import { sha256Hex } from "@server/lib/plugin-pack";
+import { auditLogService } from "./audit-log.service";
+import { getClientIp } from "@server/lib/client-ip";
+import type { AuditAction } from "@server/entities/audit-log.entity";
 
 const logger = createLogger("plugin-upload");
 
@@ -70,6 +73,23 @@ export class PluginUploadService {
 
   constructor() {
     this.pluginsDir = path.join(process.cwd(), "..", "plugins");
+  }
+
+  /** Who installed, replaced or removed which plugin code. */
+  private audit(
+    req: Request,
+    action: AuditAction,
+    changes: Record<string, unknown>,
+  ): Promise<void> {
+    return auditLogService.record({
+      userId: req.user?.id,
+      organizationId: req.organizationId,
+      action,
+      resource: "plugin",
+      changes,
+      ipAddress: getClientIp(req.headers ?? {}, req.socket?.remoteAddress),
+      userAgent: req.headers?.["user-agent"],
+    });
   }
 
   /**
@@ -163,6 +183,7 @@ export class PluginUploadService {
             });
           }
 
+          await this.audit(req, "plugin.upload", { pluginId, version: manifest.version });
           res.status(201).json({
             success: true,
             pluginId,
@@ -273,6 +294,7 @@ export class PluginUploadService {
           });
         }
 
+        await this.audit(req, "plugin.update", { pluginId, version: manifest.version });
         res.status(200).json({
           success: true,
           pluginId,
@@ -351,6 +373,7 @@ export class PluginUploadService {
       // Remove from in-memory registry
       pluginManagerService.registry.delete(pluginId);
 
+      await this.audit(req, "plugin.delete", { pluginId });
       res.status(200).json({
         success: true,
         message: `Plugin ${pluginId} deleted successfully`,

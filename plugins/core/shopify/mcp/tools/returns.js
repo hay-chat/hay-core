@@ -35,11 +35,14 @@ function registerReturnTools(server) {
     "List the fulfilled line items on an order that are eligible for a return, with the " +
       "fulfillmentLineItem ids and quantities needed by shopify_create_return.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const orderId = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(orderId, args, extra);
         const QUERY = `
           query GetReturnableItems($orderId: ID!) {
             returnableFulfillments(orderId: $orderId, first: 10) {

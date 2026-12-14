@@ -57,4 +57,16 @@ export default {
     update_article: "other_write",
     delete_article: "destructive",
   },
+  // Return people's personal details: core runs them only when the customer in
+  // the conversation is verified (or for staff).
+  customerData: [
+    "list_tickets",
+    "get_ticket",
+    "list_users",
+    "get_user",
+    "list_organizations",
+    "get_organization",
+    "search",
+    "list_chats",
+  ],
 };
