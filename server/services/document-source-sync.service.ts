@@ -369,11 +369,12 @@ export class DocumentSourceSyncService {
       // site is refusing us (rate limit, bot block, outage), and walking the rest of its pages
       // would hold the single sync worker for the whole pass and still import nothing. The
       // cursor is kept, so the next scheduled sync picks up where this one stopped.
+      // Skipped pages are not fetched, so they say nothing about the site: unchanged pages
+      // between the failing ones must not keep the pass going.
       if (
         status === "partial" &&
         stats.failed >= MIN_FAILED_PAGES_TO_GIVE_UP &&
-        stats.failed === this.processedCount(stats) &&
-        stats.deleted === 0
+        stats.created + stats.updated + stats.deleted === 0
       ) {
         status = "error";
         errorMessage = `Stopped: all ${stats.failed} pages tried in this run failed to load. The site may be rate limiting or blocking the importer. It will be tried again at the next scheduled sync.`;
