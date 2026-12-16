@@ -72,7 +72,7 @@ arrives after the app is closed shows the next time the chat is opened.
 | `consent` | `"strict"` keeps conversations out of device storage until you allow it. |
 | `visible` | `false` hides the chat but keeps it connected. |
 | `onReady`, `onClose`, `onUnreadChange` | The chat is ready, was closed by the visitor, or has unread replies. |
-| `onConversationStarted` | Called with `{ id }` on the visitor's first message. Return a promise to hold that message (up to 15 s) while your server attaches data with `@hay/server-sdk`. |
+| `onConversationStarted` | Called with `{ id }` on the visitor's first message. Return a promise to hold that message (up to 15 s) while your server attaches data with `@hay-chat/server-sdk`. |
 
 Changing `customer`, `context`, `locale` or the appearance props reloads the chat.
 

@@ -50,7 +50,7 @@ export interface HayChatProps {
   /**
    * A conversation was created (on the visitor's first message). Return a
    * promise to hold that message until, say, your server has attached data to
-   * the conversation with @hay/server-sdk (at most 15 seconds).
+   * the conversation with @hay-chat/server-sdk (at most 15 seconds).
    */
   onConversationStarted?: (conversation: { id: string }) => void | Promise<void>;
   /** Log the chat's diagnostics to the WebView console. */
