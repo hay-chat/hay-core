@@ -35,6 +35,8 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npm run typecheck
+      - name: Test server SDK
+        run: npm test --workspace @hay-chat/server-sdk
 
   # Server unit + integration tests (Jest). Postgres (pgvector) and Redis are
   # provisioned as services; integration tests run real queries against them.

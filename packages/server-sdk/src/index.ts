@@ -1,9 +1,9 @@
 /**
- * @hay/server-sdk — Server-side SDK for attaching context and secrets to Hay conversations.
+ * @hay-chat/server-sdk — Server-side SDK for attaching context and secrets to Hay conversations.
  *
  * Usage:
- *   import { Hay } from "@hay/server-sdk";
- *   const hay = new Hay({ apiKey: "hay_sk_...", organizationId: "...", baseUrl: "https://..." });
+ *   import { Hay } from "@hay-chat/server-sdk";
+ *   const hay = new Hay({ apiKey: "hay_sk_...", organizationId: "...", baseUrl: "https://hay.example.com" });
  *   await hay.conversations.addSecrets(conversationId, { auth: "user-token" });
  *   await hay.conversations.addContext(conversationId, { plan: "pro" });
  *   await hay.customers.addContext("ext_user_123", { name: "Alice", plan: "enterprise" });
@@ -12,7 +12,8 @@
 export interface HayConfig {
   apiKey: string;
   organizationId: string;
-  baseUrl?: string;
+  /** Your Hay server URL: the `baseUrl` in the snippet under Channels > Webchat > Install. */
+  baseUrl: string;
 }
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -45,7 +46,10 @@ export class Hay {
   private apiKey: string;
   private organizationId: string;
 
-  constructor({ apiKey, organizationId, baseUrl = "https://app.hay.so" }: HayConfig) {
+  constructor({ apiKey, organizationId, baseUrl }: HayConfig) {
+    if (!apiKey || !organizationId || !baseUrl) {
+      throw new Error("[Hay SDK] apiKey, organizationId and baseUrl are required");
+    }
     this.apiKey = apiKey;
     this.organizationId = organizationId;
     this.baseUrl = baseUrl.replace(/\/$/, "");

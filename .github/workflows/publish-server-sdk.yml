@@ -1,0 +1,33 @@
+name: Publish Server SDK
+
+# Publishes packages/server-sdk to npm when a tag like server-sdk-v0.1.0 is
+# pushed. Uses npm trusted publishing (OIDC), so there is no token to store:
+# the package's settings on npmjs.com must name this repository and this
+# workflow file as a trusted publisher. The very first release is published by
+# hand (see packages/server-sdk/README.md), because the package has to exist
+# before a trusted publisher can be added to it.
+on:
+  push:
+    tags: ["server-sdk-v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24" # trusted publishing needs npm 11.5.1 or newer
+          registry-url: "https://registry.npmjs.org"
+      - name: Check the tag matches the package version
+        run: test "server-sdk-v$(node -p "require('./packages/server-sdk/package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --workspace @hay-chat/server-sdk
+      - name: Publish
+        run: npm publish --access public --workspace @hay-chat/server-sdk
