@@ -357,20 +357,12 @@ export class TemplateService {
    * Convert HTML to plain text
    */
   private htmlToText(html: string): string {
-    return removeAll(html, /<!--\[if[\s\S]*?<!\[endif\]-->|<!--[\s\S]*?-->/g)
-      .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, "")
-      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-      .replace(/<[^>]+>/g, " ")
+    const visible = removeAll(
+      html,
+      /<!--\[if[\s\S]*?<!\[endif\]-->|<!--[\s\S]*?-->|<(head|style|script)\b[\s\S]*?<\/\1[^>]*>/gi,
+    );
+    return decodeEntities(visible.replace(/<[^>]+>/g, " "))
       .replace(/\s+/g, " ")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&#123;/g, "{")
-      .replace(/&#125;/g, "}")
       .trim();
   }
 
@@ -434,6 +426,22 @@ export class TemplateService {
     await this.loadTemplates();
     await this.translationService.reload();
   }
+}
+
+const ENTITIES: Record<string, string> = {
+  "&nbsp;": " ",
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&#123;": "{",
+  "&#125;": "}",
+};
+
+/** In one pass, so an escaped entity ("&amp;lt;") comes back as it was typed ("&lt;"). */
+function decodeEntities(text: string): string {
+  return text.replace(/&(?:nbsp|amp|lt|gt|quot|#39|#123|#125);/g, (entity) => ENTITIES[entity]);
 }
 
 /** Remove every match, again until none is left: removing one can join the halves of another. */

@@ -99,6 +99,8 @@ describe("TemplateService.render", () => {
     const nested = "<p>Hi</p><!<!-- a -->-- b -->";
     expect(stripHtmlComments(nested)).toBe("<p>Hi</p>");
     expect(htmlToText(nested)).toBe("Hi");
+    expect(htmlToText("<style>a{}</style><scr<script>x</script>ipt>y</script>Hi")).toBe("Hi");
+    expect(htmlToText("<p>Tom &amp; Ana &amp;lt;3</p>")).toBe("Tom & Ana &lt;3");
   });
 
   it("only loads a headline font when one is configured", async () => {
