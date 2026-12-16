@@ -90,7 +90,9 @@ async function findPii(needle: string): Promise<string[]> {
      WHERE c.table_schema = current_schema() AND t.table_type = 'BASE TABLE'
        AND c.data_type IN ('text', 'character varying', 'jsonb', 'json')
        -- Audit log retention and anonymization belong to the audit-log work.
-       AND c.table_name <> 'audit_logs'`,
+       AND c.table_name <> 'audit_logs'
+       -- Created and dropped by organization-context-hook.test.ts, which may run alongside.
+       AND c.table_name NOT LIKE 'rls_hook_items_%'`,
   );
   const hits: string[] = [];
   for (const { table_name, column_name } of columns) {
