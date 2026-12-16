@@ -91,6 +91,16 @@ describe("TemplateService.render", () => {
     expect(html).toMatch(/body\s*\{\s*margin:\s*0/);
   });
 
+  it("leaves no comment behind when removing one uncovers another", () => {
+    const { stripHtmlComments, htmlToText } = service as unknown as Record<
+      "stripHtmlComments" | "htmlToText",
+      (html: string) => string
+    >;
+    const nested = "<p>Hi</p><!<!-- a -->-- b -->";
+    expect(stripHtmlComments(nested)).toBe("<p>Hi</p>");
+    expect(htmlToText(nested)).toBe("Hi");
+  });
+
   it("only loads a headline font when one is configured", async () => {
     const without = await notification({ notificationTitle: "T" });
     expect(without.html).not.toContain("@font-face");

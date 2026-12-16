@@ -357,9 +357,7 @@ export class TemplateService {
    * Convert HTML to plain text
    */
   private htmlToText(html: string): string {
-    return html
-      .replace(/<!--\[if[\s\S]*?<!\[endif\]-->/g, "")
-      .replace(/<!--[\s\S]*?-->/g, "")
+    return removeAll(html, /<!--\[if[\s\S]*?<!\[endif\]-->|<!--[\s\S]*?-->/g)
       .replace(/<head[^>]*>[\s\S]*?<\/head>/gi, "")
       .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
@@ -381,7 +379,7 @@ export class TemplateService {
    * for its layout.
    */
   private stripHtmlComments(html: string): string {
-    return html.replace(/<!--(?!\[if|<!\[endif|>)[\s\S]*?-->/g, "");
+    return removeAll(html, /<!--(?!\[if|<!\[endif|>)[\s\S]*?-->/g);
   }
 
   /**
@@ -436,6 +434,17 @@ export class TemplateService {
     await this.loadTemplates();
     await this.translationService.reload();
   }
+}
+
+/** Remove every match, again until none is left: removing one can join the halves of another. */
+function removeAll(text: string, pattern: RegExp): string {
+  let previous: string;
+  let result = text;
+  do {
+    previous = result;
+    result = previous.replace(pattern, "");
+  } while (result !== previous);
+  return result;
 }
 
 function escapeHtml(text: string): string {
