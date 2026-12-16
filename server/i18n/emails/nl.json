@@ -61,7 +61,7 @@
     "subject": "{{ inviterName }} heeft je uitgenodigd voor {{ organizationName }} op Hay.chat",
     "title": "Er is een plek voor je bij {{ organizationName }}",
     "body": "<strong>{{ inviterName }}</strong> ({{ inviterEmail }}) heeft je uitgenodigd om mee te werken bij <strong>{{ organizationName }}</strong> op Hay.chat.",
-    "button": "Meedoen",
+    "button": "Meedoen met {{ organizationName }}",
     "needAccount": "Onderweg maak je een account aan.",
     "ownerDescription": "Je wordt eigenaar, met volledige toegang, ook tot de facturatie.",
     "adminDescription": "Je wordt beheerder: je kunt leden en de meeste instellingen beheren.",

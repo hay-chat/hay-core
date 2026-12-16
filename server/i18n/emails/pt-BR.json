@@ -61,7 +61,7 @@
     "subject": "{{ inviterName }} convidou você para {{ organizationName }} no Hay.chat",
     "title": "Tem um lugar para você na {{ organizationName }}",
     "body": "<strong>{{ inviterName }}</strong> ({{ inviterEmail }}) convidou você para entrar na equipe <strong>{{ organizationName }}</strong> no Hay.chat.",
-    "button": "Entrar na equipe",
+    "button": "Entrar na {{ organizationName }}",
     "needAccount": "Você vai criar uma conta no caminho.",
     "ownerDescription": "Você será proprietário, com acesso total, inclusive ao faturamento.",
     "adminDescription": "Você será administrador: pode gerenciar membros e a maioria das configurações.",
