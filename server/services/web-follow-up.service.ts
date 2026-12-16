@@ -1,6 +1,7 @@
 import type { Conversation } from "@server/database/entities/conversation.entity";
 import { createLogger } from "@server/lib/logger";
 import { config } from "@server/config/env";
+import { initials } from "@server/utils/email-format";
 import { notificationLocale, type NotificationLocale } from "./notification-locale";
 import { matchesAllowedDomains } from "./webchat/webchat-settings.service";
 
@@ -17,51 +18,51 @@ const COPY: Record<
   {
     subject: (company: string) => string;
     title: string;
-    message: (sender: string) => string;
     button: string;
     footer: string;
     footerNoLink: string;
+    why: string;
   }
 > = {
   en: {
     subject: (company) => `${company} replied to your message`,
     title: "You have a reply",
-    message: (sender) => `${sender} answered you in the chat:`,
     button: "Continue the conversation",
     footer:
       "Replies to this email don't reach the team. Open the chat to keep talking. The link only works in the browser where you started the chat.",
     footerNoLink:
       "Replies to this email don't reach the team. Open the chat on our website to keep talking.",
+    why: "You left this address in our chat.",
   },
   "pt-BR": {
     subject: (company) => `${company} respondeu à sua mensagem`,
     title: "Você recebeu uma resposta",
-    message: (sender) => `${sender} respondeu você no chat:`,
     button: "Continuar a conversa",
     footer:
       "Respostas a este e-mail não chegam à equipe. Abra o chat para continuar a conversa. O link só funciona no navegador onde você iniciou o chat.",
     footerNoLink:
       "Respostas a este e-mail não chegam à equipe. Abra o chat no nosso site para continuar a conversa.",
+    why: "Você deixou este endereço no nosso chat.",
   },
   es: {
     subject: (company) => `${company} respondió a tu mensaje`,
     title: "Tienes una respuesta",
-    message: (sender) => `${sender} te respondió en el chat:`,
     button: "Continuar la conversación",
     footer:
       "Las respuestas a este correo no llegan al equipo. Abre el chat para seguir hablando. El enlace solo funciona en el navegador donde iniciaste el chat.",
     footerNoLink:
       "Las respuestas a este correo no llegan al equipo. Abre el chat en nuestro sitio web para seguir hablando.",
+    why: "Dejaste esta dirección en nuestro chat.",
   },
   nl: {
     subject: (company) => `${company} heeft je bericht beantwoord`,
     title: "Je hebt een antwoord",
-    message: (sender) => `${sender} heeft je in de chat geantwoord:`,
     button: "Verder met het gesprek",
     footer:
       "Antwoorden op deze e-mail komen niet bij het team aan. Open de chat om verder te praten. De link werkt alleen in de browser waarin je de chat bent begonnen.",
     footerNoLink:
       "Antwoorden op deze e-mail komen niet bij het team aan. Open de chat op onze website om verder te praten.",
+    why: "Je hebt dit adres in onze chat achtergelaten.",
   },
 };
 
@@ -189,16 +190,19 @@ export async function emailHumanReplyIfAway(
     const result = await emailService.sendTemplateEmail({
       to: email,
       subject: copy.subject(company),
-      template: "notification",
+      template: "shopper-reply",
       locale,
       from: { name: company, email: config.smtp.from.email },
       variables: {
-        companyName: company,
-        notificationTitle: copy.title,
-        notificationSubtitle: copy.message(message.sender || company),
-        notificationMessage: message.content,
+        // The shopper knows the store, not Hay.chat: the email carries the store's name.
+        brandName: company,
+        title: copy.title,
+        sender: message.sender || company,
+        initials: initials(message.sender || company),
+        reply: message.content,
         actionButton: link ? { url: link, text: copy.button } : undefined,
-        additionalInfo: link ? copy.footer : copy.footerNoLink,
+        note: link ? copy.footer : copy.footerNoLink,
+        footerNote: copy.why,
       },
     });
     if (!result.success) {

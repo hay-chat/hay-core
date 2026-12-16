@@ -90,8 +90,9 @@ describe("channelHealthService", () => {
       locale: "pt-BR",
       subject: "WhatsApp está com falhas no Hay.chat",
       variables: expect.objectContaining({
-        companyName: "Hay.chat",
+        notificationTitle: "WhatsApp precisa de atenção",
         actionButton: expect.objectContaining({
+          text: "Abrir configurações do canal",
           url: "https://app.hay.test/org-1/integrations/plugins/hay-channel-whatsapp",
         }),
       }),

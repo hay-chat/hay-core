@@ -1,0 +1,19 @@
+<!-- hue: lilac -->
+<mj-text>
+  <img class="bale" src="{{ assetsUrl }}/bale-inspect.png" width="91" alt="" align="right" />
+  <h1 class="h">{{ title }}</h1>
+  <p class="p">{{ message }}</p>
+</mj-text>
+{{#if patterns}}
+<mj-table>
+  {{#each patterns}}<tr><td class="li"><a href="{{ this.url }}">{{ this.text }}</a></td><td class="lm">{{ this.size }}</td></tr>{{/each}}
+</mj-table>
+{{/if}}
+<mj-table>
+  <tr>
+    <td class="box">
+      {{#each stats}}<div style="display: inline-block; width: 48%; vertical-align: top; padding: 4px 0 10px"><div class="num">{{ this.value }}</div><div class="label">{{ this.label }}</div></div>{{/each}}
+    </td>
+  </tr>
+</mj-table>
+<mj-button href="{{ actionButton.url }}">{{ actionButton.text }}</mj-button>

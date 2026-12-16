@@ -1,0 +1,127 @@
+{
+  "common": {
+    "sentTo": "Enviado a {{ recipientEmail }}.",
+    "sentFor": "Enviado por Hay.chat en nombre de {{ brandName }}",
+    "linkFallback": "¿No funciona el botón? Pega este enlace en tu navegador:",
+    "askedOn": "Solicitado el",
+    "changedOn": "Cambiado el",
+    "from": "Desde",
+    "notYou": "<strong>¿No fuiste tú?</strong> Escribe ahora mismo a <a class=\"link\" href=\"mailto:{{ supportEmail }}\">{{ supportEmail }}</a> y protegeremos tu cuenta."
+  },
+  "verify-signup-email": {
+    "subject": "Confirma tu correo para empezar con Hay.chat",
+    "title": "¿De verdad eres tú?",
+    "body": "Hola, {{ userName }}. Confirma tu correo y tu cuenta de Hay.chat estará lista para configurar.",
+    "button": "Confirmar mi correo",
+    "note": "El enlace funciona durante 24 horas. Si no te registraste, ignora este correo y no pasará nada.",
+    "why": "Esta dirección se usó para registrarse en Hay.chat."
+  },
+  "reset-password": {
+    "subject": "Restablece tu contraseña de Hay.chat",
+    "title": "Elige una contraseña nueva",
+    "body": "Hola, {{ userName }}. Alguien pidió restablecer la contraseña de {{ userEmail }}. Si fuiste tú, sigue por aquí.",
+    "button": "Restablecer mi contraseña",
+    "note": "El enlace funciona durante una hora. Si no fuiste tú, ignora este correo: tu contraseña sigue siendo la misma.",
+    "why": "Esta dirección está en una cuenta de Hay.chat."
+  },
+  "password-changed": {
+    "subject": "Se cambió tu contraseña de Hay.chat",
+    "title": "Se cambió tu contraseña",
+    "body": "Hola, {{ userName }}. Tu contraseña nueva ya funciona. Si hiciste tú el cambio, no tienes que hacer nada.",
+    "why": "Esta dirección está en una cuenta de Hay.chat."
+  },
+  "verify-email-change": {
+    "subject": "Confirma tu nuevo correo",
+    "title": "Confirma tu nuevo correo",
+    "body": "Hola, {{ userName }}. Pediste iniciar sesión en Hay.chat con otra dirección.",
+    "now": "Ahora",
+    "after": "Cuando confirmes",
+    "button": "Confirmar esta dirección",
+    "note": "El enlace funciona durante 24 horas. Si no lo pediste, ignora este correo y tu dirección seguirá igual.",
+    "why": "Esta dirección se añadió a una cuenta de Hay.chat."
+  },
+  "email-change-pending": {
+    "subject": "Alguien pidió cambiar tu correo de Hay.chat",
+    "title": "Tu correo está a punto de cambiar",
+    "body": "Hola, {{ userName }}. Alguien pidió pasar tu cuenta a <strong>{{ newEmail }}</strong>. No cambia nada hasta que se confirme esa dirección.",
+    "wasItYou": "Si fuiste tú, no tienes que hacer nada aquí. Si no, cancela el cambio ahora.",
+    "button": "Cancelar el cambio",
+    "note": "¿Te preocupa tu cuenta? Escribe a <a class=\"link\" href=\"mailto:{{ supportEmail }}\">{{ supportEmail }}</a>.",
+    "why": "Esta dirección está en una cuenta de Hay.chat."
+  },
+  "email-changed": {
+    "subject": "Se cambió tu correo de Hay.chat",
+    "title": "Tienes un nuevo correo de acceso",
+    "body": "Hola, {{ userName }}. Usa la nueva dirección a partir de ahora. Todos los correos de la cuenta también irán ahí.",
+    "before": "Antes",
+    "now": "Ahora",
+    "why": "Esta dirección está o estuvo en una cuenta de Hay.chat."
+  },
+  "organization-invitation": {
+    "subject": "{{ inviterName }} te invitó a {{ organizationName }} en Hay.chat",
+    "title": "Hay un lugar para ti en {{ organizationName }}",
+    "body": "<strong>{{ inviterName }}</strong> ({{ inviterEmail }}) te invitó a unirte a <strong>{{ organizationName }}</strong> en Hay.chat.",
+    "button": "Unirme al equipo",
+    "needAccount": "Crearás una cuenta en el camino.",
+    "ownerDescription": "Serás propietario, con acceso total, incluida la facturación.",
+    "adminDescription": "Serás administrador: puedes gestionar miembros y la mayoría de los ajustes.",
+    "contributorDescription": "Serás colaborador: puedes crear y editar contenido.",
+    "memberDescription": "Serás miembro, con acceso estándar.",
+    "agentDescription": "Serás agente: puedes responder a las conversaciones de los clientes.",
+    "viewerDescription": "Serás lector: puedes verlo todo, pero no cambiarlo.",
+    "expiresAt": "La invitación vale hasta el {{ expiresAt }}.",
+    "decline": "Rechazarla",
+    "why": "{{ inviterName }} invitó a esta dirección."
+  },
+  "privacy-export-request": {
+    "subject": "Confirma la exportación de tus datos",
+    "title": "Confirma la exportación de tus datos",
+    "body": "Hola, {{ userName }}. Pediste una copia de tus datos personales. Necesitamos comprobar que eres tú antes de prepararla.",
+    "button": "Sí, preparar mis datos",
+    "note": "El enlace funciona durante {{ expiresInHours }} horas. Te escribiremos cuando el archivo esté listo. Si no lo pediste, ignora este correo.",
+    "why": "Se pidió una exportación de datos para esta dirección."
+  },
+  "privacy-export-ready": {
+    "subject": "La exportación de tus datos está lista",
+    "title": "Tus datos están listos",
+    "body": "Todo lo que tenemos sobre ti está en un archivo JSON: perfil, actividad, datos de claves de API, documentos y equipos.",
+    "button": "Descargar mis datos",
+    "note": "<strong>Disponible durante {{ expiresInDays }} días.</strong> El archivo contiene información personal, así que guárdalo en un lugar seguro.",
+    "why": "Se pidió una exportación de datos para esta dirección."
+  },
+  "privacy-export-ready-merchant": {
+    "subject": "La exportación de datos de un cliente está lista para reenviar",
+    "title": "Un cliente pidió sus datos",
+    "body": "La solicitud llegó a tu tienda, así que la respuesta la das tú. Preparamos lo que Hay.chat guarda sobre ese cliente.",
+    "customer": "Cliente",
+    "request": "Solicitud",
+    "step1": "Descarga la exportación",
+    "step1Note": "El enlace funciona una sola vez, en un plazo de {{ expiresInDays }} días.",
+    "step2": "Envíasela al cliente",
+    "step2Note": "Solo a esa persona, y guarda bien el archivo hasta entonces. No hemos contactado con el cliente.",
+    "button": "Descargar la exportación",
+    "why": "Todos los propietarios y administradores de esta organización reciben este correo."
+  },
+  "privacy-deletion-request": {
+    "subject": "Confirma que quieres eliminar tus datos",
+    "title": "¿Eliminar tu cuenta y tus datos?",
+    "body": "Hola, {{ userName }}. Recibimos una solicitud para eliminar tu cuenta de Hay.chat. Lee esto antes de confirmar.",
+    "warning": "<strong>Esto no se puede deshacer.</strong> Tu cuenta se cierra, terminan todas las sesiones y tus datos personales se eliminan o se anonimizan. Los registros de auditoría anonimizados se conservan por motivos legales.",
+    "button": "Eliminar mis datos",
+    "note": "El enlace funciona durante {{ expiresInHours }} horas. ¿No lo pediste? Ignora este correo y escribe a <a class=\"link\" href=\"mailto:{{ supportEmail }}\">{{ supportEmail }}</a>.",
+    "why": "Se pidió una eliminación para esta dirección."
+  },
+  "privacy-deletion-complete": {
+    "subject": "Tus datos se han eliminado",
+    "title": "Tus datos se han eliminado",
+    "body": "Como pediste, tu cuenta de Hay.chat está cerrada y tus datos personales ya no existen.",
+    "removed": "Eliminado",
+    "removedWhat": "Tu cuenta, sesiones y datos personales",
+    "kept": "Conservado, anonimizado",
+    "keptWhat": "Registros de auditoría que exige la ley",
+    "backups": "Copias de seguridad",
+    "backupsWhat": "Se borran al caducar en su ciclo normal",
+    "note": "Si vuelves a registrarte con esta dirección, será una cuenta totalmente nueva. ¿Preguntas? Escribe a <a class=\"link\" href=\"mailto:{{ supportEmail }}\">{{ supportEmail }}</a>.",
+    "why": "Se pidió una eliminación para esta dirección."
+  }
+}

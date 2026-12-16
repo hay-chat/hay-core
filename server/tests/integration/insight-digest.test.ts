@@ -102,15 +102,15 @@ describe("weekly insights digest", () => {
       subject: string;
       locale: string;
       variables: {
-        relatedItems: Array<{ text: string; url: string }>;
-        details: Array<{ label: string; value: string }>;
+        patterns: Array<{ text: string; url: string }>;
+        stats: Array<{ label: string; value: string }>;
       };
     };
     expect(email.to).toBe(`${ownerId}@example.com`);
     expect(email.locale).toBe("pt-BR");
     expect(email.subject).toBe("Insights da semana: 2 novos");
-    expect(email.variables.relatedItems[0].url).toMatch(new RegExp(`/insights/${top}$`));
-    expect(email.variables.details[0]).toEqual({ label: "Novos", value: "2" });
+    expect(email.variables.patterns[0].url).toMatch(new RegExp(`/insights/${top}$`));
+    expect(email.variables.stats[0]).toEqual({ label: "Novos", value: "2" });
 
     // Already sent this week.
     expect(await service.sendForOrganization(orgId)).toBe(false);

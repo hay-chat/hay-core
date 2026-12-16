@@ -1,0 +1,32 @@
+<!-- hue: apricot -->
+<mj-text>
+  <h1 class="h">{{ title }}</h1>
+  <p class="p">{{ message }}</p>
+</mj-text>
+<mj-table>
+  <tr>
+    <td class="box">
+      <table role="presentation" class="full" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td width="52" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="avatar" width="40" height="40" align="center">{{ initials }}</td></tr></table></td>
+          <td valign="middle"><div class="name">{{ customerName }}</div><div class="label">{{ status }}</div></td>
+          <td valign="middle" align="right"><span class="pill">{{ waited }}</span></td>
+        </tr>
+      </table>
+      {{#each messages}}
+      <table role="presentation" class="full" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 10px">
+        <tr>
+          {{#if this.fromCustomer}}
+          <td><table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse: separate"><tr><td class="them">{{ this.text }}</td></tr></table></td>
+          <td width="14%" style="width: 14%; font-size: 0">&nbsp;</td>
+          {{else}}
+          <td width="14%" style="width: 14%; font-size: 0">&nbsp;</td>
+          <td align="right"><div class="from" style="text-align: right">{{ this.sender }}</div><table role="presentation" align="right" cellpadding="0" cellspacing="0" style="border-collapse: separate"><tr><td class="us">{{ this.text }}</td></tr></table></td>
+          {{/if}}
+        </tr>
+      </table>
+      {{/each}}
+    </td>
+  </tr>
+</mj-table>
+<mj-button href="{{ actionButton.url }}">{{ actionButton.text }}</mj-button>

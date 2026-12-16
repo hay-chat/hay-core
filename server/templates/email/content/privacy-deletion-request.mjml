@@ -1,57 +1,11 @@
-<mj-section background-color="#ffffff" padding-bottom="20px" padding-top="20px">
-  <mj-column width="100%">
-    <mj-text align="center" color="#d32f2f" font-size="24px" font-weight="bold" padding-bottom="10px">
-      {{ t.privacy-deletion-request.title }}
-    </mj-text>
-  </mj-column>
-</mj-section>
-
-<mj-section background-color="#ffffff" padding-bottom="20px" padding-top="0px">
-  <mj-column width="100%">
-    <mj-text color="#555555" font-size="16px" line-height="24px">
-      {{ t.common.hi }}
-    </mj-text>
-
-    <mj-text color="#555555" font-size="16px" line-height="24px">
-      {{ t.privacy-deletion-request.body }}
-    </mj-text>
-
-    <mj-text color="#d32f2f" font-size="16px" font-weight="bold" line-height="24px" padding-top="10px">
-      {{ t.privacy-deletion-request.warning }}
-    </mj-text>
-
-    <mj-button background-color="#d32f2f" color="#ffffff" href="{{verificationUrl}}" padding-top="20px" padding-bottom="20px">
-      {{ t.privacy-deletion-request.confirmButton }}
-    </mj-button>
-
-    <mj-text color="#555555" font-size="14px" line-height="20px" padding-top="10px">
-      {{ t.common.copyPasteLink }}
-    </mj-text>
-
-    <mj-text color="#0066ff" font-size="12px" line-height="18px" padding-bottom="20px">
-      {{verificationUrl}}
-    </mj-text>
-
-    <mj-divider border-color="#e0e0e0" border-width="1px" />
-
-    <mj-text color="#777777" font-size="14px" line-height="20px" padding-top="20px">
-      <strong>{{ t.privacy-deletion-request.whatWillBeDeleted }}</strong>
-    </mj-text>
-
-    <mj-text color="#555555" font-size="14px" line-height="20px">
-      • {{ t.privacy-deletion-request.deleted1 }}<br/>
-      • {{ t.privacy-deletion-request.deleted2 }}<br/>
-      • {{ t.privacy-deletion-request.deleted3 }}<br/>
-      • {{ t.privacy-deletion-request.deleted4 }}<br/>
-      • {{ t.privacy-deletion-request.deleted5 }}
-    </mj-text>
-
-    <mj-text color="#d32f2f" font-size="14px" font-weight="bold" line-height="20px" padding-top="20px">
-      {{ t.privacy-deletion-request.didntRequest }}
-    </mj-text>
-
-    <mj-text color="#777777" font-size="14px" line-height="20px" padding-top="20px" padding-bottom="20px">
-      {{ t.common.needHelp }} <a href="{{supportUrl}}" style="color: #0066ff;">{{supportUrl}}</a>
-    </mj-text>
-  </mj-column>
-</mj-section>
+<!-- hue: blush -->
+<mj-text>
+  <h1 class="h">{{ t.privacy-deletion-request.title }}</h1>
+  <p class="p">{{ t.privacy-deletion-request.body }}</p>
+</mj-text>
+<mj-table><tr><td class="box">{{ t.privacy-deletion-request.warning }}</td></tr></mj-table>
+<mj-button href="{{ verificationUrl }}">{{ t.privacy-deletion-request.button }}</mj-button>
+<mj-text mj-class="small">{{ t.privacy-deletion-request.note }}</mj-text>
+<mj-text mj-class="small">
+  {{ t.common.linkFallback }}<br /><a class="raw" href="{{ verificationUrl }}">{{ verificationUrl }}</a>
+</mj-text>

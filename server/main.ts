@@ -6,7 +6,7 @@ import helmet from "helmet";
 import { httpCompression } from "@server/lib/http-compression";
 import { webchatStatic } from "@server/lib/webchat-static";
 import { createServer } from "http";
-import { config, validateProductionConfig } from "@server/config/env";
+import { config, EMAIL_ASSETS_PATH, validateProductionConfig } from "@server/config/env";
 import { createContext } from "@server/trpc/context";
 import { runAsSystem } from "@server/database/organization-context";
 import { AppDataSource, initializeDatabase } from "@server/database/data-source";
@@ -290,6 +290,14 @@ async function startServer() {
       lastModified: true,
       setHeaders: setPublicUploadHeaders,
     }),
+  );
+
+  // Images in the emails we send (logo, Bale). Public and cached: mail clients
+  // load them without cookies, often through their own proxy.
+  server.use(
+    EMAIL_ASSETS_PATH,
+    express.static(require("path").join(__dirname, "assets", "email"), { maxAge: "30d" }),
+    (_req: express.Request, res: express.Response) => void res.status(404).end(),
   );
 
   // Serve webchat widget files

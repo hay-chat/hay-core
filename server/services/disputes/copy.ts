@@ -29,8 +29,12 @@ type AlertCopy = {
   reminderSubject: (facts: AlertFacts) => string;
   reminderTitle: string;
   message: (facts: AlertFacts) => string;
+  /** Small print under the button of a new dispute. */
+  note: (facts: AlertFacts) => string;
   reminderMessage: (facts: AlertFacts) => string;
   labels: { order: string; platform: string; amount: string; reason: string; dueBy: string };
+  /** The dated path in a reminder. */
+  stops: { opened: string; today: string; due: string };
   button: string;
   footer: string;
 };
@@ -44,7 +48,9 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
     reminderSubject: (f) => `Chargeback evidence due soon${orderPart(f.order, "for order")}`,
     reminderTitle: "Chargeback evidence is due soon",
     message: (f) =>
-      `${f.platform} reported a chargeback${orderPart(f.order, "on order")}. Hay.chat can attach the customer conversations to it; review the response on ${f.platform} before the due date, since some platforms send saved evidence automatically on that date.`,
+      `${f.platform} reported it${orderPart(f.order, "on order")}. Hay.chat can attach your conversations with this customer as evidence.`,
+    note: (f) =>
+      `Review the response on ${f.platform} before the due date. Some platforms send whatever is saved on that day.`,
     reminderMessage: (f) =>
       `The evidence for the chargeback${orderPart(f.order, "on order")} is due${f.dueBy ? ` on ${f.dueBy}` : " soon"} and nothing has been attached yet.`,
     labels: {
@@ -53,6 +59,11 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
       amount: "Amount",
       reason: "Reason",
       dueBy: "Evidence due by",
+    },
+    stops: {
+      opened: "Chargeback opened",
+      today: "Today. No evidence attached",
+      due: "Last day to send evidence",
     },
     button: "Open the dispute",
     footer: "Sent to every owner and admin of this organization.",
@@ -63,7 +74,9 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
     reminderSubject: (f) => `Prazo de evidências se aproximando${orderPart(f.order, "do pedido")}`,
     reminderTitle: "O prazo para enviar evidências está chegando",
     message: (f) =>
-      `${f.platform} informou uma contestação${orderPart(f.order, "no pedido")}. O Hay.chat pode anexar as conversas com o cliente; revise a resposta em ${f.platform} antes do prazo, pois algumas plataformas enviam as evidências salvas automaticamente nessa data.`,
+      `${f.platform} informou uma contestação${orderPart(f.order, "no pedido")}. O Hay.chat pode anexar suas conversas com este cliente como evidência.`,
+    note: (f) =>
+      `Revise a resposta em ${f.platform} antes do prazo. Algumas plataformas enviam o que estiver salvo nesse dia.`,
     reminderMessage: (f) =>
       `As evidências da contestação${orderPart(f.order, "do pedido")} vencem${f.dueBy ? ` em ${f.dueBy}` : " em breve"} e nada foi anexado ainda.`,
     labels: {
@@ -72,6 +85,11 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
       amount: "Valor",
       reason: "Motivo",
       dueBy: "Prazo das evidências",
+    },
+    stops: {
+      opened: "Contestação aberta",
+      today: "Hoje. Nenhuma evidência anexada",
+      due: "Último dia para enviar evidências",
     },
     button: "Abrir a contestação",
     footer: "Enviado a todos os proprietários e administradores desta organização.",
@@ -82,7 +100,9 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
     reminderSubject: (f) => `Vence pronto la evidencia${orderPart(f.order, "del pedido")}`,
     reminderTitle: "La evidencia del contracargo vence pronto",
     message: (f) =>
-      `${f.platform} informó un contracargo${orderPart(f.order, "en el pedido")}. Hay.chat puede adjuntarle las conversaciones con el cliente como borrador; revisa la respuesta en ${f.platform} antes de la fecha límite, porque algunas plataformas envían la evidencia guardada automáticamente ese día.`,
+      `${f.platform} informó un contracargo${orderPart(f.order, "en el pedido")}. Hay.chat puede adjuntar tus conversaciones con este cliente como evidencia.`,
+    note: (f) =>
+      `Revisa la respuesta en ${f.platform} antes de la fecha límite. Algunas plataformas envían lo que esté guardado ese día.`,
     reminderMessage: (f) =>
       `La evidencia del contracargo${orderPart(f.order, "del pedido")} vence${f.dueBy ? ` el ${f.dueBy}` : " pronto"} y todavía no se adjuntó nada.`,
     labels: {
@@ -91,6 +111,11 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
       amount: "Importe",
       reason: "Motivo",
       dueBy: "Evidencia hasta",
+    },
+    stops: {
+      opened: "Contracargo abierto",
+      today: "Hoy. Sin evidencia adjunta",
+      due: "Último día para enviar evidencia",
     },
     button: "Abrir el contracargo",
     footer: "Enviado a todos los propietarios y administradores de esta organización.",
@@ -102,7 +127,9 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
       `Bewijs voor terugboeking moet binnenkort binnen zijn${orderPart(f.order, "voor bestelling")}`,
     reminderTitle: "Het bewijs voor de terugboeking moet binnenkort binnen zijn",
     message: (f) =>
-      `${f.platform} heeft een terugboeking gemeld${orderPart(f.order, "voor bestelling")}. Hay.chat kan de gesprekken met de klant eraan toevoegen; controleer de reactie op ${f.platform} vóór de deadline, want sommige platforms versturen opgeslagen bewijs op die datum automatisch.`,
+      `${f.platform} heeft een terugboeking gemeld${orderPart(f.order, "voor bestelling")}. Hay.chat kan je gesprekken met deze klant als bewijs toevoegen.`,
+    note: (f) =>
+      `Controleer de reactie op ${f.platform} vóór de deadline. Sommige platforms versturen op die dag wat er is opgeslagen.`,
     reminderMessage: (f) =>
       `Het bewijs voor de terugboeking${orderPart(f.order, "voor bestelling")} moet${f.dueBy ? ` op ${f.dueBy}` : " binnenkort"} binnen zijn en er is nog niets toegevoegd.`,
     labels: {
@@ -111,6 +138,11 @@ export const ALERT_COPY: Record<NotificationLocale, AlertCopy> = {
       amount: "Bedrag",
       reason: "Reden",
       dueBy: "Bewijs uiterlijk",
+    },
+    stops: {
+      opened: "Terugboeking gestart",
+      today: "Vandaag. Nog geen bewijs toegevoegd",
+      due: "Laatste dag om bewijs te sturen",
     },
     button: "Terugboeking openen",
     footer: "Verzonden naar alle eigenaren en beheerders van deze organisatie.",

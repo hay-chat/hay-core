@@ -114,12 +114,8 @@ export async function sendSignupVerificationEmail(user: User, token: string): Pr
     locale,
     template: "verify-signup-email",
     variables: {
-      userName: user.getFullName(),
+      userName: user.firstName || user.getFullName(),
       verificationUrl: `${getDashboardUrl()}/verify-email?token=${token}&type=signup`,
-      companyName: "Hay.chat",
-      currentYear: new Date().getFullYear().toString(),
-      companyAddress: "Hay.chat",
-      websiteUrl: "https://hay.chat",
     },
   });
 }

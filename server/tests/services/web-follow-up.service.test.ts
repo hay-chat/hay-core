@@ -106,7 +106,9 @@ describe("emailHumanReplyIfAway", () => {
     expect(options.locale).toBe("pt-BR");
     expect(options.subject).toBe("Loja Azul respondeu à sua mensagem");
     expect(options.from.name).toBe("Loja Azul");
-    expect(options.variables.notificationMessage).toBe("Seu pedido sai amanhã.");
+    expect(options.variables.reply).toBe("Seu pedido sai amanhã.");
+    // The shopper gets the store's name at the top, not Hay.chat's.
+    expect(options.variables.brandName).toBe("Loja Azul");
     expect(options.variables.actionButton).toEqual({
       url: `https://shop.com/products/shoe?hay_conversation=${CONVERSATION_ID}`,
       text: "Continuar a conversa",

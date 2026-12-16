@@ -196,10 +196,12 @@ describe("quick check with the team", () => {
     });
     expect(mockSendTemplateEmail).toHaveBeenCalledTimes(2);
     const email = mockSendTemplateEmail.mock.calls[0][0] as {
-      variables: { actionButton: { url: string }; details: Array<{ value: string }> };
+      variables: { actionButton: { url: string }; quotes: Array<{ value: string }> };
     };
     expect(email.variables.actionButton.url).toMatch(/\/answer-question\?token=/);
-    expect(email.variables.details[0].value).toBe("Does the 40 cm vase ship in a gift box?");
+    expect(email.variables.quotes[email.variables.quotes.length - 1].value).toBe(
+      "Does the 40 cm vase ship in a gift box?",
+    );
 
     // Claimed per recipient: a second call sends nothing new.
     await teamQuestionService.notifyTeam(conversation, result.question, { push: true });
