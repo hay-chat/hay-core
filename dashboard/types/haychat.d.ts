@@ -34,6 +34,8 @@ declare global {
         context?: Record<string, unknown>;
       };
       addContext?: (key: string, value: unknown) => void;
+      /** Private values for plugins (e.g. `{ bearerToken }`), never shown to the AI. In memory only; call again after a reload. */
+      addPrivateContext?: (values: Record<string, string>) => void;
       registerTool?: (tool: HayPageTool) => void;
       unregisterTool?: (name: string) => void;
       highlight?: (target: Element | string | null, label?: string) => boolean;

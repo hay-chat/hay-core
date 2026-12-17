@@ -7,6 +7,7 @@ import { createApp } from "vue";
 import Widget from "./Widget.vue";
 import type { WidgetPreview } from "./composables/useChat";
 import { addContext } from "./composables/useWidgetContext";
+import { addPrivateContext } from "./composables/usePrivateContext";
 import {
   initConsent,
   configureConsentRecording,
@@ -21,6 +22,7 @@ import type { ChatHandle, ChatMountOptions, HayChatConfig, HostCall } from "./ty
 
 const hostApi = {
   addContext,
+  addPrivateContext,
   grantConsent,
   revokeConsent,
   registerTool,
@@ -32,6 +34,8 @@ function replay(call: HostCall): void {
   switch (call.name) {
     case "addContext":
       return addContext(...call.args);
+    case "addPrivateContext":
+      return addPrivateContext(...call.args);
     case "registerTool":
       return registerTool(...call.args);
     case "unregisterTool":
