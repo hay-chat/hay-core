@@ -32,7 +32,7 @@
               :class="[
                 'max-w-[80%] rounded-lg px-3 py-2',
                 message.direction === 'out'
-                  ? 'bg-secondary text-secondary-foreground'
+                  ? 'bg-background-tertiary text-foreground'
                   : 'bg-primary text-primary-foreground',
               ]"
             >
@@ -45,7 +45,7 @@
 
           <!-- Loading indicator -->
           <div v-if="isLoading" class="flex justify-start">
-            <div class="bg-secondary text-secondary-foreground rounded-lg px-3 py-2">
+            <div class="bg-background-tertiary text-foreground rounded-lg px-3 py-2">
               <Loader2 class="w-4 h-4 animate-spin" />
             </div>
           </div>
@@ -64,6 +64,7 @@
             type="submit"
             :disabled="!messageInput.trim() || isLoading || isSending"
             size="icon"
+            :tooltip="$t('conversations.detail.sendMessage')"
           >
             <Send class="w-4 h-4" />
           </Button>

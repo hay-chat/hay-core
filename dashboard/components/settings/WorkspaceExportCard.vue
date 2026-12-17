@@ -6,7 +6,7 @@
       <CardDescription>{{ $t("workspaceExport.description") }}</CardDescription>
     </CardHeader>
     <CardContent class="space-y-4">
-      <p class="text-sm text-muted-foreground">{{ $t("workspaceExport.includes") }}</p>
+      <p class="text-sm text-neutral-muted">{{ $t("workspaceExport.includes") }}</p>
 
       <p v-if="state?.status === 'queued' || state?.status === 'processing'" class="text-sm">
         {{ $t("workspaceExport.preparing") }}
@@ -23,7 +23,7 @@
       <p v-else-if="state?.status === 'failed'" class="text-sm text-destructive">
         {{ $t("workspaceExport.failed") }}
       </p>
-      <p v-else-if="state?.status === 'expired'" class="text-sm text-muted-foreground">
+      <p v-else-if="state?.status === 'expired'" class="text-sm text-neutral-muted">
         {{ $t("workspaceExport.expired") }}
       </p>
 

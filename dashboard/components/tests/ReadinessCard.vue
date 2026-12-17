@@ -5,16 +5,16 @@
       <CardDescription>{{ $t("tests.readiness.description") }}</CardDescription>
     </CardHeader>
     <CardContent class="space-y-4 text-sm">
-      <p v-if="!readiness.requireApproval" class="text-muted-foreground">
+      <p v-if="!readiness.requireApproval" class="text-neutral-muted">
         {{ $t("tests.readiness.approvalOff") }}
       </p>
 
       <template v-else>
-        <p v-if="readiness.weeks.length === 0" class="text-muted-foreground">
+        <p v-if="readiness.weeks.length === 0" class="text-neutral-muted">
           {{ $t("tests.readiness.noWeeks") }}
         </p>
         <table v-else class="w-full text-left">
-          <thead class="text-xs text-muted-foreground">
+          <thead class="text-xs text-neutral-muted">
             <tr>
               <th class="py-1 font-medium" />
               <th class="py-1 font-medium">{{ $t("tests.readiness.approved") }}</th>
@@ -34,8 +34,8 @@
           </tbody>
         </table>
 
-        <p class="text-muted-foreground">{{ $t("tests.readiness.window", readiness.window) }}</p>
-        <p v-if="readiness.window.waiting > 0" class="text-muted-foreground">
+        <p class="text-neutral-muted">{{ $t("tests.readiness.window", readiness.window) }}</p>
+        <p v-if="readiness.window.waiting > 0" class="text-neutral-muted">
           {{ $t("tests.readiness.waiting", { count: readiness.window.waiting }) }}
         </p>
         <p class="font-medium" :data-testid="`readiness-hint-${readiness.hint}`">

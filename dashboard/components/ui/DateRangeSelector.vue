@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-center space-x-2">
-    <Calendar class="h-4 w-4 min-w-4 min-h-4 text-muted-foreground" />
+    <Calendar class="h-4 w-4 min-w-4 min-h-4 text-neutral-muted" />
 
     <!-- Preset Options Dropdown -->
     <DropdownMenu>
@@ -31,7 +31,7 @@
         class="w-36"
         @input="updateCustomDate('startDate', $event.target.value)"
       />
-      <span class="text-muted-foreground">to</span>
+      <span class="text-neutral-muted">to</span>
       <Input
         :value="customDates.endDate"
         type="date"

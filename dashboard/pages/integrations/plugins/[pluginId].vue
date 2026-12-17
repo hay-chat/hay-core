@@ -174,7 +174,7 @@
                 <Button
                   variant="outline"
                   size="icon"
-                  :aria-label="$t('pluginSettings.actions.more')"
+                  :tooltip="$t('pluginSettings.actions.more')"
                   data-testid="plugin-more-menu"
                 >
                   <MoreHorizontal class="h-4 w-4" />

@@ -44,7 +44,12 @@
               :checked="isSelected(doc.id)"
               @click="toggleDocument(doc.id)"
             />
-            <Button variant="ghost" size="icon-sm" @click="openPreview(doc.id)">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              :tooltip="$t('documents.actions.view')"
+              @click="openPreview(doc.id)"
+            >
               <Eye class="h-4 w-4" />
             </Button>
           </div>
@@ -74,7 +79,12 @@
               :checked="isSelected(doc.id)"
               @click="toggleDocument(doc.id)"
             />
-            <Button variant="ghost" size="icon-sm" @click="openPreview(doc.id)">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              :tooltip="$t('documents.actions.view')"
+              @click="openPreview(doc.id)"
+            >
               <Eye class="h-4 w-4" />
             </Button>
           </div>

@@ -13,7 +13,7 @@
         </div>
       </CardHeader>
       <CardContent class="space-y-6">
-        <p class="text-sm text-muted-foreground">
+        <p class="text-sm text-neutral-muted">
           {{ userStore.isAdmin ? $t("suspended.ownerHint") : $t("suspended.memberHint") }}
         </p>
 

@@ -14,7 +14,7 @@
       </CardHeader>
       <CardContent>
         <div class="space-y-4">
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-neutral-muted">
             {{
               $t("unauthorized.requiresRole", {
                 role: requiredRole,
@@ -26,7 +26,7 @@
 
           <div class="bg-muted/50 p-4 rounded-lg">
             <h4 class="font-medium mb-2 text-sm">{{ $t("unauthorized.whatYouCanDo") }}</h4>
-            <ul class="list-disc list-inside space-y-1 text-sm text-muted-foreground">
+            <ul class="list-disc list-inside space-y-1 text-sm text-neutral-muted">
               <li>{{ $t("unauthorized.contactAdmin") }}</li>
               <li>{{ $t("unauthorized.switchOrg") }}</li>
               <li>{{ $t("unauthorized.returnDashboard") }}</li>

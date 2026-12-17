@@ -5,6 +5,7 @@
         variant="ghost"
         class="feedback-btn feedback-btn-good"
         size="sm"
+        :tooltip="$t('conversations.feedback.good')"
         :disabled="isSubmitting"
         @click="handleFeedback('good')"
       >
@@ -14,6 +15,7 @@
         variant="ghost"
         class="feedback-btn feedback-btn-bad"
         size="sm"
+        :tooltip="$t('conversations.feedback.bad')"
         :disabled="isSubmitting"
         @click="handleFeedback('bad')"
       >
@@ -154,17 +156,18 @@ const resetFeedback = () => {
   gap: 0.25rem;
 }
 
-.feedback-btn {
+/* :deep, because a button with a tooltip is not this component's direct child. */
+.feedback-buttons :deep(.feedback-btn) {
   padding: 0.25rem;
   height: auto;
 }
 
-.feedback-btn-good:hover {
+.feedback-buttons :deep(.feedback-btn-good:hover) {
   color: var(--color-green);
   background-color: var(--color-green-50);
 }
 
-.feedback-btn-bad:hover {
+.feedback-buttons :deep(.feedback-btn-bad:hover) {
   color: var(--color-destructive);
   background-color: var(--color-destructive-50);
 }
@@ -173,6 +176,6 @@ const resetFeedback = () => {
   display: flex;
   align-items: center;
   font-size: 0.75rem;
-  color: var(--neutral-muted);
+  color: var(--color-neutral-muted);
 }
 </style>

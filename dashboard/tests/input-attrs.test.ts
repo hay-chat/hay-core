@@ -37,4 +37,17 @@ describe("Input attributes", () => {
     expect(wrapper.attributes("data-testid")).toBe("terms-field");
     wrapper.unmount();
   });
+
+  it("labels a checkbox with slot content, so a label can hold links", () => {
+    const wrapper = mount(Input, {
+      props: { type: "checkbox", modelValue: false },
+      attrs: { id: "terms" },
+      slots: { default: 'I agree to the <a href="/terms">Terms</a>' },
+      global: { stubs },
+    });
+    const label = wrapper.find("label");
+    expect(label.attributes("for")).toBe("terms");
+    expect(label.text()).toBe("I agree to the Terms");
+    expect(label.find("a").exists()).toBe(true);
+  });
 });

@@ -1,5 +1,5 @@
 <template>
-  <DropdownMenu>
+  <DropdownMenu class="w-full">
     <DropdownMenuTrigger as-child>
       <button
         v-if="userStore.activeOrganization"

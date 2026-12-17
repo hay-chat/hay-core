@@ -40,7 +40,7 @@
 
         <p
           v-else-if="searched && orders.length === 0"
-          class="mt-6 text-sm text-muted-foreground"
+          class="mt-6 text-sm text-neutral-muted"
           data-testid="evidence-empty"
         >
           {{ emptyText }}
@@ -57,7 +57,7 @@
               <p class="font-medium">
                 {{ $t("evidence.order.label", { number: order.orderLabel ?? order.orderKey }) }}
               </p>
-              <p class="text-xs text-muted-foreground">
+              <p class="text-xs text-neutral-muted">
                 {{
                   order.platform ??
                   (order.pluginId ? order.pluginId : $t("evidence.order.fromMessages"))
@@ -90,7 +90,7 @@
         >
           <div class="min-w-0 flex-1">
             <p class="font-medium">{{ $t("evidence.conversationOnly.title") }}</p>
-            <p class="text-xs text-muted-foreground">
+            <p class="text-xs text-neutral-muted">
               {{ $t("evidence.conversationOnly.description") }}
             </p>
           </div>
@@ -124,7 +124,7 @@
             :options="templateOptions"
             data-testid="evidence-template"
           />
-          <p class="mt-1 text-xs text-muted-foreground">
+          <p class="mt-1 text-xs text-neutral-muted">
             {{ $t("evidence.options.templateHelp") }}
           </p>
         </div>
@@ -147,7 +147,7 @@
             {{ $t("evidence.options.zip") }}
           </Button>
         </div>
-        <p class="text-xs text-muted-foreground">{{ $t("evidence.options.zipHelp") }}</p>
+        <p class="text-xs text-neutral-muted">{{ $t("evidence.options.zipHelp") }}</p>
         <Alert v-if="lastResult?.imagesOmitted" variant="info">
           <AlertDescription>{{ $t("evidence.options.imagesOmitted") }}</AlertDescription>
         </Alert>
@@ -161,7 +161,7 @@
       <CardHeader>
         <CardTitle class="text-base">{{ $t("evidence.notes.title") }}</CardTitle>
       </CardHeader>
-      <CardContent class="space-y-3 text-sm text-muted-foreground">
+      <CardContent class="space-y-3 text-sm text-neutral-muted">
         <p>{{ $t("evidence.notes.honest") }}</p>
         <p data-testid="evidence-retention-note">
           {{

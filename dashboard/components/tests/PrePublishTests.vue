@@ -2,18 +2,18 @@
   <div class="rounded-md border border-border p-3 text-sm" data-testid="pre-publish-tests">
     <p class="font-medium">{{ $t("tests.regression.title") }}</p>
 
-    <p v-if="state === 'loading'" class="mt-1 text-muted-foreground">
+    <p v-if="state === 'loading'" class="mt-1 text-neutral-muted">
       {{ $t("tests.regression.checking") }}
     </p>
-    <p v-else-if="state === 'none'" class="mt-1 text-muted-foreground">
+    <p v-else-if="state === 'none'" class="mt-1 text-neutral-muted">
       {{ $t("tests.regression.none") }}
     </p>
-    <p v-else-if="state === 'error'" class="mt-1 text-muted-foreground">
+    <p v-else-if="state === 'error'" class="mt-1 text-neutral-muted">
       {{ errorMessage }}
     </p>
 
     <template v-else-if="results">
-      <p v-if="results.inProgress > 0" class="mt-1 text-muted-foreground">
+      <p v-if="results.inProgress > 0" class="mt-1 text-neutral-muted">
         {{
           $t("tests.regression.running", {
             done: results.cases.length - results.inProgress,
@@ -21,7 +21,7 @@
           })
         }}
       </p>
-      <p v-else-if="results.failing === 0" class="mt-1 text-muted-foreground">
+      <p v-else-if="results.failing === 0" class="mt-1 text-neutral-muted">
         {{ $t("tests.regression.allPassed", { count: results.cases.length }) }}
       </p>
       <template v-else>
@@ -44,7 +44,7 @@
             </span>
           </li>
         </ul>
-        <p class="mt-2 text-xs text-muted-foreground">{{ $t("tests.regression.warnOnly") }}</p>
+        <p class="mt-2 text-xs text-neutral-muted">{{ $t("tests.regression.warnOnly") }}</p>
       </template>
       <Button
         variant="link"

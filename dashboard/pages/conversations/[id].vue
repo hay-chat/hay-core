@@ -111,7 +111,7 @@
                 <Button
                   variant="outline"
                   size="icon"
-                  :aria-label="$t('conversations.detail.moreActions')"
+                  :tooltip="$t('conversations.detail.moreActions')"
                 >
                   <MoreHorizontal class="h-4 w-4" />
                 </Button>
@@ -155,7 +155,7 @@
               size="icon"
               class="lg:!hidden"
               data-testid="conversation-details-toggle"
-              :aria-label="$t('conversations.detail.details')"
+              :tooltip="$t('conversations.detail.details')"
               @click="showDetailsSheet = true"
             >
               <PanelRight class="h-4 w-4" />
@@ -237,7 +237,7 @@
                   size="icon"
                   data-testid="conversation-actions-menu"
                   :loading="isExporting || isMarkingSpam"
-                  :aria-label="$t('conversations.detail.moreActions')"
+                  :tooltip="$t('conversations.detail.moreActions')"
                 >
                   <MoreHorizontal class="h-4 w-4" />
                 </Button>
@@ -297,7 +297,7 @@
               size="icon"
               class="lg:!hidden"
               data-testid="conversation-details-toggle"
-              :aria-label="$t('conversations.detail.details')"
+              :tooltip="$t('conversations.detail.details')"
               @click="showDetailsSheet = true"
             >
               <PanelRight class="h-4 w-4" />
@@ -474,15 +474,13 @@
               <div class="flex-1">
                 <div class="bg-background-tertiary p-3 rounded-lg">
                   <div class="flex space-x-1">
+                    <div class="w-2 h-2 bg-neutral-muted/50 rounded-full animate-bounce" />
                     <div
-                      class="w-2 h-2 bg-background-tertiary-foreground/50 rounded-full animate-bounce"
-                    />
-                    <div
-                      class="w-2 h-2 bg-background-tertiary-foreground/50 rounded-full animate-bounce"
+                      class="w-2 h-2 bg-neutral-muted/50 rounded-full animate-bounce"
                       style="animation-delay: 0.1s"
                     />
                     <div
-                      class="w-2 h-2 bg-background-tertiary-foreground/50 rounded-full animate-bounce"
+                      class="w-2 h-2 bg-neutral-muted/50 rounded-full animate-bounce"
                       style="animation-delay: 0.2s"
                     />
                   </div>
@@ -650,8 +648,7 @@
               size="icon"
               class="flex-shrink-0"
               data-testid="composer-attach"
-              :aria-label="$t('conversations.attachment.attach')"
-              :title="$t('conversations.attachment.attach')"
+              :tooltip="$t('conversations.attachment.attach')"
               :disabled="isReplyWindowClosed || pendingAttachments.length >= MAX_COMPOSER_FILES"
               @click="composerAttachments?.open()"
             >
@@ -673,7 +670,7 @@
             <Button
               type="submit"
               :loading="isSendingMessage"
-              :aria-label="$t('conversations.detail.sendMessage')"
+              :tooltip="$t('conversations.detail.sendMessage')"
               :disabled="!canSendMessage"
             >
               <Send class="h-4 w-4" />

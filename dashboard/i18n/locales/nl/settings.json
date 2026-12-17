@@ -295,7 +295,8 @@
       "description": "\"{site}\" wil koppelen met de organisatie {organization}. Bevestig om je organisatie-ID terug te sturen naar de site.",
       "confirm": "{site} koppelen aan deze organisatie",
       "switchHint": "Verkeerde organisatie? Wissel eerst in de zijbalk."
-    }
+    },
+    "revoke": "Intrekken"
   },
   "webchat": {
     "title": "Webchat",

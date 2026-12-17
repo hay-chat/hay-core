@@ -22,7 +22,7 @@
             type="password"
             :label="$t('tests.import.gorgiasApiKey')"
           />
-          <p class="text-xs text-muted-foreground">{{ $t("tests.import.gorgiasHelp") }}</p>
+          <p class="text-xs text-neutral-muted">{{ $t("tests.import.gorgiasHelp") }}</p>
         </template>
 
         <template v-else>
@@ -39,7 +39,7 @@
             :placeholder="format === 'paste' ? $t('tests.import.contentPlaceholder') : ''"
           />
           <label class="block text-sm">
-            <span class="mb-1 block text-muted-foreground">{{ $t("tests.import.file") }}</span>
+            <span class="mb-1 block text-neutral-muted">{{ $t("tests.import.file") }}</span>
             <input type="file" accept=".csv,.txt" class="text-sm" @change="readFile" />
           </label>
         </template>

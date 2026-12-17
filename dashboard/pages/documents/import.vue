@@ -244,7 +244,12 @@
             <Badge variant="outline">
               {{ getFileExtension(file.name) }}
             </Badge>
-            <Button variant="ghost" size="sm" @click="removeFile(index)">
+            <Button
+              variant="ghost"
+              size="sm"
+              :tooltip="$t('common.remove')"
+              @click="removeFile(index)"
+            >
               <X class="h-4 w-4" />
             </Button>
           </div>

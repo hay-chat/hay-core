@@ -1,6 +1,24 @@
 <template>
+  <TooltipProvider v-if="tooltip" :delay-duration="300" ignore-non-keyboard-focus>
+    <TooltipRoot>
+      <TooltipTrigger as-child>
+        <Button v-bind="{ 'aria-label': tooltip, ...$attrs, ...props, tooltip: undefined }">
+          <slot />
+        </Button>
+      </TooltipTrigger>
+      <TooltipPortal>
+        <TooltipContent
+          :side-offset="4"
+          class="z-50 rounded-md bg-neutral-900 px-2 py-1 text-xs font-medium text-white shadow-md"
+        >
+          {{ tooltip }}
+        </TooltipContent>
+      </TooltipPortal>
+    </TooltipRoot>
+  </TooltipProvider>
   <component
     :is="href ? 'a' : 'button'"
+    v-else
     :class="cn(buttonVariants({ variant, size }), props.class)"
     :disabled="!href && (disabled || loading)"
     :href="href"
@@ -44,7 +62,17 @@
 
 <script setup lang="ts">
 import { type VariantProps, cva } from "class-variance-authority";
+import {
+  TooltipContent,
+  TooltipPortal,
+  TooltipProvider,
+  TooltipRoot,
+  TooltipTrigger,
+} from "reka-ui";
 import { cn } from "@/lib/utils";
+
+// With a tooltip, the template renders this component again as the tooltip's trigger.
+defineOptions({ inheritAttrs: false });
 
 const buttonVariants = cva("btn-base", {
   variants: {
@@ -80,6 +108,8 @@ export interface ButtonProps {
   class?: string | Record<string, boolean> | (string | Record<string, boolean>)[];
   href?: string;
   target?: string;
+  /** For icon-only buttons: what the button does, shown on hover and read by screen readers. */
+  tooltip?: string;
 }
 
 const props = withDefaults(defineProps<ButtonProps>(), {
@@ -207,11 +237,13 @@ const props = withDefaults(defineProps<ButtonProps>(), {
 }
 
 .btn-size-icon {
+  flex-shrink: 0;
   height: 2.5rem;
   width: 2.5rem;
 }
 
 .btn-size-icon-sm {
+  flex-shrink: 0;
   height: 1.75rem;
   width: 1.75rem;
 }

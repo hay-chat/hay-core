@@ -31,20 +31,20 @@
         <div class="border rounded-lg p-6 space-y-4 bg-gray-50">
           <div class="space-y-3">
             <div>
-              <p class="text-sm text-gray-600">Role</p>
+              <p class="text-sm text-neutral-muted">Role</p>
               <p class="font-medium capitalize">{{ invitation.role }}</p>
             </div>
             <div v-if="invitation.invitedBy">
-              <p class="text-sm text-gray-600">Invited by</p>
+              <p class="text-sm text-neutral-muted">Invited by</p>
               <p class="font-medium">{{ invitation.invitedBy.name }}</p>
-              <p class="text-sm text-gray-500">{{ invitation.invitedBy.email }}</p>
+              <p class="text-sm text-neutral-muted">{{ invitation.invitedBy.email }}</p>
             </div>
             <div v-if="invitation.message">
-              <p class="text-sm text-gray-600">Message</p>
+              <p class="text-sm text-neutral-muted">Message</p>
               <p class="text-sm">{{ invitation.message }}</p>
             </div>
             <div>
-              <p class="text-sm text-gray-600">Expires</p>
+              <p class="text-sm text-neutral-muted">Expires</p>
               <p class="text-sm">{{ formatDateTime(invitation.expiresAt) }}</p>
             </div>
           </div>

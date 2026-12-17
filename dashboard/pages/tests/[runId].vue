@@ -23,13 +23,13 @@
           <p class="font-medium">
             {{ $t("tests.report.estimated", { count: report.sampleSize }) }}
           </p>
-          <p v-if="report.inProgress > 0" class="text-muted-foreground">
+          <p v-if="report.inProgress > 0" class="text-neutral-muted">
             {{ $t("tests.report.inProgress", { count: report.inProgress }) }}
           </p>
-          <p v-if="report.notJudged > 0" class="text-muted-foreground">
+          <p v-if="report.notJudged > 0" class="text-neutral-muted">
             {{ $t("tests.report.notJudged", { count: report.notJudged }) }}
           </p>
-          <p v-if="agreementTotal > 0" class="text-muted-foreground">
+          <p v-if="agreementTotal > 0" class="text-neutral-muted">
             {{ $t("tests.report.agreement", report.agreement) }}
           </p>
         </CardContent>
@@ -54,10 +54,10 @@
           <CardDescription>{{ $t(`tests.report.bucketHelp.${group.bucket}`) }}</CardDescription>
         </CardHeader>
         <CardContent class="space-y-4">
-          <p v-if="group.count === 0" class="text-sm text-muted-foreground">
+          <p v-if="group.count === 0" class="text-sm text-neutral-muted">
             {{ $t("tests.report.empty") }}
           </p>
-          <p v-else-if="group.count > group.examples.length" class="text-xs text-muted-foreground">
+          <p v-else-if="group.count > group.examples.length" class="text-xs text-neutral-muted">
             {{ $t("tests.report.showing", { shown: group.examples.length, count: group.count }) }}
           </p>
 
@@ -66,18 +66,18 @@
             :key="example.itemId"
             class="space-y-3 rounded-md border border-border p-3"
           >
-            <p v-if="example.title" class="text-xs font-medium text-muted-foreground">
+            <p v-if="example.title" class="text-xs font-medium text-neutral-muted">
               {{ example.title }}
             </p>
             <div class="grid gap-3 md:grid-cols-3">
               <div>
-                <p class="mb-1 text-xs font-medium text-muted-foreground">
+                <p class="mb-1 text-xs font-medium text-neutral-muted">
                   {{ $t("tests.report.customer") }}
                 </p>
                 <p class="whitespace-pre-wrap text-sm">{{ example.customerMessage }}</p>
               </div>
               <div>
-                <p class="mb-1 text-xs font-medium text-muted-foreground">
+                <p class="mb-1 text-xs font-medium text-neutral-muted">
                   {{ $t("tests.report.aiReply") }}
                 </p>
                 <p class="whitespace-pre-wrap text-sm">
@@ -85,7 +85,7 @@
                 </p>
               </div>
               <div>
-                <p class="mb-1 text-xs font-medium text-muted-foreground">
+                <p class="mb-1 text-xs font-medium text-neutral-muted">
                   {{
                     example.expectedOutcome
                       ? $t("tests.report.expected")
@@ -103,7 +103,7 @@
             </div>
 
             <div v-if="example.mockedCalls.length > 0" class="text-xs">
-              <span class="text-muted-foreground">{{ $t("tests.report.mockedCalls") }}</span>
+              <span class="text-neutral-muted">{{ $t("tests.report.mockedCalls") }}</span>
               <Badge
                 v-for="(call, index) in example.mockedCalls"
                 :key="index"
@@ -113,10 +113,10 @@
                 {{ call.name }}
               </Badge>
             </div>
-            <p v-if="example.storeDataChanged" class="text-xs text-muted-foreground">
+            <p v-if="example.storeDataChanged" class="text-xs text-neutral-muted">
               {{ $t("tests.report.storeDataChanged") }}
             </p>
-            <p v-if="example.reasoning" class="text-xs text-muted-foreground">
+            <p v-if="example.reasoning" class="text-xs text-neutral-muted">
               <span class="font-medium">{{ $t("tests.report.judge") }}:</span>
               {{ example.reasoning }}
             </p>

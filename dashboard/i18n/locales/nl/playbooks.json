@@ -19,6 +19,8 @@
     "confirmLeave": "Pagina verlaten",
     "leave": "Verlaten",
     "moreActions": "Meer acties",
+    "showCards": "Als kaarten tonen",
+    "showTable": "Als tabel tonen",
     "edit": "Bewerken",
     "duplicate": "Dupliceren",
     "copyTitle": "{name} (kopie)",

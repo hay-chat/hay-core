@@ -263,7 +263,7 @@
                 <component :is="sentiment.icon" :class="['h-8 w-8', sentiment.iconClass]" />
                 <div>
                   <p class="font-medium text-foreground capitalize">{{ sentiment.type }}</p>
-                  <p class="text-sm text-muted-foreground">
+                  <p class="text-sm text-neutral-muted">
                     {{ $t("dashboard.sentiment.messages", { count: sentiment.count }) }}
                   </p>
                 </div>
@@ -275,7 +275,7 @@
               </div>
             </div>
           </div>
-          <div v-else class="text-center py-8 text-muted-foreground">
+          <div v-else class="text-center py-8 text-neutral-muted">
             <Smile class="h-12 w-12 mx-auto mb-2 opacity-50" />
             <p>{{ $t("dashboard.sentiment.emptyTitle") }}</p>
             <p class="text-sm mt-2">{{ $t("dashboard.sentiment.emptyDescription") }}</p>

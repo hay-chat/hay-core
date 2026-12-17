@@ -8,22 +8,22 @@
       <div class="percentage"></div>
       <div class="mask"></div>
       <span class="value text-3xl font-bold">{{ displayValue }}</span>
-      <span class="label text-sm text-muted-foreground">{{ displayLabel }}</span>
+      <span class="label text-sm text-neutral-muted">{{ displayLabel }}</span>
     </div>
 
     <!-- Sentiment breakdown if provided -->
     <div v-if="showBreakdown && counts" class="mt-6 grid grid-cols-3 gap-4 text-center w-full">
       <div>
         <div class="text-2xl text-green-600">{{ counts.pos }}</div>
-        <div class="text-xs text-muted-foreground">Positive</div>
+        <div class="text-xs text-neutral-muted">Positive</div>
       </div>
       <div>
-        <div class="text-2xl text-gray-500">{{ counts.neu }}</div>
-        <div class="text-xs text-muted-foreground">Neutral</div>
+        <div class="text-2xl text-neutral-muted">{{ counts.neu }}</div>
+        <div class="text-xs text-neutral-muted">Neutral</div>
       </div>
       <div>
         <div class="text-2xl text-red-600">{{ counts.neg }}</div>
-        <div class="text-xs text-muted-foreground">Negative</div>
+        <div class="text-xs text-neutral-muted">Negative</div>
       </div>
     </div>
   </div>

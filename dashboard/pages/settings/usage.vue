@@ -41,7 +41,7 @@
             <Alert v-if="summary.agentPaused.paused" variant="warning">
               <AlertDescription>{{ $t("usage.meter.paused") }}</AlertDescription>
             </Alert>
-            <p class="text-xs text-muted-foreground">
+            <p class="text-xs text-neutral-muted">
               {{
                 summary.period.source === "billing"
                   ? $t("usage.meter.periodNote")
@@ -57,7 +57,7 @@
                 "
                 class="h-2"
               />
-              <p class="text-sm text-muted-foreground" data-testid="usage-included">
+              <p class="text-sm text-neutral-muted" data-testid="usage-included">
                 {{
                   $t("usage.meter.included", {
                     included: summary.includedResolutions.toLocaleString(),
@@ -67,7 +67,7 @@
             </template>
             <!-- TODO: core does not receive the overage state from the billing operator;
                  show it here once it does (no backoffice call from core). -->
-            <p class="text-xs text-muted-foreground">{{ $t("usage.meter.planNote") }}</p>
+            <p class="text-xs text-neutral-muted">{{ $t("usage.meter.planNote") }}</p>
           </CardContent>
         </Card>
 
@@ -83,7 +83,7 @@
               </div>
               <div
                 v-if="summary.breakdown.pendingReview > 0"
-                class="flex justify-between gap-4 pl-4 text-muted-foreground"
+                class="flex justify-between gap-4 pl-4 text-neutral-muted"
               >
                 <dt>{{ $t("usage.breakdown.pendingReview") }}</dt>
                 <dd class="tabular-nums">{{ summary.breakdown.pendingReview }}</dd>
@@ -102,7 +102,7 @@
               <div
                 v-for="outcome in NOT_BILLED"
                 :key="outcome"
-                class="flex justify-between gap-4 text-muted-foreground"
+                class="flex justify-between gap-4 text-neutral-muted"
               >
                 <dt>{{ $t(`usage.breakdown.outcomes.${outcome}`) }}</dt>
                 <dd class="tabular-nums">{{ summary.breakdown.notBilled[outcome] }}</dd>
@@ -117,7 +117,7 @@
           <div class="space-y-1.5">
             <CardTitle>{{ $t("usage.ledger.title") }}</CardTitle>
             <CardDescription>{{ $t("usage.ledger.description") }}</CardDescription>
-            <p class="text-xs text-muted-foreground" data-testid="usage-exclusions">
+            <p class="text-xs text-neutral-muted" data-testid="usage-exclusions">
               {{
                 summary.exclusions.open
                   ? $t("usage.ledger.exclusionsUsed", {
@@ -134,7 +134,7 @@
           </Button>
         </CardHeader>
         <CardContent>
-          <p v-if="items.length === 0" class="py-12 text-center text-sm text-muted-foreground">
+          <p v-if="items.length === 0" class="py-12 text-center text-sm text-neutral-muted">
             {{ $t("usage.ledger.empty") }}
           </p>
 
@@ -152,11 +152,11 @@
                     {{ $t(`usage.ledger.statuses.${item.status}`) }}
                   </Badge>
                 </div>
-                <p class="text-xs text-muted-foreground">
+                <p class="text-xs text-neutral-muted">
                   {{ formatDateTime(item.closedAt) }}
                   <template v-if="item.conversationTitle"> · {{ item.conversationTitle }}</template>
                 </p>
-                <p v-if="item.classificationReason" class="text-xs text-muted-foreground">
+                <p v-if="item.classificationReason" class="text-xs text-neutral-muted">
                   {{ item.classificationReason }}
                 </p>
                 <p v-if="item.exclusionReason" class="text-xs">
@@ -185,7 +185,7 @@
                 >
                   {{ $t("usage.ledger.openConversation") }}
                 </NuxtLink>
-                <span v-else class="text-xs text-muted-foreground">
+                <span v-else class="text-xs text-neutral-muted">
                   {{ $t("usage.ledger.conversationDeleted") }}
                 </span>
                 <Button
@@ -208,7 +208,7 @@
             <Button variant="outline" :disabled="page <= 1 || loading" @click="page--">
               {{ $t("usage.ledger.previous") }}
             </Button>
-            <span class="text-sm text-muted-foreground">
+            <span class="text-sm text-neutral-muted">
               {{ $t("usage.ledger.pageOf", { page, pages: pageCount }) }}
             </span>
             <Button variant="outline" :disabled="page >= pageCount || loading" @click="page++">

@@ -21,6 +21,15 @@ vi.stubGlobal("useI18n", () => ({ locale, t: (key: string) => key }));
 const { default: LanguageSelect } = await import("../components/LanguageSelect.vue");
 
 describe("language options", () => {
+  it("name languages the browser has no name for, in the display language", () => {
+    const of = vi
+      .spyOn(Intl.DisplayNames.prototype, "of")
+      .mockImplementation((code: string) => code);
+    expect(languageOptions(["cr"], "en")[0].name).toBe("Cree");
+    expect(languageOptions(["bo"], "pt-BR")[0].name).toBe("tibetano");
+    of.mockRestore();
+  });
+
   it("are named and sorted in the display language", () => {
     const names = languageOptions(["de", "pt", "en"], "pt-BR").map((option) => option.name);
     expect(names).toEqual(["alemão", "inglês", "português (Brasil)"]);
@@ -109,6 +118,13 @@ describe("LanguageSelect", () => {
   it("shows the none label when nothing is selected", () => {
     const wrapper = mountSelect({ modelValue: null, allowNone: true, noneLabel: "Off" });
     expect(wrapper.find("button").text()).toContain("Off");
+    wrapper.unmount();
+  });
+
+  it("anchors the list to its trigger instead of the foot of the page", async () => {
+    const wrapper = mountSelect({ modelValue: "en", codes: ["en", "fr"] });
+    await openList(wrapper);
+    expect(document.body.querySelector("[data-reka-popper-content-wrapper]")).not.toBeNull();
     wrapper.unmount();
   });
 });

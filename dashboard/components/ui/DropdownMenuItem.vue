@@ -1,21 +1,23 @@
 <template>
-  <MenuItem v-slot="{ active }">
-    <button
-      :class="[
-        'relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors whitespace-nowrap',
-        active ? 'bg-accent text-accent-foreground' : '',
-        $attrs['class'],
-      ]"
-      v-bind="$attrs"
-      @click="$emit('click')"
-    >
-      <slot />
-    </button>
-  </MenuItem>
+  <RekaDropdownMenuItem
+    :class="
+      cn(
+        'relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors whitespace-nowrap data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none',
+        props.class,
+      )
+    "
+    @select="$emit('click')"
+  >
+    <slot />
+  </RekaDropdownMenuItem>
 </template>
 
 <script setup lang="ts">
-import { MenuItem } from "@headlessui/vue";
+import type { HTMLAttributes } from "vue";
+import { DropdownMenuItem as RekaDropdownMenuItem } from "reka-ui";
+import { cn } from "@/lib/utils";
+
+const props = defineProps<{ class?: HTMLAttributes["class"] }>();
 
 defineEmits<{
   click: [];

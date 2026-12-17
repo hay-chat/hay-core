@@ -1,9 +1,16 @@
 <template>
-  <Menu as="div" class="relative inline-flex text-left w-full">
-    <slot />
-  </Menu>
+  <div class="relative inline-flex text-left">
+    <!-- Not modal: a menu item may open a dialog, which must not find the page locked. -->
+    <DropdownMenuRoot :modal="false" @update:open="$emit('update:open', $event)">
+      <slot />
+    </DropdownMenuRoot>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { Menu } from "@headlessui/vue";
+import { DropdownMenuRoot } from "reka-ui";
+
+defineEmits<{
+  "update:open": [value: boolean];
+}>();
 </script>

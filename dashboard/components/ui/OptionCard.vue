@@ -13,7 +13,7 @@
     <component
       :is="props.icon"
       v-if="props.icon"
-      class="h-4 w-4 flex-shrink-0 ml-3 text-muted-foreground mr-1"
+      class="h-4 w-4 flex-shrink-0 ml-3 text-neutral-muted mr-1"
     />
     <img
       v-else-if="props.image"

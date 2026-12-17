@@ -90,7 +90,8 @@
     "processing": "Processing...",
     "tryAgain": "Try Again",
     "showing": "Showing {from} to {to} of {total}",
-    "viewDetails": "View Details"
+    "viewDetails": "View Details",
+    "moreActions": "More actions"
   },
   "languageSelect": {
     "placeholder": "Select a language",

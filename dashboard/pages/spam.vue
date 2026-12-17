@@ -1,7 +1,7 @@
 <template>
   <Page :title="$t('home.spam.title')" :description="$t('home.spam.description')">
     <template #header>
-      <Button variant="outline" size="icon" :aria-label="$t('common.refresh')" @click="load(true)">
+      <Button variant="outline" size="icon" :tooltip="$t('common.refresh')" @click="load(true)">
         <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': loading }" />
       </Button>
     </template>

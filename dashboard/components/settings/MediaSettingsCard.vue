@@ -8,7 +8,7 @@
     <CardContent v-if="loaded" class="space-y-6">
       <div class="space-y-1">
         <Input v-model="readImages" type="switch" :label="$t('customerPrivacy.media.readImages')" />
-        <p class="text-sm text-muted-foreground">
+        <p class="text-sm text-neutral-muted">
           {{ $t("customerPrivacy.media.readImagesHint") }}
         </p>
       </div>
@@ -20,10 +20,10 @@
           :label="$t('customerPrivacy.media.allowIdDocuments')"
           :disabled="!userStore.isOwner"
         />
-        <p class="text-sm text-muted-foreground">
+        <p class="text-sm text-neutral-muted">
           {{ $t("customerPrivacy.media.allowIdDocumentsHint") }}
         </p>
-        <p v-if="!userStore.isOwner" class="text-sm text-muted-foreground">
+        <p v-if="!userStore.isOwner" class="text-sm text-neutral-muted">
           {{ $t("customerPrivacy.media.ownerOnly") }}
         </p>
       </div>
@@ -35,7 +35,7 @@
           :label="$t('customerPrivacy.media.caseEmail')"
           :placeholder="$t('customerPrivacy.media.caseEmailPlaceholder')"
         />
-        <p class="text-sm text-muted-foreground">
+        <p class="text-sm text-neutral-muted">
           {{ $t("customerPrivacy.media.caseEmailHint") }}
         </p>
       </div>

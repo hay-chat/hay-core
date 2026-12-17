@@ -73,7 +73,7 @@
         type="submit"
         :loading="sending || awaitingReply"
         :disabled="!draft.trim()"
-        :aria-label="$t('setup.chat.send')"
+        :tooltip="$t('setup.chat.send')"
       >
         <ArrowUp class="h-4 w-4" aria-hidden="true" />
       </Button>

@@ -15,7 +15,7 @@ import { PlaybookSuggestionService } from "../../../services/playbook-suggestion
 import { documentRepository } from "../../../repositories/document.repository";
 import { In } from "typeorm";
 import { fitsInBytes } from "@server/lib/validation/json-record";
-import { listPlaybookTemplates } from "../../../services/product-case/templates";
+import { listPlaybookTemplates, TEMPLATE_LOCALES } from "../../../services/playbook-templates";
 
 const playbookService = new PlaybookService();
 
@@ -109,7 +109,7 @@ async function auditPlaybook(
 export const playbooksRouter = t.router({
   // D8-14: ready-made playbooks; the dashboard creates a draft from one.
   templates: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.READ)
-    .input(z.object({ locale: z.enum(["en", "pt-BR"]).default("en") }))
+    .input(z.object({ locale: z.enum(TEMPLATE_LOCALES).default("en") }))
     .query(({ input }) => listPlaybookTemplates(input.locale)),
 
   list: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.READ).query(async ({ ctx }) => {

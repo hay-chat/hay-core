@@ -131,7 +131,7 @@
                 :disabled="logoUpload.isUploading.value"
                 @change="handleLogoSelect"
               />
-              <p class="text-sm text-muted-foreground">
+              <p class="text-sm text-neutral-muted">
                 {{ $t("organization.logoRecommended") }}
               </p>
               <p v-if="logoUpload.error.value" class="text-sm text-destructive">
@@ -495,7 +495,7 @@
         <div class="flex items-center justify-between border p-4 rounded-lg">
           <div>
             <p class="font-medium">{{ $t("danger.deleteOrg") }}</p>
-            <p class="text-sm text-muted-foreground">
+            <p class="text-sm text-neutral-muted">
               {{ $t("danger.deleteOrgWarning") }}
             </p>
           </div>

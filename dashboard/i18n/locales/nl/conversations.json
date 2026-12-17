@@ -356,6 +356,11 @@
       "forwardFailed": "De case-e-mail kon niet worden verstuurd",
       "forwardNotConfigured": "Geen case-e-mailadres ingesteld (Instellingen > Klantprivacy)",
       "forwardAgain": "Opnieuw mailen"
+    },
+    "seeReasoning": "Redenering bekijken",
+    "feedback": {
+      "good": "Goed antwoord",
+      "bad": "Slecht antwoord"
     }
   }
 }

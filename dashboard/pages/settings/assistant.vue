@@ -102,14 +102,14 @@
         </CardContent>
       </Card>
 
-      <div class="flex justify-end space-x-4">
+      <ButtonGroup class="justify-end">
         <Button type="button" variant="outline" :disabled="isSubmitting" @click="resetForm">
           {{ $t("assistant.actions.cancel") }}
         </Button>
         <Button type="submit" :loading="isSubmitting">
           {{ $t("assistant.actions.save") }}
         </Button>
-      </div>
+      </ButtonGroup>
     </form>
 
     <!-- Unsaved Changes Confirmation Dialog -->

@@ -19,6 +19,8 @@
     "confirmLeave": "Leave Page",
     "leave": "Leave",
     "moreActions": "More actions",
+    "showCards": "Show as cards",
+    "showTable": "Show as table",
     "edit": "Edit",
     "duplicate": "Duplicate",
     "copyTitle": "{name} (copy)",

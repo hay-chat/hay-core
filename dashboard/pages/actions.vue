@@ -37,7 +37,7 @@
       <CardContent class="pt-6">
         <Loading v-if="loading && items.length === 0" />
 
-        <p v-else-if="items.length === 0" class="py-12 text-center text-sm text-muted-foreground">
+        <p v-else-if="items.length === 0" class="py-12 text-center text-sm text-neutral-muted">
           {{ hasFilters ? $t("aiActions.log.emptyFiltered") : $t("aiActions.log.empty") }}
         </p>
 
@@ -55,7 +55,7 @@
                   {{ outcomeLabel(item.outcome) }}
                 </Badge>
               </div>
-              <p class="text-xs text-muted-foreground">
+              <p class="text-xs text-neutral-muted">
                 {{ formatDateTime(item.created_at) }} · {{ platformLabel(item.plugin_id) }}
                 <template v-if="item.category"> · {{ categoryLabel(item.category) }} </template>
                 <template v-if="item.read_only"> · {{ $t("aiActions.log.readOnly") }} </template>
@@ -80,7 +80,7 @@
           <Button variant="outline" :disabled="page <= 1 || loading" @click="page--">
             {{ $t("aiActions.log.previous") }}
           </Button>
-          <span class="text-sm text-muted-foreground">
+          <span class="text-sm text-neutral-muted">
             {{ $t("aiActions.log.pageOf", { page, pages: pageCount }) }}
           </span>
           <Button variant="outline" :disabled="page >= pageCount || loading" @click="page++">

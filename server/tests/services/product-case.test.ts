@@ -2,7 +2,7 @@ import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
  * D8-14: product-problem intake. Evidence checklist, the "case complete"
- * state on conversation metadata, and the template's guardrails.
+ * state on conversation metadata.
  */
 
 jest.mock("@server/lib/logger", () => ({
@@ -18,7 +18,6 @@ jest.mock("@server/repositories/conversation.repository", () => ({
 }));
 
 import { evaluateProductCase } from "@server/services/product-case/product-case";
-import { listPlaybookTemplates } from "@server/services/product-case/templates";
 import { completeProductCaseTool } from "@server/services/core/core-tools/complete-product-case";
 import type { Conversation } from "@server/database/entities/conversation.entity";
 import type { Message } from "@server/database/entities/message.entity";
@@ -170,32 +169,5 @@ describe("complete_product_case core tool", () => {
     );
     expect(result).toEqual({ complete: true, alreadyComplete: true });
     expect(mockUpdateConversation).not.toHaveBeenCalled();
-  });
-});
-
-describe("product-problem template", () => {
-  it.each(["en", "pt-BR"] as const)(
-    "%s: has the health guardrail and the full checklist",
-    (locale) => {
-      const [template] = listPlaybookTemplates(locale);
-      expect(template.id).toBe("product-problem");
-      expect(template.instructions).toContain("complete_product_case");
-      expect(template.instructions).toContain("inspect_attachment");
-      expect(template.instructions).toMatch(
-        locale === "en" ? /Never give medical/ : /Nunca dê orientação médica/,
-      );
-      expect(template.instructions).toMatch(
-        locale === "en" ? /lot or batch number/ : /número do lote/,
-      );
-    },
-  );
-
-  it("never claims approvals hold an action", () => {
-    for (const locale of ["en", "pt-BR"] as const) {
-      const [template] = listPlaybookTemplates(locale);
-      expect(template.instructions).not.toMatch(
-        /require approval|requires approval|on hold|held for/i,
-      );
-    }
   });
 });

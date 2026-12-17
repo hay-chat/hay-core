@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-screen items-center justify-center" aria-busy="true">
-    <p class="text-sm text-muted-foreground" aria-live="polite">{{ $t("suspended.loggingOut") }}</p>
+    <p class="text-sm text-neutral-muted" aria-live="polite">{{ $t("suspended.loggingOut") }}</p>
   </div>
 </template>
 

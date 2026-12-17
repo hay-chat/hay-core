@@ -84,7 +84,9 @@
             <p v-if="errors.password" class="text-sm text-red-600">
               {{ errors.password }}
             </p>
-            <p v-else class="text-sm text-gray-500">{{ $t("resetPassword.newPasswordHelper") }}</p>
+            <p v-else class="text-sm text-neutral-muted">
+              {{ $t("resetPassword.newPasswordHelper") }}
+            </p>
           </div>
 
           <div class="space-y-2">

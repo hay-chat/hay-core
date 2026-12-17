@@ -13,7 +13,7 @@
         </div>
       </CardHeader>
       <CardContent class="space-y-6">
-        <p v-if="userStore.user?.email" class="text-sm text-muted-foreground">
+        <p v-if="userStore.user?.email" class="text-sm text-neutral-muted">
           {{ $t("noAccess.signedInAs", { email: userStore.user.email }) }}
         </p>
         <div class="flex flex-wrap gap-2">

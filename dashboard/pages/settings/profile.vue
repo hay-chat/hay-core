@@ -51,7 +51,7 @@
           @change="handleAvatarSelect"
         />
 
-        <p class="text-sm text-muted-foreground">
+        <p class="text-sm text-neutral-muted">
           {{ $t("profile.photoRecommended") }}
         </p>
         <p v-if="avatarUpload.error.value" class="text-sm text-destructive">
@@ -167,7 +167,7 @@
               $t("profile.cancelChange")
             }}</Button>
           </div>
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-neutral-muted">
             {{ $t("profile.pendingEmailHelp") }}
           </p>
         </div>
@@ -880,7 +880,7 @@ const getEventColor = (action: string) => {
     "apikey.create": "text-orange-600",
     "apikey.revoke": "text-red-600",
   };
-  return colors[action] || "text-gray-600";
+  return colors[action] || "text-neutral-muted";
 };
 
 const formatEventAction = (action: string) => {
