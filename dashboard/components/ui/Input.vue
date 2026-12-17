@@ -55,7 +55,10 @@
         class="checkbox"
         @change="handleCheckboxChange"
       />
-      <Label v-if="label" :for="inputId">{{ label }}</Label>
+      <!-- The slot is for labels that need markup, such as links. -->
+      <Label v-if="label || $slots.default" :for="inputId">
+        <slot>{{ label }}</slot>
+      </Label>
     </div>
 
     <!-- Regular Input -->
@@ -459,6 +462,7 @@ onMounted(() => {
 }
 
 .checkbox {
+  flex-shrink: 0;
   width: 1rem;
   height: 1rem;
   border-radius: var(--border-radius-sm);
