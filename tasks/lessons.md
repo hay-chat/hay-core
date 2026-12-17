@@ -1,5 +1,11 @@
 # Lessons
 
+## Emailed links must not act on page load
+
+- Failure mode: `/decline-invitation` declined in `onMounted`. Three invitations to one customer were declined within a minute of sending, most likely by their mail provider's link scanner, and disappeared from the pending list.
+- Detection signal: invitations to several people at one company all `declined` seconds after `created_at`.
+- Prevention rule: a page opened from an email only reads on load; anything that changes state waits for a click.
+
 ## Dashboard `Switch` binds `modelValue`, not `checked`
 
 - Failure mode: `<Switch v-model:checked>` / `:checked` + `@update:checked` compile and render, but the switch never changes (PreChatFormBuilder could never be turned on).
