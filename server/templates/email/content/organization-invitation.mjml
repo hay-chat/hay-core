@@ -1,100 +1,26 @@
-<!-- Organization Invitation Content -->
-<mj-section background-color="#ffffff" padding="20px 25px">
-  <mj-column>
-    <mj-text font-size="20px" font-weight="600" color="#333333" padding="0 0 20px 0">
-      {{ t.organization-invitation.title }}
-    </mj-text>
-
-    <mj-text color="#555555" line-height="24px"> {{ t.common.hiThere }} </mj-text>
-
-    <mj-text color="#555555" line-height="24px" padding="10px 0">
-      {{ t.organization-invitation.body }}
-    </mj-text>
-
-    {{#if message}}
-    <mj-text color="#555555" font-style="italic" line-height="24px" padding="10px 0">
-      <div style="background-color: #f9f9f9; border-left: 3px solid #001bf4; padding: 10px 15px">
-        "{{ message }}"
-      </div>
-    </mj-text>
-    {{/if}}
-
-    <mj-text color="#555555" line-height="24px" padding="10px 0">
-      {{ t.organization-invitation.invitedAsRole }}
-    </mj-text>
-
-    <mj-divider border-color="#e0e0e0" border-width="1px" padding="20px 0" />
-
-    <mj-text font-size="14px" font-weight="600" color="#333333" padding="0 0 15px 0">
-      {{ t.organization-invitation.acceptTitle }}
-    </mj-text>
-
-    <mj-button
-      background-color="#001bf4"
-      color="#ffffff"
-      font-size="14px"
-      font-weight="600"
-      border-radius="4px"
-      padding="10px 0 20px 0"
-      href="{{acceptInvitationUrl}}"
-    >
-      {{ t.organization-invitation.acceptButton }}
-    </mj-button>
-
-    {{#if isNewUser}}
-    <mj-text color="#666666" font-size="12px" line-height="20px" padding="0 0 10px 0">
-      {{ t.organization-invitation.needAccount }}
-    </mj-text>
-    {{/if}}
-
-    <mj-text color="#888888" font-size="12px" line-height="20px" padding="10px 0">
-      {{ t.organization-invitation.expiresAt }}
-    </mj-text>
-
-    <mj-text color="#888888" font-size="12px" line-height="20px">
-      {{ t.organization-invitation.notInterested }}
-      <a href="{{declineInvitationUrl}}" style="color: #001bf4; text-decoration: none"
-        >{{ t.organization-invitation.declineLink }}</a
-      >.
-    </mj-text>
-  </mj-column>
-</mj-section>
-
-<!-- Role Information -->
-<mj-section background-color="#f9f9f9" padding="20px 25px">
-  <mj-column>
-    <mj-text font-size="14px" font-weight="600" color="#333333" padding="0 0 10px 0">
-      {{ t.organization-invitation.aboutRole }}
-    </mj-text>
-
-    {{#if isOwner}}
-    <mj-text color="#666666" font-size="12px" line-height="18px">
-      {{ t.organization-invitation.ownerDescription }}
-    </mj-text>
-    {{/if}}
-
-    {{#if isAdmin}}
-    <mj-text color="#666666" font-size="12px" line-height="18px">
-      {{ t.organization-invitation.adminDescription }}
-    </mj-text>
-    {{/if}}
-
-    {{#if isContributor}}
-    <mj-text color="#666666" font-size="12px" line-height="18px">
-      {{ t.organization-invitation.contributorDescription }}
-    </mj-text>
-    {{/if}}
-
-    {{#if isMember}}
-    <mj-text color="#666666" font-size="12px" line-height="18px">
-      {{ t.organization-invitation.memberDescription }}
-    </mj-text>
-    {{/if}}
-
-    {{#if isViewer}}
-    <mj-text color="#666666" font-size="12px" line-height="18px">
-      {{ t.organization-invitation.viewerDescription }}
-    </mj-text>
-    {{/if}}
-  </mj-column>
-</mj-section>
+<!-- hue: apricot -->
+<mj-text>
+  <img class="bale" src="{{ assetsUrl }}/bale-invite.png" width="96" alt="" align="right" />
+  <h1 class="h">{{ t.organization-invitation.title }}</h1>
+  <p class="p">{{ t.organization-invitation.body }}</p>
+</mj-text>
+{{#if message}}
+<mj-table>
+  <tr>
+    <td width="52" valign="top"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="avatar" width="40" height="40" align="center">{{ inviterInitials }}</td></tr></table></td>
+    <td><div class="from">{{ inviterName }}</div><table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse: separate"><tr><td class="said">{{ message }}</td></tr></table></td>
+  </tr>
+</mj-table>
+{{/if}}
+<mj-button href="{{ acceptInvitationUrl }}">{{ t.organization-invitation.button }}</mj-button>
+<mj-text mj-class="small">
+  {{#if isNewUser}}{{ t.organization-invitation.needAccount }}{{/if}}
+  {{#if isOwner}}{{ t.organization-invitation.ownerDescription }}{{/if}}
+  {{#if isAdmin}}{{ t.organization-invitation.adminDescription }}{{/if}}
+  {{#if isContributor}}{{ t.organization-invitation.contributorDescription }}{{/if}}
+  {{#if isMember}}{{ t.organization-invitation.memberDescription }}{{/if}}
+  {{#if isAgent}}{{ t.organization-invitation.agentDescription }}{{/if}}
+  {{#if isViewer}}{{ t.organization-invitation.viewerDescription }}{{/if}}
+  {{ t.organization-invitation.expiresAt }}
+  <a class="link" href="{{ declineInvitationUrl }}">{{ t.organization-invitation.decline }}</a>
+</mj-text>

@@ -308,7 +308,7 @@ describe("provider-initiated privacy requests", () => {
   describe("privacy.exportCustomer", () => {
     it("emails the export to the store's owners and admins, never the shopper", async () => {
       await seedMembers(ORG_A);
-      const customerId = await seedCustomer(ORG_A, { email: EMAIL });
+      await seedCustomer(ORG_A, { email: EMAIL });
       await seedCustomer(ORG_A, { phone: "+5511988887777" });
 
       const result = await caller(ORG_A)["privacy.exportCustomer"]({
@@ -328,7 +328,7 @@ describe("provider-initiated privacy requests", () => {
         MERCHANT_OWNER,
       ]);
       expect(sentEmails.every((e) => e.template === "privacy-export-ready-merchant")).toBe(true);
-      const forShopper = sentEmails.find((e) => e.variables.customerId === customerId)!;
+      const forShopper = sentEmails.find((e) => e.variables.customerLabel.includes(EMAIL))!;
       expect(forShopper.variables).toMatchObject({
         customerLabel: `Provider Shopper · ${EMAIL}`,
         requestReference: "nuvemshop:data_request:456",

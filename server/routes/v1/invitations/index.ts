@@ -1,3 +1,4 @@
+import { formatEmailDate, initials } from "@server/utils/email-format";
 import { t, publicProcedure, scopedProcedure } from "@server/trpc";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -105,12 +106,6 @@ async function sendInvitationEmail(
   const acceptUrl = `${dashboardUrl}/accept-invitation?token=${token}`;
   const declineUrl = `${dashboardUrl}/decline-invitation?token=${token}`;
 
-  // Format expiration date
-  const expiresAtFormatted = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "full",
-    timeStyle: "short",
-  }).format(new Date(expiresAt));
-
   // Ensure email service is initialized
   await emailService.initialize();
 
@@ -124,18 +119,18 @@ async function sendInvitationEmail(
       organizationName,
       inviterName,
       inviterEmail,
-      role,
+      inviterInitials: initials(inviterName),
       message,
       isOwner: role === "owner",
       isAdmin: role === "admin",
       isContributor: role === "contributor",
       isMember: role === "member",
+      isAgent: role === "agent",
       isViewer: role === "viewer",
       acceptInvitationUrl: acceptUrl,
       declineInvitationUrl: declineUrl,
-      expiresAt: expiresAtFormatted,
+      expiresAt: formatEmailDate(expiresAt, locale),
       isNewUser,
-      invitedUserEmail: email,
     },
   });
 }

@@ -3,128 +3,127 @@
     <mj-title>{{ emailTitle }}</mj-title>
     <mj-preview>{{ emailPreview }}</mj-preview>
 
-    <!-- ============================================ -->
-    <!-- DESIGN SYSTEM - Global Styles & Variables   -->
-    <!-- ============================================ -->
-
     <mj-attributes>
-      <!-- Typography -->
-      <mj-all font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" />
-      <mj-text font-weight="400" font-size="14px" color="#333333" line-height="21px" />
-
-      <!-- Headings -->
-      <mj-class name="h1" font-size="24px" font-weight="700" color="#1a1a1a" line-height="32px" />
-      <mj-class name="h2" font-size="20px" font-weight="600" color="#1a1a1a" line-height="28px" />
-      <mj-class name="h3" font-size="16px" font-weight="600" color="#1a1a1a" line-height="24px" />
-
-      <!-- Text Variants -->
-      <mj-class name="text-body" font-size="14px" color="#555555" line-height="22px" />
-      <mj-class name="text-small" font-size="12px" color="#666666" line-height="18px" />
-      <mj-class name="text-muted" font-size="12px" color="#888888" line-height="18px" />
-      <mj-class name="text-bold" font-weight="600" />
-
-      <!-- Brand Colors -->
-      <mj-class name="text-primary" color="#001bf4" />
-      <mj-class name="text-success" color="#28a745" />
-      <mj-class name="text-warning" color="#ffc107" />
-      <mj-class name="text-danger" color="#dc3545" />
-      <mj-class name="text-info" color="#17a2b8" />
-
-      <!-- Buttons -->
+      <mj-all font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" />
+      <mj-text font-size="16px" line-height="26px" color="#334155" padding="0 0 24px" />
+      <mj-table font-size="15px" line-height="22px" color="#0F1A2E" padding="0 0 24px" />
       <mj-button
-        background-color="#001df5"
+        align="left"
+        background-color="#001DF5"
         color="#ffffff"
-        font-size="14px"
-        font-weight="600"
-        border-radius="6px"
-        padding="12px 24px"
+        font-size="16px"
+        font-weight="500"
+        line-height="20px"
+        border-radius="12px"
+        inner-padding="15px 24px"
+        padding="0 0 24px"
       />
-      <mj-class name="btn-primary" background-color="#001df5" color="#ffffff" />
-      <mj-class name="btn-success" background-color="#28a745" color="#ffffff" />
-      <mj-class name="btn-danger" background-color="#dc3545" color="#ffffff" />
-      <mj-class name="btn-warning" background-color="#ffc107" color="#212529" />
-      <mj-class name="btn-info" background-color="#17a2b8" color="#ffffff" />
-      <mj-class
-        name="btn-outline"
-        background-color="#ffffff"
-        color="#001df5"
-        border="2px solid #001df5"
-      />
-
-      <!-- Sections -->
-      <mj-section background-color="#ffffff" padding="20px 25px" />
-      <mj-class name="section-white" background-color="#ffffff" />
-      <mj-class name="section-gray" background-color="#f9f9f9" />
-      <mj-class name="section-light" background-color="#f4f4f4" />
-
-      <!-- Dividers -->
-      <mj-divider border-color="#e0e0e0" border-width="1px" />
-      <mj-class name="divider-light" border-color="#f0f0f0" />
-      <mj-class name="divider-dark" border-color="#cccccc" />
+      <mj-class name="small" font-size="14px" line-height="22px" color="#5B6B82" padding="0 0 16px" />
     </mj-attributes>
 
-    <!-- Custom CSS Classes -->
+    <!-- Email clients that load web fonts and phones -->
+    <mj-style>
+      {{#if fontUrl}}
+      @font-face {
+        font-family: "Hay Serif";
+        src: url("{{ fontUrl }}") format("woff2");
+      }
+      {{/if}}
+      .h { text-wrap: balance; }
+      @media (max-width: 480px) {
+        .h { font-size: 31px !important; line-height: 36px !important; }
+        .bale { width: 76px !important; margin: 0 0 8px 12px !important; }
+        .card > table > tbody > tr > td { padding-left: 24px !important; padding-right: 24px !important; }
+      }
+    </mj-style>
+
+    <!-- Building blocks, inlined into the HTML. See EMAIL_TEMPLATE_GUIDE.md -->
     <mj-style inline="inline">
-      /* Links */
-      .link-nostyle {
-        color: inherit;
-        text-decoration: none;
+      .dawn > tbody > tr > td, .dawn {
+        background-image: linear-gradient(180deg, {{ hue.bloom }} 0px, {{ hue.wash }} 170px, #F8FAFC 400px);
       }
-      .link-primary {
-        color: #001bf4 !important;
-        text-decoration: none;
-      }
-      .link-underline {
-        text-decoration: underline;
-      }
-      .footer-link {
-        color: #888888 !important;
-        text-decoration: none;
-      }
+      .card { box-shadow: 0 1px 2px rgba(15, 26, 46, 0.05), 0 10px 30px -12px rgba(15, 26, 46, 0.16); }
 
-      /* Utility Classes */
-      .word-break {
-        word-break: break-all;
+      .h {
+        margin: 0 0 16px;
+        font-family: "Hay Serif", Georgia, "Times New Roman", serif;
+        font-size: 36px;
+        line-height: 41px;
+        letter-spacing: -0.6px;
+        font-weight: 400;
+        color: #0F1A2E;
       }
+      .p { margin: 0; }
+      .bale { float: right; height: auto; margin: 0 0 14px 24px; }
+      strong { font-weight: 600; color: #0F1A2E; }
+      a.link { color: #0F1A2E; text-decoration: underline; }
+      a.raw { color: #5B6B82; text-decoration: underline; word-break: break-all; }
 
-      /* Spacing */
-      .mb-0 {
-        margin-bottom: 0 !important;
-      }
-      .mb-1 {
-        margin-bottom: 8px !important;
-      }
-      .mb-2 {
-        margin-bottom: 16px !important;
-      }
-      .mb-3 {
-        margin-bottom: 24px !important;
-      }
+      .full { width: 100%; }
+      .box { background-color: {{ hue.wash }}; border-radius: 14px; padding: 20px 22px; }
+      .label { font-size: 14px; line-height: 20px; color: #5B6B82; }
+      .num { font-family: "Hay Serif", Georgia, "Times New Roman", serif; font-size: 40px; line-height: 44px; letter-spacing: -0.5px; color: #0F1A2E; }
+      .code { font-family: "Hay Serif", Georgia, "Times New Roman", serif; font-size: 52px; line-height: 60px; letter-spacing: 9px; padding-left: 9px; text-align: center; color: #0F1A2E; }
+
+      td.l { width: 38%; padding: 11px 12px 11px 0; vertical-align: top; color: #5B6B82; }
+      td.v { padding: 11px 0; vertical-align: top; color: #0F1A2E; word-break: break-word; }
+      tr + tr > td.l, tr + tr > td.v, tr + tr > td.li, tr + tr > td.lm { border-top: 1px solid #E2E8F0; }
+      td.li { padding: 13px 12px 13px 0; font-size: 16px; line-height: 23px; }
+      td.li a { color: #0F1A2E; text-decoration: none; }
+      td.lm { padding: 13px 0; font-size: 14px; line-height: 23px; color: #5B6B82; text-align: right; white-space: nowrap; }
+
+      td.dot { width: 30px; padding: 5px 0 14px; vertical-align: top; }
+      td.when { width: 76px; padding: 0 10px 14px 0; vertical-align: top; font-size: 15px; line-height: 23px; }
+      td.what { padding: 0 0 14px; vertical-align: top; font-size: 15px; line-height: 23px; }
+      .done, .now, .next { width: 8px; height: 8px; line-height: 8px; font-size: 0; border-radius: 14px; border: 3px solid {{ hue.deep }}; }
+      .done { background-color: {{ hue.deep }}; }
+      .now { background-color: {{ hue.ink }}; border-color: {{ hue.ink }}; }
+      .next { background-color: #ffffff; }
+      td.now-text { font-weight: 600; color: #0F1A2E; }
+
+      .avatar { width: 40px; height: 40px; border-radius: 40px; background-color: {{ hue.bloom }}; color: {{ hue.ink }}; font-size: 15px; line-height: 40px; font-weight: 600; text-align: center; }
+      .name { font-size: 16px; line-height: 22px; font-weight: 600; color: #0F1A2E; }
+      .pill { display: inline-block; background-color: #ffffff; color: {{ hue.ink }}; font-size: 13px; line-height: 18px; font-weight: 600; border-radius: 9px; padding: 4px 10px; white-space: nowrap; }
+      .them, .us, .said { padding: 11px 16px; font-size: 15px; line-height: 23px; color: #0F1A2E; text-align: left; word-break: break-word; }
+      .them { background-color: #ffffff; border-radius: 4px 14px 14px 14px; }
+      .us { background-color: {{ hue.bloom }}; border-radius: 14px 4px 14px 14px; }
+      .said { background-color: {{ hue.wash }}; border-radius: 4px 14px 14px 14px; font-size: 16px; line-height: 25px; padding: 14px 18px; }
+      .from { font-size: 13px; line-height: 18px; color: #5B6B82; padding: 0 2px 4px; }
+
+      td.step { width: 54px; padding-bottom: 20px; vertical-align: top; }
+      .digit { width: 38px; height: 38px; background-color: #EEF5FF; border-radius: 12px; font-family: "Hay Serif", Georgia, "Times New Roman", serif; font-size: 21px; line-height: 38px; text-align: center; color: #1F5FBF; }
+      td.todo { padding-bottom: 20px; vertical-align: top; font-size: 15px; line-height: 23px; color: #334155; }
     </mj-style>
   </mj-head>
 
-  <mj-body background-color="#f4f4f4">
-    <!-- Header -->
-    <mj-section background-color="#f4f4f4" padding="40px 25px 20px 25px">
-      <mj-column>
-        <mj-image src="{{logoUrl}}" width="100px" alt="Hay.chat" />
-      </mj-column>
-    </mj-section>
+  <mj-body width="600px" background-color="#F8FAFC">
+    <mj-wrapper full-width="full-width" padding="0 16px" css-class="dawn" background-color="#F8FAFC">
+      <mj-section padding="36px 0 24px">
+        <mj-column>
+          {{#if brandName}}
+          <mj-text font-size="19px" line-height="25px" font-weight="600" color="#0F1A2E" padding="0">
+            {{ brandName }}
+          </mj-text>
+          {{else}}
+          <mj-image src="{{ assetsUrl }}/logo.png" alt="Hay.chat" width="118px" align="left" padding="0" />
+          {{/if}}
+        </mj-column>
+      </mj-section>
 
-    <!-- Main Content -->
-    {{ content }}
+      <mj-section css-class="card" background-color="#ffffff" border-radius="22px" padding="40px 40px 18px">
+        <mj-column>
+          {{ content }}
+        </mj-column>
+      </mj-section>
 
-    <!-- Footer -->
-    <mj-section background-color="#f4f4f4" padding="40px 25px">
-      <mj-column>
-        <mj-text align="center" font-size="12px" color="#888888" line-height="18px">
-          {{ t.common.emailSentTo }} {{ recipientEmail }}
-        </mj-text>
-
-        <mj-text align="center" font-size="11px" color="#999999" padding="20px 0 0 0">
-          &copy; {{ currentYear }} Hay.chat. {{ t.common.allRightsReserved }}.
-        </mj-text>
-      </mj-column>
-    </mj-section>
+      <mj-section padding="24px 8px 44px">
+        <mj-column>
+          <mj-text font-size="13px" line-height="20px" color="#5B6B82" padding="0">
+            {{ t.common.sentTo }} {{ footerNote }}<br />
+            {{#if brandName}}{{ t.common.sentFor }}{{else}}&copy; {{ currentYear }} Hay.chat{{/if}}
+          </mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-wrapper>
   </mj-body>
 </mjml>

@@ -4,6 +4,7 @@ import mjml2html from "mjml";
 import type { EmailTemplate, TemplateRenderOptions } from "../types/email.types";
 import { createLogger } from "@server/lib/logger";
 import { EmailTranslationService } from "./email-translation.service";
+import { emailHue } from "./email-hues";
 
 const logger = createLogger("template");
 
@@ -178,11 +179,22 @@ export class TemplateService {
     // Conditionals and loops wait for Pass 2: evaluated against the translation keys
     // they would all be false and every {{#if}} block would be dropped.
     const translations = this.translationService.getTranslations(templateId, options.locale);
-    const mjmlWithTranslations = this.replaceKeys(fullMjml, translations, { escapeHtml: false });
+    // A template says why the reader got it in its "why" translation; a sender can pass its own.
+    const why = translations[`t.${templateId}.why`]
+      ? `{{ t.${templateId}.why }}`
+      : "{{ footerNote }}";
+    const mjmlWithTranslations = this.replaceKeys(
+      fullMjml.replace(/\{\{\s*footerNote\s*\}\}/g, why),
+      translations,
+      { escapeHtml: false },
+    );
 
     // Pass 2: Replace regular variables (userName, companyName, etc.)
     // Strip any remaining unmatched variables after this final pass
-    const mjmlWithVars = this.replaceVariables(mjmlWithTranslations, variables);
+    const mjmlWithVars = this.replaceVariables(mjmlWithTranslations, {
+      hue: emailHue(mjmlContent),
+      ...variables,
+    });
 
     // Compile MJML to HTML
     // NOTE: minify is explicitly disabled due to ReDoS vulnerability in html-minifier (GHSA-pfq8-rq6v-vf5m)
@@ -218,13 +230,13 @@ export class TemplateService {
     let result = content;
     const originalLength = content.length;
 
-    // Handle conditional blocks
-    result = this.processConditionals(result, variables);
-    logger.debug({ originalLength, resultLength: result.length }, "After conditionals");
-
-    // Handle loops
+    // Loops first: a condition inside a loop is about the item, so it has to be
+    // decided per item, not once for the whole template.
     result = this.processLoops(result, variables);
-    logger.debug({ resultLength: result.length }, "After loops");
+    logger.debug({ originalLength, resultLength: result.length }, "After loops");
+
+    result = this.processConditionals(result, variables);
+    logger.debug({ resultLength: result.length }, "After conditionals");
 
     result = this.replaceKeys(result, variables, { escapeHtml: true });
 
@@ -345,25 +357,21 @@ export class TemplateService {
    * Convert HTML to plain text
    */
   private htmlToText(html: string): string {
-    return html
-      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-      .replace(/<[^>]+>/g, " ")
+    const visible = removeAll(
+      html,
+      /<!--\[if[\s\S]*?<!\[endif\]-->|<!--[\s\S]*?-->|<(head|style|script)\b[\s\S]*?<\/\1[^>]*>/gi,
+    );
+    return decodeEntities(visible.replace(/<[^>]+>/g, " "))
       .replace(/\s+/g, " ")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
       .trim();
   }
 
   /**
-   * Strip HTML comments
+   * Strip HTML comments, except the conditional ones Outlook on Windows reads
+   * for its layout.
    */
   private stripHtmlComments(html: string): string {
-    return html.replace(/<!--[\s\S]*?-->/g, "");
+    return removeAll(html, /<!--(?!\[if|<!\[endif|>)[\s\S]*?-->/g);
   }
 
   /**
@@ -420,11 +428,43 @@ export class TemplateService {
   }
 }
 
+const ENTITIES: Record<string, string> = {
+  "&nbsp;": " ",
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&#123;": "{",
+  "&#125;": "}",
+};
+
+/** In one pass, so an escaped entity ("&amp;lt;") comes back as it was typed ("&lt;"). */
+function decodeEntities(text: string): string {
+  return text.replace(/&(?:nbsp|amp|lt|gt|quot|#39|#123|#125);/g, (entity) => ENTITIES[entity]);
+}
+
+/** Remove every match, again until none is left: removing one can join the halves of another. */
+function removeAll(text: string, pattern: RegExp): string {
+  let previous: string;
+  let result = text;
+  do {
+    previous = result;
+    result = previous.replace(pattern, "");
+  } while (result !== previous);
+  return result;
+}
+
 function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  return (
+    text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      // Customer text must never be read as a placeholder or a {{#if}} marker.
+      .replace(/\{/g, "&#123;")
+      .replace(/\}/g, "&#125;")
+  );
 }

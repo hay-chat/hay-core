@@ -1,0 +1,10 @@
+<!-- hue: plain -->
+<mj-text padding="0 0 8px"><h1 class="h">{{ title }}</h1></mj-text>
+<mj-table>
+  <tr>
+    <td width="52" valign="top"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="avatar" width="40" height="40" align="center">{{ initials }}</td></tr></table></td>
+    <td><div class="from">{{ sender }}</div><table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse: separate"><tr><td class="said">{{ reply }}</td></tr></table></td>
+  </tr>
+</mj-table>
+{{#if actionButton}}<mj-button background-color="#0F1A2E" href="{{ actionButton.url }}">{{ actionButton.text }}</mj-button>{{/if}}
+<mj-text mj-class="small">{{ note }}</mj-text>

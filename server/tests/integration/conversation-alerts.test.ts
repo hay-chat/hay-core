@@ -253,7 +253,7 @@ describe("conversation alert ladder", () => {
       variables: { actionButton: { url: string } };
     };
     expect(email.to).toBe(`${availableId}@example.com`);
-    expect(email.template).toBe("notification");
+    expect(email.template).toBe("conversation-waiting");
     expect(email.locale).toBe("pt-BR");
     expect(email.subject).toBe("Refund ainda está esperando uma resposta");
     expect(email.variables.actionButton.url).toContain(
@@ -279,6 +279,64 @@ describe("conversation alert ladder", () => {
       "initial:push:no_device",
       "repush:push:no_device",
     ]);
+  });
+
+  describe("the conversation in the email", () => {
+    /** A waiting conversation with a short exchange, taken to the email step. */
+    async function emailedMessages(): Promise<unknown> {
+      mockSendToUser.mockResolvedValue({ devices: 0, sent: 0, removed: 0 });
+      const conversation = await waitingConversation();
+      const messages = AppDataSource.getRepository(Message);
+      const said: Array<[MessageType, string]> = [
+        [MessageType.CUSTOMER, "Hello?"],
+        [MessageType.CUSTOMER, "My table arrived broken."],
+        [MessageType.TOOL, "lookup_order"],
+        [MessageType.BOT_AGENT, "Sorry! I can **refund** it today."],
+        [MessageType.CUSTOMER, "I'd rather have a new one. ".repeat(20)],
+        [MessageType.CUSTOMER, "Can I talk to a person?"],
+      ];
+      for (const [index, [type, content]] of said.entries()) {
+        const saved = await messages.save(
+          messages.create({ conversation_id: conversation.id, type, content }),
+        );
+        await AppDataSource.query(
+          `UPDATE messages SET created_at = now() - ($2 || ' seconds')::interval WHERE id = $1`,
+          [saved.id, String(100 - index)],
+        );
+      }
+      await backdate(conversation.id, 11);
+      await conversationAlertService.runEscalationSweep(); // re-push (no device)
+      await conversationAlertService.runEscalationSweep(); // email
+      expect(mockSendTemplateEmail).toHaveBeenCalledTimes(1);
+      const { variables } = mockSendTemplateEmail.mock.calls[0][0] as {
+        variables: { messages: unknown };
+      };
+      return variables.messages;
+    }
+
+    it("is the last four messages the shopper saw, oldest first, as short plain text", async () => {
+      const messages = (await emailedMessages()) as Array<{ fromCustomer: boolean; text: string }>;
+      expect(messages).toHaveLength(4);
+      expect(messages[0]).toMatchObject({ fromCustomer: true, text: "My table arrived broken." });
+      expect(messages[1]).toMatchObject({
+        fromCustomer: false,
+        sender: "Agente de IA",
+        text: "Sorry! I can refund it today.",
+      });
+      expect(messages[2].text).toMatch(/…$/);
+      expect(messages[2].text.length).toBeLessThanOrEqual(280);
+      expect(messages[3].text).toBe("Can I talk to a person?");
+    });
+
+    it("is left out for a member who hides customer details in alerts", async () => {
+      const users = AppDataSource.getRepository(User);
+      await users.update({ id: availableId }, { hideAlertPreview: true });
+      try {
+        expect(await emailedMessages()).toEqual([]);
+      } finally {
+        await users.update({ id: availableId }, { hideAlertPreview: false });
+      }
+    });
   });
 
   it("waits outside business hours", async () => {

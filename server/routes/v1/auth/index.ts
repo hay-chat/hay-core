@@ -1,3 +1,4 @@
+import { describeRequestOrigin, formatEmailDate } from "@server/utils/email-format";
 import { t } from "@server/trpc";
 import { z } from "zod";
 import { isValidUuid } from "@server/lib/validation/uuid";
@@ -540,20 +541,11 @@ export const authRouter = t.router({
           locale,
           template: "reset-password",
           variables: {
-            userName: user.getFullName(),
+            userName: user.firstName || user.getFullName(),
             userEmail: user.email,
-            companyName: "Hay.chat",
             resetLink,
-            requestTime: new Date().toLocaleString(),
-            requestIP: ctx.ipAddress || "Unknown",
-            requestBrowser: ctx.userAgent || "Unknown",
-            requestLocation: "Unknown", // TODO: Add geolocation lookup
-            supportEmail: "support@hay.chat",
-            currentYear: new Date().getFullYear().toString(),
-            companyAddress: "Hay.chat",
-            websiteUrl: baseUrl,
-            preferencesUrl: `${baseUrl}/settings`,
-            recipientEmail: user.email,
+            requestedAt: formatEmailDate(new Date(), locale, { withTime: true }),
+            requestOrigin: describeRequestOrigin(ctx.userAgent, ctx.ipAddress),
           },
         });
 
@@ -680,19 +672,10 @@ export const authRouter = t.router({
           locale,
           template: "password-changed",
           variables: {
-            userName: user.getFullName(),
+            userName: user.firstName || user.getFullName(),
             userEmail: user.email,
-            companyName: "Hay.chat",
-            changedAt: new Date().toLocaleString(),
-            ipAddress: ctx.ipAddress || "Unknown",
-            browser: ctx.userAgent || "Unknown",
-            location: "Unknown",
-            supportUrl: `${getDashboardUrl()}/support`,
-            currentYear: new Date().getFullYear().toString(),
-            companyAddress: "Hay.chat",
-            websiteUrl: getDashboardUrl(),
-            preferencesUrl: `${getDashboardUrl()}/settings`,
-            recipientEmail: user.email,
+            changedAt: formatEmailDate(new Date(), locale, { withTime: true }),
+            requestOrigin: describeRequestOrigin(ctx.userAgent, ctx.ipAddress),
           },
         });
       } catch (error) {
@@ -946,19 +929,10 @@ export const authRouter = t.router({
           locale,
           template: "password-changed",
           variables: {
-            userName: user.getFullName(),
+            userName: user.firstName || user.getFullName(),
             userEmail: user.email,
-            companyName: "Hay.chat",
-            changedAt: new Date().toLocaleString(),
-            ipAddress: ctx.ipAddress || "Unknown",
-            browser: ctx.userAgent || "Unknown",
-            location: "Unknown", // TODO: Add geolocation lookup
-            supportUrl: `${getDashboardUrl()}/support`,
-            currentYear: new Date().getFullYear().toString(),
-            companyAddress: "Hay.chat",
-            websiteUrl: getDashboardUrl(),
-            preferencesUrl: `${getDashboardUrl()}/settings`,
-            recipientEmail: user.email,
+            changedAt: formatEmailDate(new Date(), locale, { withTime: true }),
+            requestOrigin: describeRequestOrigin(ctx.userAgent, ctx.ipAddress),
           },
         });
       } catch (error) {
@@ -1252,25 +1226,17 @@ export const authRouter = t.router({
 
         logger.debug("Sending email change verification emails");
 
+        const locale = user.interfaceLanguage || (await getOrganizationLocale(ctx.organizationId));
         const commonVariables = {
-          userName: user.getFullName(),
+          userName: user.firstName || user.getFullName(),
           oldEmail,
           newEmail: input.newEmail.toLowerCase(),
-          companyName: "Hay.chat",
-          requestTime: new Date().toLocaleString(),
-          ipAddress: ctx.ipAddress || "Unknown",
-          browser: ctx.userAgent || "Unknown",
-          location: "Unknown", // TODO: Add geolocation lookup
-          supportUrl: `${baseUrl}/support`,
+          requestedAt: formatEmailDate(new Date(), locale, { withTime: true }),
+          requestOrigin: describeRequestOrigin(ctx.userAgent, ctx.ipAddress),
           cancelUrl: `${baseUrl}/settings/profile`,
-          currentYear: new Date().getFullYear().toString(),
-          companyAddress: "Hay.chat",
-          websiteUrl: getDashboardUrl(),
-          preferencesUrl: `${baseUrl}/settings`,
         };
 
         // Send verification email to NEW email
-        const locale = user.interfaceLanguage || (await getOrganizationLocale(ctx.organizationId));
         logger.debug("Sending verification email to new address");
         const result1 = await emailService.sendTemplateEmail({
           to: input.newEmail.toLowerCase(),
@@ -1279,7 +1245,6 @@ export const authRouter = t.router({
           variables: {
             ...commonVariables,
             verificationUrl,
-            recipientEmail: input.newEmail.toLowerCase(),
           },
         });
         logger.debug({ result: result1 }, "Verification email sent to new address");
@@ -1292,7 +1257,6 @@ export const authRouter = t.router({
           template: "email-change-pending",
           variables: {
             ...commonVariables,
-            recipientEmail: oldEmail,
           },
         });
         logger.debug({ result: result2 }, "Notification email sent to old address");
@@ -1422,20 +1386,11 @@ export const authRouter = t.router({
           user.interfaceLanguage || userOrg?.organization?.defaultLanguage || DEFAULT_LANGUAGE;
 
         const emailVariables = {
-          userName: user.getFullName(),
+          userName: user.firstName || user.getFullName(),
           userEmail: newEmail,
           oldEmail,
           newEmail,
-          companyName: "Hay.chat",
-          changedAt: new Date().toLocaleString(),
-          ipAddress: "Unknown",
-          location: "Unknown",
-          supportUrl: `${getDashboardUrl()}/support`,
-          currentYear: new Date().getFullYear().toString(),
-          companyAddress: "Hay.chat",
-          websiteUrl: getDashboardUrl(),
-          preferencesUrl: `${getDashboardUrl()}/settings`,
-          recipientEmail: newEmail,
+          changedAt: formatEmailDate(new Date(), locale, { withTime: true }),
         };
 
         // Notify both old and new email
@@ -1633,25 +1588,17 @@ export const authRouter = t.router({
       const baseUrl = process.env.FRONTEND_URL || getDashboardUrl();
       const verificationUrl = `${baseUrl}/verify-email?token=${verificationToken}`;
 
+      const locale = user.interfaceLanguage || (await getOrganizationLocale(ctx.organizationId));
       const commonVariables = {
-        userName: user.getFullName(),
+        userName: user.firstName || user.getFullName(),
         oldEmail: user.email,
         newEmail: user.pendingEmail,
-        companyName: "Hay.chat",
-        requestTime: new Date().toLocaleString(),
-        ipAddress: ctx.ipAddress || "Unknown",
-        browser: ctx.userAgent || "Unknown",
-        location: "Unknown",
-        supportUrl: `${baseUrl}/support`,
+        requestedAt: formatEmailDate(new Date(), locale, { withTime: true }),
+        requestOrigin: describeRequestOrigin(ctx.userAgent, ctx.ipAddress),
         cancelUrl: `${baseUrl}/settings/profile`,
-        currentYear: new Date().getFullYear().toString(),
-        companyAddress: "Hay.chat",
-        websiteUrl: "https://hay.chat",
-        preferencesUrl: `${baseUrl}/settings`,
       };
 
       // Send verification email to new email address
-      const locale = user.interfaceLanguage || (await getOrganizationLocale(ctx.organizationId));
       await emailService.sendTemplateEmail({
         to: user.pendingEmail,
         locale,
@@ -1659,7 +1606,6 @@ export const authRouter = t.router({
         variables: {
           ...commonVariables,
           verificationUrl,
-          recipientEmail: user.pendingEmail,
         },
       });
     } catch (error) {
