@@ -38,6 +38,21 @@
           </Button>
         </div>
       </div>
+
+      <!-- Confirmation -->
+      <div v-else class="space-y-4">
+        <div class="text-center">
+          <CardTitle class="text-2xl">{{ $t("declineInvitation.confirmTitle") }}</CardTitle>
+          <CardDescription class="mt-2">
+            {{ $t("declineInvitation.confirmDescription") }}
+          </CardDescription>
+        </div>
+        <div class="flex justify-center">
+          <Button variant="destructive" @click="handleDecline">
+            {{ $t("declineInvitation.confirmAction") }}
+          </Button>
+        </div>
+      </div>
     </div>
   </NuxtLayout>
 </template>
@@ -57,15 +72,15 @@ const router = useRouter();
 const authStore = useAuthStore();
 
 const token = useUrlToken();
-const loading = ref(true);
+const loading = ref(false);
 const success = ref(false);
-const error = ref("");
+const error = ref(token.value ? "" : t("declineInvitation.noToken"));
 
-// Decline invitation
+// Only ever called from a click: mail scanners open every link in an email, so
+// declining on load turned invitations down before anyone had read them.
 const handleDecline = async () => {
   if (!token.value) {
     error.value = t("declineInvitation.noToken");
-    loading.value = false;
     return;
   }
 
@@ -93,11 +108,6 @@ const handleDecline = async () => {
     loading.value = false;
   }
 };
-
-// Auto-decline on mount
-onMounted(() => {
-  handleDecline();
-});
 
 // SEO
 useHead({
