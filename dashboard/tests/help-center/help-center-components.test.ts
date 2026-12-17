@@ -411,13 +411,13 @@ describe("help center appearance", () => {
     const file = new File(["png"], "hero.png", { type: "image/png" });
     Object.defineProperty(input.element, "files", { value: [file] });
     await input.trigger("change");
+    // Reading the file takes as long as it takes: one tick is not enough on a busy machine.
+    await vi.waitFor(() =>
+      expect(api.uploadHeroImage).toHaveBeenCalledWith({
+        image: expect.stringMatching(/^data:image\/png;base64,/),
+      }),
+    );
     await flushPromises();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await flushPromises();
-
-    expect(api.uploadHeroImage).toHaveBeenCalledWith({
-      image: expect.stringMatching(/^data:image\/png;base64,/),
-    });
     // The image is saved; the unsaved theme stays a draft.
     expect(wrapper.emitted("changed")).toEqual([[withImage]]);
     expect(wrapper.emitted("updated")).toBeUndefined();
