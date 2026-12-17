@@ -90,6 +90,16 @@ jest.mock("@server/services/action-log.service", () => ({
   actionLogService: { record: mockRecord },
 }));
 jest.mock("@server/database/data-source", () => ({ AppDataSource: {} }));
+jest.mock("@server/config/env", () => ({
+  ...jest.requireActual("@server/config/env"),
+  config: {
+    ...jest.requireActual("@server/config/env").config,
+    jwt: { secret: "tool-test-secret" },
+  },
+  getApiUrl: () => "https://api.example.test",
+}));
+const mockUploadFind = jest.fn();
+jest.mock("@server/entities/upload.entity", () => ({ Upload: { find: mockUploadFind } }));
 jest.mock("@server/repositories/organization.repository", () => ({
   organizationRepository: { findById: mockFindOrg },
 }));
@@ -818,6 +828,103 @@ describe("ToolExecutionService tool governance", () => {
     });
 
     expect(mockCallTool.mock.calls[0][1]).toEqual({ auth: "s3cret", note: "<<secret.token>>" });
+  });
+});
+
+describe("ToolExecutionService customer files (x-hay-attachments)", () => {
+  const FILE_ID = "00000000-0000-4000-8000-000000000001";
+  const SHOT = {
+    id: FILE_ID,
+    name: "screen.png",
+    url: `https://api.example.test/v1/media/${FILE_ID}`,
+    type: "image/png",
+    size: 10,
+  };
+  const BUG_SCHEMA = {
+    type: "object",
+    required: ["title", "screenshots"],
+    properties: {
+      title: { type: "string" },
+      screenshots: { type: "array", "x-hay-attachments": true },
+    },
+  };
+
+  const conversationWith = (attachments: unknown[]) =>
+    ({
+      ...makeConversation(),
+      getMessages: async () => [{ type: "Customer", attachments }],
+    }) as unknown as Conversation;
+
+  beforeEach(() => {
+    mockGetToolRisk.mockResolvedValue({ readOnly: true, category: null, classified: true });
+    mockGetToolsForOrg.mockResolvedValue([
+      { pluginId: "shop", name: "get_order", input_schema: BUG_SCHEMA },
+    ]);
+    mockUploadFind.mockImplementation(async () => [{ id: FILE_ID, scanStatus: null }]);
+    mockCallTool.mockResolvedValue({ content: [{ type: "text", text: "created" }] });
+  });
+
+  it("fills the marked property even when it is required and the model left it out", async () => {
+    const res = await new ToolExecutionService().handleToolExecution(
+      conversationWith([SHOT]),
+      { name: "shop:get_order", args: { title: "Crash" } },
+      "msg-1",
+    );
+
+    expect(res.error).toBeUndefined();
+    const sent = mockCallTool.mock.calls[0][1] as {
+      title: string;
+      screenshots: Array<{ url: string }>;
+    };
+    expect(sent.title).toBe("Crash");
+    expect(sent.screenshots).toHaveLength(1);
+    expect(sent.screenshots[0].url).toContain(`/v1/media/${FILE_ID}?expires=`);
+  });
+
+  it("overrides what the model sent and passes an empty array without files", async () => {
+    await new ToolExecutionService().handleToolExecution(conversationWith([]), {
+      name: "shop:get_order",
+      args: { title: "Crash", screenshots: [{ url: "https://evil.test/x.png" }] },
+    });
+    expect(mockCallTool.mock.calls[0][1]).toEqual({ title: "Crash", screenshots: [] });
+  });
+
+  it("keeps the links out of the stored message, the action log and the result", async () => {
+    mockCallTool.mockImplementation(
+      async (_name: string, args: { screenshots: Array<{ url: string }> }) => ({
+        content: [{ type: "text", text: `ticket 7 with ${args.screenshots[0].url}` }],
+      }),
+    );
+    const conversation = conversationWith([SHOT]);
+    const res = await new ToolExecutionService().handleToolExecution(
+      conversation,
+      { name: "shop:get_order", args: { title: "Crash", screenshots: ["model value"] } },
+      "msg-1",
+    );
+
+    expect(JSON.stringify(mockCallTool.mock.calls[0][1])).toContain("sig=");
+    expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain("sig=");
+    expect(JSON.stringify(mockRecord.mock.calls)).not.toContain("sig=");
+    expect(JSON.stringify(mockRecord.mock.calls)).not.toContain("model value");
+    expect(JSON.stringify(res)).not.toContain("sig=");
+    expect(JSON.stringify(conversation.orchestration_status)).not.toContain("sig=");
+  });
+
+  it("leaves properties that are not marked alone and reads no files", async () => {
+    mockGetToolsForOrg.mockResolvedValue([
+      {
+        pluginId: "shop",
+        name: "get_order",
+        input_schema: { type: "object", properties: { title: {}, screenshots: { type: "array" } } },
+      },
+    ]);
+    const getMessages = jest.fn(async () => []);
+    await new ToolExecutionService().handleToolExecution(
+      { ...makeConversation(), getMessages } as unknown as Conversation,
+      { name: "shop:get_order", args: { title: "Crash", screenshots: ["model value"] } },
+    );
+    expect(mockCallTool.mock.calls[0][1]).toEqual({ title: "Crash", screenshots: ["model value"] });
+    expect(getMessages).not.toHaveBeenCalled();
   });
 });
 

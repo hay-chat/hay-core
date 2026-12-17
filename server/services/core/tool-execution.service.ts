@@ -16,6 +16,12 @@ import {
   type CustomerIdentity,
 } from "./customer-identity";
 import { isToolEnabled } from "./enabled-tools";
+import {
+  attachmentProperties,
+  dropAttachmentArguments,
+  withoutAttachmentProperties,
+} from "./tool-attachment-schema";
+import { injectToolAttachments, scrubSignedMediaUrls } from "./tool-attachments";
 import { isDryRun, simulatedResult } from "./dry-run";
 import type { ActionOutcome } from "@server/database/entities/action-log.entity";
 import type {
@@ -197,6 +203,8 @@ export class ToolExecutionService {
       delete toolCall.args[TOOL_APPROVAL_ARG];
 
       const target = await this.resolveTarget(conversation, toolCall.name);
+      // Core fills the customer's files (x-hay-attachments); the model's own value is dropped.
+      dropAttachmentArguments(target.inputSchema, toolCall.args);
       const call: PreparedCall = {
         conversation,
         toolCall,
@@ -332,7 +340,7 @@ export class ToolExecutionService {
       ? []
       : isPageTool(call.toolCall.name)
         ? pageToolArgumentErrors(inputSchema, call.toolCall.args)
-        : schemaErrors(inputSchema, call.toolCall.args);
+        : schemaErrors(withoutAttachmentProperties(inputSchema), call.toolCall.args);
     if (errors.length > 0) {
       return this.refuse(call, "BAD_INPUT", {
         status: "invalid_arguments",
@@ -786,13 +794,19 @@ export class ToolExecutionService {
       approvedActionId: call.approvedActionId,
     });
 
-    return await this.executeMCPTool(
+    // The customer's files, as short-lived signed links, only where the tool asks.
+    const withFiles = await injectToolAttachments(conversation, enrichedArgs, target.inputSchema);
+    const result = await this.executeMCPTool(
       conversation.organization_id,
       pluginId,
       toolName,
-      enrichedArgs,
+      withFiles,
       call.identity,
     );
+    // The result is stored and shown to the model: it must not carry the links back.
+    return attachmentProperties(target.inputSchema).length > 0
+      ? scrubSignedMediaUrls(result)
+      : result;
   }
 
   /**
