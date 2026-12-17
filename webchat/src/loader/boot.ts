@@ -1,4 +1,3 @@
-import { resolveLocale } from "@/i18n/resolve";
 import type {
   ChatHandle,
   ChatMountOptions,
@@ -7,7 +6,6 @@ import type {
   PublicConfig,
 } from "@/types";
 import { installHostApi } from "./hostApi";
-import { launcherLabels } from "./labels";
 import { buttonIcon, createLauncher } from "./launcher";
 import { fetchPublicConfig } from "./publicConfig";
 
@@ -55,7 +53,7 @@ export function boot(
   if (config.embedded) return bootEmbedded(config, loadChat);
 
   const hostCalls = installHostApi();
-  const launcher = createLauncher(config, launcherLabels[resolveLocale(config.locale)]);
+  const launcher = createLauncher(config);
 
   // The teaser invites a first conversation, so a visitor who already has one
   // in this tab is not shown it. The page's own message (even an empty one)
@@ -181,7 +179,7 @@ function bootEmbedded(
 ): { chatReady: () => Promise<ChatHandle | null> } {
   const events = config.embedded ?? {};
   const hostCalls = installHostApi();
-  const launcher = createLauncher(config, launcherLabels[resolveLocale(config.locale)]);
+  const launcher = createLauncher(config);
   launcher.root.setAttribute("data-embedded", "");
 
   let handle: ChatHandle | null = null;
@@ -245,7 +243,7 @@ function bootPreview(
   config: HayChatConfig,
   loadChat: () => Promise<ChatModule>,
 ): { chatReady: () => Promise<ChatHandle | null> } {
-  const launcher = createLauncher(config, launcherLabels[resolveLocale(config.locale)]);
+  const launcher = createLauncher(config);
   // "closed" previews the button (and the teaser) with the chat not open yet.
   const open = config.preview?.state !== "closed";
   if (!open && config.teaserMessage) launcher.showTeaser(config.teaserMessage);

@@ -156,7 +156,7 @@ async function submit() {
   border: 0;
   border-radius: 14px;
   background: transparent;
-  text-align: left;
+  text-align: start;
 }
 
 .hay-waiting__meta {
@@ -164,7 +164,7 @@ async function submit() {
 }
 
 .hay-waiting__chevron {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--hay-meta);
 }
 
