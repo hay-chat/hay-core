@@ -46,7 +46,7 @@ approvalCategories: [cancel, refund] # optional, tighten-only (server APPROVAL_C
 
 ## Rules the playbooks follow
 
-From the shipped templates (`server/services/product-case/templates.ts`) and `company/brand.md`:
+From the shipped templates (`server/services/playbook-templates.ts`) and `company/brand.md`:
 look the order up first; ask the shopper before any write; never say a refund, cancellation,
 coupon or change happened before the tool result says so; say "I've asked the team…" when an
 action is held for approval; state policy deadlines and hand exceptions to the team; never
