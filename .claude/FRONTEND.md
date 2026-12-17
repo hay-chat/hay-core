@@ -29,6 +29,15 @@
 
 ```vue
 <Button :loading="loading">My Button</Button>
+
+<!-- Icon-only: `tooltip` shows on hover and is the accessible name -->
+<Button size="icon" :tooltip="$t('actions.create')"><Plus class="h-4 w-4" /></Button>
+
+<!-- Buttons side by side: ButtonGroup sets the spacing -->
+<ButtonGroup>
+  <Button variant="outline">Cancel</Button>
+  <Button>Save</Button>
+</ButtonGroup>
 ```
 
 **DON'T:**
@@ -39,6 +48,10 @@
   {{ loading ? "Testing..." : "My Button" }}
 </Button>
 ```
+
+## Secondary text
+
+Use `text-neutral-muted`. `text-muted-foreground` does not exist here, and gray/slate classes are off-palette.
 
 ## Inputs
 

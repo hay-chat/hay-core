@@ -49,13 +49,17 @@ const Dialog = defineComponent({
 
 const Button = defineComponent({
   name: "Button",
-  props: { loading: Boolean, disabled: Boolean },
+  props: { loading: Boolean, disabled: Boolean, tooltip: { type: String, default: undefined } },
   emits: ["click"],
   setup(props, { slots, emit }) {
     return () =>
       h(
         "button",
-        { disabled: props.disabled || props.loading, onClick: () => emit("click") },
+        {
+          disabled: props.disabled || props.loading,
+          "aria-label": props.tooltip,
+          onClick: () => emit("click"),
+        },
         slots.default?.(),
       );
   },
@@ -170,6 +174,7 @@ const EmptyState = defineComponent({
 
 export const uiStubs: Record<string, Component> = {
   Page: container("Page"),
+  ButtonGroup: container("ButtonGroup"),
   Card: container("Card"),
   CardContent: container("CardContent"),
   CardHeader: container("CardHeader"),
@@ -203,7 +208,7 @@ export const uiStubs: Record<string, Component> = {
  * reka-ui tooltips position themselves with floating-ui, which loops on animation frames in
  * jsdom. Tests get the tooltip text inline and hidden instead, so they can still read it.
  */
-const tooltipStubs: Record<string, Component> = {
+export const tooltipStubs: Record<string, Component> = {
   TooltipPortal: defineComponent({
     name: "TooltipPortal",
     setup:
