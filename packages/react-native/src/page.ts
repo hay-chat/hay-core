@@ -91,6 +91,24 @@ export function chatPageHtml(options: ChatPageOptions): string {
     });
   };
   window.HayChat = { config: config };
+  // Private values arrive after the page was built (never inside it, so a new
+  // token does not reload the chat). Until widget.js has run they wait here, in memory.
+  var privatePending = {};
+  window.__hayAddPrivateContext = function (values) {
+    if (window.HayChat && typeof window.HayChat.addPrivateContext === "function") {
+      window.HayChat.addPrivateContext(values);
+      return;
+    }
+    for (var key in values) {
+      if (Object.prototype.hasOwnProperty.call(values, key)) privatePending[key] = values[key];
+    }
+  };
+  // An async script holds up the load event, so widget.js has run by then.
+  window.addEventListener("load", function () {
+    var values = privatePending;
+    privatePending = {};
+    if (Object.keys(values).length > 0) window.__hayAddPrivateContext(values);
+  });
 })();
 </script>
 <script src="${escapeAttribute(widgetUrl)}" async></script>
@@ -139,3 +157,18 @@ export const showChatScript = (visible: boolean) =>
 
 export const conversationStartedDoneScript = (id: string) =>
   `window.__hayConversationStartedDone && window.__hayConversationStartedDone(${scriptJson(id)}); true;`;
+
+/**
+ * JavaScript for `injectJavaScript` that hands the page the private values
+ * (`privateContext` prop). Only string values go; the call merges by key, so a
+ * refreshed token replaces the old one without reloading the chat.
+ */
+export function privateContextScript(values: Record<string, unknown> | undefined): string | null {
+  const strings = Object.fromEntries(
+    Object.entries(values ?? {}).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== "",
+    ),
+  );
+  if (Object.keys(strings).length === 0) return null;
+  return `window.__hayAddPrivateContext && window.__hayAddPrivateContext(${scriptJson(strings)}); true;`;
+}

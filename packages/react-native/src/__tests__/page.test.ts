@@ -4,6 +4,7 @@ import {
   conversationStartedDoneScript,
   opensOutsideChat,
   parseChatPageMessage,
+  privateContextScript,
   scriptJson,
   showChatScript,
   staysInChat,
@@ -52,6 +53,7 @@ describe("chatPageHtml", () => {
     const posted: string[] = [];
     const window: Record<string, any> = {
       ReactNativeWebView: { postMessage: (data: string) => posted.push(data) },
+      addEventListener: () => {},
     };
     new Function("window", script)(window);
 
@@ -149,5 +151,57 @@ describe("opensOutsideChat", () => {
     ]) {
       expect(opensOutsideChat(url)).toBe(false);
     }
+  });
+});
+
+describe("private context", () => {
+  const TOKEN = 'zq</script>"\\\u2028-123456';
+
+  /** Run the page's inline script against a fake window. */
+  function loadPage() {
+    const html = chatPageHtml(options);
+    const inline = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
+    const listeners: Record<string, () => void> = {};
+    const win: Record<string, any> = {
+      ReactNativeWebView: { postMessage: () => {} },
+      addEventListener: (name: string, fn: () => void) => (listeners[name] = fn),
+    };
+    new Function("window", inline)(win);
+    return { html, win, listeners };
+  }
+
+  it("keeps values sent before widget.js is up and hands them over, merged, once it is", () => {
+    const { win, listeners } = loadPage();
+    const added: Array<Record<string, string>> = [];
+    new Function("window", privateContextScript({ bearerToken: "old", other: "o" })!)(win);
+    new Function("window", privateContextScript({ bearerToken: TOKEN })!)(win);
+    win.HayChat.addPrivateContext = (values: Record<string, string>) => added.push(values);
+    listeners.load();
+    expect(added).toEqual([{ bearerToken: TOKEN, other: "o" }]);
+  });
+
+  it("goes straight to the chat once widget.js is up", () => {
+    const { win } = loadPage();
+    const added: Array<Record<string, string>> = [];
+    win.HayChat.addPrivateContext = (values: Record<string, string>) => added.push(values);
+    new Function("window", privateContextScript({ bearerToken: "fresh" })!)(win);
+    expect(added).toEqual([{ bearerToken: "fresh" }]);
+  });
+
+  it("escapes the values so they cannot break out of the script", () => {
+    const script = privateContextScript({ bearerToken: TOKEN })!;
+    expect(script).not.toContain("</script>");
+    expect(script).not.toContain("\u2028");
+    const { win } = loadPage();
+    const added: Array<Record<string, string>> = [];
+    win.HayChat.addPrivateContext = (values: Record<string, string>) => added.push(values);
+    new Function("window", script)(win);
+    expect(added[0].bearerToken).toBe(TOKEN);
+  });
+
+  it("sends only non-empty string values, and nothing when there are none", () => {
+    expect(privateContextScript(undefined)).toBeNull();
+    expect(privateContextScript({ n: 5, empty: "" } as never)).toBeNull();
+    expect(privateContextScript({ n: 5, ok: "v" } as never)).toContain('{"ok":"v"}');
   });
 });
