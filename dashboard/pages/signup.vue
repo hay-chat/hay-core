@@ -10,7 +10,7 @@
         <AlertDescription>
           <div v-if="invitationContext.invitedBy" class="text-sm">
             Invited by {{ invitationContext.invitedBy.name }}
-            <span class="text-gray-500">({{ invitationContext.invitedBy.email }})</span>
+            <span class="text-neutral-muted">({{ invitationContext.invitedBy.email }})</span>
           </div>
           <p v-if="invitationContext.message" class="text-sm italic mt-2">
             "{{ invitationContext.message }}"
@@ -115,7 +115,7 @@
           <p v-if="errors.organizationName" class="text-sm text-red-600">
             {{ errors.organizationName }}
           </p>
-          <p v-else class="text-sm text-gray-500">{{ $t("signup.orgNameHelper") }}</p>
+          <p v-else class="text-sm text-neutral-muted">{{ $t("signup.orgNameHelper") }}</p>
         </div>
 
         <!-- Admin Email -->
@@ -134,7 +134,7 @@
           <p v-if="errors.email" class="text-sm text-red-600">
             {{ errors.email }}
           </p>
-          <p v-else-if="!invitationContext" class="text-sm text-gray-500">
+          <p v-else-if="!invitationContext" class="text-sm text-neutral-muted">
             {{ $t("signup.emailHelper") }}
           </p>
         </div>
@@ -195,23 +195,36 @@
 
         <!-- Terms and Privacy Agreement -->
         <div class="space-y-3">
-          <Input id="terms" v-model="form.acceptTerms" type="checkbox" class="items-start">
+          <Input id="terms" v-model="form.acceptTerms" type="checkbox" class="mt-0.5 self-start">
             <span class="text-sm text-gray-700 cursor-pointer leading-5">
               {{ $t("signup.termsAgree") }}
-              <NuxtLink to="/terms" class="text-primary hover:text-primary/80 font-medium">
+              <NuxtLink
+                :to="termsUrl($i18n.locale)"
+                target="_blank"
+                class="text-primary hover:text-primary/80 font-medium"
+              >
                 {{ $t("signup.termsOfService") }}
               </NuxtLink>
               {{ $t("signup.and") }}
-              <NuxtLink to="/privacy" class="text-primary hover:text-primary/80 font-medium">
+              <NuxtLink
+                :to="privacyPolicyUrl($i18n.locale)"
+                target="_blank"
+                class="text-primary hover:text-primary/80 font-medium"
+              >
                 {{ $t("signup.privacyPolicy") }}
               </NuxtLink>
             </span>
           </Input>
 
-          <Input id="marketing" v-model="form.acceptMarketing" type="checkbox" class="items-start">
+          <Input
+            id="marketing"
+            v-model="form.acceptMarketing"
+            type="checkbox"
+            class="mt-0.5 self-start"
+          >
             <span class="text-sm text-gray-700 cursor-pointer leading-5">
               {{ $t("signup.marketingConsent") }}
-              <span class="text-gray-500">{{ $t("signup.optional") }}</span>
+              <span class="text-neutral-muted">{{ $t("signup.optional") }}</span>
             </span>
           </Input>
         </div>
@@ -237,7 +250,7 @@
 
       <!-- Login link -->
       <div class="text-center">
-        <p class="text-sm text-gray-600">
+        <p class="text-sm text-neutral-muted">
           {{ $t("signup.hasAccount") }}
           <NuxtLink to="/login" class="font-medium text-primary hover:text-primary/80">
             {{ $t("signup.signIn") }}
