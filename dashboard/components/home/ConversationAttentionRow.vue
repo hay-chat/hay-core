@@ -2,7 +2,7 @@
   <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
     <button
       type="button"
-      class="flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      class="flex min-w-0 flex-1 items-start gap-3 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       :aria-label="`${displayName}: ${$t('home.row.open')}`"
       @click="emit('open', conversation.id)"
     >
@@ -42,7 +42,7 @@
       data-testid="home-take-over"
       @click="emit('takeover', conversation.id)"
     >
-      <UserCheck class="mr-2 h-4 w-4" />
+      <UserCheck class="me-2 h-4 w-4" />
       {{ $t("home.row.takeOver") }}
     </Button>
     <Button
@@ -52,7 +52,7 @@
       @click="emit('open', conversation.id)"
     >
       {{ $t("home.row.open") }}
-      <ChevronRight class="ml-1 h-4 w-4" />
+      <ChevronRight class="rtl:-scale-x-100 ms-1 h-4 w-4" />
     </Button>
   </li>
 </template>

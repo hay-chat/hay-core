@@ -3,7 +3,7 @@
     <div class="flex-1 min-w-0">
       <slot />
     </div>
-    <div class="ml-3 flex h-7 items-center">
+    <div class="ms-3 flex h-7 items-center">
       <button
         type="button"
         class="rounded-md text-neutral-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"

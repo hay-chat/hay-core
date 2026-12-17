@@ -29,7 +29,7 @@
         >{{ snippet }}</pre>
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" @click="copy">
-          <component :is="copied ? Check : Copy" class="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+          <component :is="copied ? Check : Copy" class="me-1 h-3.5 w-3.5" aria-hidden="true" />
           {{ copied ? $t("setup.install.copied") : $t("setup.install.copy") }}
         </Button>
         <NuxtLink v-if="settingsTo" :to="settingsTo" :class="textLinkClass">

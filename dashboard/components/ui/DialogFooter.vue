@@ -8,7 +8,7 @@
     </div>
 
     <!-- Primary actions (right side on desktop) -->
-    <div class="flex flex-col-reverse sm:flex-row gap-2 sm:ml-auto">
+    <div class="flex flex-col-reverse sm:flex-row gap-2 sm:ms-auto">
       <slot name="primary">
         <!-- Default slot falls back to primary -->
         <slot />

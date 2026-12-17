@@ -20,17 +20,17 @@
           <div
             :class="[
               'pointer-events-none fixed inset-y-0 flex max-w-full',
-              side === 'right' ? 'right-0 pl-10' : 'left-0 pr-10',
+              physicalSide === 'right' ? 'right-0 pl-10' : 'left-0 pr-10',
             ]"
           >
             <HeadlessTransitionChild
               as="template"
               :enter="'transform transition ease-in-out duration-300'"
-              :enter-from="side === 'right' ? 'translate-x-full' : '-translate-x-full'"
+              :enter-from="physicalSide === 'right' ? 'translate-x-full' : '-translate-x-full'"
               enter-to="translate-x-0"
               :leave="'transform transition ease-in-out duration-200'"
               leave-from="translate-x-0"
-              :leave-to="side === 'right' ? 'translate-x-full' : '-translate-x-full'"
+              :leave-to="physicalSide === 'right' ? 'translate-x-full' : '-translate-x-full'"
             >
               <HeadlessDialogPanel :class="['pointer-events-auto', sizeClass]">
                 <div class="flex h-full flex-col bg-background shadow-xl">
@@ -53,6 +53,7 @@ import {
   TransitionChild as HeadlessTransitionChild,
   DialogPanel as HeadlessDialogPanel,
 } from "@headlessui/vue";
+import { useDirection } from "reka-ui";
 
 const props = withDefaults(
   defineProps<{
@@ -64,6 +65,12 @@ const props = withDefaults(
     side: "right",
     size: "md",
   },
+);
+
+// `side` is the reading side: "right" is the end of the line, so the sheet opens on the left in RTL.
+const direction = useDirection();
+const physicalSide = computed(() =>
+  direction.value === "rtl" ? (props.side === "right" ? "left" : "right") : props.side,
 );
 
 defineEmits<{

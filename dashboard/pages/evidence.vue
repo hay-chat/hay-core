@@ -134,7 +134,7 @@
             :disabled="generating !== null"
             @click="generate('pdf')"
           >
-            <FileText class="mr-2 h-4 w-4" />
+            <FileText class="me-2 h-4 w-4" />
             {{ $t("evidence.options.pdf") }}
           </Button>
           <Button
@@ -143,7 +143,7 @@
             :disabled="generating !== null"
             @click="generate('zip')"
           >
-            <FileArchive class="mr-2 h-4 w-4" />
+            <FileArchive class="me-2 h-4 w-4" />
             {{ $t("evidence.options.zip") }}
           </Button>
         </div>

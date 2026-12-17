@@ -2,7 +2,7 @@
   <DropdownMenu class="w-full flex flex-col">
     <DropdownMenuTrigger as-child>
       <button
-        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
       >
         <Avatar
           :name="user.name"
@@ -11,7 +11,7 @@
           :show-status="true"
           size="sm"
         />
-        <div class="flex-1 text-left">
+        <div class="flex-1 text-start">
           <p class="font-medium">
             {{ user.name }}
           </p>
@@ -19,38 +19,38 @@
             {{ user.email }}
           </p>
         </div>
-        <ChevronsUpDown class="ml-auto h-4 w-4" />
+        <ChevronsUpDown class="ms-auto h-4 w-4" />
       </button>
     </DropdownMenuTrigger>
     <DropdownMenuContent class="w-[--reka-dropdown-menu-trigger-width]" align="start" side="top">
       <DropdownMenuLabel>{{ $t("user.status") }}</DropdownMenuLabel>
       <DropdownMenuItem :disabled="currentStatus === 'available'" @click="setStatus('available')">
-        <div class="mr-2 h-2 w-2 rounded-full bg-green-500"></div>
+        <div class="me-2 h-2 w-2 rounded-full bg-green-500"></div>
         {{ $t("user.available") }}
-        <Check v-if="currentStatus === 'available'" class="ml-auto h-4 w-4" />
+        <Check v-if="currentStatus === 'available'" class="ms-auto h-4 w-4" />
       </DropdownMenuItem>
       <DropdownMenuItem :disabled="currentStatus === 'away'" @click="setStatus('away')">
-        <div class="mr-2 h-2 w-2 rounded-full bg-yellow-500"></div>
+        <div class="me-2 h-2 w-2 rounded-full bg-yellow-500"></div>
         {{ $t("user.away") }}
-        <Check v-if="currentStatus === 'away'" class="ml-auto h-4 w-4" />
+        <Check v-if="currentStatus === 'away'" class="ms-auto h-4 w-4" />
       </DropdownMenuItem>
 
       <DropdownMenuSeparator />
       <DropdownMenuItem @click="router.push('/settings/profile')">
-        <User2 class="mr-2 h-4 w-4" />
+        <User2 class="me-2 h-4 w-4" />
         {{ $t("user.profile") }}
       </DropdownMenuItem>
       <!-- <DropdownMenuItem>
-        <Settings class="mr-2 h-4 w-4" />
+        <Settings class="me-2 h-4 w-4" />
         Settings
       </DropdownMenuItem> -->
       <!-- <DropdownMenuItem>
-        <Bell class="mr-2 h-4 w-4" />
+        <Bell class="me-2 h-4 w-4" />
         Notifications
       </DropdownMenuItem> -->
       <DropdownMenuSeparator />
       <DropdownMenuItem @click="authStore.logout()">
-        <LogOut class="mr-2 h-4 w-4" />
+        <LogOut class="me-2 h-4 w-4" />
         {{ $t("user.logOut") }}
       </DropdownMenuItem>
     </DropdownMenuContent>

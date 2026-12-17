@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="text-sm text-neutral-muted">{{ $t("helpCenter.content.intro") }}</p>
       <Button @click="openCollectionDialog(null)">
-        <Plus class="mr-2 h-4 w-4" />
+        <Plus class="me-2 h-4 w-4" />
         {{ $t("helpCenter.content.newCollection") }}
       </Button>
     </div>
@@ -145,7 +145,7 @@
           </li>
         </ol>
         <Button variant="outline" size="sm" :disabled="busy" @click="openAddDialog(collection)">
-          <Plus class="mr-1 h-4 w-4" />
+          <Plus class="me-1 h-4 w-4" />
           {{ $t("helpCenter.content.addArticles") }}
         </Button>
       </CardContent>

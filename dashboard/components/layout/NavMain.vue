@@ -11,7 +11,7 @@
       >
         <component :is="item.icon" class="h-4 w-4" />
         <span>{{ item.title }}</span>
-        <Badge v-if="item.badge" class="ml-auto">
+        <Badge v-if="item.badge" class="ms-auto">
           {{ item.badge }}
         </Badge>
       </NuxtLink>
@@ -24,11 +24,11 @@
           <component :is="item.icon" class="h-4 w-4" />
           <span>{{ item.title }}</span>
           <ChevronRight
-            class="ml-auto h-4 w-4 transition-transform"
+            class="rtl:-scale-x-100 ms-auto h-4 w-4 transition-transform"
             :class="{ 'rotate-90': expanded[item.title] }"
           />
         </button>
-        <div v-if="expanded[item.title]" class="ml-7 space-y-1">
+        <div v-if="expanded[item.title]" class="ms-7 space-y-1">
           <NuxtLink
             v-for="subItem in item.items"
             :key="subItem.title"

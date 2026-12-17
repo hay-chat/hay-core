@@ -5,7 +5,7 @@
         <RefreshIndicator :active="!!activeReport?.refreshing" class="self-center" />
         <DateRangeSelector v-model="dateRange" />
         <Button variant="outline" @click="activeReport?.refresh()">
-          <RefreshCw class="mr-2 h-4 w-4" />
+          <RefreshCw class="me-2 h-4 w-4" />
           {{ $t("analytics.actions.refresh") }}
         </Button>
         <Button
@@ -16,7 +16,7 @@
           data-testid="analytics-export"
           @click="exportCsv"
         >
-          <Download class="mr-2 h-4 w-4" />
+          <Download class="me-2 h-4 w-4" />
           {{ $t("analytics.actions.export") }}
         </Button>
       </div>

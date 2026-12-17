@@ -48,7 +48,7 @@
               size="sm"
               @click="handleRollbackClick(version)"
             >
-              <RotateCcw class="h-3 w-3 mr-1.5" />
+              <RotateCcw class="h-3 w-3 me-1.5" />
               {{ t("versioning.history.rollback") }}
             </Button>
 
@@ -59,7 +59,7 @@
               size="sm"
               @click="showDiscardDialog = true"
             >
-              <Trash2 class="h-3 w-3 mr-1.5" />
+              <Trash2 class="h-3 w-3 me-1.5" />
               {{ t("versioning.history.discard") }}
             </Button>
           </div>
@@ -91,7 +91,7 @@
               :data-testid="`compare-${version.id}`"
               @click="toggleCompare(version.id)"
             >
-              <GitCompare class="h-3 w-3 mr-1.5" />
+              <GitCompare class="h-3 w-3 me-1.5" />
               {{
                 comparingId === version.id
                   ? t("versioning.diff.hide")
@@ -109,7 +109,7 @@
           <!-- Publish note -->
           <div
             v-if="version.publish_note"
-            class="text-xs text-neutral-muted italic border-l-2 border-neutral-200 pl-2"
+            class="text-xs text-neutral-muted italic border-s-2 border-neutral-200 ps-2"
           >
             {{ version.publish_note }}
           </div>

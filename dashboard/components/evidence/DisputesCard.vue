@@ -67,7 +67,7 @@
               data-testid="dispute-attach"
               @click="openConfirm(dispute)"
             >
-              <Paperclip class="mr-2 h-4 w-4" />
+              <Paperclip class="me-2 h-4 w-4" />
               {{
                 dispute.evidenceStatus === "drafted"
                   ? $t("evidence.disputes.attachAgain")
@@ -83,7 +83,7 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              <ExternalLink class="mr-2 h-4 w-4" />
+              <ExternalLink class="me-2 h-4 w-4" />
               {{ $t("evidence.disputes.open", { platform: dispute.platform }) }}
             </Button>
           </div>

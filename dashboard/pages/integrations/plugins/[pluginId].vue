@@ -8,7 +8,7 @@
         size="sm"
         @click="router.push('/integrations/marketplace')"
       >
-        <ArrowLeft class="h-4 w-4 mr-2" />
+        <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
         {{ $t("pluginSettings.backToMarketplace") }}
       </Button>
       <Button v-if="setupReturn" variant="outline" size="sm" @click="router.push('/setup')">
@@ -138,7 +138,7 @@
               <h1 class="text-xl font-semibold leading-tight">{{ displayName }}</h1>
               <Badge :variant="statusBadge.variant" data-testid="plugin-status">
                 <span
-                  :class="['mr-1.5 inline-block h-1.5 w-1.5 rounded-full', statusBadge.dot]"
+                  :class="['me-1.5 inline-block h-1.5 w-1.5 rounded-full', statusBadge.dot]"
                   aria-hidden="true"
                 ></span>
                 {{ $t(`pluginSettings.status.${setupState}`) }}
@@ -182,13 +182,13 @@
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem data-testid="advanced-mode-toggle" @click="toggleAdvancedMode">
-                  <Check v-if="advancedMode" class="h-4 w-4 mr-2" />
-                  <span v-else class="w-4 mr-2" aria-hidden="true"></span>
+                  <Check v-if="advancedMode" class="h-4 w-4 me-2" />
+                  <span v-else class="w-4 me-2" aria-hidden="true"></span>
                   {{ $t("pluginSettings.actions.advancedMode") }}
                 </DropdownMenuItem>
                 <template v-if="advancedMode">
                   <DropdownMenuItem :disabled="restarting" @click="handleRestartPlugin">
-                    <RotateCw class="h-4 w-4 mr-2" />
+                    <RotateCw class="h-4 w-4 me-2" />
                     {{
                       restarting
                         ? $t("pluginSettings.restarting")
@@ -201,7 +201,7 @@
                 </template>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem class="text-destructive" @click="showDisableConfirm = true">
-                  <Power class="h-4 w-4 mr-2" />
+                  <Power class="h-4 w-4 me-2" />
                   {{ $t("pluginSettings.disablePlugin") }}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -210,7 +210,7 @@
                   data-testid="plugin-delete"
                   @click="showDeleteConfirm = true"
                 >
-                  <Trash2 class="h-4 w-4 mr-2" />
+                  <Trash2 class="h-4 w-4 me-2" />
                   {{ $t("pluginSettings.deletePlugin") }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -417,14 +417,14 @@
                 :href="safeHttpUrl(step.url)"
                 target="_blank"
               >
-                <ExternalLink class="h-4 w-4 mr-2" aria-hidden="true" />
+                <ExternalLink class="h-4 w-4 me-2" aria-hidden="true" />
                 {{ $t("pluginSettings.setup.openExternal") }}
               </Button>
 
               <div v-else-if="step.kind === 'verify'" class="space-y-3" data-testid="setup-verify">
                 <PluginTestResult v-if="testResult" :result="testResult" />
                 <Button variant="outline" :loading="testing" @click="testConnection">
-                  <Zap v-if="!testing" class="h-4 w-4 mr-2" />
+                  <Zap v-if="!testing" class="h-4 w-4 me-2" />
                   {{ $t("pluginSettings.connectionTest.testConnection") }}
                 </Button>
               </div>
@@ -501,7 +501,7 @@
                 >
                   <button
                     type="button"
-                    class="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/40 transition-colors"
+                    class="w-full flex items-center gap-3 p-3 text-start hover:bg-muted/40 transition-colors"
                     :aria-expanded="expandedTools.has(tool.name)"
                     @click="toggleTool(tool.name)"
                   >
@@ -915,7 +915,9 @@ watch(tabs, (available) => {
 const onTabKeydown = (event: KeyboardEvent) => {
   if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
   const index = tabs.value.indexOf(activeTab.value);
-  const step = event.key === "ArrowRight" ? 1 : -1;
+  // The next tab is to the right in LTR and to the left in RTL.
+  const forwardKey = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+  const step = event.key === forwardKey ? 1 : -1;
   const next = tabs.value[(index + step + tabs.value.length) % tabs.value.length];
   activeTab.value = next;
   void nextTick(() => document.getElementById(`plugin-tab-${next}`)?.focus());

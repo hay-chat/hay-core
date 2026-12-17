@@ -3,7 +3,7 @@
     <template #header>
       <ButtonGroup class="mt-4 sm:mt-0">
         <Button variant="ghost" @click="router.push('/documents/sources')">
-          <ArrowLeft class="h-4 w-4 mr-2" />
+          <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
           Back
         </Button>
         <Button
@@ -12,11 +12,11 @@
           :loading="syncing || source.lastSyncStatus === 'running'"
           @click="syncNow(false)"
         >
-          <RefreshCw v-if="!syncing && source.lastSyncStatus !== 'running'" class="h-4 w-4 mr-2" />
+          <RefreshCw v-if="!syncing && source.lastSyncStatus !== 'running'" class="h-4 w-4 me-2" />
           Sync now
         </Button>
         <Button v-if="source" variant="outline" :loading="sweeping" @click="syncNow(true)">
-          <RotateCw v-if="!sweeping" class="h-4 w-4 mr-2" />
+          <RotateCw v-if="!sweeping" class="h-4 w-4 me-2" />
           Force full sweep
         </Button>
         <Button
@@ -25,7 +25,7 @@
           class="text-destructive hover:text-destructive"
           @click="showDisconnectDialog = true"
         >
-          <Trash2 class="h-4 w-4 mr-2" />
+          <Trash2 class="h-4 w-4 me-2" />
           Disconnect
         </Button>
       </ButtonGroup>
@@ -84,11 +84,11 @@
             >
               <Loader2
                 v-if="source.lastSyncStatus === 'running'"
-                class="h-3 w-3 mr-1.5 animate-spin"
+                class="h-3 w-3 me-1.5 animate-spin"
               />
               <div
                 v-else
-                :class="['w-2 h-2 rounded-full mr-1.5', statusDotClass(source.lastSyncStatus)]"
+                :class="['w-2 h-2 rounded-full me-1.5', statusDotClass(source.lastSyncStatus)]"
               />
               {{ statusLabel(source.lastSyncStatus) }}
             </div>
@@ -222,7 +222,7 @@
             <NuxtLink :to="`/documents?documentSourceId=${source.id}`">
               <Button variant="outline" size="sm">
                 View in documents
-                <ArrowRight class="ml-1.5 h-3.5 w-3.5" />
+                <ArrowRight class="rtl:-scale-x-100 ms-1.5 h-3.5 w-3.5" />
               </Button>
             </NuxtLink>
           </div>
@@ -270,11 +270,11 @@
                           job.status,
                         )
                       "
-                      class="h-3 w-3 mr-1.5 animate-spin"
+                      class="h-3 w-3 me-1.5 animate-spin"
                     />
                     <div
                       v-else
-                      :class="['w-2 h-2 rounded-full mr-1.5', jobStatusDotClass(job.status)]"
+                      :class="['w-2 h-2 rounded-full me-1.5', jobStatusDotClass(job.status)]"
                     />
                     {{ job.status }}
                   </div>
@@ -308,7 +308,7 @@
           <button
             type="button"
             :class="[
-              'w-full text-left p-4 rounded-lg border transition-colors',
+              'w-full text-start p-4 rounded-lg border transition-colors',
               disconnectMode === 'keep'
                 ? 'border-primary bg-primary/5'
                 : 'border-border hover:bg-background-tertiary',
@@ -323,7 +323,7 @@
           <button
             type="button"
             :class="[
-              'w-full text-left p-4 rounded-lg border transition-colors',
+              'w-full text-start p-4 rounded-lg border transition-colors',
               disconnectMode === 'delete'
                 ? 'border-destructive bg-destructive/5'
                 : 'border-border hover:bg-background-tertiary',

@@ -28,7 +28,7 @@
       <Bell class="h-5 w-5" />
       <span
         v-if="appStore.pendingHumanCount > 0"
-        class="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold tabular-nums text-destructive-foreground"
+        class="absolute end-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-semibold tabular-nums text-destructive-foreground"
       >
         {{ appStore.pendingHumanCount > 99 ? "99+" : appStore.pendingHumanCount }}
       </span>

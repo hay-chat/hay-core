@@ -1,0 +1,528 @@
+{
+  "channels": {
+    "title": "القنوات",
+    "description": "حيث يمكن لعملائك التواصل معك. كل قناة تجلب محادثاتها إلى صندوق الوارد نفسه.",
+    "headTitle": "القنوات - Hay.chat",
+    "browseMarketplace": "تصفّح المتجر",
+    "add": {
+      "title": "إضافة قناة",
+      "description": "WhatsApp وInstagram والبريد الإلكتروني والمزيد"
+    },
+    "webchat": {
+      "description": "الدردشة الخاصة بموقعك الإلكتروني.",
+      "liveOn": "الدردشة على موقعك الإلكتروني، {host}.",
+      "notInstalled": "الدردشة الخاصة بموقعك الإلكتروني. أضف سطرًا واحدًا من الكود لتفعيلها.",
+      "off": "الدردشة الخاصة بموقعك الإلكتروني. وهي متوقفة حاليًا."
+    }
+  },
+  "marketplace": {
+    "title": "المتجر",
+    "description": "اربط الأدوات التي تعمل بها بالفعل، ليجيب وكيلك بناءً على الطلبات والمدفوعات والحجوزات الفعلية بدلًا من التخمين.",
+    "headTitle": "المتجر - Hay.chat",
+    "uploadPlugin": "رفع إضافة",
+    "manageCustom": "إدارة المخصّصة ({count})",
+    "requestIntegration": "طلب تكامل",
+    "custom": "مخصّص",
+    "search": {
+      "label": "البحث في التكاملات",
+      "placeholder": "ابحث بالاسم أو بما تحتاج إليه، مثل الاسترداد"
+    },
+    "categories": {
+      "label": "الفئات",
+      "all": "الكل"
+    },
+    "sections": {
+      "channels": {
+        "label": "القنوات",
+        "blurb": "حيث يتواصل معك العملاء."
+      },
+      "commerce": {
+        "label": "التجارة الإلكترونية",
+        "blurb": "الطلبات والمنتجات والمخزون من متجرك."
+      },
+      "payments": {
+        "label": "المدفوعات",
+        "blurb": "حالة الدفع والمبالغ المستردة والنزاعات."
+      },
+      "shipping": {
+        "label": "الشحن",
+        "blurb": "عروض أسعار الشحن وتتبّع الطرود."
+      },
+      "crm": {
+        "label": "إدارة العملاء والدعم",
+        "blurb": "سجلات العملاء والتذاكر."
+      },
+      "knowledge": {
+        "label": "المعرفة",
+        "blurb": "مستندات وويكي وجداول للتعلّم منها."
+      },
+      "booking": {
+        "label": "الحجوزات",
+        "blurb": "تقويمات وحجوزات للتحقق منها والحجز."
+      },
+      "security": {
+        "label": "الأمان",
+        "blurb": "حماية دردشة الويب."
+      },
+      "other": {
+        "label": "أخرى",
+        "blurb": "كل ما سوى ذلك، بما في ذلك الإضافات التي رفعتها."
+      }
+    },
+    "tags": {
+      "channel": "قناة",
+      "knowledge": "مصدر معرفة",
+      "tools": "أدوات الوكيل",
+      "catalog": "مزامنة الكتالوج",
+      "disputes": "النزاعات",
+      "tickets": "التذاكر",
+      "webchat": "دردشة الويب"
+    },
+    "status": {
+      "connected": "متصل",
+      "needsSetup": "يحتاج إلى إعداد",
+      "finishSetup": "إكمال الإعداد"
+    },
+    "connected": {
+      "title": "متصل",
+      "configure": "تهيئة",
+      "configureNamed": "تهيئة {name}"
+    },
+    "empty": {
+      "title": "لا توجد نتائج مطابقة لهذا البحث",
+      "description": "جرّب اسم أداة أو مهمة مثل \"التتبّع\". إن لم تكن متوفرة لدينا بعد، أخبرنا وسندرس إمكانية بنائها.",
+      "clear": "مسح البحث"
+    },
+    "footer": {
+      "title": "تستخدم أداة غير مدرجة لدينا؟",
+      "description": "أنشئ إضافة باستخدام Hay SDK، أو غلّف أي خادم MCP، وارفعها لمؤسستك فقط.",
+      "docs": "اقرأ وثائق الإضافات"
+    }
+  },
+  "manage": {
+    "title": "إدارة التكاملات المخصّصة",
+    "description": "اعرض التكاملات المخصّصة لمؤسستك وأدرها",
+    "headTitle": "إدارة التكاملات المخصّصة - Hay.chat",
+    "uploadPlugin": "رفع تكامل",
+    "refresh": "تحديث",
+    "stats": {
+      "customPlugins": "التكاملات المخصّصة",
+      "uploadedByOrg": "رفعتها مؤسستك",
+      "enabled": "مفعّلة",
+      "currentlyActive": "نشطة حاليًا",
+      "totalSize": "الحجم الإجمالي",
+      "storageUsed": "مساحة التخزين المستخدمة"
+    },
+    "loading": "جارٍ تحميل التكاملات...",
+    "empty": {
+      "title": "لا توجد تكاملات مخصّصة",
+      "description": "ارفع أول تكامل مخصّص للبدء"
+    },
+    "table": {
+      "title": "التكاملات المخصّصة",
+      "version": "الإصدار: {version}",
+      "id": "المعرّف: {id}",
+      "uploaded": "تاريخ الرفع: {date}"
+    },
+    "actions": {
+      "enable": "تفعيل",
+      "enabling": "جارٍ التفعيل...",
+      "disable": "تعطيل",
+      "disabling": "جارٍ التعطيل...",
+      "settings": "الإعدادات",
+      "update": "تحديث",
+      "delete": "حذف",
+      "deleting": "جارٍ الحذف..."
+    },
+    "confirmDelete": "هل تريد بالتأكيد حذف هذا التكامل؟ لا يمكن التراجع عن هذا الإجراء.",
+    "updateComingSoon": "ميزة التحديث قادمة قريبًا",
+    "toast": {
+      "enabledSuccess": "تم تفعيل التكامل بنجاح",
+      "disabledSuccess": "تم تعطيل التكامل بنجاح",
+      "deletedSuccess": "تم حذف التكامل بنجاح",
+      "enableFailed": "تعذّر تفعيل التكامل",
+      "disableFailed": "تعذّر تعطيل التكامل",
+      "deleteFailed": "تعذّر حذف التكامل"
+    }
+  },
+  "upload": {
+    "title": "رفع تكامل مخصّص",
+    "description": "ارفع تكاملًا مخصّصًا لتوسيع منصتك",
+    "headTitle": "رفع تكامل - Hay.chat",
+    "backToMarketplace": "العودة إلى المتجر",
+    "card": {
+      "title": "رفع ملف ZIP للتكامل",
+      "description": "ارفع ملف ZIP الذي ينشئه الأمر \"hay plugin pack\". يجمع إضافتك مع اعتمادياتها وملف hay-pack.json الذي يسرد كل ملف مع المجموع الاختباري الخاص به."
+    },
+    "file": {
+      "label": "ملف التكامل",
+      "dropHint": "أفلت ملف ZIP للتكامل هنا أو انقر للتصفّح",
+      "maxSize": "الحد الأقصى لحجم الملف: 50MB",
+      "selectFile": "اختيار ملف",
+      "remove": "إزالة"
+    },
+    "success": {
+      "message": "تم رفع التكامل بنجاح!",
+      "uploadAnother": "رفع تكامل آخر",
+      "viewMarketplace": "عرض المتجر"
+    },
+    "progress": {
+      "uploading": "جارٍ الرفع...",
+      "uploadPlugin": "رفع التكامل"
+    },
+    "errors": {
+      "title": "فشل الرفع",
+      "zipOnly": "يُسمح بملفات ZIP فقط",
+      "tooLarge": "حجم الملف يتجاوز الحد الأقصى 50MB",
+      "uploadFailed": "تعذّر رفع التكامل"
+    },
+    "requirements": {
+      "title": "متطلبات التكامل",
+      "manifest": {
+        "title": "ملف package.json صالح يحتوي على الحقل hay-plugin",
+        "description": "يجب أن يتضمن ملف package.json يحتوي على الحقل 'hay-plugin' مع الحقل 'entry' على الأقل، ويشير إلى خادم MCP"
+      },
+      "pluginId": {
+        "title": "معرّف تكامل صالح",
+        "description": "يجب أن يكون اسم الحزمة في package.json اسم npm صالحًا (أحرف صغيرة وأرقام وشرطات، مع نطاق اختياري)"
+      },
+      "zipFormat": {
+        "title": "محزوم باستخدام hay plugin pack",
+        "description": "يجب أن يحتوي ملف ZIP على hay-pack.json. لا يثبّت Hay أي شيء: يجب أن يُدرج كل ملف هناك مع قيمة sha256 الخاصة به وأن يكون دون تغيير."
+      },
+      "noPathTraversal": {
+        "title": "بلا اجتياز للمسارات",
+        "description": "يجب ألا يحتوي ملف ZIP على ملفات بمسارات مطلقة أو .."
+      }
+    },
+    "toast": {
+      "uploadedSuccess": "تم رفع التكامل {name} بنجاح!"
+    }
+  },
+  "pluginSettings": {
+    "backToMarketplace": "العودة إلى المتجر",
+    "backToSetup": "العودة إلى الإعداد",
+    "headTitle": "إعدادات التكامل - Hay.chat",
+    "headTitleWithName": "إعدادات {name} - Hay.chat",
+    "restartWorker": "إعادة التشغيل",
+    "restarting": "جارٍ إعادة التشغيل...",
+    "disablePlugin": "قطع الاتصال والإزالة",
+    "disableConfirm": {
+      "title": "قطع الاتصال والإزالة؟",
+      "description": "سيتوقف {name} عن العمل في مساحة عملك، مع الاحتفاظ بإعداداته في حال أعدت ربطه.",
+      "confirm": "قطع الاتصال"
+    },
+    "deletePlugin": "حذف الإضافة",
+    "deleteConfirm": {
+      "title": "حذف هذه الإضافة؟",
+      "description": "ستتم إزالة {name} من مؤسستك. لا يمكن التراجع عن ذلك.",
+      "confirm": "حذف"
+    },
+    "error": {
+      "loadFailed": "تعذّر تحميل التكامل",
+      "returnToMarketplace": "العودة إلى المتجر"
+    },
+    "connection": {
+      "connectionFailed": "فشل الاتصال",
+      "oauthUnavailableTitle": "الربط غير متاح بعد",
+      "oauthUnavailable": "لا يمكن ربط {name} حتى يتم إعداد تطبيق OAuth الخاص به على خادم Hay.chat هذا. يحتاج أحد المسؤولين إلى إضافة معرّف العميل والسرّ لهذا التكامل."
+    },
+    "capabilities": {
+      "title": "الإمكانات",
+      "description": "ما يستطيع هذا التكامل فعله",
+      "items": {
+        "messages": {
+          "title": "محادثات العملاء",
+          "description": "يستقبل رسائل عملائك ويرسل ردود Hay.chat."
+        },
+        "customers": {
+          "title": "ملفات العملاء",
+          "description": "يربط كل محادثة بالعميل الذي بدأها."
+        },
+        "mcp": {
+          "title": "إجراءات لوكيل الذكاء الاصطناعي",
+          "description": "يتيح للوكيل البحث عن المعلومات والتصرف نيابةً عن عملائك، مثل التحقق من طلب."
+        },
+        "products": {
+          "title": "كتالوج المنتجات",
+          "description": "يُبقي منتجاتك متزامنة ليتمكن الوكيل من الإجابة عن الأسئلة المتعلقة بها."
+        },
+        "disputes": {
+          "title": "أدلة الاعتراض على المدفوعات",
+          "description": "يجمع سجل الطلب والمحادثة الذي تحتاج إليه للرد على اعتراض الدفع."
+        },
+        "tickets": {
+          "title": "تذاكر مكتب المساعدة",
+          "description": "يفتح تذكرة لفريقك عندما يحتاج العميل إلى شخص ولا يتوفر أحد."
+        },
+        "documents": {
+          "title": "استيراد المعرفة",
+          "description": "يستورد الصفحات والمستندات إلى قاعدة معارفك."
+        },
+        "webchat": {
+          "title": "دردشة الويب",
+          "description": "يضيف إلى أداة الدردشة على موقعك الإلكتروني."
+        }
+      },
+      "empty": "يعمل هذا التكامل في الخلفية ولا يضيف أي إجراءات خاصة به."
+    },
+    "availableActions": {
+      "title": "الإجراءات المتاحة",
+      "toolsAvailable": "الأدوات المتاحة: {count}",
+      "showAll": "عرض الكل ({count})",
+      "hide": "إخفاء",
+      "classification": {
+        "read": "قراءة",
+        "write": "كتابة",
+        "destructive": "حذف أو إتلاف"
+      },
+      "parameters": "المعاملات"
+    },
+    "connectionTest": {
+      "title": "التحقق من الاتصال",
+      "description": "تأكد من أن Hay.chat يستطيع الوصول إلى {name} بهذه البيانات.",
+      "testConnection": "اختبار الاتصال",
+      "success": "تم الاتصال بنجاح!",
+      "configRequired": "التهيئة مطلوبة",
+      "failed": "فشل الاتصال"
+    },
+    "tabs": {
+      "label": "أقسام التكامل",
+      "setup": "الإعداد",
+      "capabilities": "ما يستطيع فعله",
+      "advanced": "متقدم"
+    },
+    "toast": {
+      "configSaved": "تم حفظ التهيئة بنجاح",
+      "configSaveFailed": "تعذّر حفظ التهيئة",
+      "enableFailed": "تعذّر تفعيل التكامل",
+      "disabledSuccess": "تم تعطيل التكامل بنجاح",
+      "disableFailed": "تعذّر تعطيل التكامل",
+      "restartedSuccess": "تمت إعادة تشغيل عامل التكامل بنجاح",
+      "restartFailed": "تعذّرت إعادة تشغيل التكامل",
+      "resetToEnv": "تمت العودة إلى القيمة المُدارة",
+      "resetToEnvFailed": "تعذّرت العودة إلى القيمة المُدارة",
+      "oauthSuccess": "تم إنشاء اتصال OAuth بنجاح",
+      "oauthFailed": "فشل اتصال OAuth. يُرجى المحاولة مرة أخرى.",
+      "connectionEstablished": "تم إنشاء الاتصال بنجاح",
+      "connectionCheckFailed": "تعذّر إنشاء الاتصال. يُرجى التحقق من التهيئة.",
+      "oauthConnectFailed": "تعذّر الاتصال بـ {name}",
+      "oauthConnectedTo": "تم الاتصال بـ {name} بنجاح!",
+      "oauthDisconnectedFrom": "تم قطع الاتصال بـ {name}",
+      "oauthDisconnectFailed": "تعذّر قطع الاتصال",
+      "deletedSuccess": "تم حذف الإضافة",
+      "deleteFailed": "تعذّر حذف الإضافة"
+    },
+    "channelHealth": {
+      "failingTitle": "هذه القناة لا تعمل بشكل صحيح",
+      "expiringTitle": "اتصال هذه القناة على وشك الانتهاء",
+      "since": "منذ {time}",
+      "reasons": {
+        "delivery_failures": "تعذّر تسليم {detail} من الردود خلال الساعة الماضية. قد لا يتلقى العملاء على هذه القناة إجابات.",
+        "token_revoked": "تم إلغاء الاتصال أو انتهت صلاحيته. أعد الربط لاستقبال الرسائل وإرسالها مجددًا.",
+        "token_expiring": "تنتهي صلاحية الاتصال في {detail} وتعذّر تجديده تلقائيًا. أعد الربط قبل ذلك لمواصلة استقبال الرسائل وإرسالها.",
+        "quality_drop": "خفّض المزوّد تقييم جودة هذه القناة ({detail}). قد تنخفض حدود المراسلة إذا استمر التراجع."
+      },
+      "alerted": "تم إشعار المالكين والمسؤولين عبر البريد الإلكتروني والإشعارات الفورية."
+    },
+    "advanced": {
+      "title": "الإعدادات المتقدمة",
+      "description": "قيم تقنية لا تغيّرها معظم مساحات العمل أبدًا. القيم المميزة بعبارة \"يديرها Hay.chat\" مُعدّة لك مسبقًا.",
+      "readOnlyDescription": "يضبط Hay.chat هذه القيم نيابةً عنك. وهي معروضة هنا للاطلاع."
+    },
+    "form": {
+      "managedValue": "يضبطها Hay.chat",
+      "override": "تجاوز",
+      "managedHint": "يضبط Hay.chat هذه القيمة نيابةً عنك. لا تتجاوزها إلا لاستخدام قيمتك الخاصة لمساحة العمل هذه.",
+      "overridingHint": "أنت تستبدل القيمة التي يضبطها Hay.chat. ألغِ للعودة إليها.",
+      "cancelOverride": "إلغاء التجاوز",
+      "encryptedValue": "محفوظة ومخفية",
+      "edit": "تعديل",
+      "cancelEdit": "إلغاء التعديل",
+      "resetToManaged": "إعادة التعيين إلى القيمة المُدارة",
+      "encryptedHint": "مخزّنة بشكل مشفّر. عدّلها لاستبدالها.",
+      "encryptedResetHint": "مخزّنة بشكل مشفّر. تؤدي إعادة التعيين إلى العودة إلى القيمة التي يضبطها Hay.chat.",
+      "overrideResetHint": "لقد استبدلت القيمة التي يضبطها Hay.chat. تؤدي إعادة التعيين إلى العودة إليها.",
+      "willEncrypt": "ستُخزَّن بشكل مشفّر.",
+      "selectPlaceholder": "اختر خيارًا",
+      "discard": "تجاهل التغييرات",
+      "save": "حفظ",
+      "managedReadOnlyHint": "يضبط Hay.chat هذه القيمة نيابةً عنك.",
+      "badgeManaged": "يديرها Hay.chat",
+      "badgeSetByYou": "ضبطتها أنت"
+    },
+    "oauth": {
+      "title": "اربط حسابك على {name}",
+      "description": "سجّل الدخول إلى {name} لمنح Hay.chat حق الوصول. يمكنك قطع الاتصال في أي وقت.",
+      "notConnected": "غير متصل",
+      "expired": "انتهت صلاحية الاتصال",
+      "connectedAs": "متصل باسم {account}",
+      "connected": "متصل",
+      "connectedAt": "تم الربط في {date}",
+      "expiredAt": "انتهت الصلاحية في {date}. أعد الربط ليستمر العمل.",
+      "expiredHint": "أعد الربط ليستمر العمل.",
+      "expiresAt": "تنتهي صلاحية الوصول في {date}",
+      "connect": "ربط {name}",
+      "reconnect": "إعادة الربط",
+      "disconnect": "قطع الاتصال",
+      "statusFailed": "تعذّر التحقق من الاتصال. حدّث الصفحة للمحاولة مرة أخرى."
+    },
+    "status": {
+      "not_set_up": "غير مُعدّ",
+      "needs_action": "يتطلب إجراءً",
+      "connected": "متصل",
+      "error": "لا يعمل"
+    },
+    "actions": {
+      "finishSetup": "إكمال الإعداد",
+      "reviewSetup": "مراجعة الإعداد",
+      "more": "المزيد من الخيارات",
+      "advancedMode": "الوضع المتقدم",
+      "version": "الإصدار {version}"
+    },
+    "setup": {
+      "fieldsTitle": "بياناتك",
+      "fieldsDescription": "ما يحتاج إليه {name} منك لإتمام الربط.",
+      "optional": "اختياري",
+      "stepDone": "تم",
+      "stepsLabel": "خطوات الإعداد",
+      "openExternal": "فتح في علامة تبويب جديدة"
+    },
+    "connect": {
+      "title": "جارٍ ربط {name} بـ Hay.chat",
+      "saving": "جارٍ حفظ بيانات متجرك…",
+      "redirecting": "جارٍ فتح متجرك للموافقة على الوصول. ستعود إلى هنا، ثم إلى لوحة إدارة متجرك.",
+      "failedTitle": "تعذّر بدء الاتصال",
+      "networkError": "لم يستجب Hay.chat في الوقت المحدد. تحقق من اتصالك وحاول مرة أخرى.",
+      "retry": "إعادة المحاولة"
+    },
+    "preConnect": {
+      "breadcrumb": "مسار التنقل",
+      "tags": "الفئة والإمكانات",
+      "connect": "ربط {name}",
+      "setupGuide": "اقرأ دليل الإعداد",
+      "note": "يمكنك إزالته في أي وقت.",
+      "noteOAuth": "توافق على الوصول في {name}. يمكنك إزالته في أي وقت.",
+      "abilities": {
+        "title": "ما يستطيع وكيلك فعله",
+        "handles": {
+          "orders": {
+            "title": "الإجابة عن أسئلة الطلبات",
+            "description": "يعثر على طلبات العميل ويخبره بحالتها."
+          },
+          "refunds": {
+            "title": "معالجة المبالغ المستردة",
+            "description": "يسترد مبلغ طلب أو دفعة للعميل."
+          },
+          "order_changes": {
+            "title": "تعديل الطلبات",
+            "description": "يلغي الطلب أو يحدّثه قبل شحنه."
+          },
+          "billing": {
+            "title": "الإجابة عن أسئلة الفوترة",
+            "description": "يبحث في فواتير العميل ومدفوعاته."
+          },
+          "subscriptions": {
+            "title": "إدارة الاشتراكات",
+            "description": "يتحقق من اشتراك العميل أو يغيّره أو يلغيه."
+          },
+          "bookings": {
+            "title": "استقبال الحجوزات",
+            "description": "يعثر على المواعيد المتاحة ويحجز أو ينقل أو يلغي للعميل."
+          }
+        }
+      },
+      "how": {
+        "title": "كيف يتم الربط",
+        "steps": {
+          "connect": {
+            "title": "انقر على ربط",
+            "description": "يضيف Hay {name} إلى مساحة عملك ويفتح إعداده."
+          },
+          "approve": {
+            "title": "وافق على الوصول في {name}",
+            "description": "سجّل الدخول إلى {name} ووافق على ما يمكن لـ Hay استخدامه."
+          },
+          "details": {
+            "title": "أضف بياناتك على {name}",
+            "description": "يخبرك الإعداد بما يحتاج إليه وأين تجده."
+          },
+          "setup": {
+            "title": "إكمال الإعداد",
+            "description": "اتبع الخطوات التي يعرضها Hay. سيخبرك بما يحتاج إليه وأين تجده."
+          },
+          "verify": {
+            "title": "اختبار الاتصال",
+            "description": "يتحقق Hay من قدرته على الوصول إلى {name} قبل أن يستخدمه وكيلك."
+          }
+        }
+      },
+      "details": {
+        "title": "التفاصيل",
+        "builtBy": "من تطوير",
+        "builtByHay": "Hay",
+        "builtByCustom": "مؤسستك",
+        "category": "الفئة",
+        "signIn": "تسجيل الدخول",
+        "signInMethods": {
+          "oauth": "OAuth",
+          "apiKey": "مفتاح API"
+        },
+        "version": "الإصدار",
+        "documentation": "الوثائق"
+      },
+      "data": {
+        "title": "البيانات التي يتعامل معها",
+        "noteOAuth": "يعرض {name} الأذونات الدقيقة قبل موافقتك.",
+        "items": {
+          "messages": "رسائل العملاء",
+          "customers": "ملفات العملاء",
+          "orders": "الطلبات",
+          "products": "المنتجات والمخزون",
+          "payments": "المدفوعات والمبالغ المستردة",
+          "disputes": "النزاعات",
+          "bookings": "الحجوزات",
+          "tickets": "التذاكر",
+          "documents": "الصفحات والمستندات"
+        }
+      }
+    }
+  },
+  "pluginConnect": {
+    "title": "جارٍ ربط {name}",
+    "subtitle": "جارٍ تجهيزه للمرة الأولى. قد يستغرق ذلك دقيقة.",
+    "readyTitle": "{name} جاهز",
+    "readySubtitle": "الخطوة التالية: إكمال إعداده.",
+    "failedTitle": "تعذّر ربط {name}",
+    "failedSubtitle": "لم يتم تشغيل أي شيء، لذا يمكنك المحاولة مرة أخرى بأمان.",
+    "runningNote": "يُنشئ الربط الأول الإضافة. سيكون أسرع في المرة القادمة.",
+    "ready": "جاهز",
+    "continue": "متابعة إلى الإعداد",
+    "close": "إغلاق",
+    "tryAgain": "إعادة المحاولة",
+    "countdown": "المتابعة خلال {seconds} ثانية",
+    "seconds": "{value} ث",
+    "skipped": "تم مسبقًا",
+    "failed": "فشل",
+    "unknownError": "حدث خطأ أثناء الربط. حاول مرة أخرى بعد قليل.",
+    "steps": {
+      "install": {
+        "label": "تنزيل الاعتماديات",
+        "detail": "جارٍ تثبيت الحزم"
+      },
+      "build": {
+        "label": "بناء الإضافة",
+        "detail": "جارٍ تجميع {name}"
+      },
+      "enable": {
+        "label": "تشغيله لمؤسستك",
+        "detail": "جارٍ حفظ الإعدادات"
+      },
+      "start": {
+        "label": "بدء التشغيل",
+        "detail": "جارٍ تشغيل {name} وتحميل أدواته"
+      }
+    },
+    "continueGeneric": "متابعة"
+  }
+}

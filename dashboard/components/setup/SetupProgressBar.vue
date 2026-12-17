@@ -7,7 +7,7 @@
           <li
             tabindex="0"
             :class="[
-              'h-full transition-[flex-grow,opacity] duration-300 first:rounded-l last:rounded-r focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none',
+              'h-full transition-[flex-grow,opacity] duration-300 first:rounded-s last:rounded-e focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none',
               segment.classes,
             ]"
             :style="{ flexGrow: segment.count, flexBasis: 0 }"

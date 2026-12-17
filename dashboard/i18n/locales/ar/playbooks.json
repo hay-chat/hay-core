@@ -1,0 +1,320 @@
+{
+  "page": {
+    "title": "أدلة التشغيل",
+    "description": "مسارات محادثة وردود مؤتمتة لمساعدك",
+    "headTitle": "أدلة التشغيل - Hay.chat"
+  },
+  "actions": {
+    "generatePlaybook": "إنشاء دليل تشغيل بالذكاء الاصطناعي",
+    "createPlaybook": "إنشاء دليل تشغيل",
+    "createFirstPlaybook": "أنشئ أول دليل تشغيل",
+    "createPlaybookOpenEditor": "إنشاء دليل التشغيل وفتح المحرر",
+    "deletePlaybook": "حذف دليل التشغيل",
+    "saveChanges": "حفظ التغييرات",
+    "viewAllPlaybooks": "عرض كل أدلة التشغيل",
+    "continueEditing": "متابعة التعديل",
+    "backToList": "العودة إلى القائمة",
+    "previous": "السابق",
+    "continue": "متابعة",
+    "confirmLeave": "مغادرة الصفحة",
+    "leave": "مغادرة",
+    "moreActions": "إجراءات أخرى",
+    "showCards": "العرض كبطاقات",
+    "showTable": "العرض كجدول",
+    "edit": "تعديل",
+    "duplicate": "تكرار",
+    "copyTitle": "{name} (نسخة)",
+    "archive": "أرشفة",
+    "restoreAsDraft": "استعادة كمسودة"
+  },
+  "stats": {
+    "totalPlaybooks": "إجمالي أدلة التشغيل",
+    "active": "نشطة",
+    "totalTriggers": "إجمالي المشغّلات",
+    "newThisMonth": "+{count} هذا الشهر",
+    "percentOfTotal": "{percent}% من الإجمالي",
+    "last30Days": "آخر 30 يومًا"
+  },
+  "filters": {
+    "searchPlaceholder": "البحث في أدلة التشغيل...",
+    "allCategories": "كل الفئات",
+    "customerSupport": "دعم العملاء",
+    "sales": "المبيعات",
+    "technical": "تقني",
+    "custom": "مخصص",
+    "allStatus": "كل الحالات",
+    "statusActive": "نشط",
+    "statusArchived": "مؤرشف",
+    "statusDraft": "مسودة"
+  },
+  "table": {
+    "playbooks": "أدلة التشغيل",
+    "name": "الاسم",
+    "status": "الحالة",
+    "created": "تاريخ الإنشاء",
+    "actions": "الإجراءات"
+  },
+  "empty": {
+    "noPlaybooksFound": "لم يتم العثور على أدلة تشغيل",
+    "noPlaybooksCreated": "لم يتم إنشاء أي دليل تشغيل بعد",
+    "adjustSearch": "جرّب تعديل كلمات البحث.",
+    "createFirst": "أنشئ أول دليل تشغيل لأتمتة المحادثات."
+  },
+  "form": {
+    "titleLabel": "العنوان",
+    "titlePlaceholder": "مثال: أتمتة دعم العملاء",
+    "triggerLabel": "المشغّل",
+    "triggerPlaceholder": "سيتم تفعيل دليل التشغيل هذا عندما يقول العميل:\n - أحتاج إلى مساعدة في حسابي...",
+    "triggerHint": "حدّد متى يجب تفعيل دليل التشغيل هذا",
+    "descriptionLabel": "الوصف",
+    "descriptionPlaceholder": "صِف ما يفعله دليل التشغيل هذا...",
+    "instructionsLabel": "التعليمات",
+    "instructionsHint": "أنشئ تعليمات مرقّمة خطوة بخطوة يتبعها المساعد عند تنفيذ دليل التشغيل هذا",
+    "editorHintMention": "للإجراءات/المستندات",
+    "editorHintBlocks": "للكتل",
+    "editorHintUndo": "للتراجع",
+    "statusLabel": "الحالة",
+    "createdDate": "تاريخ الإنشاء: {date}",
+    "lastUpdated": "آخر تحديث: {date}"
+  },
+  "edit": {
+    "title": "تعديل {name}",
+    "description": "حدّث إعدادات دليل التشغيل",
+    "headTitle": "تعديل دليل التشغيل - Hay.chat"
+  },
+  "create": {
+    "title": "إنشاء جديد",
+    "description": "حدّد مسارات محادثة مؤتمتة لمساعدك",
+    "headTitle": "إنشاء دليل تشغيل - Hay.chat",
+    "headDescription": "أنشئ دليل تشغيل جديدًا لمحادثات مؤتمتة",
+    "editHeadDescription": "عدّل دليل تشغيل المحادثات المؤتمتة"
+  },
+  "validation": {
+    "titleRequired": "عنوان دليل التشغيل مطلوب",
+    "titleMaxLength": "يجب أن يقل عنوان دليل التشغيل عن 255 حرفًا",
+    "triggerRequired": "المشغّل مطلوب",
+    "triggerMaxLength": "يجب أن يقل المشغّل عن 255 حرفًا"
+  },
+  "toast": {
+    "deleteSuccess": "تم حذف دليل التشغيل بنجاح",
+    "deleteFailed": "تعذّر حذف دليل التشغيل",
+    "updateSuccess": "تم تحديث دليل التشغيل بنجاح",
+    "createSuccess": "تم إنشاء دليل التشغيل بنجاح",
+    "updateFailed": "تعذّر تحديث دليل التشغيل. يُرجى المحاولة مرة أخرى.",
+    "createFailed": "تعذّر إنشاء دليل التشغيل. يُرجى المحاولة مرة أخرى.",
+    "loadFailed": "تعذّر تحميل أدلة التشغيل",
+    "playbookNotFound": "لم يتم العثور على دليل التشغيل",
+    "generateFailed": "تعذّر إنشاء التعليمات. يُرجى المحاولة مرة أخرى.",
+    "duplicateSuccess": "تم تكرار دليل التشغيل",
+    "duplicateFailed": "تعذّر تكرار دليل التشغيل",
+    "archiveSuccess": "تمت أرشفة دليل التشغيل",
+    "restoreSuccess": "تمت استعادة دليل التشغيل كمسودة",
+    "statusFailed": "تعذّر تحديث حالة دليل التشغيل"
+  },
+  "delete": {
+    "title": "حذف دليل التشغيل",
+    "confirmMessage": "هل تريد بالتأكيد حذف \"{name}\"؟ لا يمكن التراجع عن هذا الإجراء."
+  },
+  "versioning": {
+    "unsavedChanges": "تغييرات غير محفوظة",
+    "saving": "جارٍ الحفظ...",
+    "saved": "تم حفظ كل التغييرات",
+    "saveError": "تعذّر الحفظ",
+    "retry": "إعادة المحاولة",
+    "publish": "نشر",
+    "publishTitle": "نشر دليل التشغيل",
+    "publishDescription": "سيؤدي ذلك إلى تحديث سلوك المساعد المباشر. ستصبح المسودة الحالية هي الإصدار النشط.",
+    "publishConfirm": "النشر الآن",
+    "publishNoteLabel": "ما الذي تغيّر؟ (اختياري)",
+    "publishNotePlaceholder": "مثال: تحديث خطوات سياسة الاسترداد...",
+    "publishSuccess": "تم نشر دليل التشغيل بنجاح",
+    "publishFailed": "تعذّر نشر دليل التشغيل",
+    "history": {
+      "button": "سجل الإصدارات",
+      "title": "سجل الإصدارات",
+      "description": "عرض كل إصدارات دليل التشغيل هذا",
+      "empty": "لا توجد إصدارات بعد",
+      "loadFailed": "تعذّر تحميل سجل الإصدارات",
+      "status": {
+        "active": "نشط",
+        "draft": "مسودة",
+        "archived": "مؤرشف"
+      },
+      "rollback": "استعادة",
+      "rollbackTitle": "استعادة الإصدار",
+      "rollbackDescription": "سيؤدي ذلك إلى إنشاء إصدار نشط جديد استنادًا إلى v{version}. ستتم أرشفة الإصدار النشط الحالي.",
+      "rollbackConfirm": "استعادة الإصدار",
+      "rollbackReasonLabel": "السبب (اختياري)",
+      "rollbackReasonPlaceholder": "مثال: التراجع بسبب تعليمات غير صحيحة...",
+      "restoring": "جارٍ استعادة الإصدار...",
+      "rollbackSuccess": "تمت استعادة الإصدار بنجاح",
+      "rollbackFailed": "تعذّرت استعادة الإصدار",
+      "discard": "تجاهل",
+      "discardTitle": "تجاهل المسودة",
+      "discardDescription": "سيؤدي ذلك إلى حذف المسودة الحالية نهائيًا وإعادة المحرر إلى الإصدار النشط. لا يمكن التراجع عن ذلك.",
+      "discardConfirm": "تجاهل المسودة",
+      "discardSuccess": "تم تجاهل المسودة",
+      "discardFailed": "تعذّر تجاهل المسودة"
+    },
+    "testDraft": "اختبار هذه المسودة",
+    "replayDraft": "إعادة تشغيل المحادثات السابقة",
+    "diff": {
+      "compareWithActive": "المقارنة مع النشط",
+      "hide": "إخفاء التغييرات",
+      "against": "التغييرات مقارنةً بالإصدار النشط (v{version})",
+      "neverPublished": "لم يُنشر من قبل: كل ما يلي جديد",
+      "noChanges": "التعليمات نفسها الموجودة في الإصدار النشط",
+      "loadFailed": "تعذّر تحميل التغييرات"
+    }
+  },
+  "loading": {
+    "loadingPlaybook": "جارٍ تحميل دليل التشغيل...",
+    "playbookNotFound": "لم يتم العثور على دليل التشغيل"
+  },
+  "wizard": {
+    "title": "إنشاء دليل تشغيل",
+    "description": "اتبع الخطوات لإنشاء دليل تشغيل جديد",
+    "headTitle": "إنشاء دليل تشغيل - Hay.chat",
+    "steps": {
+      "purpose": "الغرض",
+      "actions": "الإجراءات",
+      "documents": "المستندات",
+      "boundaries": "الحدود",
+      "generate": "الإنشاء"
+    },
+    "cancelDialog": {
+      "title": "هل تريد مغادرة المعالج؟",
+      "description": "سيضيع تقدّمك. هل تريد بالتأكيد المغادرة؟"
+    },
+    "successDialog": {
+      "title": "تم إنشاء دليل التشغيل",
+      "description": "تم إنشاء دليل التشغيل بنجاح. ماذا تريد أن تفعل بعد ذلك؟"
+    },
+    "purpose": {
+      "label": "ما الغرض من دليل التشغيل هذا؟",
+      "placeholder": "مثال: معالجة طلبات استرداد المبالغ للطلبات المقدمة خلال آخر 30 يومًا",
+      "helperText": "صِف ما يجب أن يساعد دليل التشغيل هذا في حله أو أتمتته. يُنصح بجملة إلى 3 جمل.",
+      "tipsTitle": "نصائح لكتابة وصف جيد",
+      "tipsFocus": "ركّز على المشكلة أو المهمة المحددة التي يجب أن يتعامل معها دليل التشغيل",
+      "tipsMention": "اذكر من يحتاج عادةً إلى المساعدة في ذلك (مثل العملاء أو الفريق الداخلي)",
+      "tipsOutcomes": "أضف النتائج الرئيسية التي تتوقعها (مثل إصدار مبلغ مسترد أو التصعيد إلى المدير)"
+    },
+    "actions": {
+      "label": "ما الإجراءات التي يمكن لدليل التشغيل هذا اتخاذها؟",
+      "helperText": "اختر الأدوات المسموح لدليل التشغيل هذا باستخدامها. إذا لم تختر أي أداة، فسيقتصر دليل التشغيل على الإجابة فقط.",
+      "errorLoadTools": "تعذّر تحميل الأدوات المتاحة. يُرجى المحاولة لاحقًا.",
+      "noTools": "لا توجد تكاملات متصلة بعد. سيقتصر دليل التشغيل هذا على الإجابة فقط ما لم تربط تكاملات من الإعدادات."
+    },
+    "documents": {
+      "label": "ما المستندات التي يجب أن يستخدمها دليل التشغيل هذا؟",
+      "helperText": "اختر مستندات لربط دليل التشغيل بقاعدة المعرفة. يمكنك تخطي هذه الخطوة إذا لم تكن هناك حاجة إلى مستندات.",
+      "errorLoad": "تعذّر تحميل المستندات. يُرجى المحاولة لاحقًا.",
+      "noDocuments": "لم يتم العثور على مستندات. يمكنك المتابعة دون مستندات، وسيعتمد دليل التشغيل فقط على التعليمات التي تقدمها.",
+      "suggestedTitle": "مقترحة لك",
+      "suggestedHint": "استنادًا إلى وصف دليل التشغيل",
+      "allDocumentsTitle": "كل المستندات",
+      "filterPlaceholder": "تصفية المستندات...",
+      "documentsSelected": "لم يتم تحديد أي مستند | تم تحديد مستند واحد | تم تحديد مستندين | تم تحديد {count} مستندات | تم تحديد {count} مستندًا | تم تحديد {count} مستند"
+    },
+    "boundaries": {
+      "label": "تعيين الحدود وقواعد التصعيد",
+      "helperText": "حدّد متى يجب أن يصعّد دليل التشغيل المحادثة إلى موظف بشري والموضوعات التي يجب أن يتجنبها.",
+      "whyMatters": "لماذا يهم ذلك",
+      "warningText": "تمنع قواعد التصعيد الواضحة دليل التشغيل من التعامل مع مواقف حساسة لا ينبغي له التعامل معها. وتحافظ الحدود على تركيز الردود وأمانها.",
+      "escalationLabel": "صعّد دائمًا عندما...",
+      "escalationPlaceholder": "مثال: يذكر العميل اتخاذ إجراء قانوني، أو يطلب استرداد مبلغ يزيد على $500...",
+      "boundariesLabel": "لا تُجب أبدًا عن أسئلة حول...",
+      "boundariesPlaceholder": "مثال: السياسات الداخلية للشركة، أسعار المنافسين...",
+      "acknowledgment": "راجعت قواعد التصعيد والحدود",
+      "escalationExamples": {
+        "legal": "تهديدات قانونية",
+        "refund": "طلبات استرداد تزيد على $500",
+        "safety": "مخاوف تتعلق بالسلامة",
+        "manager": "العميل يطلب المدير"
+      },
+      "boundaryExamples": {
+        "policies": "السياسات الداخلية",
+        "competitor": "المقارنات مع المنافسين",
+        "medical": "استشارات طبية/قانونية",
+        "employee": "معلومات الموظفين"
+      }
+    },
+    "generate": {
+      "summaryTitle": "الملخص",
+      "purposeLabel": "الغرض",
+      "actionsLabel": "الإجراءات",
+      "actionsNone": "لا شيء (إجابة فقط)",
+      "actionsSelected": "{count} محدد",
+      "documentsLabel": "المستندات",
+      "documentsNone": "لا شيء",
+      "documentsSelected": "{count} محدد",
+      "boundariesLabel": "الحدود",
+      "boundariesConfigured": "تم الإعداد",
+      "boundariesNone": "لم يتم التعيين",
+      "readyText": "جاهز لإنشاء تعليمات دليل التشغيل استنادًا إلى المعلومات التي قدمتها.",
+      "generateButton": "إنشاء التعليمات",
+      "generatingText": "جارٍ إنشاء التعليمات...",
+      "generatingHint": "قد يستغرق ذلك بضع ثوانٍ.",
+      "titleLabel": "العنوان",
+      "triggerLabel": "المشغّل",
+      "descriptionLabel": "الوصف",
+      "instructionsLabel": "التعليمات",
+      "startingPointText": "هذه نقطة بداية. ستتمكن من تحسين كل شيء في المحرر.",
+      "regenerateButton": "إعادة الإنشاء"
+    }
+  },
+  "editor": {
+    "titlePlaceholder": "دليل تشغيل بدون عنوان",
+    "documentLabel": "نص دليل التشغيل",
+    "detailsSection": "التفاصيل",
+    "actionsSection": "الإجراءات المتاحة",
+    "actionsHint": "اكتب {'@'} في النص لإدراج إجراء أو مستند.",
+    "actionsLoading": "جارٍ تحميل الإجراءات...",
+    "actionsEmpty": "لا توجد إجراءات متاحة بعد. اربط إضافة لإضافة إجراءات.",
+    "actionsCount": "{count} إجراء",
+    "actionsAdd": "إضافة إلى دليل التشغيل",
+    "actionsNoDescription": "لا يتوفر وصف.",
+    "metadataSection": "حول",
+    "dangerSection": "منطقة الخطر"
+  },
+  "suggest": {
+    "title": "تحسين دليل التشغيل بالذكاء الاصطناعي",
+    "descriptionConversation": "حلّل هذه المحادثة واقترح تحسينات على دليل التشغيل. يمكنك إضافة ملاحظات اختيارية لتوجيه الاقتراح.",
+    "descriptionFeedback": "صِف ما تريد تغييره، وسيقترح الذكاء الاصطناعي نسخة منقّحة من التعليمات.",
+    "feedbackLabel": "الملاحظات",
+    "feedbackPlaceholderOptional": "اختياري: أي شيء محدد تريد تحسينه…",
+    "feedbackPlaceholderRequired": "صِف ما تريد تغييره…",
+    "selectionLabel": "النص المحدد (ستقتصر التغييرات عليه)",
+    "loadingConversation": "جارٍ تحليل المحادثة وصياغة التحسينات…",
+    "loadingFeedback": "جارٍ إعادة كتابة التعليمات…",
+    "analysisLabel": "التحليل",
+    "changesLabel": "التغييرات المقترحة",
+    "changeType": {
+      "added": "مُضاف",
+      "modified": "مُعدّل",
+      "removed": "محذوف"
+    },
+    "noChangesTitle": "لا توجد تغييرات موصى بها",
+    "noChangesText": "التعليمات الحالية تغطي هذا السيناريو جيدًا بالفعل.",
+    "staleWarning": "تغيّرت المسودة منذ إنشاء هذا الاقتراح. سيؤدي التطبيق إلى استبدال المسودة الحالية، فانقر على تطبيق مرة أخرى للتأكيد.",
+    "generate": "إنشاء اقتراح",
+    "regenerate": "إعادة الإنشاء",
+    "discard": "تجاهل",
+    "applyToDraft": "تطبيق على المسودة",
+    "appliedToast": "تم تطبيق الاقتراح على المسودة",
+    "generateError": "تعذّر إنشاء اقتراح. يُرجى المحاولة مرة أخرى.",
+    "applyError": "تعذّر تطبيق الاقتراح.",
+    "improveButton": "التحسين بالذكاء الاصطناعي",
+    "improveFromConversation": "تحسين دليل التشغيل",
+    "openPlaybook": "فتح دليل التشغيل",
+    "diff": {
+      "showHidden": "عرض الأسطر المخفية ({count})"
+    }
+  },
+  "templates": {
+    "button": "من قالب",
+    "loadFailed": "تعذّر تحميل القوالب",
+    "created": "تم إنشاء مسودة دليل تشغيل من القالب. راجعها ثم فعّلها.",
+    "createFailed": "تعذّر إنشاء دليل التشغيل من القالب"
+  }
+}

@@ -32,7 +32,7 @@
         :key="root.id"
         type="button"
         :data-testid="`space-row-${root.id}`"
-        class="w-full flex items-center justify-between gap-3 p-3 rounded-lg border-2 text-left transition-colors hover:border-primary"
+        class="w-full flex items-center justify-between gap-3 p-3 rounded-lg border-2 text-start transition-colors hover:border-primary"
         :class="selectedRootId === root.id ? 'border-primary bg-primary/5' : 'border-transparent'"
         @click="selectRoot(root)"
       >
@@ -81,7 +81,7 @@
         @click="handleSubmit"
       >
         Connect &amp; sync now
-        <ChevronRight class="ml-2 h-4 w-4" />
+        <ChevronRight class="rtl:-scale-x-100 ms-2 h-4 w-4" />
       </Button>
     </div>
   </div>

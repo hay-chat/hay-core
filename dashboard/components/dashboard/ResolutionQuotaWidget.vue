@@ -10,14 +10,14 @@
         </div>
         <Button variant="ghost" size="sm" @click="router.push('/settings/usage')">
           {{ $t("dashboard.quota.viewUsage") }}
-          <ChevronRight class="ml-1 h-4 w-4" />
+          <ChevronRight class="rtl:-scale-x-100 ms-1 h-4 w-4" />
         </Button>
       </div>
     </CardHeader>
     <CardContent class="space-y-3">
       <p class="text-3xl font-bold tabular-nums text-foreground">
         <SettleValue :value="summary.billable.toLocaleString()" />
-        <span v-if="included !== null" class="ml-1 text-base font-normal text-neutral-muted">
+        <span v-if="included !== null" class="ms-1 text-base font-normal text-neutral-muted">
           {{ $t("dashboard.quota.ofIncluded", { included: included.toLocaleString() }) }}
         </span>
       </p>

@@ -3,7 +3,7 @@
     <template #header>
       <RefreshIndicator :active="refreshing" />
       <Button variant="outline" size="sm" :loading="loading" @click="reload">
-        <RefreshCcw class="h-4 w-4 mr-2" />
+        <RefreshCcw class="h-4 w-4 me-2" />
         {{ $t("customers.refresh") }}
       </Button>
     </template>
@@ -121,7 +121,7 @@
               :tooltip="$t('common.previous')"
               @click="goToPage(page - 1)"
             >
-              <ChevronLeft class="h-4 w-4" />
+              <ChevronLeft class="rtl:-scale-x-100 h-4 w-4" />
             </Button>
             <Button
               variant="outline"
@@ -130,7 +130,7 @@
               :tooltip="$t('common.next')"
               @click="goToPage(page + 1)"
             >
-              <ChevronRight class="h-4 w-4" />
+              <ChevronRight class="rtl:-scale-x-100 h-4 w-4" />
             </Button>
           </div>
         </div>

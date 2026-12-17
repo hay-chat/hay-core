@@ -3,7 +3,7 @@
     <template #header>
       <ButtonGroup>
         <Button variant="ghost" @click="router.push('/documents')">
-          <ArrowLeft class="h-4 w-4 mr-2" />
+          <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
           {{ $t("documents.detail.backToDocuments") }}
         </Button>
         <Button :disabled="!canSave || saving" :loading="saving" @click="save">

@@ -1,0 +1,60 @@
+{
+  "dashboard": {
+    "page": {
+      "title": "لوحة التحكم",
+      "description": "مرحبًا بعودتك! إليك ما يحدث مع مساعد الذكاء الاصطناعي لديك.",
+      "seoTitle": "لوحة التحكم - Hay.chat",
+      "seoDescription": "أدِر مساعد الذكاء الاصطناعي لديك واطّلع على مقاييس الأداء"
+    },
+    "actions": {
+      "refresh": "تحديث",
+      "viewAll": "عرض الكل"
+    },
+    "metrics": {
+      "totalConversations": "إجمالي المحادثات",
+      "resolved": "حلّها الذكاء الاصطناعي",
+      "resolutionRate": "معدل الحل بالذكاء الاصطناعي",
+      "avgMessages": "متوسط الرسائل",
+      "messagesPer": "رسالة لكل",
+      "conversation": "محادثة",
+      "avgResponseTime": "متوسط وقت الاستجابة",
+      "medianResponseTime": "الوسيط {value}",
+      "noRepliesYet": "لا توجد ردود في هذه الفترة"
+    },
+    "quota": {
+      "title": "الحلول في فترة الفوترة الحالية",
+      "period": "من {start} إلى {end}",
+      "viewUsage": "الاستخدام",
+      "ofIncluded": "من أصل {included} مشمولة",
+      "daysLeft": "لم يتبقَّ أي يوم | تبقّى يوم واحد | تبقّى يومان | تبقّى {count} أيام | تبقّى {count} يومًا | تبقّى {count} يوم",
+      "projected": "المتوقع {count}",
+      "noQuota": "تجد الحلول المشمولة في خطتك على صفحة الفوترة."
+    },
+    "activity": {
+      "title": "نشاط المحادثات",
+      "description": "حجم المحادثات اليومي",
+      "empty": "لا يوجد نشاط محادثات في هذه الفترة"
+    },
+    "recentConversations": {
+      "title": "أحدث المحادثات",
+      "description": "أحدث تفاعلات العملاء",
+      "emptyTitle": "لا توجد محادثات بعد",
+      "emptyDescription": "ابدأ الدردشة مع مساعدك لترى المحادثات هنا"
+    },
+    "sentiment": {
+      "scoreTitle": "مؤشر رضا العملاء",
+      "scorePeriod": "آخر 30 يومًا",
+      "breakdownTitle": "تفصيل المشاعر",
+      "breakdownDescription": "تحليل مفصّل حسب نوع المشاعر",
+      "messages": "عدد الرسائل: {count}",
+      "emptyTitle": "لا توجد بيانات مشاعر بعد",
+      "emptyDescription": "سيظهر التحليل مع معالجة الرسائل"
+    },
+    "timeAgo": {
+      "justNow": "الآن",
+      "minutesAgo": "منذ {count} د",
+      "hoursAgo": "منذ {count} س",
+      "daysAgo": "منذ {count} ي"
+    }
+  }
+}

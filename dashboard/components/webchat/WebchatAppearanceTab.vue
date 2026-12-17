@@ -84,7 +84,7 @@
           />
           <span class="mx-1 h-6 w-px bg-neutral-200" aria-hidden="true" />
         </template>
-        <div class="flex h-10 items-center gap-2 rounded-md border bg-white pl-1.5 pr-3">
+        <div class="flex h-10 items-center gap-2 rounded-md border bg-white ps-1.5 pe-3">
           <input
             type="color"
             :value="form.brandColor"

@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-center justify-between px-2">
     <!-- Items per page selector on the left -->
-    <div class="flex items-center space-x-2">
+    <div class="flex items-center space-x-2 rtl:space-x-reverse">
       <p class="text-sm font-medium whitespace-nowrap">Rows per page</p>
       <Input
         :model-value="itemsPerPage"
@@ -18,7 +18,7 @@
     </div>
 
     <!-- Pagination controls on the right -->
-    <div class="flex items-center space-x-6 lg:space-x-8">
+    <div class="flex items-center space-x-6 lg:space-x-8 rtl:space-x-reverse">
       <div class="flex items-center justify-center text-sm font-medium whitespace-nowrap">
         Page {{ currentPage }} of {{ totalPages }}
       </div>

@@ -11,7 +11,7 @@
       <Button
         size="sm"
         :loading="retrying"
-        class="ml-1 !bg-white !text-red-700 hover:!bg-red-50"
+        class="ms-1 !bg-white !text-red-700 hover:!bg-red-50"
         @click="retryNow"
       >
         Retry now
@@ -21,7 +21,7 @@
     <template v-else>
       <CheckCircle2 class="h-4 w-4 shrink-0" />
       <span>Back online.</span>
-      <Button size="sm" class="ml-1 !bg-white !text-green-700 hover:!bg-green-50" @click="reload"
+      <Button size="sm" class="ms-1 !bg-white !text-green-700 hover:!bg-green-50" @click="reload"
         >Reload page</Button
       >
     </template>

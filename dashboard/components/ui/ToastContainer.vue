@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed bottom-4 right-4 z-50 max-w-sm" aria-live="polite">
+  <div class="fixed bottom-4 end-4 z-50 max-w-sm" aria-live="polite">
     <TransitionGroup name="toast" tag="div" class="flex flex-col gap-2">
       <div
         v-for="toast in toasts"
@@ -14,7 +14,7 @@
             <p>{{ toast.title }}</p>
             <p v-if="toast.message" class="mt-1 font-normal">{{ toast.message }}</p>
           </div>
-          <div class="ml-4 flex items-center gap-3">
+          <div class="ms-4 flex items-center gap-3">
             <button
               v-if="toast.action"
               type="button"

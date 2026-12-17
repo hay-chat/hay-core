@@ -1,0 +1,366 @@
+{
+  "conversations": {
+    "untitled": "محادثة بدون عنوان",
+    "delivery": {
+      "failed": "فشل التسليم",
+      "windowExpired": "خارج نافذة الـ 24 ساعة — يجب أن يراسلك العميل أولًا",
+      "codes": {
+        "retriedOut": "لم تقبل القناة هذا الرد. أعاد Hay.chat المحاولة 3 مرات ثم توقف.",
+        "uncertain": "لم تؤكد القناة هذا الرد. ربما لم يستلمه العميل."
+      },
+      "alert": {
+        "title": "تعذّر تسليم أحد الردود",
+        "body": "أعاد Hay.chat المحاولة 3 مرات ثم توقف. افتح المحادثة للمتابعة."
+      }
+    },
+    "attachment": {
+      "loadFailed": "تعذّر تحميل هذا المرفق",
+      "attach": "إرفاق ملف",
+      "remove": "إزالة {name}",
+      "uploading": "جارٍ رفع {name}…",
+      "uploadFailed": "تعذّر رفع {name}. حاول مرة أخرى أو اختر ملفًا آخر.",
+      "tooLarge": "حجم {name} أكبر من {size} MB.",
+      "tooMany": "يمكنك إرسال {count} ملفات كحد أقصى في المرة الواحدة.",
+      "analysisPending": "الذكاء الاصطناعي يقرأ هذا الملف…",
+      "analysisRead": "قرأ الذكاء الاصطناعي: {description}",
+      "analysisFailed": "تعذّر على الذكاء الاصطناعي قراءة هذا الملف",
+      "reveal": "انقر للإظهار",
+      "withheldId": "وثيقة هوية: مخفية عن الذكاء الاصطناعي",
+      "withheldCard": "بطاقة دفع: مخفية عن الذكاء الاصطناعي",
+      "scanning": "جارٍ الفحص بحثًا عن الفيروسات…",
+      "scanBlocked": "تم الحظر بواسطة فحص الفيروسات"
+    },
+    "page": {
+      "title": "المحادثات",
+      "description": "راقب جميع محادثات العملاء وأدِرها",
+      "headTitle": "المحادثات - Hay.chat",
+      "headDescription": "راقب جميع محادثات العملاء وأدِرها"
+    },
+    "actions": {
+      "playground": "ساحة تجربة المحادثات",
+      "refresh": "تحديث",
+      "select": "تحديد",
+      "exit": "خروج",
+      "archive": "أرشفة ({count})",
+      "tryAgain": "حاول مرة أخرى",
+      "startPlayground": "بدء ساحة التجربة"
+    },
+    "stats": {
+      "totalConversations": "إجمالي المحادثات",
+      "todayIncrease": "+{count} اليوم",
+      "activeNow": "نشطة الآن",
+      "realTimeConversations": "محادثات في الوقت الفعلي",
+      "avgResponseTime": "متوسط وقت الاستجابة",
+      "last7Days": "آخر 7 أيام",
+      "noRepliesLast7Days": "لا توجد ردود في آخر 7 أيام"
+    },
+    "filters": {
+      "searchPlaceholder": "البحث في المحادثات...",
+      "allStatus": "كل الحالات",
+      "active": "نشطة",
+      "resolved": "تم حلها",
+      "unresolved": "لم تُحل",
+      "escalated": "تم تصعيدها",
+      "closed": "مغلقة",
+      "today": "اليوم",
+      "thisWeek": "هذا الأسبوع",
+      "thisMonth": "هذا الشهر",
+      "allTime": "كل الأوقات"
+    },
+    "table": {
+      "conversation": "المحادثة",
+      "channel": "القناة",
+      "status": "الحالة",
+      "assignedTo": "مُسندة إلى",
+      "duration": "المدة",
+      "satisfaction": "الرضا",
+      "updated": "آخر تحديث",
+      "newConversation": "محادثة جديدة",
+      "waiting": "في الانتظار منذ {time}",
+      "notRated": "غير مُقيّمة"
+    },
+    "status": {
+      "open": "مفتوحة",
+      "processing": "قيد المعالجة",
+      "pendingHuman": "تحتاج إلى اهتمام",
+      "awaitingApproval": "بانتظار الموافقة",
+      "humanTookOver": "تحكم يدوي",
+      "resolved": "تم حلها",
+      "unresolved": "لم تُحل",
+      "closed": "مغلقة",
+      "unknown": "غير معروفة"
+    },
+    "error": {
+      "loadingConversations": "خطأ في تحميل المحادثات",
+      "failedToLoad": "تعذّر تحميل المحادثات"
+    },
+    "empty": {
+      "noConversationsFound": "لم يتم العثور على محادثات",
+      "noConversationsYet": "لا توجد محادثات بعد",
+      "adjustSearch": "جرّب تعديل كلمات البحث أو عوامل التصفية.",
+      "startFirst": "انقر على 'محادثة جديدة' لبدء محادثتك الأولى."
+    },
+    "detail": {
+      "moreActions": "إجراءات أخرى",
+      "details": "التفاصيل",
+      "exitPlayground": "الخروج من ساحة التجربة",
+      "playgroundTitle": "ساحة تجربة المحادثات",
+      "autoSends": "إرسال تلقائي",
+      "playgroundDescription": "اختبر المحادثات مع الذكاء الاصطناعي • تُرسل الرسائل تلقائيًا • استخدم",
+      "rateQuality": "لتقييم الجودة",
+      "newTest": "اختبار جديد",
+      "backToConversations": "العودة إلى المحادثات",
+      "conversationNumber": "المحادثة رقم {id}",
+      "loading": "جارٍ التحميل...",
+      "testMode": "وضع الاختبار: {state}",
+      "testModeOn": "مفعّل",
+      "testModeOff": "متوقف",
+      "export": "تصدير",
+      "exportPdf": "تصدير بصيغة PDF",
+      "exportCsv": "تصدير بصيغة CSV",
+      "evidencePack": "حزمة أدلة لنزاع",
+      "exportFailed": "تعذّر تصدير المحادثة. يُرجى المحاولة مرة أخرى.",
+      "exportTranslationIncomplete": "اكتمل التصدير، لكن تعذّرت ترجمة بعض الرسائل. تم تضمين نصها الأصلي.",
+      "takeOver": "تولّي المحادثة",
+      "sendTestMessage": "اكتب رسالة الاختبار...",
+      "sendMessage": "اكتب رسالتك...",
+      "sendMessageToStart": "أرسل رسالة لبدء الاختبار",
+      "noMessages": "لا توجد رسائل في هذه المحادثة بعد",
+      "conversationStarted": "بدأت المحادثة {date}",
+      "youAreHandling": "أنت تتولى هذه المحادثة",
+      "releaseConversation": "تحرير المحادثة",
+      "closeConversation": "إغلاق المحادثة",
+      "simulatedBadge": "الإجراءات محاكاة",
+      "liveStoreBadge": "المتجر الفعلي",
+      "useLiveStore": "استخدام المتجر الفعلي",
+      "useSimulatedActions": "محاكاة الإجراءات",
+      "liveStoreConfirmTitle": "هل تريد استخدام متجرك الفعلي؟",
+      "liveStoreConfirmDescription": "سيتم إرسال المبالغ المستردة والإلغاءات وتغييرات العناوين والإجراءات الأخرى في محادثة الاختبار هذه إلى متجرك الحقيقي. يمكنك التبديل مرة أخرى في أي وقت.",
+      "liveStoreConfirm": "استخدام المتجر الفعلي",
+      "actionModeFailed": "تعذّر تبديل وضع الإجراءات. حاول مرة أخرى.",
+      "testingDraft": "اختبار مسودة دليل التشغيل",
+      "testDraftFailed": "تعذّر بدء اختبار هذه المسودة. ربما تم نشرها أو تجاهلها."
+    },
+    "pendingHuman": {
+      "needsHuman": "تمت إحالة هذه المحادثة إلى موظف بشري",
+      "summaryPending": "جارٍ إنشاء ملخص المحادثة…",
+      "notConfident": "لم يكن Hay.chat واثقًا من الإجابة عن هذا السؤال",
+      "handedOff": "قرر Hay.chat إحالة هذه المحادثة إلى موظف بشري. تُعد إضافة سياق أكثر في أدلة التشغيل نقطة بداية جيدة لتزويد Hay.chat بمعلومات إضافية تساعده على التعامل مع محادثات مماثلة في المرة القادمة.",
+      "startNew": "بدء محادثة جديدة",
+      "editPlaybook": "تعديل دليل التشغيل",
+      "editPlaybooks": "تعديل أدلة التشغيل"
+    },
+    "orchestrator": {
+      "title": "حالة المنسّق",
+      "status": "الحالة:",
+      "lastCheck": "آخر تحقق:",
+      "never": "أبدًا",
+      "messages": "الرسائل:",
+      "needsProcessing": "تحتاج إلى معالجة:"
+    },
+    "testScenarios": {
+      "title": "سيناريوهات الاختبار",
+      "askAboutHours": "السؤال عن ساعات العمل",
+      "requestSupport": "طلب الدعم",
+      "cancelSubscription": "إلغاء الاشتراك",
+      "requestHuman": "طلب موظف بشري"
+    },
+    "testingTips": {
+      "title": "نصائح الاختبار",
+      "tip1": "اختبر أنواعًا مختلفة من الرسائل لرؤية ردود الذكاء الاصطناعي",
+      "tip2": "جرّب التبديل بين أدلة التشغيل لاختبار سيناريوهات مختلفة",
+      "tip3": "استخدم \"اختبار جديد\" للبدء من جديد بمحادثة جديدة"
+    },
+    "customerInfo": {
+      "title": "معلومات العميل",
+      "customer": "العميل",
+      "conversationId": "معرّف المحادثة:",
+      "channel": "القناة:",
+      "email": "البريد الإلكتروني:",
+      "phone": "الهاتف:",
+      "firstSeen": "أول ظهور:",
+      "status": "الحالة:",
+      "created": "تاريخ الإنشاء:"
+    },
+    "conversationDetails": {
+      "title": "تفاصيل المحادثة",
+      "status": "الحالة:",
+      "messages": "الرسائل:",
+      "created": "تاريخ الإنشاء:",
+      "updated": "آخر تحديث:",
+      "legalHold": "الحجز القانوني:",
+      "legalHoldNotice": "هذه المحادثة مستثناة من إخفاء الهوية التلقائي ضمن سياسة الاحتفاظ بالبيانات."
+    },
+    "previousConversations": {
+      "title": "المحادثات السابقة",
+      "none": "لا توجد محادثات سابقة"
+    },
+    "relatedDocuments": {
+      "title": "المستندات ذات الصلة",
+      "defaultCategory": "عام"
+    },
+    "releaseDialog": {
+      "title": "تحرير المحادثة",
+      "description": "كيف تريد التعامل مع هذه المحادثة بعد تحريرها؟",
+      "returnToAi": "إعادتها إلى الذكاء الاصطناعي",
+      "returnToAiDescription": "سيواصل الذكاء الاصطناعي معالجة هذه المحادثة تلقائيًا",
+      "returnToQueue": "إعادتها إلى قائمة الانتظار",
+      "returnToQueueDescription": "يمكن لموظف آخر تولّي هذه المحادثة",
+      "release": "تحرير"
+    },
+    "closeDialog": {
+      "title": "إغلاق المحادثة",
+      "description": "هل تريد بالتأكيد إغلاق هذه المحادثة؟ سيتم وضع علامة عليها كمحلولة ومغلقة.",
+      "confirm": "إغلاق المحادثة"
+    },
+    "toast": {
+      "takenOver": "تم تولّي المحادثة",
+      "takenOverMessage": "أنت الآن تتولى هذه المحادثة",
+      "takeoverFailed": "فشل التولّي",
+      "takeoverFailedMessage": "تعذّر تولّي المحادثة",
+      "released": "تم تحرير المحادثة",
+      "releasedToAi": "تمت إعادة المحادثة إلى الذكاء الاصطناعي",
+      "releasedToQueue": "تمت إعادة المحادثة إلى قائمة الانتظار",
+      "releaseFailed": "فشل التحرير",
+      "releaseFailedMessage": "تعذّر تحرير المحادثة",
+      "closed": "تم إغلاق المحادثة",
+      "closedMessage": "تم وضع علامة على هذه المحادثة كمغلقة",
+      "closeFailed": "فشل الإغلاق",
+      "legalHoldFailed": "تعذّر تحديث الحجز القانوني"
+    },
+    "notifications": {
+      "humanAttentionNeeded": {
+        "title": "مطلوب تدخل بشري",
+        "bodyWithTitle": "المحادثة \"{title}\" تتطلب مساعدة بشرية",
+        "bodyDefault": "محادثة جديدة تتطلب مساعدة بشرية"
+      }
+    },
+    "agentNotice": {
+      "teamMember": "أحد أعضاء الفريق",
+      "joined": "انضم {name} إلى المحادثة",
+      "returnedToAi": "غادر {name} المحادثة. يتولى المساعد الذكي الرد مرة أخرى.",
+      "left": "غادر {name} المحادثة وأعادها إلى قائمة الانتظار"
+    },
+    "replyWindow": {
+      "open": "تُغلق نافذة الرد {relative}",
+      "closed": "أُغلقت نافذة الرد. إلى أن يكتب العميل مجددًا، لن يصله إلا قالب معتمد.",
+      "sendTemplate": "إرسال قالب",
+      "composerClosed": "نافذة الرد مغلقة. أرسل قالبًا بدلًا من ذلك.",
+      "picker": {
+        "title": "إرسال قالب",
+        "description": "اختر قالبًا معتمدًا. عندما يرد العميل، تُفتح النافذة مجددًا.",
+        "loading": "جارٍ تحميل القوالب…",
+        "loadFailed": "تعذّر تحميل القوالب. أغلق هذه النافذة وحاول مرة أخرى.",
+        "unsupported": "لا تحتوي هذه القناة على قوالب.",
+        "empty": "لا توجد قوالب معتمدة بعد. يمكن للمسؤول التحقق منها في إعدادات القناة.",
+        "template": "القالب",
+        "variable": "قيمة المتغير {name}",
+        "preview": "معاينة",
+        "send": "إرسال القالب",
+        "sent": "تم إرسال القالب",
+        "failed": "تعذّر إرسال القالب"
+      }
+    },
+    "toolStatus": {
+      "success": "نجح",
+      "failed": "فشل",
+      "running": "قيد التشغيل",
+      "simulated": "محاكاة",
+      "pendingApproval": "بانتظار الموافقة",
+      "rejected": "مرفوض",
+      "expired": "انتهت صلاحيته ولم يُنفّذ",
+      "needsConfirmation": "بانتظار رد العميل",
+      "unknown": "غير معروف"
+    },
+    "pendingAction": {
+      "title": "يريد Hay.chat تنفيذ هذا الإجراء",
+      "description": "لم يُنفّذ بعد. وافق لتنفيذه الآن، أو ارفضه وسيُبلغ الذكاء الاصطناعي العميل.",
+      "approve": "موافقة",
+      "reject": "رفض",
+      "confirmReject": "رفض الإجراء",
+      "reasonLabel": "السبب (اختياري)",
+      "reasonPlaceholder": "تتم مشاركته مع الذكاء الاصطناعي ليتمكن من شرحه للعميل",
+      "replyMyself": "سأرد بنفسي",
+      "failed": "تعذّر حفظ قرارك",
+      "takeoverFailed": "تم حفظ قرارك، لكن تعذّر تولّي المحادثة. استخدم تولّي المحادثة للتعامل معها بنفسك.",
+      "conversationClosed": "هذه المحادثة مغلقة، لذا لم يُنفّذ الإجراء. أعد فتح المحادثة للموافقة عليه، أو ارفضه.",
+      "done": {
+        "approve": "تمت الموافقة",
+        "reject": "مرفوض",
+        "reply": "أنت الآن تتولى هذه المحادثة"
+      }
+    },
+    "debug": {
+      "aiProcessing": "معالجة الذكاء الاصطناعي",
+      "aiRegionEu": "مراكز بيانات الاتحاد الأوروبي",
+      "aiRegionDefault": "أي منطقة (مزوّد الذكاء الاصطناعي الافتراضي)"
+    },
+    "translation": {
+      "translating": "جارٍ الترجمة…",
+      "translatedFrom": "مترجمة من {language}",
+      "translated": "مترجمة",
+      "sentIn": "أُرسلت بـ{language}",
+      "sentTranslated": "أُرسلت مترجمة",
+      "showOriginal": "عرض الأصل",
+      "showSent": "عرض النسخة المرسلة",
+      "showTranslation": "عرض الترجمة",
+      "customerLanguage": "لغة العميل",
+      "replySentIn": "سيُرسل ردك بـ{language}",
+      "changeLanguage": "تغيير",
+      "targetLanguage": "إرسال الردود بـ",
+      "sendWithoutTranslating": "إرسال دون ترجمة",
+      "sendFailedTitle": "لم يُرسل الرد",
+      "sendFailedMessage": "تعذّرت ترجمة ردك. لا يزال موجودًا في مربع الرسالة.",
+      "sendUntranslated": "إرسال دون ترجمة",
+      "approvalTranslatedFrom": "ترجمتك (من {language})",
+      "approvalTranslated": "ترجمتك",
+      "approvalEditsOriginal": "تنطبق التعديلات على الرد الأصلي أدناه، وهو ما يستلمه العميل.",
+      "approvalOriginalLabel": "الرد الأصلي (المرسل إلى العميل)",
+      "approvalCustomerVersion": "الرد الحالي بلغة العميل",
+      "approvalEditLabel": "الرد بـ{language} (يُترجم للعميل عند موافقتك)",
+      "approvalFailedTitle": "لم يُرسل الرد",
+      "approvalFailedMessage": "تعذّرت ترجمة تعديلك، لذا لا يزال الرد بانتظار الموافقة. وافق على الرد الأصلي، أو عدّله دون ترجمة.",
+      "approvalApproveOriginal": "الموافقة على الأصل",
+      "approvalEditUntranslated": "التعديل دون ترجمة",
+      "offerTitle": "هذه المحادثة بـ{language}.",
+      "offerAction": "الترجمة إلى {language}",
+      "offerDismiss": "تجاهل",
+      "automaticTitle": "هل تريد الترجمة تلقائيًا؟",
+      "automaticDescription": "ترجم كل محادثة ليست بلغتك. تُترجم ردودك إلى لغة العميل. يمكنك تغيير ذلك من ملفك الشخصي.",
+      "automaticLanguage": "الترجمة إلى",
+      "automaticEnable": "تفعيل",
+      "automaticNotNow": "ليس الآن",
+      "automaticSaved": "تم تفعيل الترجمة التلقائية",
+      "automaticSaveFailed": "تعذّر تفعيل الترجمة التلقائية. حاول مرة أخرى من ملفك الشخصي."
+    },
+    "draftApproval": {
+      "queued": "بانتظار الموافقة",
+      "approve": "موافقة وإرسال",
+      "block": "حظر",
+      "dialogTitle": "مراجعة رد الذكاء الاصطناعي",
+      "dialogDescription": "راجع الرد وعدّله إذا لزم الأمر قبل إرساله إلى العميل.",
+      "original": "رد الذكاء الاصطناعي الأصلي:",
+      "content": "الرد",
+      "placeholder": "عدّل الرد...",
+      "characters": "{count} حرف",
+      "blockMessage": "حظر الرد",
+      "approveEdited": "الموافقة على النسخة المعدّلة وإرسالها"
+    },
+    "productCase": {
+      "title": "اكتملت حالة مشكلة المنتج",
+      "lot": "الدفعة {lot}",
+      "invoice": "الفاتورة {invoice}",
+      "forwardPending": "جارٍ الإرسال إلى بريد الحالات الخاص بالمتجر…",
+      "forwardSent": "أُرسلت بالبريد إلى {to}",
+      "forwardSentToast": "تم إرسال الحالة بالبريد",
+      "forwardFailed": "تعذّر إرسال بريد الحالة",
+      "forwardNotConfigured": "لم يتم تعيين بريد للحالات (الإعدادات > خصوصية العملاء)",
+      "forwardAgain": "الإرسال بالبريد مجددًا"
+    },
+    "seeReasoning": "عرض الاستدلال",
+    "feedback": {
+      "good": "إجابة جيدة",
+      "bad": "إجابة سيئة"
+    }
+  }
+}

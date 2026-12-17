@@ -56,7 +56,7 @@
             {{ $t("customers.merge.dismiss") }}
           </Button>
           <Button size="sm" :disabled="!!busy" @click="pending = s">
-            <Merge class="h-4 w-4 mr-1.5" />
+            <Merge class="h-4 w-4 me-1.5" />
             {{ $t("customers.merge.merge") }}
           </Button>
         </div>

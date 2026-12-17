@@ -124,7 +124,7 @@
             <dt class="text-neutral-muted">
               {{ $t("pluginSettings.preConnect.details.builtBy") }}
             </dt>
-            <dd class="text-right">
+            <dd class="text-end">
               {{
                 isCustom
                   ? $t("pluginSettings.preConnect.details.builtByCustom")
@@ -134,19 +134,19 @@
             <dt class="text-neutral-muted">
               {{ $t("pluginSettings.preConnect.details.category") }}
             </dt>
-            <dd class="text-right">{{ sectionLabel }}</dd>
+            <dd class="text-end">{{ sectionLabel }}</dd>
             <template v-if="signIn">
               <dt class="text-neutral-muted">
                 {{ $t("pluginSettings.preConnect.details.signIn") }}
               </dt>
-              <dd class="text-right">
+              <dd class="text-end">
                 {{ $t(`pluginSettings.preConnect.details.signInMethods.${signIn}`) }}
               </dd>
             </template>
             <dt class="text-neutral-muted">
               {{ $t("pluginSettings.preConnect.details.version") }}
             </dt>
-            <dd class="text-right">{{ plugin.version }}</dd>
+            <dd class="text-end">{{ plugin.version }}</dd>
           </dl>
           <div
             v-if="homepage || canDelete"

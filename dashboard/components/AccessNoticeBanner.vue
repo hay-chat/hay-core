@@ -19,7 +19,7 @@
     </Button>
     <button
       type="button"
-      class="ml-1 rounded p-1 opacity-70 hover:opacity-100"
+      class="ms-1 rounded p-1 opacity-70 hover:opacity-100"
       :aria-label="$t('accessNotice.dismiss')"
       @click="dismiss"
     >

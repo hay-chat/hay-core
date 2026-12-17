@@ -94,7 +94,7 @@
               </p>
               <div class="text-sm">
                 <span class="font-medium">Status:</span>
-                <span class="ml-2">{{
+                <span class="ms-2">{{
                   pageToolsRegistered
                     ? `${pageTools.length} tools registered`
                     : "Waiting for the widget"
@@ -130,17 +130,17 @@
               <div class="text-sm space-y-2">
                 <div>
                   <span class="font-medium">Status:</span>
-                  <span class="ml-2">{{ sessionInfo.hasKeypair ? "Active" : "No session" }}</span>
+                  <span class="ms-2">{{ sessionInfo.hasKeypair ? "Active" : "No session" }}</span>
                 </div>
                 <div v-if="sessionInfo.conversationId">
                   <span class="font-medium">Conversation:</span>
-                  <code class="ml-2 text-xs bg-gray-100 px-2 py-1 rounded">
+                  <code class="ms-2 text-xs bg-gray-100 px-2 py-1 rounded">
                     {{ sessionInfo.conversationId.substring(0, 8) }}...
                   </code>
                 </div>
                 <div>
                   <span class="font-medium">WebCrypto:</span>
-                  <span class="ml-2">{{
+                  <span class="ms-2">{{
                     sessionInfo.cryptoAvailable ? "Available" : "Not available"
                   }}</span>
                 </div>
@@ -148,7 +148,7 @@
 
               <div class="flex gap-2 pt-2">
                 <Button variant="outline" size="sm" @click="clearSession">
-                  <Trash2 class="w-4 h-4 mr-2" />
+                  <Trash2 class="w-4 h-4 me-2" />
                   Clear Session
                 </Button>
                 <Button
@@ -157,7 +157,7 @@
                   :disabled="!sessionInfo.hasKeypair"
                   @click="exportKeypair"
                 >
-                  <Download class="w-4 h-4 mr-2" />
+                  <Download class="w-4 h-4 me-2" />
                   Export Keys
                 </Button>
               </div>

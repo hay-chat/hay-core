@@ -29,7 +29,7 @@
 
       <div class="flex flex-wrap gap-2">
         <Button v-if="state?.status === 'completed'" :loading="downloading" @click="download">
-          <Download class="h-4 w-4 mr-2" />
+          <Download class="h-4 w-4 me-2" />
           {{ $t("workspaceExport.download") }}
         </Button>
         <Button

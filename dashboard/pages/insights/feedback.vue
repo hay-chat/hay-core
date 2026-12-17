@@ -3,7 +3,7 @@
     <template #header>
       <div class="flex items-center gap-2">
         <Button variant="outline" :disabled="loading" @click="refreshData">
-          <RefreshCw class="h-4 w-4 mr-2" :class="{ 'animate-spin': loading }" />
+          <RefreshCw class="h-4 w-4 me-2" :class="{ 'animate-spin': loading }" />
           {{ $t("insights.feedback.refresh") }}
         </Button>
         <Button
@@ -11,7 +11,7 @@
           :disabled="exporting || filteredFeedback.length === 0"
           @click="exportToCSV"
         >
-          <Download class="h-4 w-4 mr-2" />
+          <Download class="h-4 w-4 me-2" />
           {{ $t("insights.feedback.exportCsv") }}
         </Button>
       </div>
@@ -148,8 +148,8 @@
               <div class="flex-1">
                 <div class="flex items-center gap-2 mb-2">
                   <Badge :variant="getRatingVariant(entry.rating)">
-                    <ThumbsUp v-if="entry.rating === 'good'" class="h-3 w-3 mr-1" />
-                    <ThumbsDown v-if="entry.rating === 'bad'" class="h-3 w-3 mr-1" />
+                    <ThumbsUp v-if="entry.rating === 'good'" class="h-3 w-3 me-1" />
+                    <ThumbsDown v-if="entry.rating === 'bad'" class="h-3 w-3 me-1" />
                     {{ $t(`insights.feedback.ratings.${entry.rating}`) }}
                   </Badge>
                   <Badge variant="outline">
@@ -162,7 +162,7 @@
 
                 <p
                   v-if="entry.message?.content"
-                  class="text-sm text-neutral-muted line-clamp-2 mb-2 border-l-2 pl-2"
+                  class="text-sm text-neutral-muted line-clamp-2 mb-2 border-s-2 ps-2"
                 >
                   {{ entry.message.content }}
                 </p>
@@ -181,7 +181,7 @@
                 @click="viewMessage(entry)"
               >
                 {{ $t("insights.feedback.list.openConversation") }}
-                <ExternalLink class="h-4 w-4 ml-2" />
+                <ExternalLink class="h-4 w-4 ms-2" />
               </Button>
             </div>
           </div>

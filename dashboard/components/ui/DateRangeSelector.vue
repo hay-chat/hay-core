@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center space-x-2">
+  <div class="flex items-center space-x-2 rtl:space-x-reverse">
     <Calendar class="h-4 w-4 min-w-4 min-h-4 text-neutral-muted" />
 
     <!-- Preset Options Dropdown -->
@@ -7,7 +7,7 @@
       <DropdownMenuTrigger asChild>
         <Button variant="outline" class="w-auto">
           {{ displayText }}
-          <ChevronDown class="ml-2 h-4 w-4" />
+          <ChevronDown class="ms-2 h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-48">

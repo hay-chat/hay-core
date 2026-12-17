@@ -119,7 +119,7 @@
             v-for="doc in internalLinkResults"
             :key="doc.id"
             type="button"
-            class="w-full text-left px-3 py-2 rounded hover:bg-muted"
+            class="w-full text-start px-3 py-2 rounded hover:bg-muted"
             @click="insertInternalLink(doc)"
           >
             <div class="font-medium text-sm">{{ doc.title || "Untitled" }}</div>
@@ -473,14 +473,14 @@ defineExpose({
   margin: 0 0 0.5rem;
 }
 .document-tiptap .tiptap-editor-content blockquote {
-  border-left: 3px solid var(--color-border);
-  padding-left: 0.75rem;
+  border-inline-start: 3px solid var(--color-border);
+  padding-inline-start: 0.75rem;
   color: var(--color-neutral-muted);
   margin: 0.5rem 0;
 }
 .document-tiptap .tiptap-editor-content ul,
 .document-tiptap .tiptap-editor-content ol {
-  padding-left: 1.5rem;
+  padding-inline-start: 1.5rem;
   margin: 0.5rem 0;
 }
 .document-tiptap .tiptap-link {

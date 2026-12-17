@@ -27,13 +27,13 @@
     </div>
     <div class="relative rounded-lg border bg-neutral-50 p-4">
       <pre
-        class="overflow-x-auto pr-20 text-xs leading-relaxed text-neutral-700"
+        class="overflow-x-auto pe-20 text-xs leading-relaxed text-neutral-700"
         data-testid="webchat-snippet"
         >{{ snippet }}</pre>
-      <div class="absolute right-3 top-3">
+      <div class="absolute end-3 top-3">
         <Button variant="outline" size="sm" @click="copy(snippet, 'snippet')">
-          <Check v-if="copied === 'snippet'" class="mr-1 h-3 w-3" />
-          <Copy v-else class="mr-1 h-3 w-3" />
+          <Check v-if="copied === 'snippet'" class="me-1 h-3 w-3" />
+          <Copy v-else class="me-1 h-3 w-3" />
           {{ copied === "snippet" ? $t("apiTokens.copied") : $t("apiTokens.copy") }}
         </Button>
       </div>
@@ -72,8 +72,8 @@
         {{ $t("webchat.install.showSecret") }}
       </Button>
       <Button v-else variant="outline" size="sm" @click="copy(secret, 'secret')">
-        <Check v-if="copied === 'secret'" class="mr-1 h-3 w-3" />
-        <Copy v-else class="mr-1 h-3 w-3" />
+        <Check v-if="copied === 'secret'" class="me-1 h-3 w-3" />
+        <Copy v-else class="me-1 h-3 w-3" />
         {{ copied === "secret" ? $t("apiTokens.copied") : $t("apiTokens.copy") }}
       </Button>
       <Button variant="outline" size="sm" @click="rotateOpen = true">

@@ -1,5 +1,5 @@
 <template>
-  <div class="relative inline-flex text-left">
+  <div class="relative inline-flex text-start">
     <!-- Not modal: a menu item may open a dialog, which must not find the page locked. -->
     <DropdownMenuRoot :modal="false" @update:open="$emit('update:open', $event)">
       <slot />

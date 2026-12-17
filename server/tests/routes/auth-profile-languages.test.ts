@@ -94,6 +94,12 @@ describe("auth.updateProfile languages", () => {
     );
   });
 
+  it("accepts Arabic as an interface language", async () => {
+    const result = await caller.updateProfile({ interfaceLanguage: "ar" });
+
+    expect(result.user).toMatchObject({ interfaceLanguage: "ar" });
+  });
+
   it("turns translation off with null and leaves the interface language alone", async () => {
     mockFindOne.mockResolvedValue(
       storedUser({ interfaceLanguage: "en", translationLanguage: "pt-PT" }),

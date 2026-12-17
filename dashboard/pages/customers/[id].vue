@@ -2,7 +2,7 @@
   <Page :title="displayName" :description="$t('customers.profile.description')">
     <template #header>
       <Button variant="ghost" size="sm" @click="goBack">
-        <ArrowLeft class="h-4 w-4 mr-2" />
+        <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
         {{ $t("customers.profile.back") }}
       </Button>
       <Button
@@ -12,7 +12,7 @@
         data-testid="customer-evidence-pack"
         @click="openEvidencePack"
       >
-        <FileCheck class="h-4 w-4 mr-2" />
+        <FileCheck class="h-4 w-4 me-2" />
         {{ $t("customers.profile.evidencePack") }}
       </Button>
     </template>

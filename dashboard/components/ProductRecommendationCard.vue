@@ -1,7 +1,7 @@
 <template>
   <div class="product-recommendation">
     <div v-if="query" class="product-recommendation__hint">
-      <ShoppingBag class="h-3 w-3 inline mr-1" />
+      <ShoppingBag class="h-3 w-3 inline me-1" />
       <span>{{ query }}</span>
     </div>
     <div class="product-recommendation__grid">
@@ -134,7 +134,7 @@ function formatPrice(amount?: string | number, currency?: string): string {
 .product-recommendation__badge {
   position: absolute;
   bottom: 0.25rem;
-  left: 0.25rem;
+  inset-inline-start: 0.25rem;
   background: rgba(0, 0, 0, 0.65);
   color: white;
   font-size: 0.65rem;

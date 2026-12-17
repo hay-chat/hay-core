@@ -5,7 +5,7 @@
   >
     <template #header>
       <Button variant="outline" @click="router.push('/insights')">
-        <ArrowLeft class="h-4 w-4 mr-2" />
+        <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
         {{ $t("insights.page.detail.back") }}
       </Button>
     </template>
@@ -87,19 +87,19 @@
                     @click="openConversation(snippet.conversationId)"
                   >
                     {{ $t("insights.page.detail.openConversation") }}
-                    <ExternalLink class="h-4 w-4 ml-2" />
+                    <ExternalLink class="h-4 w-4 ms-2" />
                   </Button>
                 </div>
                 <span v-else class="text-xs text-neutral-muted">
                   {{ $t("insights.page.detail.conversationGone") }}
                 </span>
               </div>
-              <p class="text-sm border-l-2 pl-2 text-neutral-muted">{{ snippet.text }}</p>
+              <p class="text-sm border-s-2 ps-2 text-neutral-muted">{{ snippet.text }}</p>
             </div>
 
             <div v-if="insight.paraphrases.length" class="pt-2">
               <p class="text-sm font-medium mb-2">{{ $t("insights.page.detail.paraphrases") }}</p>
-              <ul class="list-disc pl-5 text-sm space-y-1">
+              <ul class="list-disc ps-5 text-sm space-y-1">
                 <li v-for="(p, i) in insight.paraphrases" :key="i">{{ p }}</li>
               </ul>
             </div>
@@ -149,7 +149,7 @@
           </CardHeader>
           <CardContent class="flex flex-col gap-2">
             <Button :loading="approving" @click="approve">
-              <Sparkles class="h-4 w-4 mr-2" />
+              <Sparkles class="h-4 w-4 me-2" />
               {{ approveLabel }}
             </Button>
             <Button v-if="approvedPlaybookId" variant="outline" @click="openPlaybook">
@@ -300,7 +300,7 @@
             {{ $t("insights.page.detail.approve.newPlaybook") }}
           </Button>
           <Button @click="copyTask">
-            <Copy class="h-4 w-4 mr-2" />
+            <Copy class="h-4 w-4 me-2" />
             {{
               copied
                 ? $t("insights.page.detail.approve.copied")

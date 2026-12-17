@@ -13,7 +13,7 @@
     <component
       :is="props.icon"
       v-if="props.icon"
-      class="h-4 w-4 flex-shrink-0 ml-3 text-neutral-muted mr-1"
+      class="h-4 w-4 flex-shrink-0 ms-3 text-neutral-muted me-1"
     />
     <img
       v-else-if="props.image"
@@ -31,7 +31,7 @@
       @change="handleChange"
     />
 
-    <div :class="cn('h-5 w-5 flex-shrink-0  flex items-center justify-center transition-all mr-2')">
+    <div :class="cn('h-5 w-5 flex-shrink-0  flex items-center justify-center transition-all me-2')">
       <svg
         v-if="isChecked"
         xmlns="http://www.w3.org/2000/svg"

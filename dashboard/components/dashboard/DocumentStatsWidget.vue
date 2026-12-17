@@ -10,7 +10,7 @@
           <RefreshIndicator :active="query.refreshing.value" />
           <Button variant="ghost" size="sm" @click="goToDocuments">
             View All
-            <ChevronRight class="ml-1 h-4 w-4" />
+            <ChevronRight class="rtl:-scale-x-100 ms-1 h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -43,7 +43,7 @@
           <span class="text-3xl font-bold text-foreground">
             <SettleValue :value="totalDocuments" />
           </span>
-          <span class="text-sm text-neutral-muted ml-1">total documents</span>
+          <span class="text-sm text-neutral-muted ms-1">total documents</span>
         </div>
         <DoughnutChart :data="chartData" :height="250" :colors="statusColors" :show-legend="true" />
       </template>

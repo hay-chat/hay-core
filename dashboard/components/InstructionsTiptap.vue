@@ -407,7 +407,7 @@ kbd {
   border: none;
   background: transparent;
   width: 100%;
-  text-align: left;
+  text-align: start;
   scroll-margin: 0.375rem;
 }
 

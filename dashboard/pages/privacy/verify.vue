@@ -61,7 +61,7 @@
 
           <div class="flex justify-center pt-4">
             <Button @click="goToDashboard">
-              <Home class="h-4 w-4 mr-2" />
+              <Home class="h-4 w-4 me-2" />
               {{ $t("common.goToDashboard") }}
             </Button>
           </div>
@@ -84,13 +84,13 @@
             </ul>
           </div>
 
-          <div class="flex justify-center space-x-2 pt-4">
+          <div class="flex justify-center space-x-2 pt-4 rtl:space-x-reverse">
             <Button variant="outline" @click="goToDashboard">
-              <Home class="h-4 w-4 mr-2" />
+              <Home class="h-4 w-4 me-2" />
               {{ $t("common.goToDashboard") }}
             </Button>
             <Button @click="requestNewLink">
-              <RefreshCw class="h-4 w-4 mr-2" />
+              <RefreshCw class="h-4 w-4 me-2" />
               {{ $t("privacyVerify.requestNewLink") }}
             </Button>
           </div>

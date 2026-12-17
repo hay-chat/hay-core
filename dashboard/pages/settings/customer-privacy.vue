@@ -91,7 +91,7 @@
         <div
           class="p-4 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg"
         >
-          <div class="flex items-start space-x-2">
+          <div class="flex items-start space-x-2 rtl:space-x-reverse">
             <AlertTriangle class="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
             <div class="text-sm">
               <p class="font-medium text-amber-800 dark:text-amber-200">
@@ -117,7 +117,7 @@
           :disabled="isSavingRetention || isLoadingRetention || retentionLoadFailed"
           @click="saveRetentionPolicy"
         >
-          <Save class="h-4 w-4 mr-2" />
+          <Save class="h-4 w-4 me-2" />
           {{
             isSavingRetention
               ? $t("customerPrivacy.saving")
@@ -174,7 +174,7 @@
               class="flex-1"
               @click="requestType = 'export'"
             >
-              <Download class="h-4 w-4 mr-2" />
+              <Download class="h-4 w-4 me-2" />
               {{ $t("customerPrivacy.requestDataExport") }}
             </Button>
             <Button
@@ -184,7 +184,7 @@
               class="flex-1"
               @click="requestType = 'deletion'"
             >
-              <Trash2 class="h-4 w-4 mr-2" />
+              <Trash2 class="h-4 w-4 me-2" />
               {{ $t("customerPrivacy.requestDataDeletion") }}
             </Button>
           </ButtonGroup>
@@ -192,7 +192,7 @@
           <!-- Loading State -->
           <div v-if="isLoading" class="flex items-center justify-center py-4">
             <Loader2 class="h-6 w-6 animate-spin text-neutral-muted" />
-            <span class="ml-2 text-sm text-neutral-muted">{{
+            <span class="ms-2 text-sm text-neutral-muted">{{
               $t("customerPrivacy.processingRequest")
             }}</span>
           </div>

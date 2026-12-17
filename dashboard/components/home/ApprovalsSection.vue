@@ -62,10 +62,10 @@
         <span class="font-medium">
           {{ $t("aiActions.approvals.selected", { count: selectedItems.length }) }}
         </span>
-        <span v-if="selectedTotal" class="ml-2 tabular-nums">
+        <span v-if="selectedTotal" class="ms-2 tabular-nums">
           {{ $t("aiActions.approvals.total", { amount: selectedTotal }) }}
         </span>
-        <span v-if="selectedWithoutAmount > 0" class="ml-2 text-neutral-muted">
+        <span v-if="selectedWithoutAmount > 0" class="ms-2 text-neutral-muted">
           {{ $t("aiActions.approvals.noAmountCount", { count: selectedWithoutAmount }) }}
         </span>
       </p>
@@ -128,7 +128,7 @@
         </div>
 
         <!-- Lower the amount, then approve -->
-        <div v-if="editingId === item.id" class="space-y-2 sm:pl-8">
+        <div v-if="editingId === item.id" class="space-y-2 sm:ps-8">
           <Input
             v-model.number="editAmount"
             type="number"
@@ -146,12 +146,12 @@
         </div>
 
         <!-- Decline with a reason -->
-        <div v-if="rejectingId === item.id" class="space-y-2 sm:pl-8">
+        <div v-if="rejectingId === item.id" class="space-y-2 sm:ps-8">
           <Label :for="`reason-${item.id}`">{{ $t("aiActions.approvals.rejectReason") }}</Label>
           <Textarea :id="`reason-${item.id}`" v-model="rejectReason" :disabled="!!busyId" />
         </div>
 
-        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:pl-8">
+        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:ps-8">
           <template v-if="rejectingId === item.id">
             <Button
               variant="destructive"

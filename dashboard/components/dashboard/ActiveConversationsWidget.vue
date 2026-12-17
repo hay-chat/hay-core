@@ -10,7 +10,7 @@
           <RefreshIndicator :active="isRefreshing" />
           <Button variant="ghost" size="sm" @click="viewAll">
             View All
-            <ChevronRight class="ml-1 h-4 w-4" />
+            <ChevronRight class="rtl:-scale-x-100 ms-1 h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -63,7 +63,7 @@
               :disabled="joiningId === conv.id || !conv.canJoin"
               @click="join(conv)"
             >
-              <UserCheck class="h-4 w-4 mr-2" />
+              <UserCheck class="h-4 w-4 me-2" />
               Join
             </Button>
           </div>

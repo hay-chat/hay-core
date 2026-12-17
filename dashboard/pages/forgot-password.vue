@@ -99,9 +99,9 @@
         <div class="text-center">
           <NuxtLink
             to="/login"
-            class="text-sm text-primary hover:text-primary/80 font-medium flex items-center justify-center space-x-1"
+            class="text-sm text-primary hover:text-primary/80 font-medium flex items-center justify-center space-x-1 rtl:space-x-reverse"
           >
-            <ArrowLeft class="w-4 h-4" />
+            <ArrowLeft class="rtl:-scale-x-100 w-4 h-4" />
             <span>{{ $t("forgotPassword.backToSignIn") }}</span>
           </NuxtLink>
         </div>

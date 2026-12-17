@@ -8,7 +8,7 @@
     >
       <!-- Status, question and reason, one action, the chevron: the same columns on every card -->
       <div
-        class="grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2 py-3.5 pl-4 pr-2.5 sm:grid-cols-[2rem_minmax(0,1fr)_auto_auto]"
+        class="grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2 py-3.5 ps-4 pe-2.5 sm:grid-cols-[2rem_minmax(0,1fr)_auto_auto]"
         @click="onHeadClick"
       >
         <span
@@ -50,7 +50,7 @@
               :aria-label="$t('setup.action.tryItFor', { question: row.text })"
               @click="emit('try')"
             >
-              <Play class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <Play class="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
               {{ $t("setup.action.tryIt") }}
             </Button>
           </template>
@@ -139,7 +139,7 @@
       <!-- The platform's connect attempt failed: say so next to the row it would have unlocked -->
       <p
         v-if="connectFailure && displayStatus === 'needs_connection'"
-        class="px-4 pb-3 text-sm text-destructive sm:pl-[3.875rem]"
+        class="px-4 pb-3 text-sm text-destructive sm:ps-[3.875rem]"
         role="alert"
         data-testid="setup-connect-error"
       >
@@ -158,7 +158,7 @@
       <form
         v-if="expanded"
         :id="panelId"
-        class="setup-expand grid gap-5 border-t border-border px-4 pb-4 pt-5 sm:pl-[3.875rem]"
+        class="setup-expand grid gap-5 border-t border-border px-4 pb-4 pt-5 sm:ps-[3.875rem]"
         data-testid="setup-panel"
         @submit.prevent="saveCompose"
         @keydown.esc="onEscape"
@@ -182,7 +182,7 @@
                 :disabled="saving"
                 @click="saveQuestion"
               >
-                <Check class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                <Check class="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                 {{ $t("setup.answer.save") }}
               </Button>
             </span>
@@ -264,7 +264,7 @@
                     :disabled="!canSaveAnswer"
                     @click="saveAnswer"
                   >
-                    <Check class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    <Check class="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     {{ $t("setup.answer.save") }}
                   </Button>
                 </span>
@@ -285,7 +285,7 @@
                   :disabled="editing !== null"
                   @click="startEdit('answer')"
                 >
-                  <PenLine class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  <PenLine class="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                   {{ $t("setup.panel.editAnswer") }}
                 </Button>
               </div>
@@ -334,7 +334,7 @@
                     :disabled="!canSaveDocuments"
                     @click="saveDocuments"
                   >
-                    <Check class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                    <Check class="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                     {{ $t("setup.documents.done") }}
                   </Button>
                 </span>
@@ -348,7 +348,7 @@
                   :disabled="editing !== null || storedPending"
                   @click="startEdit('documents')"
                 >
-                  <PenLine class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  <PenLine class="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                   {{
                     $t(currentDocs.length ? "setup.documents.edit" : "setup.documents.addDocuments")
                   }}
@@ -471,17 +471,17 @@
               :disabled="tryDisabled"
               @click="emit('try')"
             >
-              <Play class="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <Play class="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
               {{ $t("setup.action.tryInChat") }}
             </Button>
           </template>
           <Button
             type="button"
             variant="ghost"
-            class="ml-auto text-destructive hover:text-destructive max-md:min-h-11"
+            class="ms-auto text-destructive hover:text-destructive max-md:min-h-11"
             @click="emit('remove')"
           >
-            <Trash2 class="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Trash2 class="me-1.5 h-4 w-4" aria-hidden="true" />
             {{ $t("setup.panel.removeQuestion") }}
           </Button>
         </div>

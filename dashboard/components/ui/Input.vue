@@ -331,11 +331,11 @@ onMounted(() => {
   pointer-events: none;
 
   &.icon-start {
-    left: 0.75rem;
+    inset-inline-start: 0.75rem;
   }
 
   &.icon-end {
-    right: 0.75rem;
+    inset-inline-end: 0.75rem;
   }
 }
 
@@ -353,11 +353,11 @@ onMounted(() => {
   transition: box-shadow 0.2s;
 
   &.has-icon-start {
-    padding-left: 2.5rem;
+    padding-inline-start: 2.5rem;
   }
 
   &.has-icon-end {
-    padding-right: 2.5rem;
+    padding-inline-end: 2.5rem;
   }
 
   &.textarea {
@@ -428,7 +428,7 @@ onMounted(() => {
 
 .password-toggle {
   position: absolute;
-  right: 0.5rem;
+  inset-inline-end: 0.5rem;
   background: none;
   border: none;
   cursor: pointer;

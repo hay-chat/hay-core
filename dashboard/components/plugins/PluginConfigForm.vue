@@ -11,7 +11,7 @@
       <template v-if="field.type === 'string' && !field.options">
         <Label :for="key" :required="field.required">
           {{ fieldLabel(key, field) }}
-          <Lock v-if="field.encrypted" class="inline-block h-3 w-3 ml-1 text-neutral-muted" />
+          <Lock v-if="field.encrypted" class="inline-block h-3 w-3 ms-1 text-neutral-muted" />
         </Label>
         <p v-if="fieldDescription(key, field)" class="text-xs text-neutral-muted !mt-0">
           {{ fieldDescription(key, field) }}
@@ -22,7 +22,7 @@
           v-if="configMetadata?.[key]?.source === 'env' && !editingEnvFields.has(key)"
           class="space-y-2"
         >
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 rtl:space-x-reverse">
             <Input
               :id="key"
               :value="t('pluginSettings.form.managedValue')"
@@ -36,7 +36,7 @@
               variant="outline"
               @click="handleEditEnvField(key)"
             >
-              <Edit3 class="h-4 w-4 mr-1" />
+              <Edit3 class="h-4 w-4 me-1" />
               {{ t("pluginSettings.form.override") }}
             </Button>
           </div>
@@ -58,7 +58,7 @@
           "
           class="space-y-2"
         >
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 rtl:space-x-reverse">
             <Input
               :id="key"
               :model-value="formData[key]"
@@ -96,7 +96,10 @@
           "
           class="space-y-2"
         >
-          <div v-if="!editingEncryptedFields.has(key)" class="flex items-center space-x-2">
+          <div
+            v-if="!editingEncryptedFields.has(key)"
+            class="flex items-center space-x-2 rtl:space-x-reverse"
+          >
             <Input
               :id="key"
               :value="t('pluginSettings.form.encryptedValue')"
@@ -105,7 +108,7 @@
               class="flex-1 bg-muted"
             />
             <Button type="button" variant="outline" @click="handleEditEncryptedField(key)">
-              <Edit3 class="h-4 w-4 mr-1" />
+              <Edit3 class="h-4 w-4 me-1" />
               {{ t("pluginSettings.form.edit") }}
             </Button>
             <!-- Show Reset button if field has env fallback -->
@@ -115,12 +118,12 @@
               variant="ghost"
               @click="handleResetToEnv(key)"
             >
-              <RotateCcw class="h-4 w-4 mr-1" />
+              <RotateCcw class="h-4 w-4 me-1" />
               {{ t("pluginSettings.form.resetToManaged") }}
             </Button>
           </div>
 
-          <div v-else class="flex items-center space-x-2">
+          <div v-else class="flex items-center space-x-2 rtl:space-x-reverse">
             <Input
               :id="key"
               :model-value="formData[key]"
@@ -159,7 +162,7 @@
           "
           class="space-y-2"
         >
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 rtl:space-x-reverse">
             <Input
               :id="key"
               :model-value="formData[key]"
@@ -170,7 +173,7 @@
               class="flex-1"
             />
             <Button type="button" variant="ghost" @click="handleResetToEnv(key)">
-              <RotateCcw class="h-4 w-4 mr-1" />
+              <RotateCcw class="h-4 w-4 me-1" />
               {{ t("pluginSettings.form.resetToManaged") }}
             </Button>
           </div>
@@ -222,7 +225,7 @@
 
       <!-- Boolean -->
       <template v-else-if="field.type === 'boolean'">
-        <div class="flex items-center justify-between space-x-2">
+        <div class="flex items-center justify-between space-x-2 rtl:space-x-reverse">
           <div class="space-y-0.5">
             <Label :for="key">{{ fieldLabel(key, field) }}</Label>
             <p v-if="fieldDescription(key, field)" class="text-xs text-neutral-muted">

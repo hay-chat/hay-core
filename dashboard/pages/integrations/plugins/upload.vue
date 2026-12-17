@@ -2,7 +2,7 @@
   <Page :title="$t('upload.title')" :description="$t('upload.description')">
     <template #header>
       <Button variant="outline" size="sm" @click="navigateToMarketplace">
-        <ArrowLeft class="h-4 w-4 mr-2" />
+        <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
         {{ $t("upload.backToMarketplace") }}
       </Button>
     </template>
@@ -43,7 +43,7 @@
               <p class="text-sm font-medium mb-2">{{ $t("upload.file.dropHint") }}</p>
               <p class="text-xs text-neutral-muted mb-4">{{ $t("upload.file.maxSize") }}</p>
               <Button variant="outline" @click="triggerFileInput">
-                <Upload class="h-4 w-4 mr-2" />
+                <Upload class="h-4 w-4 me-2" />
                 {{ $t("upload.file.selectFile") }}
               </Button>
             </div>
@@ -53,7 +53,7 @@
               <p class="text-sm font-medium mb-1">{{ selectedFile.name }}</p>
               <p class="text-xs text-neutral-muted mb-4">{{ formatFileSize(selectedFile.size) }}</p>
               <Button variant="outline" size="sm" @click="clearFile">
-                <X class="h-4 w-4 mr-2" />
+                <X class="h-4 w-4 me-2" />
                 {{ $t("upload.file.remove") }}
               </Button>
             </div>
@@ -64,13 +64,13 @@
                 {{ $t("upload.success.message") }}
               </p>
               <p class="text-xs text-neutral-muted mb-4">{{ uploadedPluginName }}</p>
-              <div class="flex justify-center space-x-2">
+              <div class="flex justify-center space-x-2 rtl:space-x-reverse">
                 <Button variant="outline" size="sm" @click="resetUpload">
-                  <Upload class="h-4 w-4 mr-2" />
+                  <Upload class="h-4 w-4 me-2" />
                   {{ $t("upload.success.uploadAnother") }}
                 </Button>
                 <Button size="sm" @click="navigateToMarketplace">
-                  <ArrowLeft class="h-4 w-4 mr-2" />
+                  <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
                   {{ $t("upload.success.viewMarketplace") }}
                 </Button>
               </div>
@@ -101,7 +101,7 @@
         <!-- Upload Button -->
         <div class="flex justify-end">
           <Button :disabled="!selectedFile || uploading" :loading="uploading" @click="uploadPlugin">
-            <Upload class="h-4 w-4 mr-2" />
+            <Upload class="h-4 w-4 me-2" />
             {{ uploading ? $t("upload.progress.uploading") : $t("upload.progress.uploadPlugin") }}
           </Button>
         </div>
@@ -115,7 +115,7 @@
       </CardHeader>
       <CardContent>
         <div class="space-y-4 text-sm">
-          <div class="flex items-start space-x-3">
+          <div class="flex items-start space-x-3 rtl:space-x-reverse">
             <CheckCircle class="h-5 w-5 text-green-600 mt-0.5" />
             <div>
               <p class="font-medium">{{ $t("upload.requirements.manifest.title") }}</p>
@@ -124,7 +124,7 @@
               </p>
             </div>
           </div>
-          <div class="flex items-start space-x-3">
+          <div class="flex items-start space-x-3 rtl:space-x-reverse">
             <CheckCircle class="h-5 w-5 text-green-600 mt-0.5" />
             <div>
               <p class="font-medium">{{ $t("upload.requirements.pluginId.title") }}</p>
@@ -133,7 +133,7 @@
               </p>
             </div>
           </div>
-          <div class="flex items-start space-x-3">
+          <div class="flex items-start space-x-3 rtl:space-x-reverse">
             <CheckCircle class="h-5 w-5 text-green-600 mt-0.5" />
             <div>
               <p class="font-medium">{{ $t("upload.requirements.zipFormat.title") }}</p>
@@ -142,7 +142,7 @@
               </p>
             </div>
           </div>
-          <div class="flex items-start space-x-3">
+          <div class="flex items-start space-x-3 rtl:space-x-reverse">
             <CheckCircle class="h-5 w-5 text-green-600 mt-0.5" />
             <div>
               <p class="font-medium">{{ $t("upload.requirements.noPathTraversal.title") }}</p>

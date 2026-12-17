@@ -5,7 +5,7 @@
         <RefreshIndicator :active="refreshing" class="self-center" />
         <DateRangeSelector v-model="dateRange" />
         <Button variant="outline" :disabled="refreshing" @click="refreshData">
-          <RefreshCw class="mr-2 h-4 w-4" />
+          <RefreshCw class="me-2 h-4 w-4" />
           {{ $t("dashboard.actions.refresh") }}
         </Button>
       </div>
@@ -101,7 +101,7 @@
             <div
               v-for="activity in _recentActivity"
               :key="activity.id"
-              class="flex items-start space-x-3"
+              class="flex items-start space-x-3 rtl:space-x-reverse"
             >
               <div class="flex-shrink-0">
                 <component
@@ -146,7 +146,7 @@
             </div>
             <Button variant="ghost" size="sm" @click="viewAllConversations">
               {{ $t("dashboard.actions.viewAll") }}
-              <ChevronRight class="ml-1 h-4 w-4" />
+              <ChevronRight class="rtl:-scale-x-100 ms-1 h-4 w-4" />
             </Button>
           </div>
         </CardHeader>
@@ -179,7 +179,7 @@
                   {{ conversation.lastMessage }}
                 </p>
               </div>
-              <div class="text-right flex-shrink-0">
+              <div class="text-end flex-shrink-0">
                 <div
                   :class="[
                     'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
@@ -259,7 +259,7 @@
               class="flex items-center justify-between p-4 border rounded-lg"
               :class="sentiment.bgClass"
             >
-              <div class="flex items-center space-x-3">
+              <div class="flex items-center space-x-3 rtl:space-x-reverse">
                 <component :is="sentiment.icon" :class="['h-8 w-8', sentiment.iconClass]" />
                 <div>
                   <p class="font-medium text-foreground capitalize">{{ sentiment.type }}</p>
@@ -268,7 +268,7 @@
                   </p>
                 </div>
               </div>
-              <div class="text-right">
+              <div class="text-end">
                 <div class="text-2xl font-bold text-foreground">
                   <SettleValue :value="`${sentiment.percentage.toFixed(1)}%`" />
                 </div>

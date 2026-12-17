@@ -9,7 +9,7 @@
     data-testid="setup-documents"
   >
     <div
-      class="flex min-h-10 items-center justify-between gap-2 rounded-t-lg border-b border-border bg-background-secondary py-1 pl-3 pr-1.5"
+      class="flex min-h-10 items-center justify-between gap-2 rounded-t-lg border-b border-border bg-background-secondary py-1 ps-3 pe-1.5"
     >
       <span class="text-sm font-medium text-neutral-700">{{ title }}</span>
       <slot name="actions" />
@@ -19,7 +19,7 @@
       <li
         v-for="doc in documents"
         :key="doc.id"
-        class="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-border py-1.5 pl-3 pr-1.5 last:border-b-0"
+        class="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-border py-1.5 ps-3 pe-1.5 last:border-b-0"
       >
         <span class="grid h-7 w-7 place-items-center rounded-md bg-background-tertiary">
           <FileText class="h-3.5 w-3.5 text-neutral-muted" aria-hidden="true" />
