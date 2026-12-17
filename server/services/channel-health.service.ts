@@ -56,10 +56,11 @@ function formatExpiry(detail: string, locale: NotificationLocale): string {
 type Copy = {
   /** Per reason, so the ones that need a reconnect say so in the inbox. */
   subjects: Record<ChannelHealthReason, (channel: string) => string>;
-  title: (channel: string) => string;
+  title: Record<"disconnected" | "attention", (channel: string) => string>;
   reasons: Record<ChannelHealthReason, (detail: string) => string>;
   detailLabel: string;
   button: string;
+  reconnectButton: (channel: string) => string;
   footer: string;
 };
 
@@ -72,7 +73,10 @@ const COPY: Record<NotificationLocale, Copy> = {
       token_expiring: (channel) => `Action needed: reconnect ${channel} before it stops working`,
       quality_drop: (channel) => `${channel} is failing on Hay.chat`,
     },
-    title: (channel) => `${channel} needs attention`,
+    title: {
+      disconnected: (channel) => `${channel} is disconnected`,
+      attention: (channel) => `${channel} needs attention`,
+    },
     reasons: {
       delivery_failures: () =>
         "Several replies to customers could not be delivered in the last hour. Customers on this channel may not be getting answers.",
@@ -85,6 +89,7 @@ const COPY: Record<NotificationLocale, Copy> = {
     },
     detailLabel: "Detail",
     button: "Open channel settings",
+    reconnectButton: (channel) => `Reconnect ${channel}`,
     footer: "Sent to every owner and admin of this organization.",
   },
   "pt-BR": {
@@ -96,7 +101,10 @@ const COPY: Record<NotificationLocale, Copy> = {
         `Ação necessária: reconecte o ${channel} antes que ele pare de funcionar`,
       quality_drop: (channel) => `${channel} está com falhas no Hay.chat`,
     },
-    title: (channel) => `${channel} precisa de atenção`,
+    title: {
+      disconnected: (channel) => `${channel} está desconectado`,
+      attention: (channel) => `${channel} precisa de atenção`,
+    },
     reasons: {
       delivery_failures: () =>
         "Várias respostas a clientes não puderam ser entregues na última hora. Clientes neste canal podem estar sem resposta.",
@@ -109,6 +117,7 @@ const COPY: Record<NotificationLocale, Copy> = {
     },
     detailLabel: "Detalhe",
     button: "Abrir configurações do canal",
+    reconnectButton: (channel) => `Reconectar o ${channel}`,
     footer: "Enviado a todos os proprietários e administradores desta organização.",
   },
   es: {
@@ -120,7 +129,10 @@ const COPY: Record<NotificationLocale, Copy> = {
         `Acción necesaria: vuelve a conectar ${channel} antes de que deje de funcionar`,
       quality_drop: (channel) => `${channel} está fallando en Hay.chat`,
     },
-    title: (channel) => `${channel} necesita atención`,
+    title: {
+      disconnected: (channel) => `${channel} está desconectado`,
+      attention: (channel) => `${channel} necesita atención`,
+    },
     reasons: {
       delivery_failures: () =>
         "Varias respuestas a clientes no se pudieron entregar en la última hora. Los clientes de este canal pueden estar sin respuesta.",
@@ -133,6 +145,7 @@ const COPY: Record<NotificationLocale, Copy> = {
     },
     detailLabel: "Detalle",
     button: "Abrir la configuración del canal",
+    reconnectButton: (channel) => `Volver a conectar ${channel}`,
     footer: "Enviado a todos los propietarios y administradores de esta organización.",
   },
   nl: {
@@ -144,7 +157,10 @@ const COPY: Record<NotificationLocale, Copy> = {
         `Actie nodig: koppel ${channel} opnieuw voordat het stopt met werken`,
       quality_drop: (channel) => `${channel} werkt niet goed op Hay.chat`,
     },
-    title: (channel) => `${channel} heeft aandacht nodig`,
+    title: {
+      disconnected: (channel) => `${channel} is niet meer gekoppeld`,
+      attention: (channel) => `${channel} heeft aandacht nodig`,
+    },
     reasons: {
       delivery_failures: () =>
         "Het afgelopen uur konden meerdere antwoorden aan klanten niet worden afgeleverd. Klanten op dit kanaal krijgen mogelijk geen antwoord.",
@@ -157,6 +173,7 @@ const COPY: Record<NotificationLocale, Copy> = {
     },
     detailLabel: "Detail",
     button: "Kanaalinstellingen openen",
+    reconnectButton: (channel) => `${channel} opnieuw koppelen`,
     footer: "Verzonden naar alle eigenaren en beheerders van deze organisatie.",
   },
 };
@@ -164,13 +181,12 @@ const COPY: Record<NotificationLocale, Copy> = {
 interface Recipient {
   id: string;
   email: string;
-  first_name: string | null;
   interface_language: string | null;
 }
 
 async function adminRecipients(organizationId: string): Promise<Recipient[]> {
   return AppDataSource.query(
-    `SELECT u.id, u.email, u.first_name, u.interface_language
+    `SELECT u.id, u.email, u.interface_language
        FROM user_organizations uo
        JOIN users u ON u.id = uo.user_id
       WHERE uo.organization_id = $1
@@ -287,6 +303,9 @@ export const channelHealthService = {
       `/integrations/plugins/${encodeURIComponent(pluginId)}`,
     );
     const message = (copy: Copy) => copy.reasons[reason](health.detail ?? "");
+    const needsReconnect = reason === "token_revoked" || reason === "token_expiring";
+    const title = (copy: Copy) =>
+      copy.title[reason === "token_revoked" ? "disconnected" : "attention"](channelName);
 
     try {
       const { emailService } = await import("./email.service");
@@ -305,17 +324,18 @@ export const channelHealthService = {
               template: "notification",
               locale,
               variables: {
-                companyName: "Hay.chat",
-                userName: recipient.first_name || undefined,
-                notificationTitle: copy.title(channelName),
+                notificationTitle: title(copy),
                 notificationMessage: message(copy),
                 details:
                   // A failure count adds nothing; the expiry date is already in the message.
                   health.detail && reason !== "delivery_failures" && reason !== "token_expiring"
                     ? [{ label: copy.detailLabel, value: health.detail }]
                     : undefined,
-                actionButton: { url: `${getDashboardUrl()}${path}`, text: copy.button },
-                additionalInfo: copy.footer,
+                actionButton: {
+                  url: `${getDashboardUrl()}${path}`,
+                  text: needsReconnect ? copy.reconnectButton(channelName) : copy.button,
+                },
+                footerNote: copy.footer,
               },
             })
             .catch((error: unknown) => {
@@ -331,7 +351,7 @@ export const channelHealthService = {
       const { pushNotificationService } = await import("./push-notification.service");
       await pushNotificationService.onChannelFailing({
         organizationId,
-        copy: (locale) => ({ title: COPY[locale].title(channelName), body: message(COPY[locale]) }),
+        copy: (locale) => ({ title: title(COPY[locale]), body: message(COPY[locale]) }),
         url: path,
         tag: `channel-failing:${pluginId}`,
       });

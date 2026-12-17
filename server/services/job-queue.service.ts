@@ -249,15 +249,13 @@ export class JobQueueService {
    */
   private async dispatchBackgroundJob(job: Job): Promise<void> {
     const type = (job.data?.type as string | undefined) ?? "";
-    const heartbeat =
-      type in STALE_PROCESSING_MS
-        ? setInterval(() => {
-            this.touchRunningJob(job.id).catch((err) =>
-              logger.warn({ err, jobId: job.id }, "Job heartbeat failed"),
-            );
-          }, JOB_HEARTBEAT_MS)
-        : undefined;
-    heartbeat?.unref();
+    // Every type beats, so a long run is never taken for a dead server and started twice.
+    const heartbeat = setInterval(() => {
+      this.touchRunningJob(job.id).catch((err) =>
+        logger.warn({ err, jobId: job.id }, "Job heartbeat failed"),
+      );
+    }, JOB_HEARTBEAT_MS);
+    heartbeat.unref();
     try {
       switch (type) {
         case "document_source_sync": {

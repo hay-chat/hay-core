@@ -608,6 +608,8 @@ function registerOrderTools(server) {
       "suggested amounts (subtotal, tax, shipping, maximum refundable) and the transactions to " +
       "pass to shopify_create_refund. Always call this first; never compute refund math yourself.",
     {
+      email: SHOPPER_EMAIL,
+      phone: SHOPPER_PHONE,
       order_id: z.string().describe("Order GID or bare numeric id."),
       refund_line_items: z
         .array(
@@ -624,9 +626,10 @@ function registerOrderTools(server) {
         .optional()
         .describe("Ask Shopify to suggest a full refund of the remaining balance."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const id = toGid("Order", args.order_id);
+        await assertOrderCallerAccess(id, args, extra);
         const QUERY = `
           query CalculateRefund(
             $id: ID!

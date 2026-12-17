@@ -95,6 +95,12 @@ describe("askJev", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("does not call Jev when the call names no organization", async () => {
+    expect(await askJev({ ...request, organizationId: undefined })).toBeNull();
+    expect(usesManagedDefault).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("returns null when the org's settings cannot be read", async () => {
     usesManagedDefault.mockRejectedValue(new Error("db down"));
     expect(await askJev(request)).toBeNull();

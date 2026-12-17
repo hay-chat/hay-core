@@ -1,12 +1,22 @@
 import { describe, it, expect } from "@jest/globals";
 import { assertCanGrantMembership } from "@server/lib/auth/membership-grants";
 import type { AuthUser } from "@server/lib/auth/AuthUser";
+import {
+  getDefaultScopesForRole,
+  hasRequiredScope,
+  type Action,
+  type Resource,
+} from "@server/types/scopes";
 
+// Like a real membership: the role's own permissions plus the extra ones.
 const caller = (role: string, scopes: string[]) =>
   ({
     getRole: () => role,
     hasScope: (resource: string, action: string) =>
-      scopes.includes(`${resource}:${action}`) || scopes.includes("*:*"),
+      hasRequiredScope(resource as Resource, action as Action, [
+        ...getDefaultScopesForRole(role as Parameters<typeof getDefaultScopesForRole>[0]),
+        ...scopes,
+      ]),
   }) as unknown as AuthUser;
 
 describe("assertCanGrantMembership", () => {
@@ -37,6 +47,18 @@ describe("assertCanGrantMembership", () => {
     expect(() =>
       assertCanGrantMembership(manager, { role: "member", permissions: ["documents:*"] }),
     ).toThrow(expect.objectContaining({ code: "FORBIDDEN" }));
+  });
+
+  it("refuses a role that carries permissions the caller does not hold", () => {
+    const manager = caller("member", ["organization_members:manage"]);
+    expect(() => assertCanGrantMembership(manager, { role: "member" })).not.toThrow();
+    expect(() => assertCanGrantMembership(manager, { role: "viewer" })).not.toThrow();
+    expect(() => assertCanGrantMembership(manager, { role: "contributor" })).toThrow(
+      expect.objectContaining({ code: "FORBIDDEN" }),
+    );
+    expect(() =>
+      assertCanGrantMembership(caller("admin", []), { role: "contributor" }),
+    ).not.toThrow();
   });
 
   it("refuses malformed permissions", () => {

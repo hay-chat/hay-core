@@ -34,7 +34,7 @@ const COPY: Record<
     positiveLabel: string;
     fixedLabel: string;
     fixedValue: (fixed: number, measured: number) => string;
-    item: (title: string, size: number) => string;
+    size: (size: number) => string;
     untitled: string;
     button: string;
     footer: string;
@@ -42,7 +42,7 @@ const COPY: Record<
 > = {
   en: {
     subject: (count) => `Insights this week: ${count} new`,
-    title: "Your weekly Insights",
+    title: "What your customers kept asking",
     message: (count) =>
       count > 0
         ? `Hay.chat found ${count} new patterns in your conversations this week. The ones with the most impact are below.`
@@ -52,14 +52,14 @@ const COPY: Record<
     positiveLabel: "Working well",
     fixedLabel: "Fixed after addressed",
     fixedValue: (fixed, measured) => `${fixed} of ${measured}`,
-    item: (title, size) => `${title} (${size} conversations)`,
+    size: (size) => `${size} conversations`,
     untitled: "Untitled pattern",
     button: "Open Insights",
     footer: "You get this weekly digest as an owner or admin. Turn it off in Insights settings.",
   },
   "pt-BR": {
     subject: (count) => `Insights da semana: ${count} novos`,
-    title: "Seus Insights da semana",
+    title: "O que seus clientes mais perguntaram",
     message: (count) =>
       count > 0
         ? `O Hay.chat encontrou ${count} novos padrões nas suas conversas esta semana. Os de maior impacto estão abaixo.`
@@ -69,7 +69,7 @@ const COPY: Record<
     positiveLabel: "Funcionando bem",
     fixedLabel: "Corrigidos depois de resolvidos",
     fixedValue: (fixed, measured) => `${fixed} de ${measured}`,
-    item: (title, size) => `${title} (${size} conversas)`,
+    size: (size) => `${size} conversas`,
     untitled: "Padrão sem título",
     button: "Abrir Insights",
     footer:
@@ -77,7 +77,7 @@ const COPY: Record<
   },
   es: {
     subject: (count) => `Insights de la semana: ${count} nuevos`,
-    title: "Tus Insights de la semana",
+    title: "Lo que más preguntaron tus clientes",
     message: (count) =>
       count > 0
         ? `Hay.chat encontró ${count} patrones nuevos en tus conversaciones esta semana. Los de mayor impacto están abajo.`
@@ -87,7 +87,7 @@ const COPY: Record<
     positiveLabel: "Funcionando bien",
     fixedLabel: "Corregidos después de resueltos",
     fixedValue: (fixed, measured) => `${fixed} de ${measured}`,
-    item: (title, size) => `${title} (${size} conversaciones)`,
+    size: (size) => `${size} conversaciones`,
     untitled: "Patrón sin título",
     button: "Abrir Insights",
     footer:
@@ -95,7 +95,7 @@ const COPY: Record<
   },
   nl: {
     subject: (count) => `Insights van deze week: ${count} nieuw`,
-    title: "Je wekelijkse Insights",
+    title: "Wat je klanten steeds vroegen",
     message: (count) =>
       count > 0
         ? `Hay.chat heeft deze week ${count} nieuwe patronen in je gesprekken gevonden. De patronen met de meeste impact staan hieronder.`
@@ -105,7 +105,7 @@ const COPY: Record<
     positiveLabel: "Werkt goed",
     fixedLabel: "Opgelost na aanpak",
     fixedValue: (fixed, measured) => `${fixed} van ${measured}`,
-    item: (title, size) => `${title} (${size} gesprekken)`,
+    size: (size) => `${size} gesprekken`,
     untitled: "Naamloos patroon",
     button: "Insights openen",
     footer:
@@ -115,7 +115,6 @@ const COPY: Record<
 
 interface DigestRecipient {
   email: string;
-  first_name: string | null;
   interface_language: string | null;
 }
 
@@ -180,7 +179,7 @@ export class InsightDigestService {
     if (!thresholds.digestEnabled) return false;
 
     const recipients: DigestRecipient[] = await AppDataSource.query(
-      `SELECT u.email, u.first_name, u.interface_language
+      `SELECT u.email, u.interface_language
            FROM user_organizations uo
            JOIN users u ON u.id = uo.user_id
           WHERE uo.organization_id = $1 AND uo.is_active = true AND u.is_active = true
@@ -239,14 +238,12 @@ export class InsightDigestService {
         const result = await emailService.sendTemplateEmail({
           to: recipient.email,
           subject: copy.subject(content.newCount),
-          template: "notification",
+          template: "insight-digest",
           locale,
           variables: {
-            companyName: "Hay.chat",
-            userName: recipient.first_name || undefined,
-            notificationTitle: copy.title,
-            notificationMessage: copy.message(content.newCount),
-            details: [
+            title: copy.title,
+            message: copy.message(content.newCount),
+            stats: [
               { label: copy.newLabel, value: String(content.newCount) },
               { label: copy.recurringLabel, value: String(content.recurringCount) },
               { label: copy.positiveLabel, value: String(content.positiveCount) },
@@ -259,12 +256,13 @@ export class InsightDigestService {
                   ]
                 : []),
             ],
-            relatedItems: content.top.map((item) => ({
-              text: copy.item(item.title || copy.untitled, item.size),
+            patterns: content.top.map((item) => ({
+              text: item.title || copy.untitled,
+              size: copy.size(item.size),
               url: `${base}/insights/${item.id}`,
             })),
             actionButton: { url: `${base}/insights`, text: copy.button },
-            additionalInfo: copy.footer,
+            footerNote: copy.footer,
           },
         });
         if (result.success) delivered++;

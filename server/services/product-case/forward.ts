@@ -50,6 +50,7 @@ const COPY: Record<
     invoiceFile: string;
     howUsed: string;
     timeline: string;
+    summary: string;
     photo: (n: number) => string;
     button: string;
     footer: string;
@@ -66,6 +67,7 @@ const COPY: Record<
     invoiceFile: "Invoice",
     howUsed: "How it was used",
     timeline: "Timeline",
+    summary: "Summary",
     photo: (n) => `Photo ${n}`,
     button: "Open the conversation",
     footer:
@@ -82,6 +84,7 @@ const COPY: Record<
     invoiceFile: "Nota fiscal",
     howUsed: "Como foi usado",
     timeline: "Linha do tempo",
+    summary: "Resumo",
     photo: (n) => `Foto ${n}`,
     button: "Abrir a conversa",
     footer:
@@ -99,6 +102,7 @@ const COPY: Record<
     invoiceFile: "Factuur",
     howUsed: "Hoe het is gebruikt",
     timeline: "Tijdlijn",
+    summary: "Samenvatting",
     photo: (n) => `Foto ${n}`,
     button: "Gesprek openen",
     footer:
@@ -205,11 +209,11 @@ async function sendCaseEmail(
       template: "notification",
       locale,
       variables: {
-        companyName: "Hay.chat",
         notificationTitle: copy.title,
-        notificationMessage: productCase.summary
-          ? `${copy.message}\n\n${productCase.summary}`
-          : copy.message,
+        notificationMessage: copy.message,
+        quotes: productCase.summary
+          ? [{ label: copy.summary, value: productCase.summary }]
+          : undefined,
         details,
         relatedItems,
         actionButton: {

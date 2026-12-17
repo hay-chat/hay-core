@@ -80,7 +80,6 @@ export const config = {
       process.env.DASHBOARD_DOMAIN ||
         (process.env.NODE_ENV === "development" ? "localhost:3000" : ""),
     ),
-    cdn: stripScheme(process.env.CDN_DOMAIN || ""),
     useSSL: process.env.USE_SSL === "true" || process.env.NODE_ENV === "production",
   },
 
@@ -386,6 +385,9 @@ export const config = {
       email: process.env.SMTP_FROM_EMAIL || "noreply@updates.hay.chat",
       name: process.env.SMTP_FROM_NAME || "Hay.chat",
     },
+    // woff2 for email headlines, served with CORS. Empty = Georgia, which is also
+    // what Gmail and Outlook always show.
+    headlineFontUrl: process.env.EMAIL_HEADLINE_FONT_URL || "",
     // Automatically disable SMTP in test environment (unless explicitly enabled via SMTP_ENABLED=true)
     // In other environments, require explicit SMTP_ENABLED=true to send emails
     enabled: process.env.NODE_ENV === "test" ? false : process.env.SMTP_ENABLED === "true",
@@ -574,6 +576,13 @@ export function getApiUrl(): string {
   return `${getProtocol()}://${config.domain.api}`;
 }
 
+/** Where emails load their images from (server/assets/email, mounted in main.ts). */
+export const EMAIL_ASSETS_PATH = "/v1/email-assets";
+
+export function getEmailAssetsUrl(): string {
+  return `${getApiUrl()}${EMAIL_ASSETS_PATH}`;
+}
+
 export function getWebSocketUrl(): string {
   return `${getWebSocketProtocol()}://${config.domain.api}/ws`;
 }
@@ -581,12 +590,6 @@ export function getWebSocketUrl(): string {
 export function getDashboardUrl(): string {
   // Remove protocol if accidentally included in domain config
   const domain = config.domain.dashboard.replace(/^https?:\/\//, "");
-  return `${getProtocol()}://${domain}`;
-}
-
-export function getCdnUrl(): string {
-  // Remove protocol if accidentally included in domain config
-  const domain = config.domain.cdn.replace(/^https?:\/\//, "");
   return `${getProtocol()}://${domain}`;
 }
 
@@ -767,6 +770,10 @@ export function validateProductionConfig(): string[] {
     );
   }
 
+  if (config.jev.enabled && !config.jev.baseUrl.startsWith("https://")) {
+    errors.push("JEV_BASE_URL must be an https:// address when JEV_ENABLED is on.");
+  }
+
   const tlsError = databaseTlsError();
   if (tlsError) {
     errors.push(tlsError);
@@ -798,5 +805,30 @@ export function validateProductionConfig(): string[] {
     );
   }
 
+  if (config.sso.allowPrivateProviderHosts) {
+    warnings.push(
+      "SSO_ALLOW_PRIVATE_PROVIDER_HOSTS is on; identity provider addresses on private networks are accepted. Use it on a single-tenant install only.",
+    );
+  }
+  if (config.plugins.allowCustomPluginUi) {
+    warnings.push(
+      "ALLOW_CUSTOM_PLUGIN_UI is on; uploaded plugin screens run inside the dashboard page.",
+    );
+  }
+  if (process.env.ALLOW_UNISOLATED_CUSTOM_PLUGINS === "true") {
+    warnings.push(
+      "ALLOW_UNISOLATED_CUSTOM_PLUGINS is on; uploaded plugin code runs without isolation. Use it on a single-tenant install only.",
+    );
+  }
+  if (config.scraper.chromeDisableSandbox && !config.scraper.chromeRemoteUrl) {
+    warnings.push(
+      "CHROME_DISABLE_SANDBOX is on without CHROME_REMOTE_URL; pages are rendered by an unsandboxed browser inside the server. Run the browser as its own service.",
+    );
+  }
+  if (config.jev.enabled) {
+    warnings.push(
+      "JEV_ENABLED is on; conversation text of organizations on the default AI setting is sent to the Jev service. Keep your list of processors up to date.",
+    );
+  }
   return warnings;
 }

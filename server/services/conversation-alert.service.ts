@@ -1,4 +1,4 @@
-import { QueryFailedError } from "typeorm";
+import { In, QueryFailedError } from "typeorm";
 import { AppDataSource } from "@server/database/data-source";
 import { getDashboardUrl } from "@server/config/env";
 import {
@@ -12,7 +12,10 @@ import {
   type NotificationStatus,
   type NotificationStep,
 } from "@server/database/entities/notification-delivery.entity";
+import { stripMarkdown } from "@server/lib/channel-rendering";
 import { createLogger } from "@server/lib/logger";
+import { DeliveryState } from "@server/types/message-feedback.types";
+import { initials } from "@server/utils/email-format";
 import { pushNotificationService, type PushPayload } from "./push-notification.service";
 import { isWithinBusinessHours } from "./business-hours.service";
 import {
@@ -60,6 +63,9 @@ const MAX_CYCLE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Shopper-message pushes about one conversation: at most one per recipient per window. */
 export const COLLAPSE_WINDOW_MS = 2 * 60 * 1000;
 const EXCERPT_LENGTH = 120;
+/** How much of the conversation an email shows. */
+const EMAIL_MESSAGE_COUNT = 4;
+const EMAIL_EXCERPT_LENGTH = 280;
 
 export type EscalationStep = "repush" | "email";
 
@@ -96,7 +102,6 @@ export function nextEscalationStep(state: EscalationState): EscalationStep | nul
 export interface MemberCandidate {
   id: string;
   email: string;
-  firstName: string | null;
   membershipActive: boolean;
   userActive: boolean;
   status: string;
@@ -142,16 +147,21 @@ const COPY: Record<
     untitled: string;
     summaryPending: string;
     emailSubject: (who: string) => string;
-    emailTitle: string;
-    emailMessage: (who: string, minutes: number) => string;
-    summaryLabel: string;
+    emailTitle: (who: string) => string;
+    emailMessage: (who: string) => string;
+    emailStatus: string;
+    waited: (minutes: number) => string;
+    aiLabel: string;
+    teamLabel: string;
     emailButton: string;
     emailFooter: string;
     replyTitle: string;
     followupTitle: string;
     unansweredTitle: string;
     unansweredBody: (who: string, minutes: number) => string;
-    unansweredEmailMessage: (who: string, minutes: number) => string;
+    unansweredEmailTitle: (who: string) => string;
+    unansweredEmailMessage: string;
+    unansweredEmailStatus: string;
   }
 > = {
   en: {
@@ -160,10 +170,12 @@ const COPY: Record<
     untitled: "New conversation",
     summaryPending: "Tap to open the conversation and take over.",
     emailSubject: (who) => `${who} is still waiting for a reply`,
-    emailTitle: "A customer is still waiting",
-    emailMessage: (who, minutes) =>
-      `${who} asked for a person ${minutes} minutes ago and nobody on your team has answered yet.`,
-    summaryLabel: "Summary",
+    emailTitle: (who) => `${who} is still waiting`,
+    emailMessage: (who) => `${who} asked for a person and nobody on your team has answered yet.`,
+    emailStatus: "Asked for a person",
+    waited: (minutes) => `${minutes} min`,
+    aiLabel: "AI agent",
+    teamLabel: "Your team",
     emailButton: "Open the conversation",
     emailFooter:
       "You get this email because you are set to Available in Hay.chat. Set yourself to Away to stop these alerts.",
@@ -171,8 +183,10 @@ const COPY: Record<
     followupTitle: "New message from a waiting customer",
     unansweredTitle: "A customer is waiting for your reply",
     unansweredBody: (who, minutes) => `${who} has waited ${minutes} minutes for a reply.`,
-    unansweredEmailMessage: (who, minutes) =>
-      `${who} wrote ${minutes} minutes ago in a conversation your team took over, and nobody has replied yet.`,
+    unansweredEmailTitle: (who) => `${who} is waiting for your reply`,
+    unansweredEmailMessage:
+      "Your team took this conversation over, and the last message has had no reply.",
+    unansweredEmailStatus: "Waiting for your team",
   },
   "pt-BR": {
     pushTitle: "Um cliente precisa de um humano",
@@ -180,10 +194,13 @@ const COPY: Record<
     untitled: "Nova conversa",
     summaryPending: "Toque para abrir a conversa e assumir.",
     emailSubject: (who) => `${who} ainda está esperando uma resposta`,
-    emailTitle: "Um cliente ainda está esperando",
-    emailMessage: (who, minutes) =>
-      `${who} pediu para falar com uma pessoa há ${minutes} minutos e ninguém da sua equipe respondeu ainda.`,
-    summaryLabel: "Resumo",
+    emailTitle: (who) => `${who} ainda está esperando`,
+    emailMessage: (who) =>
+      `${who} pediu para falar com uma pessoa e ninguém da sua equipe respondeu ainda.`,
+    emailStatus: "Pediu para falar com uma pessoa",
+    waited: (minutes) => `${minutes} min`,
+    aiLabel: "Agente de IA",
+    teamLabel: "Sua equipe",
     emailButton: "Abrir a conversa",
     emailFooter:
       "Você recebe este e-mail porque está como Disponível no Hay.chat. Mude para Ausente para parar estes alertas.",
@@ -191,8 +208,10 @@ const COPY: Record<
     followupTitle: "Nova mensagem de um cliente que está esperando",
     unansweredTitle: "Um cliente está esperando sua resposta",
     unansweredBody: (who, minutes) => `${who} está esperando uma resposta há ${minutes} minutos.`,
-    unansweredEmailMessage: (who, minutes) =>
-      `${who} escreveu há ${minutes} minutos em uma conversa que sua equipe assumiu, e ninguém respondeu ainda.`,
+    unansweredEmailTitle: (who) => `${who} está esperando sua resposta`,
+    unansweredEmailMessage:
+      "Sua equipe assumiu esta conversa, e a última mensagem ficou sem resposta.",
+    unansweredEmailStatus: "Esperando sua equipe",
   },
   es: {
     pushTitle: "Un cliente necesita a una persona",
@@ -200,10 +219,13 @@ const COPY: Record<
     untitled: "Nueva conversación",
     summaryPending: "Toca para abrir la conversación y atenderla.",
     emailSubject: (who) => `${who} sigue esperando una respuesta`,
-    emailTitle: "Un cliente sigue esperando",
-    emailMessage: (who, minutes) =>
-      `${who} pidió hablar con una persona hace ${minutes} minutos y nadie de tu equipo ha respondido todavía.`,
-    summaryLabel: "Resumen",
+    emailTitle: (who) => `${who} sigue esperando`,
+    emailMessage: (who) =>
+      `${who} pidió hablar con una persona y nadie de tu equipo ha respondido todavía.`,
+    emailStatus: "Pidió hablar con una persona",
+    waited: (minutes) => `${minutes} min`,
+    aiLabel: "Agente de IA",
+    teamLabel: "Tu equipo",
     emailButton: "Abrir la conversación",
     emailFooter:
       "Recibes este correo porque tu estado en Hay.chat es Disponible. Cambia a Ausente para dejar de recibir estas alertas.",
@@ -211,8 +233,10 @@ const COPY: Record<
     followupTitle: "Nuevo mensaje de un cliente que está esperando",
     unansweredTitle: "Un cliente está esperando tu respuesta",
     unansweredBody: (who, minutes) => `${who} lleva ${minutes} minutos esperando una respuesta.`,
-    unansweredEmailMessage: (who, minutes) =>
-      `${who} escribió hace ${minutes} minutos en una conversación que tu equipo tomó, y nadie ha respondido todavía.`,
+    unansweredEmailTitle: (who) => `${who} espera tu respuesta`,
+    unansweredEmailMessage:
+      "Tu equipo tomó esta conversación y el último mensaje no ha tenido respuesta.",
+    unansweredEmailStatus: "Esperando a tu equipo",
   },
   nl: {
     pushTitle: "Een klant heeft een mens nodig",
@@ -220,10 +244,13 @@ const COPY: Record<
     untitled: "Nieuw gesprek",
     summaryPending: "Tik om het gesprek te openen en over te nemen.",
     emailSubject: (who) => `${who} wacht nog steeds op een antwoord`,
-    emailTitle: "Een klant wacht nog steeds",
-    emailMessage: (who, minutes) =>
-      `${who} heeft ${minutes} minuten geleden om een mens gevraagd en nog niemand van je team heeft gereageerd.`,
-    summaryLabel: "Samenvatting",
+    emailTitle: (who) => `${who} wacht nog steeds`,
+    emailMessage: (who) =>
+      `${who} heeft om een mens gevraagd en nog niemand van je team heeft gereageerd.`,
+    emailStatus: "Vroeg om een mens",
+    waited: (minutes) => `${minutes} min`,
+    aiLabel: "AI-agent",
+    teamLabel: "Je team",
     emailButton: "Gesprek openen",
     emailFooter:
       "Je ontvangt deze e-mail omdat je in Hay.chat op Beschikbaar staat. Zet jezelf op Afwezig om deze meldingen niet meer te krijgen.",
@@ -231,8 +258,10 @@ const COPY: Record<
     followupTitle: "Nieuw bericht van een wachtende klant",
     unansweredTitle: "Een klant wacht op je antwoord",
     unansweredBody: (who, minutes) => `${who} wacht al ${minutes} minuten op een antwoord.`,
-    unansweredEmailMessage: (who, minutes) =>
-      `${who} schreef ${minutes} minuten geleden in een gesprek dat je team heeft overgenomen, en nog niemand heeft gereageerd.`,
+    unansweredEmailTitle: (who) => `${who} wacht op je antwoord`,
+    unansweredEmailMessage:
+      "Je team heeft dit gesprek overgenomen en het laatste bericht is nog niet beantwoord.",
+    unansweredEmailStatus: "Wacht op je team",
   },
 };
 
@@ -253,10 +282,10 @@ const QUESTION_COPY: Record<
   en: {
     pushTitle: "A customer is waiting on a question",
     emailSubject: (who) => `${who} asked something the AI couldn't answer`,
-    emailTitle: "A customer is waiting on a question",
+    emailTitle: "Can you answer this one?",
     emailMessage: (who) =>
       `${who} asked something the AI couldn't answer, so it is checking with your team. Answer it and the AI passes it on to the customer in their language.`,
-    questionLabel: "Question",
+    questionLabel: "The AI is asking",
     customerMessageLabel: "Customer's message",
     emailButton: "Answer the question",
     emailFooter:
@@ -265,10 +294,10 @@ const QUESTION_COPY: Record<
   "pt-BR": {
     pushTitle: "Um cliente está esperando uma resposta",
     emailSubject: (who) => `${who} perguntou algo que a IA não soube responder`,
-    emailTitle: "Um cliente está esperando uma resposta",
+    emailTitle: "Você sabe responder esta?",
     emailMessage: (who) =>
       `${who} perguntou algo que a IA não soube responder, então ela está verificando com a sua equipe. Responda e a IA repassa a resposta ao cliente no idioma dele.`,
-    questionLabel: "Pergunta",
+    questionLabel: "A IA está perguntando",
     customerMessageLabel: "Mensagem do cliente",
     emailButton: "Responder a pergunta",
     emailFooter:
@@ -277,10 +306,10 @@ const QUESTION_COPY: Record<
   es: {
     pushTitle: "Un cliente espera una respuesta",
     emailSubject: (who) => `${who} preguntó algo que la IA no supo responder`,
-    emailTitle: "Un cliente espera una respuesta",
+    emailTitle: "¿Puedes responder a esta?",
     emailMessage: (who) =>
       `${who} preguntó algo que la IA no supo responder, así que lo está consultando con tu equipo. Respóndelo y la IA se lo pasa al cliente en su idioma.`,
-    questionLabel: "Pregunta",
+    questionLabel: "La IA pregunta",
     customerMessageLabel: "Mensaje del cliente",
     emailButton: "Responder la pregunta",
     emailFooter:
@@ -289,10 +318,10 @@ const QUESTION_COPY: Record<
   nl: {
     pushTitle: "Een klant wacht op een antwoord op een vraag",
     emailSubject: (who) => `${who} vroeg iets waar de AI geen antwoord op had`,
-    emailTitle: "Een klant wacht op een antwoord op een vraag",
+    emailTitle: "Weet jij het antwoord?",
     emailMessage: (who) =>
       `${who} vroeg iets waar de AI geen antwoord op had, dus de AI legt het voor aan je team. Beantwoord de vraag en de AI stuurt je antwoord door naar de klant, in de taal van de klant.`,
-    questionLabel: "Vraag",
+    questionLabel: "De AI vraagt",
     customerMessageLabel: "Bericht van de klant",
     emailButton: "Vraag beantwoorden",
     emailFooter:
@@ -327,6 +356,14 @@ function excerpt(text: string): string {
   return line.length > EXCERPT_LENGTH ? `${line.slice(0, EXCERPT_LENGTH - 1)}…` : line;
 }
 
+/** A message as it reads in an email bubble: no markdown, cut at a sensible length. */
+function emailExcerpt(text: string): string {
+  const plain = stripMarkdown(text).replace(/\s+/g, " ").trim();
+  return plain.length > EMAIL_EXCERPT_LENGTH
+    ? `${plain.slice(0, EMAIL_EXCERPT_LENGTH - 1).trimEnd()}…`
+    : plain;
+}
+
 function minutesSince(since: Date, now: Date): number {
   return Math.max(1, Math.round((now.getTime() - since.getTime()) / 60000));
 }
@@ -348,14 +385,13 @@ class ConversationAlertService {
     const rows: Array<{
       id: string;
       email: string;
-      first_name: string | null;
       membership_active: boolean;
       user_active: boolean;
       status: string;
       hide_alert_preview: boolean;
       interface_language: string | null;
     }> = await AppDataSource.query(
-      `SELECT u.id, u.email, u.first_name, uo.is_active AS membership_active,
+      `SELECT u.id, u.email, uo.is_active AS membership_active,
               u.is_active AS user_active, u.status, u.hide_alert_preview, u.interface_language
          FROM user_organizations uo
          JOIN users u ON u.id = uo.user_id
@@ -369,7 +405,6 @@ class ConversationAlertService {
       .map((row) => ({
         id: row.id,
         email: row.email,
-        firstName: row.first_name,
         membershipActive: row.membership_active,
         userActive: row.user_active,
         status: row.status,
@@ -384,12 +419,11 @@ class ConversationAlertService {
     const rows: Array<{
       id: string;
       email: string;
-      first_name: string | null;
       status: string;
       hide_alert_preview: boolean;
       interface_language: string | null;
     }> = await AppDataSource.query(
-      `SELECT u.id, u.email, u.first_name, u.status, u.hide_alert_preview, u.interface_language
+      `SELECT u.id, u.email, u.status, u.hide_alert_preview, u.interface_language
          FROM user_organizations uo
          JOIN users u ON u.id = uo.user_id
         WHERE uo.organization_id = $1
@@ -400,7 +434,6 @@ class ConversationAlertService {
     return rows.map((row) => ({
       id: row.id,
       email: row.email,
-      firstName: row.first_name,
       membershipActive: true,
       userActive: true,
       status: row.status,
@@ -468,15 +501,13 @@ class ConversationAlertService {
             template: "notification",
             locale,
             variables: {
-              companyName: "Hay.chat",
-              userName: recipient.firstName || undefined,
               notificationTitle: copy.emailTitle,
               notificationMessage: copy.emailMessage(who),
-              details: [
-                { label: copy.questionLabel, value: question.question },
+              quotes: [
                 ...(question.customerMessage && question.customerMessage !== question.question
                   ? [{ label: copy.customerMessageLabel, value: question.customerMessage }]
                   : []),
+                { label: copy.questionLabel, value: question.question },
               ],
               actionButton: { url: options.answerLink(recipient.id), text: copy.emailButton },
               additionalInfo: copy.emailFooter,
@@ -623,19 +654,37 @@ class ConversationAlertService {
     );
   }
 
+  /**
+   * The end of the conversation for an email: the last messages the shopper
+   * could see, oldest first, as plain text and cut short.
+   */
+  private async recentMessages(conversationId: string): Promise<Message[]> {
+    const messages = await AppDataSource.getRepository(Message).find({
+      where: {
+        conversation_id: conversationId,
+        type: In([MessageType.CUSTOMER, MessageType.BOT_AGENT, MessageType.HUMAN_AGENT]),
+        deliveryState: DeliveryState.SENT,
+      },
+      order: { created_at: "DESC" },
+      take: EMAIL_MESSAGE_COUNT,
+    });
+    return messages.filter((message) => message.content?.trim()).reverse();
+  }
+
   /** Email one step to each recipient in their language, recording the result per recipient. */
   private async emailTo(
     conversation: Conversation,
     cycleStartedAt: Date,
     step: "email" | "unanswered_email",
     recipients: MemberCandidate[],
-    message: (copy: (typeof COPY)[NotificationLocale], who: string) => string,
+    minutes: number,
   ): Promise<void> {
     if (recipients.length === 0) return;
 
     const { emailService } = await import("./email.service");
     const organizationLocale = await organizationNotificationLocale(conversation.organization_id);
     const url = `${getDashboardUrl()}${conversationPath(conversation)}`;
+    const messages = await this.recentMessages(conversation.id);
 
     await Promise.all(
       recipients.map(async (recipient) => {
@@ -644,22 +693,30 @@ class ConversationAlertService {
         const locale = recipientNotificationLocale(recipient.interfaceLanguage, organizationLocale);
         const copy = COPY[locale];
         const who = customerLabel(conversation, locale);
+        const unanswered = step === "unanswered_email";
         try {
           const result = await emailService.sendTemplateEmail({
             to: recipient.email,
             subject: copy.emailSubject(who),
-            template: "notification",
+            template: "conversation-waiting",
             locale,
             variables: {
-              companyName: "Hay.chat",
-              userName: recipient.firstName || undefined,
-              notificationTitle: copy.emailTitle,
-              notificationMessage: message(copy, who),
-              details: conversation.summary
-                ? [{ label: copy.summaryLabel, value: conversation.summary }]
-                : undefined,
+              title: unanswered ? copy.unansweredEmailTitle(who) : copy.emailTitle(who),
+              message: unanswered ? copy.unansweredEmailMessage : copy.emailMessage(who),
+              customerName: who,
+              initials: initials(who),
+              status: unanswered ? copy.unansweredEmailStatus : copy.emailStatus,
+              waited: copy.waited(minutes),
+              // Someone who hides customer details in their alerts gets none of what was said.
+              messages: recipient.hideAlertPreview
+                ? []
+                : messages.map((message) => ({
+                    fromCustomer: message.type === MessageType.CUSTOMER,
+                    sender: message.type === MessageType.BOT_AGENT ? copy.aiLabel : copy.teamLabel,
+                    text: emailExcerpt(message.content),
+                  })),
               actionButton: { url, text: copy.emailButton },
-              additionalInfo: copy.emailFooter,
+              footerNote: copy.emailFooter,
             },
           });
           await this.finish(row, result.success ? "sent" : "failed", result.error ?? null);
@@ -677,9 +734,7 @@ class ConversationAlertService {
   ): Promise<void> {
     const recipients = await this.findRecipients(conversation.organization_id);
     const minutes = minutesSince(cycleStartedAt, now);
-    await this.emailTo(conversation, cycleStartedAt, "email", recipients, (copy, who) =>
-      copy.emailMessage(who, minutes),
-    );
+    await this.emailTo(conversation, cycleStartedAt, "email", recipients, minutes);
   }
 
   /**
@@ -843,9 +898,7 @@ class ConversationAlertService {
       const status = results.get(recipient.id);
       return status !== undefined && status !== "sent";
     });
-    await this.emailTo(conversation, waitingSince, "unanswered_email", unreached, (c, name) =>
-      c.unansweredEmailMessage(name, minutes),
-    );
+    await this.emailTo(conversation, waitingSince, "unanswered_email", unreached, minutes);
   }
 
   /**

@@ -34,6 +34,11 @@ jest.mock("@server/services/plugin-manager.service", () => ({
   pluginManagerService: { registerPlugin },
 }));
 
+const auditRecord = jest.fn(async (_entry: Record<string, unknown>) => undefined);
+jest.mock("@server/services/audit-log.service", () => ({
+  auditLogService: { record: (entry: Record<string, unknown>) => auditRecord(entry) },
+}));
+jest.mock("@server/lib/client-ip", () => ({ getClientIp: () => "203.0.113.7" }));
 jest.mock("@server/services/plugin-runner.service", () => ({
   getPluginRunnerService: () => ({ isRunning: () => false, stopWorker: jest.fn() }),
 }));
@@ -185,9 +190,13 @@ describe("pluginUploadService.handleUpload with an archive that is not a valid p
     const buffer = pluginZip("checked");
     uploadPluginZip.mockResolvedValue({ upload: { path: "p", id: "u" } });
 
+    auditRecord.mockClear();
     await upload(buffer, { sha256: sha256Hex(buffer) });
 
     expect(uploadPluginZip).toHaveBeenCalled();
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "plugin.upload", resource: "plugin" }),
+    );
     await fs.rm(path.join(process.cwd(), "..", "plugins", "custom", ORG_B), {
       recursive: true,
       force: true,

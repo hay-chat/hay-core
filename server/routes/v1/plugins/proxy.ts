@@ -7,6 +7,7 @@ import { getPluginRunnerService } from "@server/services/plugin-runner.service";
 import { WORKER_HOST, workerFetch } from "@server/lib/worker-client";
 import type { RouteDescriptor } from "@server/types/plugin-sdk.types";
 import { isValidUuid } from "@server/lib/validation/uuid";
+import { isOrganizationOpenToPlugins } from "@server/lib/plugin-api-token";
 import { runInOrganization } from "@server/database/organization-context";
 import { createLogger } from "@server/lib/logger";
 
@@ -441,7 +442,7 @@ async function extractorganizationId(req: Request): Promise<string | null> {
       return null;
     }
     const org = await organizationRepository.findById(orgId);
-    if (!org) {
+    if (!isOrganizationOpenToPlugins(org)) {
       return null;
     }
     return orgId;
@@ -456,13 +457,11 @@ async function extractorganizationId(req: Request): Promise<string | null> {
       return null;
     }
     const org = await organizationRepository.findById(headerOrgId);
-    if (!org) {
+    if (!isOrganizationOpenToPlugins(org)) {
       return null;
     }
     return headerOrgId;
   }
-
-  // TODO: Method 3 - From auth token (JWT) if needed for authenticated webhook endpoints
 
   return null;
 }

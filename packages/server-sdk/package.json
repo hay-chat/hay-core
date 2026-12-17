@@ -1,34 +1,51 @@
 {
-  "name": "@hay/server-sdk",
+  "name": "@hay-chat/server-sdk",
   "version": "0.1.0",
-  "description": "Hay Server SDK - Server-side SDK for attaching context and secrets to conversations",
+  "description": "Attach context and secrets to Hay conversations from your server",
+  "license": "MIT",
+  "author": "Hay",
+  "homepage": "https://hay.chat/docs/technical/context-api/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hay-chat/hay-core.git",
+    "directory": "packages/server-sdk"
+  },
+  "keywords": [
+    "hay",
+    "chat",
+    "customer-support",
+    "sdk",
+    "context"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     }
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
   "scripts": {
-    "build": "tsc",
+    "build": "rm -rf dist && tsc",
     "clean": "rm -rf dist",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepublishOnly": "npm run typecheck && npm test"
   },
   "engines": {
     "node": ">=18.0.0"
   },
-  "keywords": [
-    "hay",
-    "sdk",
-    "context",
-    "secrets"
-  ],
-  "author": "Hay",
-  "license": "MIT",
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^5.3.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

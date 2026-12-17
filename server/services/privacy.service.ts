@@ -945,13 +945,7 @@ export class PrivacyService {
       variables: {
         userName: recipientName || email,
         verificationUrl,
-        companyName: "Hay.chat",
-        expiresIn: `${this.VERIFICATION_EXPIRY_HOURS} hours`,
-        supportUrl: `${baseUrl}/support`,
-        currentYear: new Date().getFullYear().toString(),
-        companyAddress: "Hay.chat",
-        websiteUrl: baseUrl,
-        recipientEmail: email,
+        expiresInHours: this.VERIFICATION_EXPIRY_HOURS,
       },
     });
   }
@@ -977,13 +971,7 @@ export class PrivacyService {
       locale,
       variables: {
         downloadUrl,
-        expiresIn: `${this.exportRetentionDays} days`,
-        companyName: "Hay.chat",
-        supportUrl: `${baseUrl}/support`,
-        currentYear: new Date().getFullYear().toString(),
-        companyAddress: "Hay.chat",
-        websiteUrl: baseUrl,
-        recipientEmail: email,
+        expiresInDays: this.exportRetentionDays,
       },
     });
   }
@@ -1033,15 +1021,8 @@ export class PrivacyService {
         variables: {
           downloadUrl,
           customerLabel,
-          customerId: request.customerId ?? "",
           requestReference: reference,
-          expiresIn: `${this.exportRetentionDays} days`,
-          companyName: "Hay.chat",
-          supportUrl: `${baseUrl}/support`,
-          currentYear: new Date().getFullYear().toString(),
-          companyAddress: "Hay.chat",
-          websiteUrl: baseUrl,
-          recipientEmail: to,
+          expiresInDays: this.exportRetentionDays,
         },
       });
     }
@@ -1053,21 +1034,13 @@ export class PrivacyService {
   private async sendDeletionCompleteEmail(email: string, organizationId?: string): Promise<void> {
     await emailService.initialize();
 
-    const baseUrl = getDashboardUrl();
     const locale = await getOrganizationLocale(organizationId);
 
     await emailService.sendTemplateEmail({
       to: email,
       template: "privacy-deletion-complete",
       locale,
-      variables: {
-        companyName: "Hay.chat",
-        supportUrl: `${baseUrl}/support`,
-        currentYear: new Date().getFullYear().toString(),
-        companyAddress: "Hay.chat",
-        websiteUrl: baseUrl,
-        recipientEmail: email,
-      },
+      variables: {},
     });
   }
 

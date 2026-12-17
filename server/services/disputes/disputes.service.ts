@@ -4,7 +4,7 @@ import { Dispute, type DisputeStatus } from "@server/database/entities/dispute.e
 import { organizationRepository } from "@server/repositories/organization.repository";
 import { getDashboardUrl } from "@server/config/env";
 import { createLogger } from "@server/lib/logger";
-import { formatZonedDateTime, safeTimeZone } from "@server/utils/zoned-datetime";
+import { formatEmailDate, formatEmailDay } from "@server/utils/email-format";
 import {
   organizationNotificationLocale,
   recipientNotificationLocale,
@@ -112,7 +112,6 @@ const fileSlug = (value: string) =>
 
 interface Recipient {
   email: string;
-  first_name: string | null;
   interface_language: string | null;
 }
 
@@ -262,7 +261,8 @@ export class DisputesService {
         organizationRepository.findById(organizationId),
         this.platformName(dispute.pluginId),
       ]);
-      const facts: AlertFacts = {
+      const timeZone = organization?.timezone;
+      const factsFor = (locale: NotificationLocale): AlertFacts => ({
         order: dispute.orderLabel,
         platform: platform ?? dispute.pluginId,
         amount: dispute.amount
@@ -270,14 +270,27 @@ export class DisputesService {
           : null,
         reason: dispute.reason,
         dueBy: dispute.evidenceDueBy
-          ? formatZonedDateTime(dispute.evidenceDueBy, safeTimeZone(organization?.timezone))
+          ? formatEmailDate(dispute.evidenceDueBy, locale, { timeZone, withTime: true })
           : null,
-      };
+      });
       const path = orgDashboardPath(organizationId, `/evidence?dispute=${dispute.id}`);
       const content = (locale: NotificationLocale) => {
         const copy = ALERT_COPY[locale];
+        const facts = factsFor(locale);
+        const day = (date: Date) => formatEmailDay(date, locale, timeZone);
+        // A reminder is about the date, so it shows the path to it instead of the facts.
+        const stops =
+          kind === "reminder" && dispute.evidenceDueBy
+            ? [
+                { state: "done", when: day(dispute.createdAt), what: copy.stops.opened },
+                { state: "now", when: day(new Date()), what: copy.stops.today },
+                { state: "next", when: day(dispute.evidenceDueBy), what: copy.stops.due },
+              ]
+            : undefined;
         return {
           copy,
+          note: kind === "opened" ? copy.note(facts) : undefined,
+          stops,
           title: kind === "opened" ? copy.title : copy.reminderTitle,
           subject: kind === "opened" ? copy.subject(facts) : copy.reminderSubject(facts),
           message: kind === "opened" ? copy.message(facts) : copy.reminderMessage(facts),
@@ -290,14 +303,14 @@ export class DisputesService {
               [copy.labels.dueBy, facts.dueBy],
             ] as Array<[string, string | null]>
           )
-            .filter(([, value]) => value)
+            .filter(([, value]) => value && !stops)
             .map(([label, value]) => ({ label, value: value as string })),
         };
       };
 
       const { emailService } = await import("../email.service");
       const recipients: Recipient[] = await AppDataSource.query(
-        `SELECT u.email, u.first_name, u.interface_language
+        `SELECT u.email, u.interface_language
            FROM user_organizations uo
            JOIN users u ON u.id = uo.user_id
           WHERE uo.organization_id = $1
@@ -312,7 +325,7 @@ export class DisputesService {
             recipient.interface_language,
             organizationLocale,
           );
-          const { copy, title, subject, message, details } = content(locale);
+          const { copy, title, subject, message, note, stops, details } = content(locale);
           return emailService
             .sendTemplateEmail({
               to: recipient.email,
@@ -320,13 +333,13 @@ export class DisputesService {
               template: "notification",
               locale,
               variables: {
-                companyName: "Hay.chat",
-                userName: recipient.first_name || undefined,
                 notificationTitle: title,
                 notificationMessage: message,
                 details,
+                stops,
                 actionButton: { url: `${getDashboardUrl()}${path}`, text: copy.button },
-                additionalInfo: copy.footer,
+                additionalInfo: note,
+                footerNote: copy.footer,
               },
             })
             .catch((error: unknown) => {

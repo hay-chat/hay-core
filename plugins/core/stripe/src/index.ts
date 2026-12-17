@@ -64,6 +64,17 @@ export const STRIPE_TOOL_RISK: ToolRiskSpec = {
     // Submitting dispute evidence cannot be taken back: always held for approval.
     update_dispute: "destructive",
   },
+  // Return customers' names, emails and billing records. A hosted server is not
+  // told who the customer is, so core does not run these in a conversation.
+  customerData: [
+    "list_customers",
+    "list_payment_intents",
+    "list_invoices",
+    "list_subscriptions",
+    "list_disputes",
+    "search_stripe_resources",
+    "fetch_stripe_resources",
+  ],
 };
 
 export default defineHayPlugin((globalCtx) => {

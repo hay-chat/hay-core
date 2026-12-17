@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
-import { config, getCdnUrl, getDashboardUrl } from "../config/env";
+import { config, getEmailAssetsUrl } from "../config/env";
 import { TemplateService } from "./template.service";
 import type {
   EmailOptions,
@@ -238,8 +238,10 @@ export class EmailService {
 
       // Inject default variables for all templates
       const defaultVariables: Record<string, string> = {
-        logoUrl: `${getCdnUrl()}/logos/logo.png`,
-        websiteUrl: getDashboardUrl(),
+        assetsUrl: getEmailAssetsUrl(),
+        fontUrl: config.smtp.headlineFontUrl,
+        supportEmail: "support@hay.chat",
+        companyName: "Hay.chat",
         currentYear: new Date().getFullYear().toString(),
         recipientEmail: Array.isArray(options.to) ? options.to[0] : options.to,
       };

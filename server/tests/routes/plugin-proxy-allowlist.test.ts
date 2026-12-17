@@ -60,7 +60,7 @@ describe("plugin proxy allow-list", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockFindOrgById.mockResolvedValue({ id: ORG_ID });
+    mockFindOrgById.mockResolvedValue({ id: ORG_ID, isActive: true, suspendedAt: null });
     mockFindByOrgAndPlugin.mockResolvedValue({ enabled: true });
     mockGetPlugin.mockReturnValue(pluginWith([{ method: "POST", path: "/webhook", public: true }]));
     mockIsRunning.mockReturnValue(true);
@@ -117,6 +117,20 @@ describe("plugin proxy allow-list", () => {
 
     expect(response.status).toBe(401);
     expect(seen).toEqual([]);
+  });
+
+  it.each([
+    ["inactive", { id: ORG_ID, isActive: false, suspendedAt: null }],
+    ["suspended", { id: ORG_ID, isActive: true, suspendedAt: new Date() }],
+  ])("runs nothing under an %s organization", async (_label, organization) => {
+    mockFindOrgById.mockResolvedValue(organization);
+
+    const response = await fetch(`${baseUrl}/webhook?organizationId=${ORG_ID}`, {
+      method: "POST",
+    });
+
+    expect(response.status).toBe(401);
+    expect(mockFindByOrgAndPlugin).not.toHaveBeenCalled();
   });
 
   it("returns 404 for a route the plugin did not declare, without waking a worker", async () => {

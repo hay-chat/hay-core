@@ -5,6 +5,22 @@ import { gitConnectionService } from "@server/services/git-connection.service";
 import { toClientError } from "@server/trpc/client-error";
 import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
+import { auditLogService } from "@server/services/audit-log.service";
+import type { Context } from "@server/trpc/context";
+import type { AuditAction } from "@server/entities/audit-log.entity";
+
+/** Who connected an account, or installed, updated or removed plugin code from it. */
+function audit(ctx: Context, action: AuditAction, changes: Record<string, unknown>): Promise<void> {
+  return auditLogService.record({
+    userId: ctx.user?.id,
+    organizationId: ctx.organizationId,
+    action,
+    resource: "plugin",
+    changes,
+    ipAddress: ctx.ipAddress,
+    userAgent: ctx.userAgent,
+  });
+}
 
 /** Git connections install plugin code, so every procedure needs plugin-manage access. */
 const gitManageProcedure = scopedProcedure(RESOURCES.PLUGINS, ACTIONS.MANAGE);
@@ -41,6 +57,10 @@ export const completeInstallation = gitInstallProcedure
         ctx.organizationId!,
         ctx.user!.id,
       );
+      await audit(ctx, "git_connection.connect", {
+        connectionId: connection.id,
+        accountLogin: connection.accountLogin,
+      });
       return {
         success: true,
         connectionId: connection.id,
@@ -86,6 +106,10 @@ export const removeConnection = gitManageProcedure
       ctx.organizationId!,
       input.removePlugins,
     );
+    await audit(ctx, "git_connection.remove", {
+      connectionId: input.connectionId,
+      removePlugins: input.removePlugins,
+    });
     return { success: true };
   });
 
@@ -129,6 +153,12 @@ export const installPlugin = gitInstallProcedure
         userId: ctx.user!.id,
       });
 
+      await audit(ctx, "plugin.git_install", {
+        pluginId: plugin.pluginId,
+        repo: input.repoFullName,
+        branch: input.branch,
+        commitSha: plugin.gitLastCommitSha,
+      });
       return {
         success: true,
         pluginId: plugin.pluginId,
@@ -149,6 +179,7 @@ export const syncPlugin = gitInstallProcedure
   .mutation(async ({ input, ctx }) => {
     try {
       const result = await gitConnectionService.syncPlugin(input.pluginId, ctx.organizationId!);
+      await audit(ctx, "plugin.git_sync", { pluginId: input.pluginId, ...result });
       return result;
     } catch (error) {
       throw toClientError(error, "INTERNAL_SERVER_ERROR", "Sync failed");
