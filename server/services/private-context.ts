@@ -4,7 +4,8 @@ import { conversationSecretService } from "./conversation-secret.service";
 /**
  * Private context (HAY-252): values the page hands the widget with
  * `HayChat.addPrivateContext({ bearerToken })`, usable by plugins through
- * `x-hay-secret` and never shown to the AI.
+ * `x-hay-private-context` and never shown to the AI. They never fill an
+ * `x-hay-secret` property, which only the customer's server can set.
  *
  * Being present is not proof of identity. Any visitor can send any value, so a
  * plugin must pass it on to the customer's API, which validates it (a signed
@@ -18,7 +19,7 @@ export const MAX_SECRETS = 32;
 export const MAX_SECRET_KEY_LENGTH = 128;
 export const MAX_SECRET_VALUE_LENGTH = 8192;
 
-/** Values shorter than this are not redacted from tool results (see redactSecretValues). */
+/** Values shorter than this are not redacted from tool results (see createSecretRedactor). */
 export const MIN_REDACTED_SECRET_LENGTH = 8;
 
 const REDACTED = "[redacted]";

@@ -20,6 +20,7 @@ const mockResolveIdentity = jest.fn();
 const mockCoreGet = jest.fn();
 const mockCoreExecute = jest.fn();
 const mockGetSecrets = jest.fn();
+const mockGetPrivateContext = jest.fn();
 
 jest.mock("@server/lib/logger", () => ({
   createLogger: () => ({ info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() }),
@@ -54,7 +55,10 @@ jest.mock("@server/services/plugin-manager.service", () => ({
   },
 }));
 jest.mock("@server/services/conversation-secret.service", () => ({
-  conversationSecretService: { getSecrets: mockGetSecrets },
+  conversationSecretService: {
+    getSecrets: mockGetSecrets,
+    getPrivateContext: mockGetPrivateContext,
+  },
 }));
 jest.mock("@server/services/mcp-registry.service", () => ({
   mcpRegistryService: { getToolRisk: mockGetToolRisk, getToolsForOrg: mockGetToolsForOrg },
@@ -150,6 +154,7 @@ beforeEach(() => {
   mockResolveIdentity.mockResolvedValue({ trust: "none" });
   mockCoreGet.mockReturnValue(undefined);
   mockGetSecrets.mockResolvedValue({});
+  mockGetPrivateContext.mockResolvedValue({});
   mockHold.mockImplementation(async (input: Record<string, unknown>) => ({
     id: "pa-1",
     idempotency_key: "key-from-pending-action",
@@ -830,6 +835,46 @@ describe("ToolExecutionService tool governance", () => {
     expect(mockCallTool.mock.calls[0][1]).toEqual({ auth: "s3cret", note: "<<secret.token>>" });
   });
 
+  describe("who can supply a filled value", () => {
+    const callWith = async (marker: string, args: Record<string, unknown> = {}) => {
+      mockGetToolRisk.mockResolvedValue({ readOnly: true, category: null, classified: true });
+      mockGetToolsForOrg.mockResolvedValue([
+        {
+          pluginId: "shop",
+          name: "get_order",
+          input_schema: {
+            type: "object",
+            required: ["auth"],
+            properties: { auth: { type: "string", [marker]: "token" } },
+          },
+        },
+      ]);
+      mockCallTool.mockResolvedValue({ content: [] });
+      await new ToolExecutionService().handleToolExecution(makeConversation(), {
+        name: "shop:get_order",
+        args,
+      });
+      return mockCallTool.mock.calls[0][1];
+    };
+
+    it("fills x-hay-private-context from what the page sent", async () => {
+      mockGetPrivateContext.mockResolvedValue({ token: "page-token" });
+      expect(await callWith("x-hay-private-context")).toEqual({ auth: "page-token" });
+    });
+
+    it("never fills x-hay-secret from what the page sent", async () => {
+      mockGetPrivateContext.mockResolvedValue({ token: "page-token" });
+      expect(await callWith("x-hay-secret")).toEqual({});
+    });
+
+    it.each(["x-hay-secret", "x-hay-private-context"])(
+      "drops a value the model made up for %s, and does not ask it for one",
+      async (marker) => {
+        expect(await callWith(marker, { auth: "invented" })).toEqual({});
+      },
+    );
+  });
+
   describe("echo of an injected secret", () => {
     const TOKEN = "Bearer-abc123-visitor-token";
     const arrange = (callResult: unknown) => {
@@ -980,6 +1025,25 @@ describe("ToolExecutionService customer files (x-hay-attachments)", () => {
     expect(JSON.stringify(mockRecord.mock.calls)).not.toContain("model value");
     expect(JSON.stringify(res)).not.toContain("sig=");
     expect(JSON.stringify(conversation.orchestration_status)).not.toContain("sig=");
+  });
+
+  it("keeps the links out of a failed call", async () => {
+    mockCallTool.mockImplementation(
+      async (_name: string, args: { screenshots: Array<{ url: string }> }) => ({
+        isError: true,
+        content: [{ type: "text", text: `could not fetch ${args.screenshots[0].url}` }],
+      }),
+    );
+    const res = await new ToolExecutionService().handleToolExecution(
+      conversationWith([SHOT]),
+      { name: "shop:get_order", args: { title: "Crash" } },
+      "msg-1",
+    );
+
+    expect(res.success).toBe(false);
+    expect(JSON.stringify(res)).not.toContain("sig=");
+    expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain("sig=");
+    expect(JSON.stringify(mockRecord.mock.calls)).not.toContain("sig=");
   });
 
   it("leaves properties that are not marked alone and reads no files", async () => {

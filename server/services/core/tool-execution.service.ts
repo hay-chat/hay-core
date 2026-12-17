@@ -18,10 +18,12 @@ import {
 } from "./customer-identity";
 import { isToolEnabled } from "./enabled-tools";
 import {
-  attachmentProperties,
-  dropAttachmentArguments,
-  withoutAttachmentProperties,
-} from "./tool-attachment-schema";
+  PRIVATE_CONTEXT_MARKER,
+  SECRET_MARKER,
+  dropCoreFilledArguments,
+  storedValueProperties,
+  withoutCoreFilledProperties,
+} from "./core-filled-args";
 import { injectToolAttachments, scrubSignedMediaUrls } from "./tool-attachments";
 import { isDryRun, simulatedResult } from "./dry-run";
 import type { ActionOutcome } from "@server/database/entities/action-log.entity";
@@ -204,8 +206,8 @@ export class ToolExecutionService {
       delete toolCall.args[TOOL_APPROVAL_ARG];
 
       const target = await this.resolveTarget(conversation, toolCall.name);
-      // Core fills the customer's files (x-hay-attachments); the model's own value is dropped.
-      dropAttachmentArguments(target.inputSchema, toolCall.args);
+      // Core fills secrets, private context and files; the model's own value is dropped.
+      dropCoreFilledArguments(target.inputSchema, toolCall.args);
       const call: PreparedCall = {
         conversation,
         toolCall,
@@ -341,7 +343,7 @@ export class ToolExecutionService {
       ? []
       : isPageTool(call.toolCall.name)
         ? pageToolArgumentErrors(inputSchema, call.toolCall.args)
-        : schemaErrors(withoutAttachmentProperties(inputSchema), call.toolCall.args);
+        : schemaErrors(withoutCoreFilledProperties(inputSchema), call.toolCall.args);
     if (errors.length > 0) {
       return this.refuse(call, "BAD_INPUT", {
         status: "invalid_arguments",
@@ -788,7 +790,7 @@ export class ToolExecutionService {
     );
     // What was injected must not come back out: a plugin or the customer's API
     // can echo it in a result or an error.
-    const redact = createSecretRedactor(
+    const redactSecrets = createSecretRedactor(
       Object.keys(enrichedArgs)
         .filter((name) => enrichedArgs[name] !== plainArgs[name])
         .map((name) => enrichedArgs[name])
@@ -806,18 +808,14 @@ export class ToolExecutionService {
 
     // The customer's files, as short-lived signed links, only where the tool asks.
     const withFiles = await injectToolAttachments(conversation, enrichedArgs, target.inputSchema);
-    const result = await this.executeMCPTool(
+    return await this.executeMCPTool(
       conversation.organization_id,
       pluginId,
       toolName,
       withFiles,
       call.identity,
-      redact,
+      (value) => redactSecrets(withFiles === enrichedArgs ? value : scrubSignedMediaUrls(value)),
     );
-    // The result is stored and shown to the model: it must not carry the links back.
-    return attachmentProperties(target.inputSchema).length > 0
-      ? scrubSignedMediaUrls(result)
-      : result;
   }
 
   /**
@@ -853,30 +851,32 @@ export class ToolExecutionService {
   }
 
   /**
-   * Fill conversation secrets into the properties the tool's input schema
-   * marks with `x-hay-secret: "<key>"`. Only those properties: a secret never
-   * lands in an argument the tool did not ask for it in. Secret values never
-   * appear in logs or LLM context — only in the actual MCP call.
+   * Fill the stored values the tool's input schema asks for: `x-hay-secret`
+   * from what the customer's server set, `x-hay-private-context` from that or
+   * what the visitor's page sent. Only those properties: a value never lands in
+   * an argument the tool did not ask for it in, and never appears in logs or
+   * LLM context, only in the actual MCP call.
    */
   private async injectConversationSecrets(
     conversationId: string,
     args: Record<string, unknown>,
     inputSchema: Record<string, unknown> | null,
   ): Promise<Record<string, unknown>> {
-    const properties = inputSchema?.["properties"];
-    if (!properties || typeof properties !== "object" || Array.isArray(properties)) return args;
-    const wanted = Object.entries(properties as Record<string, unknown>).flatMap(
-      ([propName, propDef]) => {
-        const key = (propDef as Record<string, unknown> | null)?.["x-hay-secret"];
-        return typeof key === "string" ? [[propName, key] as const] : [];
-      },
-    );
-    if (wanted.length === 0) return args;
-
-    const secrets = await conversationSecretService.getSecrets(conversationId);
+    const secretProps = storedValueProperties(inputSchema, SECRET_MARKER);
+    const privateProps = storedValueProperties(inputSchema, PRIVATE_CONTEXT_MARKER);
     const enriched = { ...args };
-    for (const [propName, key] of wanted) {
-      if (secrets[key] !== undefined) enriched[propName] = secrets[key];
+    const fill = (wanted: typeof secretProps, values: Record<string, string>) => {
+      for (const [name, key] of wanted) {
+        if (Object.prototype.hasOwnProperty.call(values, key)) enriched[name] = values[key];
+      }
+    };
+    if (privateProps.length > 0) {
+      fill(privateProps, await conversationSecretService.getPrivateContext(conversationId));
+    }
+    // Last, so a property carrying both markers only takes the server's value.
+    if (secretProps.length > 0) {
+      for (const [name] of secretProps) delete enriched[name];
+      fill(secretProps, await conversationSecretService.getSecrets(conversationId));
     }
     return enriched;
   }

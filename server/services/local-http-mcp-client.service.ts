@@ -108,7 +108,8 @@ export class LocalHTTPMCPClient implements MCPClient {
 
       if (!response.ok) {
         const errorText = await response.text();
-        logger.error({ errorText }, `Tool call failed with HTTP ${response.status}`);
+        // The body can echo what the tool was sent (a token, a file link): the
+        // caller redacts it, so it is returned and never logged here.
         throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
 
@@ -122,7 +123,10 @@ export class LocalHTTPMCPClient implements MCPClient {
         error: result.error,
       };
     } catch (error) {
-      logger.error({ err: error }, `Failed to call tool ${toolName}`);
+      logger.error(
+        { errorName: error instanceof Error ? error.name : "Error", pluginId: this.pluginId },
+        `Failed to call tool ${toolName}`,
+      );
 
       return {
         content: undefined,

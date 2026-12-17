@@ -86,7 +86,8 @@ Pass a value your plugins need to call your own API, typically the signed-in use
 <HayChat ... privateContext={{ bearerToken: token }} />
 ```
 
-A plugin can use it when it calls your API. The assistant never sees it: it is not part of
+A plugin can use it when it calls your API, in a tool property marked
+`"x-hay-private-context": "bearerToken"`. The assistant never sees it: it is not part of
 `context`, the prompt, the conversation or the logs, and the app keeps it in memory only (nothing
 is written to device storage). When the token refreshes, pass the new value: it replaces the old
 one in the running chat, which keeps its conversation and is not reloaded.

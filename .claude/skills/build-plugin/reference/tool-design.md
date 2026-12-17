@@ -137,6 +137,10 @@ fetches it through `HAY_API_URL`, see `plugins/core/email-channel/src/deliver.ts
 `attachmentSource`). Never log, store or return the link. Full contract:
 `packages/plugin-sdk/README.md`, "Files the customer sent".
 
+The signed-in user's token works the same way: `"x-hay-private-context": "bearerToken"` takes it
+from the page (your API must validate it), `"x-hay-secret": "<key>"` only from the customer's
+server. See "Values the AI never sees" in the same README.
+
 ## Checklist
 
 - [ ] Every tool maps to a playbook step a merchant would write; none exists "because the API has it".

@@ -2,6 +2,7 @@ import type { Ref } from "vue";
 import type { FormResponse } from "@hay/form-schema";
 import type { HayChatConfig, Message } from "@/types";
 import { createDPoPProof } from "./useDPoP";
+import { privateContextBody } from "./usePrivateContext";
 
 // Loaded on demand from useChat when the shopper submits an in-conversation
 // form (ASK_FORM): few conversations carry one, and the chat chunk is at its
@@ -59,7 +60,7 @@ export async function submitFormMessage(params: {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ conversationId, messageId, response, proof }),
+      body: JSON.stringify({ conversationId, messageId, response, proof, ...privateContextBody() }),
     });
     const data = await res.json();
     if (!res.ok) {

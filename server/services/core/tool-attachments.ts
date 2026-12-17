@@ -11,8 +11,8 @@
  *
  * The signed URLs are bearer links, so they exist only in the call to the tool:
  * the model never sees the property (see `forPlanner`), its own value for it is
- * dropped before the call is stored or logged (`dropAttachmentArguments`), and
- * the tool's result is scrubbed of any signature it echoes back
+ * dropped before the call is stored or logged (`dropCoreFilledArguments`), and
+ * the tool's result or error is scrubbed of any signature it echoes back
  * (`scrubSignedMediaUrls`).
  *
  * @module services/core/tool-attachments
@@ -24,7 +24,7 @@ import { MessageType } from "@server/database/entities/message.entity";
 import type { Message, MessageAttachment } from "@server/database/entities/message.entity";
 import { signMediaUrl, stripMediaSignatures } from "@server/services/media-url.service";
 import { CONVERSATION_MEDIA_FOLDER } from "@server/services/storage.service";
-import { attachmentProperties, type Schema } from "./tool-attachment-schema";
+import { attachmentProperties, type Schema } from "./core-filled-args";
 
 /** Most files handed to one call; the newest win. A bug report needs a few, not the whole chat. */
 export const MAX_TOOL_ATTACHMENTS = 5;

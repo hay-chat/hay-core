@@ -10,7 +10,7 @@ import {
   Index,
 } from "typeorm";
 import { renderToolDetail, renderToolReference } from "@server/services/core/prompt-data";
-import { forPlanner } from "@server/services/core/tool-attachment-schema";
+import { forPlanner } from "@server/services/core/core-filled-args";
 import { Organization } from "../../entities/organization.entity";
 import { User } from "../../entities/user.entity";
 import { Message } from "./message.entity";

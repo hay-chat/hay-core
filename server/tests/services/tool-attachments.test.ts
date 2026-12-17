@@ -28,10 +28,10 @@ import {
   scrubSignedMediaUrls,
 } from "@server/services/core/tool-attachments";
 import {
-  dropAttachmentArguments,
+  dropCoreFilledArguments,
   forPlanner,
-  withoutAttachmentProperties,
-} from "@server/services/core/tool-attachment-schema";
+  withoutCoreFilledProperties,
+} from "@server/services/core/core-filled-args";
 import { verifyMediaSignature } from "@server/services/media-url.service";
 import type { MessageAttachment } from "@server/database/entities/message.entity";
 
@@ -221,12 +221,12 @@ describe("what the model sees", () => {
   });
 
   it("returns one schema object per input so validators stay cached", () => {
-    expect(withoutAttachmentProperties(SCHEMA)).toBe(withoutAttachmentProperties(SCHEMA));
+    expect(withoutCoreFilledProperties(SCHEMA)).toBe(withoutCoreFilledProperties(SCHEMA));
   });
 
   it("drops the model's own value before the call is stored", () => {
     const args: Record<string, unknown> = { title: "Bug", screenshots: ["x"] };
-    dropAttachmentArguments(SCHEMA, args);
+    dropCoreFilledArguments(SCHEMA, args);
     expect(args).toEqual({ title: "Bug" });
   });
 });

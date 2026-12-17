@@ -31,12 +31,19 @@ export class ConversationSecretService {
     await client.set(key(conversationId), encryptValue(JSON.stringify(secrets)), "EX", TTL_SECONDS);
   }
 
-  /**
-   * What a tool call may be filled from: the values the page sent
-   * (`mergeVisitorSecrets`) under the ones the customer's server set
-   * (`setSecrets`). The server's value wins on the same key.
-   */
+  /** What the customer's server set. Never holds a value from the visitor's page. */
   async getSecrets(conversationId: string): Promise<Record<string, string>> {
+    const client = redisService.getClient();
+    if (!client) return {};
+    return decode(await client.get(key(conversationId)));
+  }
+
+  /**
+   * The values the page sent (`mergeVisitorSecrets`) under the ones the
+   * customer's server set (`setSecrets`), which win on the same key. Only for
+   * properties that accept a value from the page.
+   */
+  async getPrivateContext(conversationId: string): Promise<Record<string, string>> {
     const client = redisService.getClient();
     if (!client) return {};
     const [server, visitor] = await Promise.all([

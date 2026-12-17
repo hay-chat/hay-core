@@ -38,10 +38,15 @@ describe("conversationSecretService", () => {
   });
 
   describe("values from the visitor's page", () => {
+    it("never returns them as secrets the server set", async () => {
+      await conversationSecretService.mergeVisitorSecrets("c", { customerId: "someone-else" });
+      expect(await conversationSecretService.getSecrets("c")).toEqual({});
+    });
+
     it("lets the server's value win on the same key", async () => {
       await conversationSecretService.mergeVisitorSecrets("c", { token: "from-page", a: "page-a" });
       await conversationSecretService.setSecrets("c", { token: "from-server" });
-      expect(await conversationSecretService.getSecrets("c")).toEqual({
+      expect(await conversationSecretService.getPrivateContext("c")).toEqual({
         token: "from-server",
         a: "page-a",
       });
@@ -51,7 +56,7 @@ describe("conversationSecretService", () => {
       await conversationSecretService.setSecrets("c", { s: "server-value" });
       await conversationSecretService.mergeVisitorSecrets("c", { v: "page-value" });
       await conversationSecretService.setSecrets("c", { s: "server-value-2" });
-      expect(await conversationSecretService.getSecrets("c")).toEqual({
+      expect(await conversationSecretService.getPrivateContext("c")).toEqual({
         s: "server-value-2",
         v: "page-value",
       });
@@ -60,7 +65,7 @@ describe("conversationSecretService", () => {
     it("merges by key, last one wins, so a refreshed token replaces the old one", async () => {
       await conversationSecretService.mergeVisitorSecrets("c", { bearerToken: "old", other: "o" });
       await conversationSecretService.mergeVisitorSecrets("c", { bearerToken: "new" });
-      expect(await conversationSecretService.getSecrets("c")).toEqual({
+      expect(await conversationSecretService.getPrivateContext("c")).toEqual({
         bearerToken: "new",
         other: "o",
       });
@@ -69,7 +74,7 @@ describe("conversationSecretService", () => {
     it("stops adding new keys at the cap but still updates existing ones", async () => {
       await conversationSecretService.mergeVisitorSecrets("c", { a: "1", b: "2" }, 2);
       await conversationSecretService.mergeVisitorSecrets("c", { c: "3", a: "9" }, 2);
-      expect(await conversationSecretService.getSecrets("c")).toEqual({ a: "9", b: "2" });
+      expect(await conversationSecretService.getPrivateContext("c")).toEqual({ a: "9", b: "2" });
     });
 
     it("stores the values encrypted and deletes both sets", async () => {

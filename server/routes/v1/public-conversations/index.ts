@@ -1050,6 +1050,8 @@ export const publicConversationsRouter = t.router({
         messageId: z.string().uuid(),
         response: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
         proof: z.string(),
+        // As on sendMessage: the form resumes the AI, which may call a tool.
+        privateContext: z.unknown().optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -1130,6 +1132,8 @@ export const publicConversationsRouter = t.router({
               },
             },
           } as never);
+
+          await rememberPrivateContext(conversation.id, input.privateContext);
 
           // Re-enqueue orchestrator so it resumes with the new context.
           const { orchestratorQueueService } =

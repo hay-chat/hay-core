@@ -97,8 +97,8 @@ export class RemoteMCPClient implements MCPClient {
     logger.debug({ headers: Object.fromEntries(response.headers.entries()) }, "Response headers");
 
     if (!response.ok) {
-      const errorText = await response.text();
-      logger.error({ status: response.status, errorText }, "SSE error response");
+      // The body can echo what the tool was sent (a token, a file link): not logged.
+      logger.error({ status: response.status }, "SSE error response");
       throw new Error(`SSE request failed: ${response.status} ${response.statusText}`);
     }
 

@@ -869,6 +869,16 @@ describe("publicConversations.submitForm", () => {
     expect(mockUpdateCustomer).not.toHaveBeenCalled();
   });
 
+  it("stores the page's private context before the AI resumes", async () => {
+    mockConversation.mockReturnValueOnce(conversation({}));
+    await callerFor().submitForm({ ...input, privateContext: { bearerToken: "fresh-token" } });
+    expect(mockMergeVisitorSecrets).toHaveBeenCalledWith(
+      conversationId,
+      { bearerToken: "fresh-token" },
+      32,
+    );
+  });
+
   it("only fills empty fields of a customer created from a typed email", async () => {
     mockConversation.mockReturnValueOnce(conversation({ customerLinkSource: "prechat_email" }));
     mockFindCustomerById.mockResolvedValueOnce({ id: "customer-1", name: null, phone: "+1999" });

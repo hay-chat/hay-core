@@ -724,6 +724,36 @@ server.registerTool(
 Core reads them from the tool cache (refreshed when the worker starts), so a change
 shows after the plugin restarts.
 
+### Values the AI never sees (`x-hay-secret`, `x-hay-private-context`)
+
+A tool that calls the customer's own API on behalf of the signed-in user needs their token,
+and the AI must never see it. Mark an input property with the key of the stored value and
+core fills it when the tool runs:
+
+```json
+{
+  "type": "object",
+  "required": ["orderId", "bearerToken"],
+  "properties": {
+    "orderId": { "type": "string" },
+    "bearerToken": { "type": "string", "x-hay-private-context": "bearerToken" }
+  }
+}
+```
+
+| Marker | Filled from | Trust |
+| --- | --- | --- |
+| `"x-hay-secret": "<key>"` | Only what the customer's server set with `addSecrets` | The visitor cannot supply it |
+| `"x-hay-private-context": "<key>"` | `addSecrets`, or else `HayChat.addPrivateContext` on the page or the React Native `privateContext` prop | **Anyone can send any value: your API must validate it** |
+
+- Use `x-hay-private-context` only for something your API verifies itself, such as a signed
+  bearer token. Never use it for a plain user id.
+- The AI is not shown the property (`required` included) and any value it sends is dropped.
+- When nothing is stored under the key, the property is left out of the call. Handle that in
+  the tool, for example by saying the customer has to sign in.
+- Core removes exact copies of a filled value (8 characters or more) from the result and from
+  errors. Still, do not log, store or return it.
+
 ### Files the customer sent (`x-hay-attachments`)
 
 A tool that creates a bug report or a ticket can receive what the customer attached in
