@@ -5,7 +5,7 @@
         <h3 class="text-lg font-medium">
           {{ t("pluginSettings.oauth.title", { name: pluginName }) }}
         </h3>
-        <p class="text-sm text-muted-foreground">
+        <p class="text-sm text-neutral-muted">
           {{ description || t("pluginSettings.oauth.description", { name: pluginName }) }}
         </p>
       </div>
@@ -68,9 +68,11 @@
             </p>
             <p
               v-if="oauthStatus.connected && oauthStatus.connectedAt"
-              class="text-xs text-muted-foreground"
+              class="text-xs text-neutral-muted"
             >
-              {{ t("pluginSettings.oauth.connectedAt", { date: formatDate(oauthStatus.connectedAt) }) }}
+              {{
+                t("pluginSettings.oauth.connectedAt", { date: formatDate(oauthStatus.connectedAt) })
+              }}
             </p>
             <p
               v-if="oauthStatus.connected && oauthStatus.expired"
@@ -84,7 +86,7 @@
             </p>
             <p
               v-else-if="oauthStatus.connected && oauthStatus.expiresAt"
-              class="text-xs text-muted-foreground"
+              class="text-xs text-neutral-muted"
             >
               {{ t("pluginSettings.oauth.expiresAt", { date: formatDate(oauthStatus.expiresAt) }) }}
             </p>
@@ -135,7 +137,7 @@
 
     <!-- Info/Alternative Text -->
     <div v-if="infoText" class="pt-2 border-t">
-      <div class="flex items-center space-x-2 text-sm text-muted-foreground">
+      <div class="flex items-center space-x-2 text-sm text-neutral-muted">
         <Info class="h-4 w-4" />
         <span>{{ infoText }}</span>
       </div>

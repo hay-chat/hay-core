@@ -356,6 +356,11 @@
       "forwardFailed": "Não foi possível enviar o e-mail do caso",
       "forwardNotConfigured": "Nenhum e-mail de casos definido (Configurações > Privacidade do Cliente)",
       "forwardAgain": "Enviar de novo"
+    },
+    "seeReasoning": "Ver raciocínio",
+    "feedback": {
+      "good": "Boa resposta",
+      "bad": "Resposta ruim"
     }
   }
 }

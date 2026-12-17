@@ -221,7 +221,13 @@
               </div>
             </div>
           </div>
-          <Button variant="ghost" size="sm" as="a" href="/privacy-policy" target="_blank">
+          <Button
+            variant="ghost"
+            size="sm"
+            :tooltip="$t('privacy.privacyPolicy')"
+            :href="privacyPolicyUrl($i18n.locale)"
+            target="_blank"
+          >
             <ExternalLink class="h-4 w-4" />
           </Button>
         </div>
@@ -236,7 +242,13 @@
               </div>
             </div>
           </div>
-          <Button variant="ghost" size="sm" as="a" href="/retention-policy" target="_blank">
+          <Button
+            variant="ghost"
+            size="sm"
+            :tooltip="$t('privacy.dataRetentionPolicy')"
+            :href="retentionPolicyUrl($i18n.locale)"
+            target="_blank"
+          >
             <ExternalLink class="h-4 w-4" />
           </Button>
         </div>

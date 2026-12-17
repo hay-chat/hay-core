@@ -253,7 +253,12 @@
             <TableCell class="text-right">
               <DropdownMenu>
                 <DropdownMenuTrigger as-child>
-                  <Button variant="ghost" size="sm" class="h-8 w-8 p-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    class="h-8 w-8 p-0"
+                    :tooltip="$t('common.moreActions')"
+                  >
                     <MoreVertical class="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -352,10 +357,10 @@
     <div v-if="loading" class="space-y-4">
       <div v-for="i in 5" :key="i" class="animate-pulse">
         <div class="bg-background-tertiary rounded-lg p-4 flex items-center space-x-4">
-          <div class="h-10 w-10 bg-background-tertiary-foreground/20 rounded" />
+          <div class="h-10 w-10 bg-neutral-muted/20 rounded" />
           <div class="flex-1 space-y-2">
-            <div class="h-4 bg-background-tertiary-foreground/20 rounded w-1/4" />
-            <div class="h-3 bg-background-tertiary-foreground/20 rounded w-1/2" />
+            <div class="h-4 bg-neutral-muted/20 rounded w-1/4" />
+            <div class="h-3 bg-neutral-muted/20 rounded w-1/2" />
           </div>
         </div>
       </div>
@@ -406,7 +411,7 @@
               <input
                 type="file"
                 accept=".txt,.md,.pdf"
-                class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
+                class="block w-full text-sm text-neutral-muted file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
                 @change="handleFileUpload"
               />
               <p class="text-xs text-neutral-muted mt-2">

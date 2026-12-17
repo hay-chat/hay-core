@@ -406,23 +406,15 @@
                 </TooltipPortal>
               </TooltipRoot>
             </TooltipProvider>
-            <TooltipProvider v-if="hasDebugData" :delay-duration="200">
-              <TooltipRoot>
-                <TooltipTrigger as-child>
-                  <Button variant="ghost" size="sm" @click="showDebugDialog = true">
-                    <Sparkles class="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipPortal>
-                  <TooltipContent
-                    :side-offset="4"
-                    class="z-50 rounded-md border bg-background px-2 py-1 text-xs font-medium text-foreground shadow-md"
-                  >
-                    See Reasoning
-                  </TooltipContent>
-                </TooltipPortal>
-              </TooltipRoot>
-            </TooltipProvider>
+            <Button
+              v-if="hasDebugData"
+              variant="ghost"
+              size="sm"
+              :tooltip="$t('conversations.seeReasoning')"
+              @click="showDebugDialog = true"
+            >
+              <Sparkles class="h-4 w-4" />
+            </Button>
           </div>
         </div>
       </div>
@@ -476,7 +468,7 @@
               </div>
               <div v-if="message.metadata.companyInterest.reasoning" class="mt-3">
                 <span class="font-medium text-sm">Reasoning:</span>
-                <p class="text-sm mt-1 text-muted-foreground">
+                <p class="text-sm mt-1 text-neutral-muted">
                   {{ message.metadata.companyInterest.reasoning }}
                 </p>
               </div>
@@ -511,19 +503,19 @@
                 <span class="font-medium text-sm">Breakdown:</span>
                 <div class="grid grid-cols-3 gap-2 mt-2">
                   <div class="text-sm">
-                    <span class="text-muted-foreground">Grounding:</span>
+                    <span class="text-neutral-muted">Grounding:</span>
                     <span class="ml-1 font-mono">
                       {{ (message.metadata.confidenceBreakdown.grounding * 100).toFixed(0) }}%
                     </span>
                   </div>
                   <div class="text-sm">
-                    <span class="text-muted-foreground">Retrieval:</span>
+                    <span class="text-neutral-muted">Retrieval:</span>
                     <span class="ml-1 font-mono">
                       {{ (message.metadata.confidenceBreakdown.retrieval * 100).toFixed(0) }}%
                     </span>
                   </div>
                   <div class="text-sm">
-                    <span class="text-muted-foreground">Certainty:</span>
+                    <span class="text-neutral-muted">Certainty:</span>
                     <span class="ml-1 font-mono">
                       {{ (message.metadata.confidenceBreakdown.certainty * 100).toFixed(0) }}%
                     </span>
@@ -534,7 +526,7 @@
               <!-- LLM Explanation -->
               <div v-if="message.metadata.confidenceDetails">
                 <span class="font-medium text-sm">AI Explanation:</span>
-                <p class="text-sm mt-1 text-muted-foreground">
+                <p class="text-sm mt-1 text-neutral-muted">
                   {{ message.metadata.confidenceDetails }}
                 </p>
               </div>
@@ -567,7 +559,7 @@
                   >
                     {{ doc.title }}
                   </NuxtLink>
-                  <span class="text-muted-foreground font-mono text-xs">
+                  <span class="text-neutral-muted font-mono text-xs">
                     {{ (doc.similarity * 100).toFixed(1) }}% match
                   </span>
                 </div>

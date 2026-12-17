@@ -39,7 +39,7 @@
           :disabled="isSavingRegion || (!isEu && !region.euAvailable)"
           @update:model-value="setRegion"
         />
-        <p v-else class="text-sm text-muted-foreground">
+        <p v-else class="text-sm text-neutral-muted">
           {{ $t("llmSettings.region.unavailable") }}
         </p>
 
@@ -66,7 +66,7 @@
           <Unlock class="h-4 w-4 mr-2" />
           {{ $t("llmSettings.warning.unlock") }}
         </Button>
-        <div v-else class="flex items-center gap-2 text-sm text-muted-foreground">
+        <div v-else class="flex items-center gap-2 text-sm text-neutral-muted">
           <ShieldCheck class="h-4 w-4 text-amber-600 dark:text-amber-500" />
           {{ $t("llmSettings.warning.unlocked") }}
         </div>

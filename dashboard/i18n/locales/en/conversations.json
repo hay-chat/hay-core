@@ -356,6 +356,11 @@
       "forwardFailed": "The case email could not be sent",
       "forwardNotConfigured": "No case email set (Settings > Customer Privacy)",
       "forwardAgain": "Email again"
+    },
+    "seeReasoning": "See reasoning",
+    "feedback": {
+      "good": "Good answer",
+      "bad": "Bad answer"
     }
   }
 }

@@ -21,8 +21,8 @@
 
       <div class="space-y-3">
         <p class="text-sm font-medium">{{ $t("customerPrivacy.aiLabel.channelsTitle") }}</p>
-        <p class="text-sm text-muted-foreground">{{ $t("customerPrivacy.aiLabel.draftsHint") }}</p>
-        <p class="text-sm text-muted-foreground">{{ $t("customerPrivacy.aiLabel.offHint") }}</p>
+        <p class="text-sm text-neutral-muted">{{ $t("customerPrivacy.aiLabel.draftsHint") }}</p>
+        <p class="text-sm text-neutral-muted">{{ $t("customerPrivacy.aiLabel.offHint") }}</p>
         <Button
           v-if="channels.length > 1"
           variant="outline"

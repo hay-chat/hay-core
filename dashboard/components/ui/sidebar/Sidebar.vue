@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="collapsible === 'icon'"
-    class="flex w-full flex-col bg-sidebar text-sidebar-foreground border-r border-border max-w-56 min-w-56 p-2"
+    class="flex w-full flex-col bg-background text-foreground border-r border-border max-w-56 min-w-56 p-2"
   >
     <slot />
   </div>
@@ -18,7 +18,7 @@
       :collapsible="collapsible === 'offcanvas'"
       :min-size="minSize"
       :max-size="maxSize"
-      :class="cn('bg-sidebar text-sidebar-foreground', className)"
+      :class="cn('bg-background text-foreground', className)"
       @collapse="onCollapse"
       @expand="onExpand"
       @resize="onResize"
@@ -54,7 +54,7 @@
     <ResizableHandle
       v-if="collapsible === 'offcanvas'"
       :with-handle="false"
-      class="hover:bg-sidebar-border active:bg-sidebar-border h-full w-px bg-transparent transition-colors data-[resizing]:bg-sidebar-border"
+      class="hover:bg-border active:bg-border h-full w-px bg-transparent transition-colors data-[resizing]:bg-border"
     />
   </ResizablePanelGroup>
 </template>

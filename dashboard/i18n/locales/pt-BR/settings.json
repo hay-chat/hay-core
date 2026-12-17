@@ -295,7 +295,8 @@
       "description": "\"{site}\" quer se conectar à organização {organization}. Confirme para enviar seu ID da organização de volta ao site.",
       "confirm": "Conectar {site} a esta organização",
       "switchHint": "Organização errada? Troque na barra lateral primeiro."
-    }
+    },
+    "revoke": "Revogar"
   },
   "webchat": {
     "title": "Webchat",

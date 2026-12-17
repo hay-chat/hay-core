@@ -28,7 +28,7 @@
           <Link2 class="h-4 w-4 mr-2" />
           {{ $t("apiTokens.connect.confirm", { site: connectRequest.siteHost }) }}
         </Button>
-        <span class="text-sm text-muted-foreground">
+        <span class="text-sm text-neutral-muted">
           {{ $t("apiTokens.connect.switchHint") }}
         </span>
       </CardContent>
@@ -157,18 +157,29 @@
 
             <!-- Actions -->
             <div class="flex items-center gap-2">
-              <Button variant="ghost" size="sm" @click="openEditDialog(token)">
+              <Button
+                variant="ghost"
+                size="sm"
+                :tooltip="$t('common.edit')"
+                @click="openEditDialog(token)"
+              >
                 <Edit class="h-4 w-4" />
               </Button>
               <Button
                 v-if="token.isActive"
                 variant="ghost"
                 size="sm"
+                :tooltip="$t('apiTokens.revoke')"
                 @click="revokeToken(token.id)"
               >
                 <Ban class="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="sm" @click="deleteToken(token.id)">
+              <Button
+                variant="ghost"
+                size="sm"
+                :tooltip="$t('common.delete')"
+                @click="deleteToken(token.id)"
+              >
                 <Trash2 class="h-4 w-4 text-destructive" />
               </Button>
             </div>

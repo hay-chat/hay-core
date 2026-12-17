@@ -146,8 +146,8 @@ const refreshPage = () => {
       <!-- Loading state -->
       <template #fallback>
         <div class="plugin-loading">
-          <Loader2 class="h-6 w-6 animate-spin text-muted-foreground" />
-          <p class="mt-2 text-sm text-muted-foreground">
+          <Loader2 class="h-6 w-6 animate-spin text-neutral-muted" />
+          <p class="mt-2 text-sm text-neutral-muted">
             Loading plugin component "{{ componentName }}"...
           </p>
         </div>

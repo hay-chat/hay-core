@@ -6,7 +6,7 @@
       class="flex items-center justify-center h-screen gap-2 flex-col"
     >
       <Loading />
-      <div v-if="showRefreshMessage" class="text-sm text-gray-500">
+      <div v-if="showRefreshMessage" class="text-sm text-neutral-muted">
         {{ $t("common.takingLonger") }}
         <button type="button" class="text-blue-500 underline" @click="refresh">
           {{ $t("common.refreshPage") }}</button>.

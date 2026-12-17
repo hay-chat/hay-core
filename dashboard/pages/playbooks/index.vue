@@ -2,32 +2,35 @@
   <Page :title="t('page.title')" :description="t('page.description')">
     <!-- Header -->
     <template #header>
-      <div class="flex items-center space-x-2">
+      <ButtonGroup>
         <RefreshIndicator :active="refreshing" />
         <Button
           variant="outline"
           size="icon"
-          :aria-label="t('actions.createPlaybook')"
+          :tooltip="t('actions.createPlaybook')"
           @click="router.push('/playbooks/new')"
         >
           <Plus class="h-4 w-4" />
         </Button>
-        <DropdownMenu>
+        <DropdownMenu @update:open="(open: boolean) => open && loadTemplates()">
           <DropdownMenuTrigger as-child>
-            <Button variant="outline" :loading="creatingFromTemplate" @click="loadTemplates">
+            <Button variant="outline" :loading="creatingFromTemplate">
               <LayoutTemplate class="h-4 w-4 mr-2" />
               {{ t("templates.button") }}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" class="max-w-sm">
+          <DropdownMenuContent align="end" class="w-80 max-w-[calc(100vw-2rem)]">
+            <p v-if="!templates.length" class="px-2 py-1.5 text-sm text-neutral-muted">
+              {{ $t("common.loading") }}
+            </p>
             <DropdownMenuItem
               v-for="template in templates"
               :key="template.id"
-              class="flex-col items-start"
+              class="flex-col items-start gap-1 whitespace-normal text-left"
               @click="createFromTemplate(template)"
             >
               <span class="font-medium">{{ template.title }}</span>
-              <span class="text-xs text-muted-foreground">{{ template.description }}</span>
+              <span class="text-xs text-neutral-muted">{{ template.description }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -35,7 +38,7 @@
           <Sparkles class="h-4 w-4 mr-2" />
           {{ t("actions.generatePlaybook") }}
         </Button>
-      </div>
+      </ButtonGroup>
     </template>
 
     <!-- Stats Cards -->
@@ -103,7 +106,12 @@
       </div>
 
       <div class="flex items-center space-x-2">
-        <Button variant="outline" size="sm" @click="toggleView">
+        <Button
+          variant="outline"
+          size="sm"
+          :tooltip="viewMode === 'table' ? t('actions.showCards') : t('actions.showTable')"
+          @click="toggleView"
+        >
           <LayoutGrid v-if="viewMode === 'table'" class="h-4 w-4" />
           <List v-else class="h-4 w-4" />
         </Button>
@@ -168,7 +176,7 @@
                     variant="ghost"
                     size="sm"
                     data-testid="playbook-card-menu"
-                    :aria-label="t('actions.moreActions')"
+                    :tooltip="t('actions.moreActions')"
                   >
                     <MoreHorizontal class="h-4 w-4" />
                   </Button>
@@ -260,14 +268,24 @@
                   {{ playbook.created_at ? formatDateTime(new Date(playbook.created_at)) : "-" }}
                 </td>
                 <td class="py-3 px-4">
-                  <div class="flex items-center space-x-2">
-                    <Button variant="ghost" size="sm" @click.stop="duplicatePlaybook(playbook.id)">
+                  <ButtonGroup>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      :tooltip="t('actions.duplicate')"
+                      @click.stop="duplicatePlaybook(playbook.id)"
+                    >
                       <Copy class="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="sm" @click.stop="deletePlaybook(playbook.id)">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      :tooltip="t('actions.deletePlaybook')"
+                      @click.stop="deletePlaybook(playbook.id)"
+                    >
                       <Trash2 class="h-4 w-4" />
                     </Button>
-                  </div>
+                  </ButtonGroup>
                 </td>
               </tr>
             </tbody>
@@ -342,7 +360,7 @@ const loadTemplates = async () => {
   if (templates.value.length) return;
   try {
     templates.value = await HayApi.playbooks.templates.query({
-      locale: locale.value === "pt-BR" ? "pt-BR" : "en",
+      locale: locale.value as "en" | "nl" | "pt-BR",
     });
   } catch (error) {
     console.error("Failed to load playbook templates:", error);
@@ -361,7 +379,8 @@ const createFromTemplate = async (template: PlaybookTemplate) => {
       instructions: { ...document, type: document.type ?? "doc" },
       status: PlaybookStatus.DRAFT,
     });
-    toast.success(t("templates.created"));
+    // Long enough to read: it says which action the playbook still needs.
+    toast.success(t("templates.created"), template.setup, 12000);
     router.push(`/playbooks/${created.id}`);
   } catch (error) {
     console.error("Failed to create playbook from template:", error);

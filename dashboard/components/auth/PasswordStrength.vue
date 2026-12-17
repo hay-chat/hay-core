@@ -3,7 +3,7 @@
     <!-- Strength bar -->
     <div class="space-y-2">
       <div class="flex justify-between items-center">
-        <span class="text-sm text-gray-600">{{ $t("passwordStrength.label") }}</span>
+        <span class="text-sm text-neutral-muted">{{ $t("passwordStrength.label") }}</span>
         <span :class="['text-sm font-medium', strengthColor]">
           {{ strengthText }}
         </span>
@@ -13,7 +13,7 @@
 
     <!-- Requirements checklist -->
     <div class="space-y-1">
-      <p class="text-sm text-gray-600">{{ $t("passwordStrength.mustContain") }}</p>
+      <p class="text-sm text-neutral-muted">{{ $t("passwordStrength.mustContain") }}</p>
       <ul class="space-y-1">
         <li :class="requirementClass(validation.hasMinLength)">
           <Check v-if="validation.hasMinLength" class="h-3 w-3" />
@@ -134,6 +134,6 @@ const strengthPercentage = computed(() => {
 });
 
 const requirementClass = (met: boolean) => {
-  return ["flex items-center space-x-2 text-xs", met ? "text-green-600" : "text-gray-400"];
+  return ["flex items-center space-x-2 text-xs", met ? "text-green-600" : "text-neutral-muted"];
 };
 </script>

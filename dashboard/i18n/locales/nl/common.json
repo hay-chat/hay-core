@@ -89,7 +89,8 @@
     "processing": "Verwerken...",
     "tryAgain": "Opnieuw proberen",
     "showing": "{from} tot {to} van {total}",
-    "viewDetails": "Details bekijken"
+    "viewDetails": "Details bekijken",
+    "moreActions": "Meer acties"
   },
   "languageSelect": {
     "placeholder": "Kies een taal",

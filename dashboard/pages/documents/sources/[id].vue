@@ -1,7 +1,7 @@
 <template>
   <Page :title="source?.displayName || 'Document Source'" :description="source?.sourceType ?? ''">
     <template #header>
-      <div class="mt-4 sm:mt-0 flex space-x-3">
+      <ButtonGroup class="mt-4 sm:mt-0">
         <Button variant="ghost" @click="router.push('/documents/sources')">
           <ArrowLeft class="h-4 w-4 mr-2" />
           Back
@@ -28,7 +28,7 @@
           <Trash2 class="h-4 w-4 mr-2" />
           Disconnect
         </Button>
-      </div>
+      </ButtonGroup>
     </template>
 
     <!-- Loading state -->
@@ -41,10 +41,10 @@
       <AlertCircle class="h-12 w-12 text-red-500 mb-4" />
       <p class="text-lg font-medium text-foreground">Failed to load source</p>
       <p class="text-sm text-neutral-muted mt-1">{{ error }}</p>
-      <div class="flex gap-3 mt-6">
+      <ButtonGroup class="mt-6">
         <Button variant="outline" @click="router.push('/documents/sources')">Back</Button>
         <Button @click="loadSource">Try again</Button>
-      </div>
+      </ButtonGroup>
     </div>
 
     <template v-else-if="source">

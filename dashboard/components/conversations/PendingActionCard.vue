@@ -1,7 +1,7 @@
 <template>
   <div v-if="!decided" class="mt-2 rounded-md border border-dashed p-3 text-sm space-y-2">
     <p class="font-medium">{{ t("conversations.pendingAction.title") }}</p>
-    <p class="text-muted-foreground">{{ t("conversations.pendingAction.description") }}</p>
+    <p class="text-neutral-muted">{{ t("conversations.pendingAction.description") }}</p>
 
     <div v-if="rejecting" class="space-y-2">
       <Input

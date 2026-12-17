@@ -33,10 +33,10 @@
       <div
         v-for="(field, index) in modelValue.fields"
         :key="`${field.name}-${index}`"
-        class="rounded-lg border bg-card p-4 space-y-3"
+        class="rounded-lg border bg-background p-4 space-y-3"
       >
         <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-medium text-muted-foreground">
+          <span class="text-sm font-medium text-neutral-muted">
             #{{ index + 1 }} — {{ field.label || $t("webchat.preChatFormUntitled") }}
           </span>
           <div class="flex items-center gap-1">
@@ -51,7 +51,12 @@
             >
               ↓
             </Button>
-            <Button variant="ghost" size="sm" @click="removeField(index)">
+            <Button
+              variant="ghost"
+              size="sm"
+              :tooltip="$t('common.remove')"
+              @click="removeField(index)"
+            >
               <X class="h-4 w-4" />
             </Button>
           </div>
@@ -150,7 +155,12 @@
                 (v: string | number | boolean) => updateOption(index, oi, { value: String(v) })
               "
             />
-            <Button variant="ghost" size="sm" @click="removeOption(index, oi)">
+            <Button
+              variant="ghost"
+              size="sm"
+              :tooltip="$t('common.remove')"
+              @click="removeOption(index, oi)"
+            >
               <X class="h-4 w-4" />
             </Button>
           </div>

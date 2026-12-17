@@ -76,14 +76,14 @@
           </template>
 
           <!-- Secondary actions, as on the conversation page -->
-          <DropdownMenu v-if="isEditMode && playbook" class="!w-auto">
+          <DropdownMenu v-if="isEditMode && playbook">
             <DropdownMenuTrigger as-child>
               <Button
                 variant="outline"
                 size="icon"
                 data-testid="playbook-actions-menu"
                 :loading="isOpeningTest"
-                :aria-label="t('actions.moreActions')"
+                :tooltip="t('actions.moreActions')"
               >
                 <MoreHorizontal class="h-4 w-4" />
               </Button>

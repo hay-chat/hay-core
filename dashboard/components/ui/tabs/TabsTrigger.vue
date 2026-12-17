@@ -4,7 +4,7 @@
       'px-4 py-2 font-medium text-sm transition-all border-b-2',
       isActive
         ? 'border-primary text-primary'
-        : 'border-transparent text-neutral-muted hover:text-neutral-foreground',
+        : 'border-transparent text-neutral-muted hover:text-foreground',
     ]"
     @click="handleClick"
   >

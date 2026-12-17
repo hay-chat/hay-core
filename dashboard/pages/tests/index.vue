@@ -1,7 +1,7 @@
 <template>
   <Page :title="$t('tests.title')" :description="$t('tests.description')">
     <template #header>
-      <span v-if="allowance" class="text-sm text-muted-foreground" data-testid="tests-allowance">
+      <span v-if="allowance" class="text-sm text-neutral-muted" data-testid="tests-allowance">
         {{ $t("tests.allowance", { remaining: allowance.remaining, limit: allowance.limit }) }}
       </span>
     </template>
@@ -10,7 +10,7 @@
       <CardContent class="flex flex-col gap-2 pt-6 md:flex-row md:items-center md:justify-between">
         <div>
           <p class="font-medium">{{ $t("tests.draft.title") }}</p>
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-neutral-muted">
             {{ $t("tests.draft.description", { name: draftName || "…" }) }}
           </p>
         </div>
@@ -47,7 +47,7 @@
 
         <div v-else class="space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <p class="text-sm text-muted-foreground">
+            <p class="text-sm text-neutral-muted">
               {{
                 $t(
                   "tests.replay.selectedTranscripts",
@@ -61,7 +61,7 @@
               {{ $t("tests.import.button") }}
             </Button>
           </div>
-          <p v-if="transcripts.length === 0" class="text-sm text-muted-foreground">
+          <p v-if="transcripts.length === 0" class="text-sm text-neutral-muted">
             {{ $t("tests.replay.noTranscripts") }}
           </p>
           <ul v-else class="max-h-72 divide-y divide-border overflow-y-auto rounded-md border">
@@ -77,7 +77,7 @@
                   <span class="block truncate text-sm font-medium">
                     {{ transcript.title || transcript.preview }}
                   </span>
-                  <span class="block text-xs text-muted-foreground">
+                  <span class="block text-xs text-neutral-muted">
                     {{ $t(`tests.import.formats.${transcript.source}`) }} ·
                     {{ formatDateTime(transcript.startedAt ?? transcript.createdAt) }}
                   </span>
@@ -114,7 +114,7 @@
         <CardTitle class="text-base">{{ $t("tests.runs.title") }}</CardTitle>
       </CardHeader>
       <CardContent>
-        <p v-if="runs.length === 0" class="text-sm text-muted-foreground">
+        <p v-if="runs.length === 0" class="text-sm text-neutral-muted">
           {{ $t("tests.runs.empty") }}
         </p>
         <ul v-else class="divide-y divide-border">
@@ -127,7 +127,7 @@
               <p class="truncate font-medium">
                 {{ run.label || $t(`tests.runs.kinds.${run.kind}`) }}
               </p>
-              <p class="text-xs text-muted-foreground">
+              <p class="text-xs text-neutral-muted">
                 {{ $t(`tests.runs.kinds.${run.kind}`) }} ·
                 {{ $t(`tests.runs.status.${run.status}`) }} ·
                 {{
@@ -166,14 +166,14 @@
         </div>
       </CardHeader>
       <CardContent>
-        <p v-if="testCases.length === 0" class="text-sm text-muted-foreground">
+        <p v-if="testCases.length === 0" class="text-sm text-neutral-muted">
           {{ $t("tests.cases.empty") }}
         </p>
         <ul v-else class="divide-y divide-border">
           <li v-for="testCase in testCases" :key="testCase.id" class="flex items-center gap-4 py-3">
             <div class="min-w-0 flex-1">
               <p class="truncate font-medium">{{ testCase.title }}</p>
-              <p class="text-xs text-muted-foreground">
+              <p class="text-xs text-neutral-muted">
                 {{ $t(`tests.cases.sources.${testCase.source}`) }} ·
                 {{ formatDateTime(testCase.created_at) }}
               </p>

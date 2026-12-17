@@ -71,7 +71,7 @@
             <p v-if="errors.email" class="text-sm text-red-600">
               {{ errors.email }}
             </p>
-            <p v-else class="text-sm text-gray-500">
+            <p v-else class="text-sm text-neutral-muted">
               {{ $t("forgotPassword.emailHelper") }}
             </p>
           </div>

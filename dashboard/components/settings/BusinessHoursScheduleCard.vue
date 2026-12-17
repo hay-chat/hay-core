@@ -18,7 +18,7 @@
 
       <div class="space-y-2">
         <p class="text-sm font-medium">{{ $t("businessHours.channels") }}</p>
-        <p class="text-sm text-muted-foreground">{{ $t("businessHours.channelsHint") }}</p>
+        <p class="text-sm text-neutral-muted">{{ $t("businessHours.channelsHint") }}</p>
         <div class="flex flex-wrap gap-4">
           <Input
             v-for="ch in channels"
@@ -34,7 +34,7 @@
 
       <div class="space-y-2">
         <p class="text-sm font-medium">{{ $t("businessHours.weeklyHours") }}</p>
-        <p class="text-sm text-muted-foreground">{{ $t("businessHours.weeklyHoursHint") }}</p>
+        <p class="text-sm text-neutral-muted">{{ $t("businessHours.weeklyHoursHint") }}</p>
         <div
           v-for="day in DAY_ORDER"
           :key="day"
@@ -49,7 +49,7 @@
             />
           </div>
           <div class="flex flex-1 flex-col gap-2">
-            <p v-if="intervalsFor(day).length === 0" class="pt-2 text-sm text-muted-foreground">
+            <p v-if="intervalsFor(day).length === 0" class="pt-2 text-sm text-neutral-muted">
               {{ $t("businessHours.closedAllDay") }}
             </p>
             <div
@@ -62,19 +62,19 @@
                 type="time"
                 :aria-label="`${dayName(day)}: ${$t('businessHours.opens')}`"
               />
-              <span class="text-sm text-muted-foreground">–</span>
+              <span class="text-sm text-neutral-muted">–</span>
               <Input
                 v-model="interval.end"
                 type="time"
                 :aria-label="`${dayName(day)}: ${$t('businessHours.closes')}`"
               />
-              <span v-if="isOvernight(interval)" class="text-xs text-muted-foreground">
+              <span v-if="isOvernight(interval)" class="text-xs text-neutral-muted">
                 {{ $t("businessHours.nextDay") }}
               </span>
               <Button
                 variant="ghost"
                 size="sm"
-                :aria-label="$t('businessHours.removeInterval')"
+                :tooltip="$t('businessHours.removeInterval')"
                 @click="removeInterval(interval)"
               >
                 <X class="h-4 w-4" />
@@ -95,7 +95,7 @@
 
       <div class="space-y-2">
         <p class="text-sm font-medium">{{ $t("businessHours.closures") }}</p>
-        <p class="text-sm text-muted-foreground">{{ $t("businessHours.closuresHint") }}</p>
+        <p class="text-sm text-neutral-muted">{{ $t("businessHours.closuresHint") }}</p>
         <div
           v-for="(closure, index) in form.closures"
           :key="index"
@@ -111,7 +111,7 @@
           <Button
             variant="ghost"
             size="sm"
-            :aria-label="$t('businessHours.removeClosure')"
+            :tooltip="$t('businessHours.removeClosure')"
             @click="form.closures.splice(index, 1)"
           >
             <X class="h-4 w-4" />

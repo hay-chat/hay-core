@@ -80,10 +80,10 @@
               <SelectItem :value="365">{{ $t("customerPrivacy.retentionYear") }}</SelectItem>
             </SelectContent>
           </Select>
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-neutral-muted">
             {{ $t("customerPrivacy.retentionHelp") }}
           </p>
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-neutral-muted">
             {{ $t("customerPrivacy.retentionDefaultNote") }}
           </p>
         </div>
@@ -167,7 +167,7 @@
           </div>
 
           <!-- Request Type Buttons -->
-          <div class="flex gap-3">
+          <ButtonGroup>
             <Button
               type="submit"
               :disabled="isLoading || !identifierValue"
@@ -187,7 +187,7 @@
               <Trash2 class="h-4 w-4 mr-2" />
               {{ $t("customerPrivacy.requestDataDeletion") }}
             </Button>
-          </div>
+          </ButtonGroup>
 
           <!-- Loading State -->
           <div v-if="isLoading" class="flex items-center justify-center py-4">

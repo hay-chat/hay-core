@@ -73,7 +73,7 @@
               type="button"
               size="sm"
               variant="ghost"
-              :aria-label="t('pluginSettings.form.cancelOverride')"
+              :tooltip="t('pluginSettings.form.cancelOverride')"
               @click="handleCancelEditEnvField(key)"
             >
               <X class="h-4 w-4" />
@@ -135,7 +135,7 @@
               type="button"
               size="sm"
               variant="ghost"
-              :aria-label="t('pluginSettings.form.cancelEdit')"
+              :tooltip="t('pluginSettings.form.cancelEdit')"
               @click="handleCancelEditEncryptedField(key)"
             >
               <X class="h-4 w-4" />
@@ -326,7 +326,6 @@ interface FieldSchema {
 function evaluateShowWhen(rule: ShowWhen | undefined, values: Record<string, unknown>): boolean {
   return isShown({ showWhen: rule }, values);
 }
-
 
 interface Props {
   /** Plugin id, for its translated field labels (`plugins.<id>.config.<field>.*`). */

@@ -214,7 +214,7 @@ function stepIndicatorClass(stepId: StepId) {
   if (stepper.isCurrent(stepId)) {
     return "bg-primary text-primary-foreground ring-2 ring-primary/30";
   }
-  return "bg-muted text-muted-foreground";
+  return "bg-muted text-neutral-muted";
 }
 
 // --- Generate Instructions ---

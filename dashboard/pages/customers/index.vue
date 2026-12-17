@@ -114,13 +114,20 @@
             {{ $t("customers.pagination", { page, totalPages }) }}
           </span>
           <div class="flex items-center gap-2">
-            <Button variant="outline" size="sm" :disabled="page <= 1" @click="goToPage(page - 1)">
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="page <= 1"
+              :tooltip="$t('common.previous')"
+              @click="goToPage(page - 1)"
+            >
               <ChevronLeft class="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
               size="sm"
               :disabled="page >= totalPages"
+              :tooltip="$t('common.next')"
               @click="goToPage(page + 1)"
             >
               <ChevronRight class="h-4 w-4" />

@@ -58,7 +58,7 @@
               variant="ghost"
               size="icon-sm"
               :disabled="busy || index === 0"
-              :aria-label="$t('helpCenter.content.moveCollectionUp', { title: collection.title })"
+              :tooltip="$t('helpCenter.content.moveCollectionUp', { title: collection.title })"
               @click="moveCollection(index, -1)"
             >
               <ArrowUp class="h-4 w-4" />
@@ -67,7 +67,7 @@
               variant="ghost"
               size="icon-sm"
               :disabled="busy || index === items.length - 1"
-              :aria-label="$t('helpCenter.content.moveCollectionDown', { title: collection.title })"
+              :tooltip="$t('helpCenter.content.moveCollectionDown', { title: collection.title })"
               @click="moveCollection(index, 1)"
             >
               <ArrowDown class="h-4 w-4" />
@@ -76,7 +76,7 @@
               variant="ghost"
               size="icon-sm"
               :disabled="busy"
-              :aria-label="$t('helpCenter.content.editCollection', { title: collection.title })"
+              :tooltip="$t('helpCenter.content.editCollection', { title: collection.title })"
               @click="openCollectionDialog(collection)"
             >
               <Pencil class="h-4 w-4" />
@@ -86,7 +86,7 @@
               size="icon-sm"
               class="text-destructive hover:text-destructive"
               :disabled="busy"
-              :aria-label="$t('helpCenter.content.deleteCollection', { title: collection.title })"
+              :tooltip="$t('helpCenter.content.deleteCollection', { title: collection.title })"
               @click="deleting = collection"
             >
               <Trash2 class="h-4 w-4" />
@@ -118,7 +118,7 @@
                 variant="ghost"
                 size="icon-sm"
                 :disabled="busy || articleIndex === 0"
-                :aria-label="$t('helpCenter.content.moveArticleUp', { title: article.title })"
+                :tooltip="$t('helpCenter.content.moveArticleUp', { title: article.title })"
                 @click="moveArticle(collection, articleIndex, -1)"
               >
                 <ArrowUp class="h-4 w-4" />
@@ -127,7 +127,7 @@
                 variant="ghost"
                 size="icon-sm"
                 :disabled="busy || articleIndex === collection.articles.length - 1"
-                :aria-label="$t('helpCenter.content.moveArticleDown', { title: article.title })"
+                :tooltip="$t('helpCenter.content.moveArticleDown', { title: article.title })"
                 @click="moveArticle(collection, articleIndex, 1)"
               >
                 <ArrowDown class="h-4 w-4" />
@@ -136,7 +136,7 @@
                 variant="ghost"
                 size="icon-sm"
                 :disabled="busy"
-                :aria-label="$t('helpCenter.content.removeArticle', { title: article.title })"
+                :tooltip="$t('helpCenter.content.removeArticle', { title: article.title })"
                 @click="removeArticle(collection, article.documentId)"
               >
                 <X class="h-4 w-4" />

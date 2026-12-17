@@ -29,14 +29,14 @@
           }}</CardTitle>
           <CardDescription class="mt-2">{{ error }}</CardDescription>
         </div>
-        <div class="flex justify-center gap-3">
+        <ButtonGroup class="justify-center">
           <Button variant="outline" @click="router.push('/login')">
             {{ $t("common.goToLogin") }}
           </Button>
           <Button @click="handleDecline">
             {{ $t("common.tryAgain") }}
           </Button>
-        </div>
+        </ButtonGroup>
       </div>
     </div>
   </NuxtLayout>

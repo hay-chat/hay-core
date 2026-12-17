@@ -3,17 +3,17 @@
     <div v-for="field in fields" :key="field.name" class="space-y-0.5">
       <div class="flex items-baseline gap-1.5 text-xs flex-wrap">
         <span class="font-mono font-medium text-foreground">{{ field.name }}</span>
-        <span class="text-muted-foreground">({{ field.type }})</span>
+        <span class="text-neutral-muted">({{ field.type }})</span>
         <span v-if="field.required" class="text-[10px] font-medium text-amber-600">
           (Required)
         </span>
       </div>
-      <p v-if="field.description" class="text-xs text-muted-foreground leading-relaxed">
+      <p v-if="field.description" class="text-xs text-neutral-muted leading-relaxed">
         {{ field.description }}
       </p>
     </div>
   </div>
-  <p v-else class="text-xs text-muted-foreground italic">No parameters.</p>
+  <p v-else class="text-xs text-neutral-muted italic">No parameters.</p>
 </template>
 
 <script setup lang="ts">

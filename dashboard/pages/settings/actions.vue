@@ -48,7 +48,7 @@
                 @update:model-value="(value: boolean) => (form!.categories[category] = value)"
               />
             </div>
-            <p class="text-sm text-muted-foreground">
+            <p class="text-sm text-neutral-muted">
               {{ $t("aiActions.settings.approval.unclassifiedNote") }}
             </p>
           </fieldset>
@@ -64,7 +64,7 @@
               data-testid="actions-threshold"
             />
           </div>
-          <p class="text-sm text-muted-foreground">{{ $t("aiActions.settings.threshold.help") }}</p>
+          <p class="text-sm text-neutral-muted">{{ $t("aiActions.settings.threshold.help") }}</p>
         </CardContent>
       </Card>
 
@@ -81,7 +81,7 @@
             :label="$t('aiActions.settings.confirmation.label')"
             :disabled="locked(saved?.customerConfirmation)"
           />
-          <p class="text-sm text-muted-foreground">
+          <p class="text-sm text-neutral-muted">
             {{ $t("aiActions.settings.confirmation.cancelNote") }}
           </p>
         </CardContent>

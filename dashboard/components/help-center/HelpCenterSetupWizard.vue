@@ -13,7 +13,7 @@
             :class="
               stepper.isCurrent(step.id) || stepper.isAfter(step.id)
                 ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground'
+                : 'bg-muted text-neutral-muted'
             "
           >
             <Check v-if="stepper.isAfter(step.id)" class="h-4 w-4" />

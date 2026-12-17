@@ -6,7 +6,7 @@
       variant="ghost"
       size="icon"
       class="h-11 w-11 shrink-0"
-      :aria-label="$t('nav.openMenu')"
+      :tooltip="$t('nav.openMenu')"
       data-testid="mobile-menu-button"
       @click="emit('open-menu')"
     >

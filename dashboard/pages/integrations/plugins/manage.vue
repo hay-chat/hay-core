@@ -71,7 +71,7 @@
           <div
             v-for="plugin in customPlugins"
             :key="plugin.id"
-            class="flex items-center justify-between p-4 border rounded-lg hover:bg-neutral-muted/50 transition-colors"
+            class="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
           >
             <div class="flex items-center space-x-4">
               <!-- Thumbnail -->

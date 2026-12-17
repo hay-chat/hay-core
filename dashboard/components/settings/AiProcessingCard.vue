@@ -7,7 +7,7 @@
     </CardHeader>
     <CardContent v-if="info" class="space-y-3">
       <dl class="grid gap-2 text-sm sm:grid-cols-[8rem_1fr]">
-        <dt class="text-muted-foreground">{{ $t("customerPrivacy.aiProcessing.regionLabel") }}</dt>
+        <dt class="text-neutral-muted">{{ $t("customerPrivacy.aiProcessing.regionLabel") }}</dt>
         <dd class="font-medium" data-testid="ai-processing-region">
           {{
             info.region === "eu"
@@ -15,23 +15,23 @@
               : $t("customerPrivacy.aiProcessing.regionDefault")
           }}
         </dd>
-        <dt class="text-muted-foreground">
+        <dt class="text-neutral-muted">
           {{ $t("customerPrivacy.aiProcessing.providerLabel") }}
         </dt>
         <dd class="font-medium" data-testid="ai-processing-provider">
           {{ info.provider.name }}
-          <span v-if="info.provider.name !== info.provider.host" class="text-muted-foreground">
+          <span v-if="info.provider.name !== info.provider.host" class="text-neutral-muted">
             ({{ info.provider.host }})
           </span>
         </dd>
-        <dt class="text-muted-foreground">
+        <dt class="text-neutral-muted">
           {{ $t("customerPrivacy.aiProcessing.visionLabel") }}
         </dt>
         <dd class="font-medium" data-testid="ai-processing-vision">
           {{ info.visionProvider.name }}
           <span
             v-if="info.visionProvider.name !== info.visionProvider.host"
-            class="text-muted-foreground"
+            class="text-neutral-muted"
           >
             ({{ info.visionProvider.host }})
           </span>

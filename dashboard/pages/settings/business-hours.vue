@@ -22,14 +22,14 @@
             class="flex flex-wrap items-center justify-between gap-2 text-sm"
           >
             <span class="font-medium">{{ ch.name }}</span>
-            <span class="text-muted-foreground">{{ availabilityLabel(ch.channel) }}</span>
+            <span class="text-neutral-muted">{{ availabilityLabel(ch.channel) }}</span>
           </div>
         </CardContent>
       </Card>
 
       <QuickCheckSettingsCard />
 
-      <p v-if="schedules.length === 0 && !draft" class="text-sm text-muted-foreground">
+      <p v-if="schedules.length === 0 && !draft" class="text-sm text-neutral-muted">
         {{ $t("businessHours.empty") }}
       </p>
 

@@ -61,12 +61,12 @@
       <AlertCircle class="h-12 w-12 text-red-500 mb-4" />
       <p class="text-lg font-medium text-foreground">{{ $t("documents.detail.failedToLoad") }}</p>
       <p class="text-sm text-neutral-muted mt-1">{{ error }}</p>
-      <div class="flex gap-3 mt-6">
+      <ButtonGroup class="mt-6">
         <Button variant="outline" @click="router.push('/documents')">{{
           $t("documents.detail.backButton")
         }}</Button>
         <Button @click="fetchDocument">{{ $t("documents.detail.tryAgain") }}</Button>
-      </div>
+      </ButtonGroup>
     </div>
 
     <!-- Document Content -->

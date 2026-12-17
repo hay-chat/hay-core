@@ -70,7 +70,7 @@
 
     <div v-else class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       <Card v-for="p in rows" :key="p.id" class="overflow-hidden">
-        <div class="aspect-square bg-neutral-muted/30 flex items-center justify-center">
+        <div class="aspect-square bg-muted flex items-center justify-center">
           <img
             v-if="p.images?.[0]?.src"
             :src="p.images[0].src"

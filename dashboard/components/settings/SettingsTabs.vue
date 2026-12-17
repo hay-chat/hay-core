@@ -14,7 +14,7 @@
         'whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-all',
         isSettingsTabActive(tab, route.path)
           ? 'border-primary text-primary'
-          : 'border-transparent text-neutral-muted hover:text-neutral-foreground',
+          : 'border-transparent text-neutral-muted hover:text-foreground',
       ]"
     >
       {{ $t(tab.labelKey) }}

@@ -9,7 +9,7 @@
       <Button
         variant="outline"
         size="icon"
-        :aria-label="$t('common.refresh')"
+        :tooltip="$t('common.refresh')"
         @click="attention.refresh()"
       >
         <RefreshCw class="h-4 w-4" />

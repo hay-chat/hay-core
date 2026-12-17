@@ -3,7 +3,7 @@
     <div class="container mx-auto py-8 space-y-8">
       <div class="text-center space-y-2">
         <h1 class="text-3xl font-bold">Web Chat Widget Demo</h1>
-        <p class="text-gray-600">Test the Hay.chat webchat widget with DPoP authentication</p>
+        <p class="text-neutral-muted">Test the Hay.chat webchat widget with DPoP authentication</p>
       </div>
 
       <!-- Info Cards -->
@@ -16,7 +16,9 @@
             </div>
           </CardHeader>
           <CardContent>
-            <p class="text-sm text-gray-600">ECDSA P-256 keypairs stored locally in your browser</p>
+            <p class="text-sm text-neutral-muted">
+              ECDSA P-256 keypairs stored locally in your browser
+            </p>
           </CardContent>
         </Card>
 
@@ -28,7 +30,7 @@
             </div>
           </CardHeader>
           <CardContent>
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-neutral-muted">
               Each request includes a signed JWT proving key possession
             </p>
           </CardContent>
@@ -42,7 +44,7 @@
             </div>
           </CardHeader>
           <CardContent>
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-neutral-muted">
               Single-use nonces and JTI tracking prevent replay attacks
             </p>
           </CardContent>
@@ -56,7 +58,7 @@
           <h2 class="text-lg mb-4">Try the chat widget</h2>
           <Card>
             <CardContent class="pt-6">
-              <p class="text-sm text-gray-600 mb-4">
+              <p class="text-sm text-neutral-muted mb-4">
                 The Hay.chat webchat widget will appear in the bottom-right corner of this page.
                 Click on it to start a conversation.
               </p>
@@ -86,7 +88,7 @@
               </div>
             </CardHeader>
             <CardContent class="space-y-3">
-              <p class="text-sm text-gray-600">
+              <p class="text-sm text-neutral-muted">
                 This page registers tools the AI can run in your browser. Ask the chat to do
                 something in the dashboard and watch the orange frame while it acts.
               </p>
@@ -103,12 +105,12 @@
                   <code class="text-xs bg-gray-100 px-1.5 py-0.5 rounded shrink-0"
                     >page:{{ tool.name }}</code
                   >
-                  <span class="text-gray-600 line-clamp-1">{{ tool.description }}</span>
+                  <span class="text-neutral-muted line-clamp-1">{{ tool.description }}</span>
                 </li>
               </ul>
               <div>
                 <p class="text-sm font-medium mb-1">Try asking</p>
-                <ul class="text-sm text-gray-600 space-y-1">
+                <ul class="text-sm text-neutral-muted space-y-1">
                   <li v-for="prompt in pageToolPrompts" :key="prompt">“{{ prompt }}”</li>
                 </ul>
               </div>

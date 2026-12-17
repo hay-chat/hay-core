@@ -50,7 +50,7 @@
           <Loading />
         </div>
 
-        <div v-else-if="members.length === 0" class="text-center py-8 text-muted-foreground">
+        <div v-else-if="members.length === 0" class="text-center py-8 text-neutral-muted">
           {{ searchQuery || roleFilter ? $t("users.noMembersFiltered") : $t("users.noMembers") }}
         </div>
 
@@ -78,14 +78,14 @@
                       : member.email
                   }}
                 </p>
-                <p class="text-sm text-muted-foreground">{{ member.email }}</p>
+                <p class="text-sm text-neutral-muted">{{ member.email }}</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
               <Badge variant="secondary" class="capitalize">{{ member.role }}</Badge>
               <DropdownMenu v-if="userStore.isOwner && member.userId !== userStore.user?.id">
                 <DropdownMenuTrigger as-child>
-                  <Button variant="ghost" size="icon">
+                  <Button variant="ghost" size="icon" :tooltip="$t('common.moreActions')">
                     <MoreVertical class="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -113,7 +113,7 @@
           v-if="!loading && totalPages > 1"
           class="flex items-center justify-between mt-4 pt-4 border-t"
         >
-          <div class="text-sm text-muted-foreground">
+          <div class="text-sm text-neutral-muted">
             {{
               $t("users.showingPagination", {
                 from: (currentPage - 1) * pageSize + 1,
@@ -168,7 +168,7 @@
 
         <div
           v-else-if="invitations.filter((inv) => inv.status === 'pending').length === 0"
-          class="text-center py-8 text-muted-foreground"
+          class="text-center py-8 text-neutral-muted"
         >
           {{ $t("users.noPendingInvitations") }}
         </div>
@@ -181,7 +181,7 @@
           >
             <div>
               <p class="font-medium">{{ invitation.email }}</p>
-              <p class="text-sm text-muted-foreground">
+              <p class="text-sm text-neutral-muted">
                 {{ $t("users.invited", { date: formatDate(invitation.createdAt) }) }}
                 <span v-if="invitation.invitedBy">{{
                   $t("users.invitedBy", { name: invitation.invitedBy.name })

@@ -90,7 +90,12 @@
                 <Settings class="h-4 w-4 mr-2" />
                 {{ $t("gitConnections.manage") }}
               </Button>
-              <Button variant="ghost" size="sm" @click="disconnectConnection(connection)">
+              <Button
+                variant="ghost"
+                size="sm"
+                :tooltip="$t('gitConnections.disconnect')"
+                @click="disconnectConnection(connection)"
+              >
                 <Trash2 class="h-4 w-4 text-destructive" />
               </Button>
             </div>

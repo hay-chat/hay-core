@@ -1,7 +1,7 @@
 <template>
   <Page :title="$t('documents.new.pageTitle')">
     <template #header>
-      <div class="flex items-center gap-3">
+      <ButtonGroup>
         <Button variant="ghost" @click="router.push('/documents')">
           <ArrowLeft class="h-4 w-4 mr-2" />
           {{ $t("documents.detail.backToDocuments") }}
@@ -9,7 +9,7 @@
         <Button :disabled="!canSave || saving" :loading="saving" @click="save">
           {{ $t("documents.new.save") }}
         </Button>
-      </div>
+      </ButtonGroup>
     </template>
 
     <div class="space-y-4 max-w-3xl mx-auto w-full">

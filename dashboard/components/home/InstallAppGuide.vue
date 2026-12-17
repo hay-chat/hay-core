@@ -17,7 +17,7 @@
         v-if="dismissible"
         variant="ghost"
         size="icon"
-        :aria-label="$t('home.install.dismiss')"
+        :tooltip="$t('home.install.dismiss')"
         data-testid="install-app-dismiss"
         @click="dismiss"
       >

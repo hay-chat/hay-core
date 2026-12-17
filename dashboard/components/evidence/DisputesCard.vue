@@ -29,7 +29,7 @@
                 {{ $t("evidence.disputes.drafted") }}
               </Badge>
             </p>
-            <p class="text-xs text-muted-foreground">
+            <p class="text-xs text-neutral-muted">
               {{ dispute.platform }}
               <template v-if="dispute.amount">
                 · {{ dispute.amount }} {{ dispute.currency ?? "" }}
@@ -41,7 +41,7 @@
             </p>
             <p
               v-if="dispute.status === 'needs_response' && !dispute.orderKey"
-              class="text-xs text-muted-foreground"
+              class="text-xs text-neutral-muted"
             >
               {{ $t("evidence.disputes.noOrder") }}
             </p>

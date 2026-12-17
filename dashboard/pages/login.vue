@@ -10,9 +10,9 @@
           Login to join <strong>{{ invitationContext.organization.name }}</strong> as
           <strong class="capitalize">{{ invitationContext.role }}</strong>
         </p>
-        <div v-if="invitationContext.invitedBy" class="text-sm text-gray-600">
+        <div v-if="invitationContext.invitedBy" class="text-sm text-neutral-muted">
           Invited by {{ invitationContext.invitedBy.name }}
-          <span class="text-gray-500">({{ invitationContext.invitedBy.email }})</span>
+          <span class="text-neutral-muted">({{ invitationContext.invitedBy.email }})</span>
         </div>
         <p v-if="invitationContext.message" class="text-sm text-gray-700 italic">
           "{{ invitationContext.message }}"
