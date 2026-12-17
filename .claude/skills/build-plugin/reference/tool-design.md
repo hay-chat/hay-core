@@ -124,6 +124,19 @@ Per tool, with a `fetch` stub (see `plugins/core/wix/mcp/tests/harness.js`):
 - a write never runs when a check fails (assert the POST/DELETE was **not** called);
 - `tool-risk.test.js`: every registered tool is classified.
 
+## 8. Customer files (`x-hay-attachments`)
+
+A bug report or ticket tool can receive the customer's screenshot without the agent handling
+URLs: mark an input property `"x-hay-attachments": true` (Zod 4:
+`.meta({ "x-hay-attachments": true })`). Core fills it with `{ id, name, type, size, url }[]`
+of the files the customer sent in this chat (newest first, max 5, empty when none; never
+withheld ID or card images). The agent is not shown the property and cannot set it, so it may
+be `required`; say in the description what the files are for. `url` is a signed link valid for
+one hour: forward it to the customer's API, or download it during the call (an isolated worker
+fetches it through `HAY_API_URL`, see `plugins/core/email-channel/src/deliver.ts`
+`attachmentSource`). Never log, store or return the link. Full contract:
+`packages/plugin-sdk/README.md`, "Files the customer sent".
+
 ## Checklist
 
 - [ ] Every tool maps to a playbook step a merchant would write; none exists "because the API has it".
@@ -134,6 +147,7 @@ Per tool, with a `fetch` stub (see `plugins/core/wix/mcp/tests/harness.js`):
 - [ ] Business rules and ownership are enforced in code before any write.
 - [ ] Every error is a `ToolError` whose message tells the agent what to do next.
 - [ ] Every success has a relayable `summary`; output is trimmed, localised and capped.
+- [ ] A tool that files a report takes the customer's files through `x-hay-attachments`, never a URL from the agent.
 - [ ] Every tool has a risk class; tests cover happy path, refusals and "write not called".
 
 ## Before / after: Spacebring
