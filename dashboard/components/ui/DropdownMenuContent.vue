@@ -1,29 +1,46 @@
 <template>
-  <transition
-    enter-active-class="transition duration-100 ease-out"
-    enter-from-class="transform scale-95 opacity-0"
-    enter-to-class="transform scale-100 opacity-100"
-    leave-active-class="transition duration-75 ease-in"
-    leave-from-class="transform scale-100 opacity-100"
-    leave-to-class="transform scale-95 opacity-0"
-  >
-    <MenuItems
-      :class="[
-        'absolute z-50 min-w-[8rem] overflow-hidden rounded-md border bg-background p-1 text-popover-foreground shadow-md flex flex-col',
-        side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
-        align === 'end' ? 'right-0' : 'left-0',
-      ]"
+  <!--
+    Portalled, so a scrolling table or card cannot cut the menu off. No closing animation: it keeps
+    the menu mounted, holding focus, while a dialog opened by an item tries to take it.
+  -->
+  <DropdownMenuPortal>
+    <RekaDropdownMenuContent
+      v-bind="$attrs"
+      :side="side"
+      :align="align"
+      :side-offset="8"
+      :collision-padding="8"
+      :class="
+        cn(
+          'z-50 flex max-h-[--reka-dropdown-menu-content-available-height] min-w-[8rem] flex-col overflow-y-auto rounded-md border bg-background p-1 shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          props.class,
+        )
+      "
+      @close-auto-focus="keepMovedFocus"
     >
       <slot />
-    </MenuItems>
-  </transition>
+    </RekaDropdownMenuContent>
+  </DropdownMenuPortal>
 </template>
 
 <script setup lang="ts">
-import { MenuItems } from "@headlessui/vue";
+import type { HTMLAttributes } from "vue";
+import { DropdownMenuPortal, DropdownMenuContent as RekaDropdownMenuContent } from "reka-ui";
+import { cn } from "@/lib/utils";
 
-defineProps<{
-  align?: "start" | "end";
-  side?: "top" | "bottom";
-}>();
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(
+  defineProps<{
+    align?: "start" | "end";
+    side?: "top" | "bottom";
+    class?: HTMLAttributes["class"];
+  }>(),
+  { align: "start", side: "bottom", class: undefined },
+);
+
+/** Closing returns focus to the trigger, unless the chosen item already moved it (to a dialog). */
+function keepMovedFocus(event: Event) {
+  if (document.activeElement?.closest('[role="dialog"]')) event.preventDefault();
+}
 </script>

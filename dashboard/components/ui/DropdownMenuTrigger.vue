@@ -1,11 +1,11 @@
 <template>
-  <MenuButton v-bind="$attrs" class="w-full">
-    <slot class="w-full" />
-  </MenuButton>
+  <RekaDropdownMenuTrigger :as-child="asChild">
+    <slot />
+  </RekaDropdownMenuTrigger>
 </template>
 
 <script setup lang="ts">
-import { MenuButton } from "@headlessui/vue";
+import { DropdownMenuTrigger as RekaDropdownMenuTrigger } from "reka-ui";
 
 defineProps<{
   asChild?: boolean;

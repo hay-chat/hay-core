@@ -22,7 +22,7 @@
         <ChevronsUpDown class="ml-auto h-4 w-4" />
       </button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent class="w-[--radix-dropdown-menu-trigger-width]" align="start" side="top">
+    <DropdownMenuContent class="w-[--reka-dropdown-menu-trigger-width]" align="start" side="top">
       <DropdownMenuLabel>{{ $t("user.status") }}</DropdownMenuLabel>
       <DropdownMenuItem :disabled="currentStatus === 'available'" @click="setStatus('available')">
         <div class="mr-2 h-2 w-2 rounded-full bg-green-500"></div>
