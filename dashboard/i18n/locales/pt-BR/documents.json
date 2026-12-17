@@ -240,6 +240,10 @@
         "startingDiscovery": "Iniciando descoberta...",
         "pagesValidated": "{count} páginas validadas",
         "scanning": "Verificando: {url}",
+        "eta": {
+          "seconds": "~{seconds}s restantes",
+          "minutes": "~{minutes}min restantes"
+        },
         "pleaseWait": "Por favor, aguarde",
         "pleaseWaitList": {
           "stayOnPage": "Permaneça nesta página enquanto descobrimos toda a documentação",
@@ -250,6 +254,20 @@
         "selectAll": "Selecionar Todos ({count} selecionados)",
         "pagesCount": "{selected} / {total} páginas",
         "untitledPage": "Página sem Título",
+        "noPagesFound": "Nenhuma página encontrada",
+        "noPagesFoundDescription": "Não conseguimos descobrir nenhuma página neste website. O site pode estar bloqueando requisições automatizadas ou exigir JavaScript para exibir o conteúdo. Você pode tentar uma URL diferente ou importar os documentos manualmente.",
+        "tryDifferentUrl": "Tentar outra URL",
+        "filter": {
+          "contains": "URL contém",
+          "notContains": "URL não contém",
+          "startsWith": "Caminho começa com",
+          "notStartsWith": "Caminho não começa com",
+          "endsWith": "URL termina com",
+          "notEndsWith": "URL não termina com",
+          "placeholder": "Filtrar por URL...",
+          "showing": "{filtered} de {total}",
+          "noResults": "Nenhuma página corresponde a este filtro."
+        },
         "tip": "Dica",
         "tipDescription": "Revise as páginas com atenção. Você pode desmarcar páginas que não são documentação relevante.",
         "nextAddMetadata": "Próximo: Adicionar Metadados",

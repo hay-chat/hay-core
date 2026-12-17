@@ -1,0 +1,303 @@
+{
+  "helpCenter": {
+    "title": "Helpcentrum",
+    "description": "Publiceer je documenten als openbare website die je klanten kunnen doorzoeken en lezen.",
+    "loading": "Je helpcentrum wordt geladen...",
+    "loadFailed": "We konden je helpcentrum niet laden.",
+    "tryAgain": "Opnieuw proberen",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd",
+    "copyFailed": "Kopiëren is mislukt. Selecteer de tekst en kopieer hem zelf.",
+    "untitled": "Naamloos",
+    "live": "Live",
+    "offline": "Offline",
+    "reset": "Herstellen",
+    "saveChanges": "Wijzigingen opslaan",
+    "saved": "Wijzigingen opgeslagen",
+    "saveFailed": "Je wijzigingen konden niet worden opgeslagen",
+    "cancel": "Annuleren",
+    "opensInNewTab": "(opent in een nieuw tabblad)",
+    "disabled": {
+      "title": "Helpcentra zijn op deze server niet ingesteld",
+      "description": "Deze server heeft geen helpcentrumdomein, dus er is geen plek om een site te publiceren. Host je Hay zelf? Stel dan HELP_CENTER_DOMAIN in de omgeving van de server in en start hem opnieuw."
+    },
+    "notLive": {
+      "title": "Je helpcentrum is nog niet live",
+      "description": "Niemand buiten je team kan het zien. Voeg je content toe, bekijk de preview en ga daarna live via het tabblad Overzicht."
+    },
+    "tabs": {
+      "overview": "Overzicht",
+      "content": "Content",
+      "appearance": "Weergave",
+      "domain": "Domein"
+    },
+    "unsaved": {
+      "marker": "heeft niet-opgeslagen wijzigingen",
+      "title": "Verlaten zonder op te slaan?",
+      "description": "Je wijzigingen in de weergave zijn niet opgeslagen. Als je nu weggaat, gaan ze verloren.",
+      "leave": "Pagina verlaten"
+    },
+    "basics": {
+      "name": "Naam",
+      "namePlaceholder": "Acme Helpcentrum",
+      "nameHint": "Wordt bovenaan de site en in browsertabbladen getoond.",
+      "address": "Adres",
+      "addressCurrent": "{address} is je huidige adres.",
+      "addressAvailable": "{address} is beschikbaar.",
+      "addressChecking": "Dit adres wordt gecontroleerd...",
+      "addressCheckFailed": "We konden dit adres nu niet controleren. Je kunt verdergaan: het wordt opnieuw gecontroleerd als je opslaat.",
+      "addressTooShort": "Gebruik minstens 3 tekens.",
+      "addressTooLong": "Gebruik maximaal 63 tekens.",
+      "addressInvalid": "Gebruik alleen kleine letters, cijfers en koppeltekens, en begin en eindig met een letter of cijfer.",
+      "addressReserved": "Dat adres is gereserveerd. Kies een ander.",
+      "addressTaken": "Dat adres is al in gebruik. Kies een ander.",
+      "language": "Taal",
+      "languageHint": "De taal van de labels van de site zelf, zoals het zoekvak. Je artikelen worden getoond zoals ze geschreven zijn."
+    },
+    "theme": {
+      "accentColor": "Accentkleur",
+      "accentColorPicker": "Kies een accentkleur",
+      "colorInvalid": "Voer een hexkleur van 6 tekens in, zoals #2747d6.",
+      "contrastWarning": "Op een witte pagina heeft deze kleur een contrast van {ratio}:1, lager dan de 4.5:1 die tekst nodig heeft. Links worden daarom in de gewone tekstkleur getoond in plaats van in deze kleur; knoppen blijven leesbaar.",
+      "font": "Lettertype",
+      "brandColors": "Van je website",
+      "useBrandColor": "{color} gebruiken",
+      "fontSource": "Sans, Serif, Rounded en Mono worden geladen via Google Fonts. Systeem gebruikt de eigen lettertypen van elke bezoeker en laadt niets.",
+      "fonts": {
+        "sans": "Sans",
+        "serif": "Serif",
+        "rounded": "Rounded",
+        "mono": "Mono",
+        "system": "Systeem"
+      },
+      "layout": "Indeling van de startpagina",
+      "layouts": {
+        "cards": "Kaarten",
+        "cardsHint": "Eén kaart per collectie.",
+        "list": "Lijst",
+        "listHint": "Elk artikel staat onder zijn collectie."
+      },
+      "heroTitle": "Titel van de hero",
+      "heroTitlePlaceholder": "Waarmee kunnen we je helpen?",
+      "heroSubtitle": "Ondertitel van de hero",
+      "heroSubtitlePlaceholder": "Doorzoek onze handleidingen of blader per onderwerp.",
+      "showPoweredBy": "\"Powered by Hay\" tonen",
+      "presets": "Thema",
+      "presetsHint": "Begin met een kant-en-klare stijl en pas daarna alles hieronder aan.",
+      "presetCustomised": "Aangepast vanuit {name}.",
+      "presetSample": "Helpcentrum",
+      "presetNames": {
+        "classic": "Klassiek",
+        "aurora": "Aurora",
+        "minimal": "Minimaal",
+        "midnight": "Middernacht",
+        "editorial": "Redactioneel",
+        "playful": "Speels"
+      },
+      "colorScheme": "Kleurenschema",
+      "colorSchemeOptions": {
+        "auto": "Automatisch",
+        "light": "Licht",
+        "dark": "Donker"
+      },
+      "corners": "Hoeken",
+      "cornersOptions": {
+        "sharp": "Scherp",
+        "rounded": "Afgerond",
+        "pill": "Pil"
+      },
+      "hero": "Hero",
+      "heroStyle": "Achtergrond",
+      "heroStyleOptions": {
+        "solid": "Accent",
+        "gradient": "Kleurverloop",
+        "tint": "Tint",
+        "image": "Afbeelding",
+        "plain": "Geen"
+      },
+      "heroGradientFrom": "Begin van het kleurverloop",
+      "heroGradientFromPicker": "Kies de beginkleur van het kleurverloop",
+      "heroGradientTo": "Einde van het kleurverloop",
+      "heroGradientToPicker": "Kies de eindkleur van het kleurverloop",
+      "gradientContrastWarning": "Zwarte noch witte tekst haalt 4.5:1 aan beide uiteinden van dit kleurverloop (beste: {ratio}:1). Maak beide kleuren lichter of beide donkerder.",
+      "heroGradientDirection": "Richting",
+      "heroGradientDirectionOptions": {
+        "diagonal": "Diagonaal",
+        "right": "Horizontaal",
+        "down": "Omlaag"
+      },
+      "heroImage": "Achtergrondafbeelding",
+      "heroImageAlt": "Huidige hero-afbeelding",
+      "heroImageUpload": "Afbeelding uploaden",
+      "heroImageReplace": "Vervangen",
+      "heroImageRemove": "Verwijderen",
+      "heroImageHint": "JPEG, PNG of WebP, maximaal 5 MB; een brede foto werkt het best. De afbeelding wordt opgeslagen zodra je hem uploadt; je andere wijzigingen wanneer je opslaat.",
+      "heroImageMissing": "Zolang je geen afbeelding uploadt, toont de hero je accentkleur.",
+      "heroImageTooLarge": "Die afbeelding is groter dan 5 MB.",
+      "heroOverlay": "Afbeelding donkerder maken",
+      "heroOverlayOptions": {
+        "light": "Een beetje",
+        "medium": "Gemiddeld",
+        "strong": "Veel"
+      },
+      "heroOverlayHint": "De tekst in de hero is wit. Maak een lichte foto donkerder zodat de tekst leesbaar blijft.",
+      "heroAlign": "Uitlijning",
+      "heroAlignOptions": {
+        "center": "Gecentreerd",
+        "left": "Links"
+      }
+    },
+    "collection": {
+      "title": "Titel",
+      "titlePlaceholder": "Aan de slag",
+      "description": "Beschrijving",
+      "descriptionPlaceholder": "Wat bezoekers hier vinden",
+      "icon": "Pictogram",
+      "iconSuggestions": "Voorgestelde pictogrammen",
+      "iconPlaceholder": "Elke emoji",
+      "iconHint": "Kies er hierboven een of typ een emoji. Laat het leeg voor geen pictogram."
+    },
+    "picker": {
+      "search": "Documenten zoeken",
+      "searchPlaceholder": "Zoeken op titel",
+      "loadFailed": "We konden je documenten niet laden.",
+      "noMatches": "Geen documenten gevonden voor je zoekopdracht.",
+      "noDocuments": "Je hebt nog geen documenten. Maak of importeer er eerst een paar onder Documenten.",
+      "alreadyHere": "Al in deze collectie",
+      "inCollection": "In {collection} (wordt verplaatst)",
+      "notPublished": "Niet gepubliceerd",
+      "previous": "Vorige",
+      "next": "Volgende",
+      "pageOf": "Pagina {page} van {total}"
+    },
+    "setup": {
+      "steps": {
+        "label": "Installatiestappen",
+        "basics": "Basis",
+        "brand": "Merk",
+        "content": "Content"
+      },
+      "basics": {
+        "title": "Geef je helpcentrum een naam",
+        "description": "Kies hoe het heet en waar mensen het vinden. Je kunt dit later allemaal wijzigen."
+      },
+      "brand": {
+        "title": "Maak het helemaal van jou",
+        "description": "Kies een kleur, een lettertype en een indeling. Daarna kun je ze verfijnen met een live preview."
+      },
+      "content": {
+        "title": "Voeg je eerste collectie toe",
+        "description": "Collecties groeperen verwante artikelen, zoals Aan de slag of Facturatie. Je kunt dit overslaan en later content toevoegen.",
+        "documents": "Documenten voor deze collectie"
+      },
+      "back": "Terug",
+      "continue": "Doorgaan",
+      "skipContent": "Overslaan en aanmaken",
+      "create": "Helpcentrum aanmaken",
+      "createFailed": "Je helpcentrum kon niet worden aangemaakt",
+      "created": "Helpcentrum aangemaakt",
+      "createdNotLive": "Het is nog niet live. Bekijk het en ga live zodra je klaar bent.",
+      "createdPartly": "Je helpcentrum is aangemaakt, maar een deel van de installatie is niet afgerond. Controleer de tabbladen Content en Weergave."
+    },
+    "articles": {
+      "publicNotice": "Door toe te voegen worden deze documenten als openbaar gemarkeerd. Zodra je site live is, kan iedereen op internet de gepubliceerde documenten lezen.",
+      "addTitle": "Artikelen toevoegen aan {collection}",
+      "addDescription": "Kies de documenten die in deze collectie moeten verschijnen. Een document kan maar in één collectie tegelijk staan.",
+      "addConfirm": "Artikelen toevoegen | 1 artikel toevoegen | {count} artikelen toevoegen",
+      "added": "Artikelen toegevoegd"
+    },
+    "overview": {
+      "statusTitle": "Je site",
+      "liveDescription": "Je helpcentrum is live: iedereen op internet kan het openen.",
+      "offlineDescription": "Je helpcentrum is offline: bezoekers zien een pagina \"niet gevonden\".",
+      "copyAddress": "Siteadres kopiëren",
+      "liveArticles": "Er zijn nog geen artikelen klaar om te tonen. | 1 artikel is klaar om te tonen. | {count} artikelen zijn klaar om te tonen.",
+      "goLive": "Live gaan",
+      "goOffline": "Offline halen",
+      "preview": "Preview",
+      "detailsTitle": "Gegevens",
+      "detailsDescription": "De naam, het adres en de taal van je helpcentrum.",
+      "addressChangeWarning": "Als je het adres wijzigt, werken links naar het oude adres niet meer, ook links die mensen hebben opgeslagen of gedeeld.",
+      "searchIndexing": "Zoekmachines mogen deze site indexeren",
+      "searchIndexingHint": "Zet dit uit om zoekmachines zoals Google te vragen je helpcentrum niet op te nemen.",
+      "goLiveTitle": "Live gaan?",
+      "goLiveDescription": "Je helpcentrum wordt openbaar op {url}. Er zijn nog geen artikelen klaar om te tonen, dus bezoekers zien een lege site. | Je helpcentrum wordt openbaar op {url}. 1 artikel wordt zichtbaar voor iedereen op internet. | Je helpcentrum wordt openbaar op {url}. {count} artikelen worden zichtbaar voor iedereen op internet.",
+      "goOfflineTitle": "Je helpcentrum offline halen?",
+      "goOfflineDescription": "Bezoekers zien een pagina \"niet gevonden\" en links naar je artikelen werken niet meer totdat je weer live gaat. Er wordt niets verwijderd.",
+      "nowLive": "Je helpcentrum is live",
+      "nowOffline": "Je helpcentrum is offline"
+    },
+    "content": {
+      "intro": "Een artikel verschijnt op je site wanneer het document gepubliceerd en openbaar is en in een collectie staat.",
+      "newCollection": "Nieuwe collectie",
+      "loadFailed": "We konden je collecties niet laden.",
+      "emptyTitle": "Nog geen collecties",
+      "emptyDescription": "Collecties groeperen verwante artikelen op je site. Maak er een aan en voeg er daarna documenten aan toe.",
+      "articleCount": "Geen artikelen | 1 artikel | {count} artikelen",
+      "moveCollectionUp": "{title} omhoog verplaatsen",
+      "moveCollectionDown": "{title} omlaag verplaatsen",
+      "editCollection": "{title} bewerken",
+      "deleteCollection": "{title} verwijderen",
+      "noArticles": "Deze collectie heeft nog geen artikelen.",
+      "notLive": {
+        "draft": "Niet live: concept",
+        "unpublished": "Niet live: niet gepubliceerd",
+        "notPublic": "Niet live: niet openbaar"
+      },
+      "moveArticleUp": "{title} omhoog verplaatsen",
+      "moveArticleDown": "{title} omlaag verplaatsen",
+      "removeArticle": "{title} uit deze collectie verwijderen",
+      "addArticles": "Artikelen toevoegen",
+      "editCollectionTitle": "Collectie bewerken",
+      "collectionDialogHint": "Bezoekers zien de titel, beschrijving en het pictogram op de startpagina van je site.",
+      "create": "Collectie aanmaken",
+      "deleteTitle": "{title} verwijderen?",
+      "deleteDescription": "De collectie en haar plek op je site worden verwijderd, en de artikelen verdwijnen uit het helpcentrum. De documenten zelf worden niet verwijderd.",
+      "deleteConfirm": "Collectie verwijderen",
+      "deleted": "Collectie verwijderd",
+      "articleRemoved": "Artikel uit het helpcentrum verwijderd",
+      "stillPublicHint": "De documenten zijn nog steeds als openbaar gemarkeerd. Je kunt dat op de pagina van elk document wijzigen."
+    },
+    "appearance": {
+      "title": "Weergave",
+      "description": "Wijzigingen zie je meteen in de preview. Bezoekers zien ze zodra je opslaat.",
+      "previewTitle": "Preview",
+      "previewWidth": "Breedte van de preview",
+      "desktop": "Desktop",
+      "mobile": "Mobiel",
+      "previewUnsaved": "Je niet-opgeslagen wijzigingen worden getoond.",
+      "previewSaved": "Je site wordt getoond zoals opgeslagen.",
+      "previewFrameTitle": "Preview van je helpcentrum",
+      "previewUnavailable": "De preview is nu niet beschikbaar. Je kunt je instellingen nog steeds wijzigen en opslaan."
+    },
+    "domain": {
+      "title": "Eigen domein",
+      "connected": "Gekoppeld",
+      "pending": "In afwachting",
+      "description": "Laat je helpcentrum draaien op je eigen domein. Je ingebouwde adres, {address}, blijft hoe dan ook werken.",
+      "inputLabel": "Domein",
+      "add": "Domein toevoegen",
+      "addHint": "Gebruik een subdomein dat je beheert, zoals help.jouwbedrijf.nl. Je voegt één DNS-record toe om te bewijzen dat het van jou is.",
+      "addFailed": "Dat domein kon niet worden toegevoegd.",
+      "pendingIntro": "Om {domain} te koppelen, voeg je een van deze records toe waar je de DNS beheert. Controleer daarna.",
+      "recordType": "Type",
+      "recordName": "Naam",
+      "recordValue": "Waarde",
+      "recommended": "Aanbevolen",
+      "alternative": "Alternatief",
+      "copyName": "{type}-naam kopiëren",
+      "copyValue": "{type}-waarde kopiëren",
+      "recordsHint": "Gebruik het CNAME-record als dat kan: dat stuurt bezoekers ook naar je helpcentrum. Verbergt je DNS-provider CNAME-records, bijvoorbeeld als het domein via Cloudflare wordt geproxied? Voeg dan het TXT-record toe om te bewijzen dat het domein van jou is.",
+      "checkNow": "Nu controleren",
+      "checkedAt": "Laatst gecontroleerd op {date}.",
+      "verifyFailed": "We konden het domein nu niet controleren. Probeer het zo meteen opnieuw.",
+      "verified": "Domein gekoppeld",
+      "verifiedAt": "Geverifieerd op {date}.",
+      "httpsNote": "Nadat een nieuw domein is geverifieerd, kan het een paar minuten duren voordat HTTPS werkt.",
+      "remove": "Domein verwijderen",
+      "removeTitle": "{domain} verwijderen?",
+      "removeDescription": "Je helpcentrum is dan niet meer bereikbaar op dit domein, en links die het gebruiken werken niet meer. Het blijft beschikbaar op {address}.",
+      "removed": "Domein verwijderd"
+    }
+  }
+}
