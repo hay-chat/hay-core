@@ -1,0 +1,188 @@
+{
+  "aiActions": {
+    "categories": {
+      "refund": "Remboursements",
+      "cancel": "Annulations",
+      "discount": "Réductions et codes promo",
+      "exchange": "Échanges et remplacements d'articles",
+      "return": "Retours",
+      "address_change": "Changements d'adresse",
+      "customer_update": "Modifications des informations client",
+      "note": "Notes de commande et renvois d'e-mails",
+      "destructive": "Suppressions, modifications de configuration et réponses aux litiges",
+      "other_write": "Autres actions"
+    },
+    "settings": {
+      "title": "Actions",
+      "headTitle": "Paramètres des actions - Hay.chat",
+      "description": "Choisissez les actions pour lesquelles Hay.chat doit demander l'accord d'une personne avant de les exécuter dans votre boutique.",
+      "approval": {
+        "title": "Approbation avant l'exécution des actions",
+        "description": "Lorsqu'une action nécessite une approbation, Hay.chat indique au client qu'il l'a demandée et attend. Une personne l'approuve ou la refuse depuis la conversation ou la boîte de réception.",
+        "master": "Demander l'accord d'une personne avant ces actions",
+        "masterOffHint": "L'approbation est désactivée. Hay.chat exécute chaque action immédiatement, sauf celles pour lesquelles un playbook demande une approbation.",
+        "categoriesLabel": "Approbation requise",
+        "moneyBadge": "Argent",
+        "unclassifiedNote": "Les suppressions, les modifications de configuration et les actions d'intégrations qui n'indiquent pas ce qu'elles font nécessitent toujours une approbation lorsque l'approbation est activée."
+      },
+      "threshold": {
+        "label": "Approuver automatiquement les remboursements et réductions jusqu'à",
+        "help": "Dans la devise de la commande. Les remboursements et réductions inférieurs ou égaux à ce montant sont exécutés sans approbation. 0 signifie que chacun nécessite une approbation. Les annulations nécessitent toujours une approbation lorsqu'elles sont activées."
+      },
+      "confirmation": {
+        "title": "Confirmation du client",
+        "description": "Avant une action, Hay.chat indique précisément au client ce qu'il va faire et lui demande « Je continue ? ». Il ne poursuit qu'après la réponse du client.",
+        "label": "Demander d'abord la confirmation du client",
+        "cancelNote": "Toujours activé pour les annulations, même lorsque cette option est désactivée."
+      },
+      "approvers": {
+        "title": "Qui peut approuver",
+        "description": "Le propriétaire peut toujours approuver. Choisissez les autres rôles qui peuvent approuver ou refuser des actions.",
+        "admin": "Administrateurs",
+        "member": "Membres",
+        "contributor": "Contributeurs"
+      },
+      "ownerOnly": "Seul le propriétaire de l'organisation peut désactiver l'approbation, relever le montant d'approbation automatique ou modifier qui approuve. Vous pouvez toujours activer l'approbation.",
+      "save": "Enregistrer les modifications",
+      "saved": "Paramètres des actions enregistrés",
+      "saveFailed": "Impossible d'enregistrer les paramètres des actions",
+      "loadFailed": "Impossible de charger les paramètres des actions",
+      "typedConfirm": {
+        "title": "Désactiver l'approbation ?",
+        "description": "Ces actions seront exécutées sans que personne ne les voie avant : {list}.",
+        "instruction": "Saisissez {word} pour confirmer.",
+        "word": "CONFIRMER",
+        "confirm": "Désactiver l'approbation"
+      }
+    },
+    "playbook": {
+      "title": "Approbation dans ce playbook",
+      "description": "Tant que ce playbook est actif, ces actions attendent toujours une personne, même sous le montant d'approbation automatique ou lorsque l'approbation est désactivée dans Paramètres > Actions. Un playbook peut seulement ajouter une approbation, jamais la retirer.",
+      "orgRequired": "Nécessite déjà une approbation dans Paramètres > Actions",
+      "saved": "Paramètres d'approbation enregistrés",
+      "saveFailed": "Impossible d'enregistrer les paramètres d'approbation"
+    },
+    "approvals": {
+      "title": "En attente de votre approbation",
+      "description": "Actions que l'IA a demandé à exécuter. Rien ne se passe tant que personne n'a décidé.",
+      "select": "Sélectionner {name}",
+      "selectHint": "Sélectionnez des demandes d'un même type pour les approuver ensemble.",
+      "selected": "{count} sélectionnée(s)",
+      "total": "Total {amount}",
+      "noAmountCount": "{count} sans montant",
+      "approveSelected": "Approuver {count}",
+      "approve": "Approuver",
+      "approveAmount": "Approuver {amount}",
+      "editAmount": "Réduire le montant",
+      "amountLabel": "Montant (au maximum {max})",
+      "amountHelp": "Vous pouvez seulement le réduire, jamais l'augmenter.",
+      "reject": "Refuser",
+      "rejectReason": "Motif (l'IA l'utilise pour expliquer au client)",
+      "confirmReject": "Refuser la demande",
+      "open": "Ouvrir la conversation",
+      "noAmount": "Aucun montant indiqué",
+      "untitled": "Conversation",
+      "approvedDone": "Approuvée et exécutée.",
+      "approvedFailed": "Approuvée, mais l'exécution a échoué. L'IA indiquera au client qu'elle n'a pas été effectuée.",
+      "rejected": "Refusée. L'IA en informera le client.",
+      "failed": "Impossible d'enregistrer la décision",
+      "conversationClosed": "Cette conversation est fermée, rien n'a donc été exécuté. Rouvrez-la pour approuver, ou refusez.",
+      "invalidAmount": "Le montant peut seulement être réduit et doit être supérieur à zéro.",
+      "bulkDone": "{count} approuvée(s)",
+      "bulkPartial": "{done} approuvée(s), {notDone} non effectuée(s). Vérifiez-les dans leurs conversations.",
+      "loadFailed": "Impossible de charger les approbations"
+    },
+    "graduation": {
+      "message": "Vous avez approuvé {approved} demandes de {category} sur {total} au cours des 30 derniers jours, la plus élevée étant de {amount}. Approuver automatiquement les remboursements et réductions jusqu'à {amount} ?",
+      "apply": "Approuver automatiquement jusqu'à {amount}",
+      "dismiss": "Pas maintenant",
+      "confirmTitle": "Approuver automatiquement jusqu'à {amount} ?",
+      "confirmDescription": "Les remboursements et réductions inférieurs ou égaux à {amount} seront exécutés sans demander l'accord d'une personne. Les montants supérieurs attendront toujours une approbation. Vous pouvez modifier ce réglage dans Paramètres > Actions.",
+      "confirm": "Activer l'approbation automatique",
+      "applied": "Les remboursements et réductions jusqu'à {amount} sont désormais exécutés sans approbation.",
+      "applyFailed": "Impossible de modifier le montant d'approbation automatique",
+      "noun": {
+        "refund": "remboursement",
+        "discount": "réduction"
+      }
+    },
+    "toolErrors": {
+      "generic": "Cette action a échoué.",
+      "codes": {
+        "BAD_INPUT": "L'IA a envoyé des informations que la boutique n'a pas pu accepter, comme un numéro ou un format de commande erroné.",
+        "NOT_FOUND": "La boutique n'a pas trouvé la commande, le client ou l'article demandé par l'IA.",
+        "PRECONDITION": "L'état actuel de la commande ne permet pas cette action.",
+        "PROVIDER_REFUSED": "La boutique a refusé la demande.",
+        "AUTH_FAILED": "La connexion à cette intégration a expiré ou a été révoquée. Reconnectez-la dans Intégrations.",
+        "SCOPE_MISSING": "Il manque à l'intégration une autorisation nécessaire à cette action. Reconnectez-la dans Intégrations et accordez l'accès demandé.",
+        "RATE_LIMITED": "La boutique reçoit trop de requêtes en ce moment. Cela devrait refonctionner d'ici quelques minutes.",
+        "PROVIDER_DOWN": "Le service de la boutique n'a pas répondu. Réessayez plus tard.",
+        "OUTCOME_UNKNOWN": "La boutique n'a pas confirmé si l'opération a abouti. Vérifiez la commande dans votre boutique avant de réessayer.",
+        "NEEDS_APPROVAL": "Le montant dépasse la limite définie pour l'intégration, il nécessite donc l'approbation d'une personne.",
+        "INTERNAL": "Une erreur inattendue s'est produite lors de l'exécution de cette action.",
+        "APPROVAL_REJECTED": "Un membre de l'équipe a refusé cette demande."
+      },
+      "reasons": {
+        "ALREADY_HAS_COUPON": "Ce client a déjà un code promo non utilisé.",
+        "GOODWILL_CHECK_INCOMPLETE": "Impossible de confirmer que ce client n'a pas de geste commercial non utilisé, aucun n'a donc été créé.",
+        "EXCEEDS_REFUNDABLE": "Le montant dépasse ce qui peut encore être remboursé sur cette commande.",
+        "CUSTOMER_MISMATCH": "La commande n'appartient pas à ce client.",
+        "ALREADY_CANCELLED": "La commande a déjà été annulée.",
+        "ALREADY_SHIPPED": "La commande a déjà été expédiée.",
+        "NOT_SUPPORTED": "La boutique ne prend pas en charge cette action.",
+        "RECORD_ONLY_NOT_ALLOWED": "Cette commande a été payée via une passerelle de paiement : un remboursement ne peut donc pas être simplement enregistré sans rembourser l'argent.",
+        "OUT_OF_STOCK": "L'article est en rupture de stock.",
+        "NO_EMAIL": "Aucune adresse e-mail à laquelle envoyer.",
+        "NO_CUSTOMER": "Aucun client n'est associé à cette commande.",
+        "NO_ACCOUNT": "Ce client n'a pas de compte dans la boutique.",
+        "NOT_PAID": "La commande n'a pas été payée.",
+        "IDENTITY_MISMATCH": "Les informations du client ne correspondent pas à la commande.",
+        "FULFILLMENT_IN_PROGRESS": "La commande est déjà en cours de préparation pour l'expédition.",
+        "EMAIL_MISMATCH": "L'e-mail indiqué ne correspond pas à la commande.",
+        "COUPON_CREATE_FAILED": "La boutique n'a pas pu créer le code promo.",
+        "COUPONS_DISABLED": "Les codes promo sont désactivés dans la boutique.",
+        "BALANCE_DUE": "La modification laisserait un montant à payer au client, rien n'a donc été modifié.",
+        "ALREADY_REFUNDED": "Cela a déjà été remboursé.",
+        "UNSUPPORTED_WC_VERSION": "La version du logiciel de la boutique ne prend pas en charge cette action.",
+        "PRICE_HIGHER": "Le nouvel article coûte plus cher que ce que le client a payé.",
+        "PENDING_REFUND": "Un remboursement est déjà en cours pour cette commande.",
+        "NOT_RETURNABLE": "Cet article ne peut pas être retourné.",
+        "NOT_REFUNDABLE": "Cette commande ne peut pas être remboursée.",
+        "NOT_PRE_DISPATCH": "La commande a dépassé l'étape où elle pouvait encore être modifiée.",
+        "NOT_PENDING": "La commande n'est pas en attente de paiement, il n'y a donc pas de lien de paiement à envoyer.",
+        "FULLY_REFUNDED": "La commande a déjà été entièrement remboursée.",
+        "EMAIL_FAILED": "L'e-mail n'a pas pu être envoyé.",
+        "DIFFERENT_PRODUCT": "Un échange ne peut modifier que la taille ou la couleur d'un même produit.",
+        "ALREADY_DISPATCHED": "La commande a déjà été expédiée."
+      }
+    },
+    "log": {
+      "title": "Journal des actions",
+      "headTitle": "Journal des actions - Hay.chat",
+      "description": "Tous les appels d'outils effectués par l'IA dans les conversations, du plus récent au plus ancien. Une action approuvée apparaît deux fois : une fois lors de l'envoi pour approbation et une fois lors de son exécution.",
+      "refresh": "Actualiser",
+      "filters": {
+        "tool": "Outil",
+        "platform": "Plateforme",
+        "outcome": "Résultat",
+        "all": "Tous"
+      },
+      "outcomes": {
+        "success": "Effectuée",
+        "error": "Échec",
+        "simulated": "Simulation",
+        "held": "Envoyée pour approbation",
+        "confirming": "Confirmation du client en cours"
+      },
+      "builtIn": "Intégré",
+      "readOnly": "Lecture seule",
+      "openConversation": "Ouvrir la conversation",
+      "empty": "Aucune action pour le moment. Les appels d'outils de l'IA apparaîtront ici.",
+      "emptyFiltered": "Aucune action ne correspond à ces filtres.",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "pageOf": "Page {page} sur {pages}",
+      "loadFailed": "Impossible de charger le journal des actions"
+    }
+  }
+}

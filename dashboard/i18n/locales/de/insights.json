@@ -1,0 +1,204 @@
+{
+  "insights": {
+    "feedback": {
+      "title": "Feedback",
+      "description": "Bewertungen, die dein Team KI-Antworten gegeben hat. Öffne eine Bewertung, um die Antwort in ihrer Konversation zu sehen.",
+      "seoTitle": "Feedback - Hay.chat",
+      "refresh": "Aktualisieren",
+      "exportCsv": "CSV exportieren",
+      "unknownSource": "Unbekannt",
+      "stats": {
+        "total": "Feedback gesamt",
+        "positive": "Positiv",
+        "negative": "Negativ",
+        "positiveRate": "Positivquote"
+      },
+      "ratings": {
+        "good": "Gut",
+        "bad": "Schlecht",
+        "neutral": "Neutral"
+      },
+      "filters": {
+        "title": "Filter",
+        "rating": "Bewertung",
+        "allRatings": "Alle Bewertungen",
+        "source": "Quelle",
+        "allSources": "Alle Quellen",
+        "startDate": "Startdatum",
+        "endDate": "Enddatum"
+      },
+      "list": {
+        "title": "Feedback-Verlauf",
+        "count": "{count} Feedback-Eintrag | {count} Feedback-Einträge",
+        "loading": "Feedback wird geladen...",
+        "empty": "Kein Feedback entspricht diesen Filtern",
+        "reviewer": "Bewertet von {email}",
+        "openConversation": "Konversation öffnen",
+        "showing": "{from}–{to} von {total}",
+        "previous": "Zurück",
+        "next": "Weiter"
+      }
+    },
+    "page": {
+      "title": "Insights",
+      "description": "Muster in deinen Konversationen und den Bewertungen deines Teams: was die KI falsch macht, was funktioniert und was du ändern solltest. Jede Nacht aktualisiert.",
+      "seoTitle": "Insights - Hay.chat",
+      "refresh": "Aktualisieren",
+      "settings": "Einstellungen",
+      "counts": {
+        "open": "Offen",
+        "new": "Neu",
+        "positive": "Positiv",
+        "addressed": "Bearbeitet",
+        "fixedRate": "Behoben nach Bearbeitung",
+        "fixedRateValue": "{fixed} von {measured}",
+        "fixedRateNone": "Noch nicht gemessen"
+      },
+      "filters": {
+        "polarity": "Polarität",
+        "state": "Status",
+        "actionType": "Vorgeschlagene Aktion",
+        "window": "Zeitraum",
+        "minSize": "Mindestanzahl Konversationen",
+        "all": "Alle",
+        "open": "Offen (neu, zur Kenntnis genommen, in Arbeit)",
+        "allStates": "Alle Status",
+        "days": "Letzte {days} Tage"
+      },
+      "polarity": {
+        "negative": "Problem",
+        "positive": "Funktioniert gut",
+        "neutral": "Neutral"
+      },
+      "states": {
+        "new": "Neu",
+        "acknowledged": "Zur Kenntnis genommen",
+        "in_progress": "In Arbeit",
+        "addressed": "Bearbeitet",
+        "rejected": "Abgelehnt",
+        "archived": "Archiviert"
+      },
+      "actionTypes": {
+        "playbook_edit": "Playbook bearbeiten",
+        "new_playbook": "Neues Playbook",
+        "knowledge_edit": "Wissen korrigieren",
+        "knowledge_add": "Wissen ergänzen",
+        "setup": "Einrichtung",
+        "policy_ambiguity": "Unklare Richtlinie",
+        "product_bug": "Produktfehler",
+        "ux_confusion": "Unklarheit auf der Website",
+        "support_training": "Teamschulung",
+        "none": "Keine Aktion"
+      },
+      "sources": {
+        "ai_review": "Konversationsauswertung",
+        "user_feedback": "Teambewertung",
+        "docs_audit": "Dokumentenprüfung"
+      },
+      "list": {
+        "count": "{count} Insight | {count} Insights",
+        "empty": "Keine Insights entsprechen diesen Filtern",
+        "emptyDescription": "Insights erscheinen nach der nächtlichen Analyse, sobald ein Muster in mindestens {min} Konversationen auftaucht. Positive Muster erscheinen hier ebenfalls.",
+        "periodSize": "{count} in diesem Zeitraum",
+        "conversations": "{count} Konversationen",
+        "lastSeen": "Zuletzt gesehen {date}",
+        "untitled": "Unbenanntes Muster",
+        "recurring": "Wieder aufgetreten",
+        "archiveSuggested": "Seit 45 Tagen keine neuen Konversationen",
+        "docsAudit": "Dokumentenprüfung",
+        "backfilling": "Deine Konversationen der letzten 30 Tage werden ausgewertet. Neue Insights erscheinen hier nach der Analyse.",
+        "loadError": "Insights konnten nicht geladen werden"
+      },
+      "detail": {
+        "back": "Alle Insights",
+        "loadError": "Dieses Insight konnte nicht geladen werden",
+        "hypothesis": "Wahrscheinliche Ursache",
+        "stats": {
+          "periodSize": "In den letzten 30 Tagen",
+          "total": "Insgesamt",
+          "conversations": "Konversationen",
+          "takeovers": "An das Team übergeben",
+          "firstSeen": "Zuerst gesehen",
+          "lastSeen": "Zuletzt gesehen"
+        },
+        "breakdown": {
+          "channels": "Kanäle",
+          "sources": "Quellen",
+          "polarity": "Stimmung"
+        },
+        "evidence": "Belege",
+        "evidenceHint": "Kurze Auszüge ohne personenbezogene Daten. Links öffnen die Konversation, solange sie noch gespeichert ist.",
+        "paraphrases": "Was Käufer gefragt haben, in anderen Worten",
+        "openConversation": "Konversation öffnen",
+        "conversationGone": "Konversation nicht mehr gespeichert",
+        "recent": "Letzte Konversationen",
+        "untitledConversation": "Konversation",
+        "audit": "Verlauf",
+        "auditEmpty": "Noch keine Änderungen",
+        "auditSystem": "Hay.chat",
+        "auditRecurred": "Das Muster ist nach der Bearbeitung wieder aufgetreten",
+        "auditMerged": "Mit einem ähnlichen Insight zusammengeführt",
+        "lifecycle": "Status",
+        "suggestedAction": "Vorgeschlagene Aktion",
+        "actions": {
+          "acknowledged": "Zur Kenntnis nehmen",
+          "in_progress": "Starten",
+          "addressed": "Als bearbeitet markieren",
+          "rejected": "Ablehnen",
+          "archived": "Archivieren",
+          "new": "Wieder öffnen"
+        },
+        "stateChanged": "Insight aktualisiert",
+        "stateError": "Dieses Insight konnte nicht aktualisiert werden",
+        "rejectTitle": "Dieses Insight ablehnen?",
+        "rejectDescription": "Sag uns warum, damit der Grund im Verlauf bleibt. An deiner KI ändert sich nichts.",
+        "rejectReason": "Grund (optional)",
+        "rejectConfirm": "Ablehnen",
+        "fixed": {
+          "title": "Nach der Bearbeitung",
+          "watching": "Beobachtung: Wir vergleichen die nächsten {days} Tage mit den 30 Tagen davor.",
+          "fixed": "Behoben: jetzt {after} pro Woche, vorher {before}.",
+          "improved": "Verbessert: jetzt {after} pro Woche, vorher {before}.",
+          "notFixed": "Noch nicht behoben: jetzt {after} pro Woche, vorher {before}."
+        },
+        "archiveSuggestion": "Seit 45 Tagen keine neuen Konversationen. Du kannst dieses Insight archivieren.",
+        "approve": {
+          "playbook_edit": "Playbook-Änderung vorschlagen",
+          "knowledge": "Wissenskorrektur vorschlagen",
+          "task": "Aufgabe erstellen",
+          "hintPlaybook": "Öffnet eine vorgeschlagene Änderung des Playbooks zur Prüfung. Beim Speichern entsteht ein Entwurf; neue Konversationen erreicht er erst nach dem Veröffentlichen.",
+          "hintKnowledge": "Öffnet eine vorgeschlagene Änderung deines Wissens zur Prüfung, bevor etwas gespeichert wird.",
+          "hintTask": "Das erfordert eine Änderung außerhalb der KI. Wir behalten es hier als Aufgabe, damit du es verfolgen kannst.",
+          "error": "Der Vorschlag konnte nicht vorbereitet werden",
+          "draftSaved": "Entwurf gespeichert. Veröffentliche das Playbook, um es in neuen Konversationen zu verwenden.",
+          "openPlaybook": "Playbook öffnen",
+          "knowledgeSaved": "Wissen gespeichert und Insight als bearbeitet markiert",
+          "taskTitle": "Aufgabe",
+          "taskDescription": "Kopiere das in deinen Aufgabentracker oder behalte es hier. Markiere das Insight als bearbeitet, wenn es erledigt ist.",
+          "copy": "Kopieren",
+          "copied": "Kopiert",
+          "newPlaybook": "Playbook erstellen"
+        },
+        "auditApproved": "Freigegeben; ein Vorschlag wurde zur Prüfung geöffnet"
+      },
+      "settingsDialog": {
+        "title": "Insights-Einstellungen",
+        "description": "Die Startwerte passen für die meisten Shops. Änderungen gelten ab der nächsten nächtlichen Analyse.",
+        "minClusterSize": "Mindestanzahl Konversationen, bevor ein Insight erscheint",
+        "digestEnabled": "Wöchentliche Zusammenfassung per E-Mail an Inhaber und Admins",
+        "advanced": "Erweitert: Ähnlichkeit",
+        "joinThreshold": "Zuordnungsähnlichkeit (0,70 bis 0,98)",
+        "mergeThreshold": "Zusammenführungsähnlichkeit (0,75 bis 0,99)",
+        "tuning": "In den letzten 30 Tagen: {issues} ausgewertete Konversationen und Bewertungen, {clusters} Muster, {promoted} angezeigt, {singletons} nur einmal gesehen.",
+        "save": "Speichern",
+        "saved": "Insights-Einstellungen gespeichert",
+        "error": "Die Einstellungen konnten nicht gespeichert werden"
+      },
+      "fixedBadge": {
+        "fixed": "Behoben",
+        "improved": "Verbessert",
+        "not_fixed": "Nicht behoben"
+      }
+    }
+  }
+}

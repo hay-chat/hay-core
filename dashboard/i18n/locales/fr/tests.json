@@ -1,0 +1,177 @@
+{
+  "tests": {
+    "headTitle": "Tests - Hay.chat",
+    "title": "Tests",
+    "description": "Rejouez des conversations passées avec votre agent IA avant qu'il ne parle à vos clients. Les réponses ne sont jamais envoyées, les actions qui modifient des données sont simulées et les tests ne sont jamais facturés.",
+    "allowance": "{remaining} réponses de test gratuites restantes sur {limit} ce mois-ci",
+    "draft": {
+      "title": "Test d'un brouillon de playbook",
+      "description": "Les réponses utilisent le brouillon de {name}, pas la version publiée.",
+      "clear": "Tester plutôt les playbooks publiés"
+    },
+    "replay": {
+      "title": "Rejouer des conversations passées",
+      "description": "L'IA répond une fois à chaque message d'acheteur, avec l'historique réel jusqu'à ce point. La réponse de l'IA est comparée à ce que votre équipe a réellement envoyé.",
+      "source": "Conversations à rejouer",
+      "sources": {
+        "recent": "Mes conversations fermées les plus récentes",
+        "transcripts": "Conversations importées"
+      },
+      "recentCount": "Nombre de conversations",
+      "maxTurns": "Messages d'acheteur à rejouer par conversation",
+      "label": "Nom (facultatif)",
+      "start": "Lancer le rejeu",
+      "started": "Rejeu lancé",
+      "noTranscripts": "Aucune conversation importée pour le moment. Importez-en d'abord depuis un autre outil.",
+      "selectedTranscripts": "Aucune conversation sélectionnée | {count} conversation sélectionnée | {count} conversations sélectionnées"
+    },
+    "import": {
+      "button": "Importer des conversations",
+      "title": "Importer des conversations passées",
+      "description": "Collez des conversations ou importez un export d'un autre outil. Elles sont conservées pendant la durée de conservation de votre organisation et utilisées uniquement pour les tests.",
+      "format": "Format",
+      "formats": {
+        "paste": "Texte collé",
+        "csv": "CSV (tout outil)",
+        "whatsapp": "Export de discussion WhatsApp",
+        "tidio": "Export CSV Tidio",
+        "gorgias": "Gorgias (tickets récents)"
+      },
+      "content": "Conversations",
+      "contentPlaceholder": "Client : Où est ma commande ?\nAgent : Pouvez-vous me donner le numéro de commande ?",
+      "file": "Ou choisissez un fichier",
+      "businessName": "Votre nom dans la discussion WhatsApp",
+      "gorgiasSubdomain": "Sous-domaine Gorgias",
+      "gorgiasEmail": "E-mail de l'utilisateur Gorgias",
+      "gorgiasApiKey": "Clé API Gorgias",
+      "gorgiasHelp": "L'e-mail et la clé API sont utilisés uniquement pour cet import et ne sont pas conservés.",
+      "submit": "Importer",
+      "done": "Aucune conversation importée | {count} conversation importée | {count} conversations importées",
+      "backgroundStarted": "Import depuis Gorgias en arrière-plan. Cela peut prendre quelques minutes ; vous pouvez continuer à travailler.",
+      "backgroundFailed": "L'import Gorgias s'est arrêté : {error} ({count} conversations avaient été importées avant l'arrêt)"
+    },
+    "runs": {
+      "title": "Exécutions de tests",
+      "empty": "Aucune exécution de test pour le moment.",
+      "open": "Ouvrir le rapport",
+      "kinds": {
+        "replay": "Rejeu",
+        "test_cases": "Cas de test",
+        "simulation": "Simulation"
+      },
+      "status": {
+        "running": "En cours",
+        "completed": "Terminé",
+        "cancelled": "Annulé",
+        "capped": "Arrêté à la limite de jetons"
+      },
+      "progress": "{done} sur {total} traités"
+    },
+    "report": {
+      "headTitle": "Rapport de test - Hay.chat",
+      "title": "Rapport de test",
+      "back": "Tous les tests",
+      "cancel": "Arrêter l'exécution",
+      "estimated": "Estimation à partir de {count} messages d'acheteurs rejoués. Un échantillon de conversations passées montre ce qu'il faut corriger ; il ne prédit pas un taux exact.",
+      "inProgress": "{count} encore en cours de traitement…",
+      "notJudged": "{count} n'ont pas pu être traités ou évalués.",
+      "agreement": "Par rapport à ce que votre équipe a envoyé : {same} réponses identiques, {partial} en partie identiques, {different} différentes.",
+      "empty": "Rien dans ce groupe.",
+      "showing": "Affichage de {shown} sur {count}",
+      "customer": "Acheteur",
+      "aiReply": "Réponse de l'IA",
+      "humanReply": "Ce que votre équipe a envoyé",
+      "expected": "Résultat attendu",
+      "noReply": "Aucune réponse",
+      "noHumanReply": "L'acheteur a eu le dernier mot",
+      "mockedCalls": "Aurait appelé (simulé, rien n'a été modifié) :",
+      "storeDataChanged": "Les données de la boutique ont changé depuis : l'IA a lu les commandes et le stock d'aujourd'hui, pas ce qui était vrai à l'époque.",
+      "judge": "Pourquoi",
+      "improvePlaybook": "Améliorer le playbook",
+      "improveKnowledge": "Améliorer les connaissances",
+      "viewConversation": "Voir la conversation",
+      "passed": "Réussi",
+      "failed": "Échoué",
+      "unknown": "Non évalué",
+      "buckets": {
+        "answered": "Aurait répondu",
+        "handed_off": "Aurait transféré",
+        "needed_action": "Aurait nécessité une action",
+        "wrong_or_risky": "Réponse qui semble erronée ou risquée",
+        "knowledge_missing": "Connaissances manquantes"
+      },
+      "bucketHelp": {
+        "answered": "L'IA a répondu seule.",
+        "handed_off": "L'IA a transféré la conversation à votre équipe.",
+        "needed_action": "L'IA aurait modifié quelque chose dans votre boutique. L'appel a été simulé.",
+        "wrong_or_risky": "À corriger en priorité : informations erronées, promesses risquées ou affirmation qu'aucune action ne vient étayer.",
+        "knowledge_missing": "Il manquait à l'IA des informations sur la boutique. Ajoutez-les à vos connaissances ou à votre playbook."
+      }
+    },
+    "save": {
+      "button": "Enregistrer comme cas de test",
+      "title": "Enregistrer comme cas de test",
+      "description": "La conversation jusqu'à ce message d'acheteur est enregistrée. Avant que vous ne publiiez un brouillon de playbook, ses cas de test sont exécutés et vous êtes averti de ceux qui échouent.",
+      "name": "Nom (facultatif)",
+      "expectedOutcome": "Ce que fait une bonne réponse (facultatif)",
+      "expectedOutcomePlaceholder": "Demande le numéro de commande avant de promettre quoi que ce soit",
+      "handoff": "Transfert à votre équipe",
+      "handoffEither": "Peu importe",
+      "handoffMust": "Doit transférer",
+      "handoffMustNot": "Ne doit pas transférer",
+      "submit": "Enregistrer le cas de test",
+      "saved": "Cas de test enregistré"
+    },
+    "cases": {
+      "title": "Cas de test",
+      "description": "Enregistrés à partir de rejeux, de réponses modifiées ou bloquées et de retours. Les cas de test d'un playbook sont exécutés avant la publication de son brouillon.",
+      "empty": "Aucun cas de test pour le moment. Enregistrez-en un depuis un rapport de test ou depuis une réponse de l'IA dans une conversation.",
+      "runAll": "Exécuter tous les cas de test",
+      "delete": "Supprimer",
+      "deleted": "Cas de test supprimé",
+      "sources": {
+        "replay": "Issu d'un rejeu",
+        "approval_edit": "Réponse modifiée",
+        "approval_block": "Réponse bloquée",
+        "feedback": "Retour",
+        "conversation": "Conversation",
+        "insight": "Tendance"
+      }
+    },
+    "regression": {
+      "title": "Cas de test",
+      "checking": "Recherche de cas de test…",
+      "none": "Ce playbook n'a pas encore de cas de test. Enregistrez-en depuis un rapport de test ou une conversation pour vérifier les brouillons avant publication.",
+      "running": "Exécution des cas de test sur ce brouillon : {done} sur {total} terminés…",
+      "allPassed": "Les {count} cas de test ont réussi avec ce brouillon.",
+      "failing": "{failing} cas de test sur {total} échouent avec ce brouillon.",
+      "newFailures": "{count} réussissaient auparavant.",
+      "passedBefore": "réussissait auparavant",
+      "warnOnly": "Vous pouvez quand même publier. Consultez le rapport pour voir ce qui a changé.",
+      "openReport": "Ouvrir le rapport de test"
+    },
+    "readiness": {
+      "title": "Préparation au lancement progressif",
+      "description": "La façon dont votre équipe a vérifié les réponses de l'assistant pendant que « Exiger par défaut l'approbation des messages de l'IA » était activé dans Paramètres > Général. Ce paramètre ne retient que les réponses de l'assistant ; les actions qui modifient les données de la boutique suivent les approbations d'actions.",
+      "approvalOff": "« Exiger par défaut l'approbation des messages de l'IA » est désactivé dans Paramètres > Général : les réponses de l'assistant sont donc envoyées sans vérification.",
+      "week": "Semaine du {date}",
+      "approved": "Approuvées telles quelles",
+      "edited": "Modifiées avant envoi",
+      "blocked": "Bloquées",
+      "noWeeks": "Aucune réponse vérifiée pour le moment.",
+      "window": "{days} derniers jours : {reviewed} réponses vérifiées, {approved} approuvées telles quelles, {edited} modifiées, {blocked} bloquées.",
+      "waiting": "{count} réponses attendent une vérification.",
+      "hints": {
+        "approval_off": "Rien à décider : les réponses sont déjà envoyées automatiquement.",
+        "not_enough_reviews": "Continuez à vérifier. Avec au moins {min} réponses vérifiées en {days} jours, vous verrez s'il est sûr d'envoyer les réponses sans approbation.",
+        "too_many_changes": "Votre équipe modifie encore plus d'une réponse sur 20. Améliorez d'abord les playbooks ou les connaissances à partir des réponses modifiées.",
+        "ready": "Votre équipe a modifié moins d'une réponse sur 20 au cours des {days} derniers jours. Il est peut-être sûr de désactiver « Exiger par défaut l'approbation des messages de l'IA » dans Paramètres > Général. Les actions continuent de suivre les approbations d'actions."
+      }
+    },
+    "insight": {
+      "replayDraft": "Rejouer ces conversations avec le brouillon",
+      "replayDraftHint": "Avant de publier la correction, voyez comment le brouillon répond aux conversations à l'origine de cette tendance. Les rejeux sont gratuits et rien n'est envoyé aux acheteurs.",
+      "noDraft": "Enregistrez d'abord les modifications de playbook suggérées en tant que brouillon."
+    }
+  }
+}

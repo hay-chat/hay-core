@@ -1,0 +1,177 @@
+{
+  "tests": {
+    "headTitle": "Pruebas - Hay.chat",
+    "title": "Pruebas",
+    "description": "Reproduce conversaciones pasadas con tu agente de IA antes de que hable con clientes. Las respuestas nunca se envían, las acciones que modifican datos se simulan y las pruebas nunca se facturan.",
+    "allowance": "Te quedan {remaining} de {limit} respuestas de prueba gratuitas este mes",
+    "draft": {
+      "title": "Probando un borrador de playbook",
+      "description": "Las respuestas usan el borrador de {name}, no la versión publicada.",
+      "clear": "Probar los playbooks publicados"
+    },
+    "replay": {
+      "title": "Reproducir conversaciones pasadas",
+      "description": "La IA responde una vez a cada mensaje del comprador, con el historial real hasta ese momento. La respuesta de la IA se compara con lo que tu equipo envió en realidad.",
+      "source": "Conversaciones que se reproducirán",
+      "sources": {
+        "recent": "Mis conversaciones cerradas más recientes",
+        "transcripts": "Conversaciones importadas"
+      },
+      "recentCount": "Cuántas conversaciones",
+      "maxTurns": "Mensajes del comprador que se reproducirán por conversación",
+      "label": "Nombre (opcional)",
+      "start": "Iniciar reproducción",
+      "started": "Reproducción iniciada",
+      "noTranscripts": "Aún no hay conversaciones importadas. Primero importa algunas desde otra herramienta.",
+      "selectedTranscripts": "No hay conversaciones seleccionadas | {count} conversación seleccionada | {count} conversaciones seleccionadas"
+    },
+    "import": {
+      "button": "Importar conversaciones",
+      "title": "Importar conversaciones pasadas",
+      "description": "Pega conversaciones o sube una exportación de otra herramienta. Se conservan durante el periodo de retención de tu organización y solo se usan para pruebas.",
+      "format": "Formato",
+      "formats": {
+        "paste": "Texto pegado",
+        "csv": "CSV (cualquier herramienta)",
+        "whatsapp": "Exportación de chat de WhatsApp",
+        "tidio": "Exportación CSV de Tidio",
+        "gorgias": "Gorgias (tickets recientes)"
+      },
+      "content": "Conversaciones",
+      "contentPlaceholder": "Cliente: ¿Dónde está mi pedido?\nAgente: ¿Me das el número de pedido?",
+      "file": "O elige un archivo",
+      "businessName": "Tu nombre en el chat de WhatsApp",
+      "gorgiasSubdomain": "Subdominio de Gorgias",
+      "gorgiasEmail": "Correo electrónico del usuario de Gorgias",
+      "gorgiasApiKey": "Clave de API de Gorgias",
+      "gorgiasHelp": "El correo electrónico y la clave de API solo se usan para esta importación y no se guardan.",
+      "submit": "Importar",
+      "done": "No se importó ninguna conversación | Se importó {count} conversación | Se importaron {count} conversaciones",
+      "backgroundStarted": "Importando desde Gorgias en segundo plano. Puede tardar unos minutos; puedes seguir trabajando.",
+      "backgroundFailed": "La importación de Gorgias se detuvo: {error} (se importaron {count} conversaciones antes de que se detuviera)"
+    },
+    "runs": {
+      "title": "Ejecuciones de prueba",
+      "empty": "Aún no hay ejecuciones de prueba.",
+      "open": "Abrir informe",
+      "kinds": {
+        "replay": "Reproducción",
+        "test_cases": "Casos de prueba",
+        "simulation": "Simulación"
+      },
+      "status": {
+        "running": "En curso",
+        "completed": "Terminada",
+        "cancelled": "Cancelada",
+        "capped": "Detenida al alcanzar el límite de tokens"
+      },
+      "progress": "{done} de {total} respondidos"
+    },
+    "report": {
+      "headTitle": "Informe de prueba - Hay.chat",
+      "title": "Informe de prueba",
+      "back": "Todas las pruebas",
+      "cancel": "Detener ejecución",
+      "estimated": "Estimado a partir de {count} mensajes de compradores reproducidos. Una muestra de conversaciones pasadas muestra qué corregir; no predice una tasa exacta.",
+      "inProgress": "{count} todavía se están respondiendo…",
+      "notJudged": "{count} no se pudieron responder ni evaluar.",
+      "agreement": "Comparado con lo que envió tu equipo: {same} con la misma respuesta, {partial} parcialmente iguales, {different} diferentes.",
+      "empty": "No hay nada en este grupo.",
+      "showing": "Mostrando {shown} de {count}",
+      "customer": "Comprador",
+      "aiReply": "Respuesta de la IA",
+      "humanReply": "Lo que envió tu equipo",
+      "expected": "Resultado esperado",
+      "noReply": "Sin respuesta",
+      "noHumanReply": "El comprador tuvo la última palabra",
+      "mockedCalls": "Habría llamado (simulado, no se modificó nada):",
+      "storeDataChanged": "Los datos de la tienda cambiaron desde entonces: la IA leyó los pedidos y el stock de hoy, no lo que era cierto en ese momento.",
+      "judge": "Por qué",
+      "improvePlaybook": "Mejorar el playbook",
+      "improveKnowledge": "Mejorar el conocimiento",
+      "viewConversation": "Ver conversación",
+      "passed": "Aprobada",
+      "failed": "Fallida",
+      "unknown": "Sin evaluar",
+      "buckets": {
+        "answered": "Habría respondido",
+        "handed_off": "Habría derivado",
+        "needed_action": "Habría necesitado una acción",
+        "wrong_or_risky": "La respuesta parece incorrecta o riesgosa",
+        "knowledge_missing": "Falta conocimiento"
+      },
+      "bucketHelp": {
+        "answered": "La IA respondió por su cuenta.",
+        "handed_off": "La IA derivó la conversación a tu equipo.",
+        "needed_action": "La IA habría modificado algo en tu tienda. La llamada se simuló.",
+        "wrong_or_risky": "Corrige estas primero: datos incorrectos, promesas riesgosas o afirmaciones que ninguna acción respalda.",
+        "knowledge_missing": "A la IA le faltaba información de la tienda. Agrégala a tu conocimiento o a un playbook."
+      }
+    },
+    "save": {
+      "button": "Guardar como caso de prueba",
+      "title": "Guardar como caso de prueba",
+      "description": "Se guarda la conversación hasta este mensaje del comprador. Antes de publicar un borrador de playbook, sus casos de prueba se ejecutan contra él y se te avisa de los que fallen.",
+      "name": "Nombre (opcional)",
+      "expectedOutcome": "Qué hace una buena respuesta (opcional)",
+      "expectedOutcomePlaceholder": "Pide el número de pedido antes de prometer algo",
+      "handoff": "Derivación a tu equipo",
+      "handoffEither": "Cualquiera está bien",
+      "handoffMust": "Debe derivar",
+      "handoffMustNot": "No debe derivar",
+      "submit": "Guardar caso de prueba",
+      "saved": "Caso de prueba guardado"
+    },
+    "cases": {
+      "title": "Casos de prueba",
+      "description": "Guardados a partir de reproducciones, respuestas editadas o bloqueadas y valoraciones. Los casos de prueba de un playbook se ejecutan antes de publicar su borrador.",
+      "empty": "Aún no hay casos de prueba. Guarda uno desde un informe de prueba o desde una respuesta de la IA en una conversación.",
+      "runAll": "Ejecutar todos los casos de prueba",
+      "delete": "Eliminar",
+      "deleted": "Caso de prueba eliminado",
+      "sources": {
+        "replay": "De una reproducción",
+        "approval_edit": "Respuesta editada",
+        "approval_block": "Respuesta bloqueada",
+        "feedback": "Valoración",
+        "conversation": "Conversación",
+        "insight": "Insight"
+      }
+    },
+    "regression": {
+      "title": "Casos de prueba",
+      "checking": "Buscando casos de prueba…",
+      "none": "Este playbook aún no tiene casos de prueba. Guarda algunos desde un informe de prueba o una conversación para revisar los borradores antes de publicarlos.",
+      "running": "Ejecutando los casos de prueba contra este borrador: {done} de {total} listos…",
+      "allPassed": "Los {count} casos de prueba se aprobaron con este borrador.",
+      "failing": "{failing} de {total} casos de prueba fallan con este borrador.",
+      "newFailures": "{count} se aprobaban antes.",
+      "passedBefore": "se aprobaba antes",
+      "warnOnly": "Aún puedes publicar. Revisa el informe para ver qué cambió.",
+      "openReport": "Abrir el informe de prueba"
+    },
+    "readiness": {
+      "title": "Preparación para el lanzamiento gradual",
+      "description": "Cómo revisó tu equipo las respuestas del asistente mientras \"Requerir aprobación para los mensajes de la IA de forma predeterminada\" estaba activado en Configuración > General. Esa opción solo retiene las respuestas del asistente; las acciones que modifican datos de la tienda siguen las aprobaciones de acciones.",
+      "approvalOff": "\"Requerir aprobación para los mensajes de la IA de forma predeterminada\" está desactivado en Configuración > General, así que las respuestas del asistente se envían sin revisión.",
+      "week": "Semana del {date}",
+      "approved": "Aprobadas tal cual",
+      "edited": "Editadas antes de enviarlas",
+      "blocked": "Bloqueadas",
+      "noWeeks": "Aún no hay respuestas revisadas.",
+      "window": "Últimos {days} días: {reviewed} respuestas revisadas, {approved} aprobadas tal cual, {edited} editadas, {blocked} bloqueadas.",
+      "waiting": "{count} respuestas están esperando revisión.",
+      "hints": {
+        "approval_off": "No hay nada que decidir: las respuestas ya se envían automáticamente.",
+        "not_enough_reviews": "Sigue revisando. Con al menos {min} respuestas revisadas en {days} días sabrás si es seguro enviar respuestas sin aprobación.",
+        "too_many_changes": "Tu equipo todavía modifica más de 1 de cada 20 respuestas. Primero mejora los playbooks o el conocimiento a partir de las respuestas editadas.",
+        "ready": "Tu equipo modificó menos de 1 de cada 20 respuestas en los últimos {days} días. Podría ser seguro desactivar \"Requerir aprobación para los mensajes de la IA de forma predeterminada\" en Configuración > General. Las acciones siguen las aprobaciones de acciones."
+      }
+    },
+    "insight": {
+      "replayDraft": "Reproducir estas conversaciones con el borrador",
+      "replayDraftHint": "Antes de publicar la corrección, mira cómo responde el borrador a las conversaciones detrás de este insight. Las reproducciones son gratuitas y no se envía nada a los compradores.",
+      "noDraft": "Primero guarda como borrador los cambios sugeridos al playbook."
+    }
+  }
+}

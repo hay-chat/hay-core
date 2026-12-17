@@ -1,0 +1,27 @@
+{
+  "products": {
+    "title": "Produkte",
+    "description": "Katalog, gespiegelt aus deinen E-Commerce-Plattformen. Der Agent empfiehlt daraus in Einkaufsgesprächen.",
+    "browseMarketplace": "Marktplatz durchsuchen",
+    "loading": "Produkte werden geladen…",
+    "loadMore": "Mehr laden",
+    "inStock": "Auf Lager",
+    "outOfStock": "Nicht auf Lager",
+    "summary": "{total} Produkt(e) · {embeddings} Embedding(s)",
+    "search": {
+      "label": "Katalog durchsuchen",
+      "placeholder": "Nach Titel oder Handle suchen",
+      "apply": "Anwenden"
+    },
+    "filters": {
+      "source": "Quelle",
+      "availability": "Verfügbarkeit",
+      "allSources": "Alle Quellen",
+      "any": "Alle"
+    },
+    "empty": {
+      "title": "Noch keine Produkte",
+      "description": "Aktiviere ein Produktquellen-Plugin (z. B. Shopify) oder sende einen POST an die öffentliche Ingestion-API, um deinen Katalog zu spiegeln."
+    }
+  }
+}

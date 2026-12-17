@@ -1,0 +1,528 @@
+{
+  "channels": {
+    "title": "Canaux",
+    "description": "Les endroits où vos clients peuvent vous joindre. Chaque canal amène ses conversations dans la même boîte de réception.",
+    "headTitle": "Canaux - Hay.chat",
+    "browseMarketplace": "Parcourir la marketplace",
+    "add": {
+      "title": "Ajouter un canal",
+      "description": "WhatsApp, Instagram, e-mail et plus encore"
+    },
+    "webchat": {
+      "description": "Le chat de votre site web.",
+      "liveOn": "Le chat de votre site web, {host}.",
+      "notInstalled": "Le chat de votre site web. Ajoutez une ligne de code pour le mettre en ligne.",
+      "off": "Le chat de votre site web. Il est désactivé."
+    }
+  },
+  "marketplace": {
+    "title": "Marketplace",
+    "description": "Connectez les outils que vous utilisez déjà, pour que votre agent réponde à partir de vraies commandes, de vrais paiements et de vraies réservations plutôt que de suppositions.",
+    "headTitle": "Marketplace - Hay.chat",
+    "uploadPlugin": "Importer un plugin",
+    "manageCustom": "Gérer les personnalisées ({count})",
+    "requestIntegration": "Demander une intégration",
+    "custom": "Personnalisée",
+    "search": {
+      "label": "Rechercher des intégrations",
+      "placeholder": "Recherchez par nom ou par besoin, ex. : remboursements"
+    },
+    "categories": {
+      "label": "Catégories",
+      "all": "Toutes"
+    },
+    "sections": {
+      "channels": {
+        "label": "Canaux",
+        "blurb": "Là où les clients vous joignent."
+      },
+      "commerce": {
+        "label": "E-commerce",
+        "blurb": "Commandes, produits et stock de votre boutique."
+      },
+      "payments": {
+        "label": "Paiements",
+        "blurb": "Statut des paiements, remboursements et litiges."
+      },
+      "shipping": {
+        "label": "Expédition",
+        "blurb": "Devis d'expédition et suivi des colis."
+      },
+      "crm": {
+        "label": "CRM et support",
+        "blurb": "Fiches clients et tickets."
+      },
+      "knowledge": {
+        "label": "Connaissances",
+        "blurb": "Documents, wikis et feuilles de calcul dont tirer des connaissances."
+      },
+      "booking": {
+        "label": "Réservations",
+        "blurb": "Agendas et réservations à consulter et à effectuer."
+      },
+      "security": {
+        "label": "Sécurité",
+        "blurb": "Protégez le webchat."
+      },
+      "other": {
+        "label": "Autres",
+        "blurb": "Tout le reste, y compris les plugins que vous avez importés."
+      }
+    },
+    "tags": {
+      "channel": "Canal",
+      "knowledge": "Source de connaissances",
+      "tools": "Outils de l'agent",
+      "catalog": "Synchronisation du catalogue",
+      "disputes": "Litiges",
+      "tickets": "Tickets",
+      "webchat": "Webchat"
+    },
+    "status": {
+      "connected": "Connectée",
+      "needsSetup": "Configuration requise",
+      "finishSetup": "Terminer la configuration"
+    },
+    "connected": {
+      "title": "Connectées",
+      "configure": "Configurer",
+      "configureNamed": "Configurer {name}"
+    },
+    "empty": {
+      "title": "Aucun résultat pour cette recherche",
+      "description": "Essayez un nom d'outil ou une tâche comme « suivi ». Si nous ne l'avons pas encore, dites-le-nous et nous étudierons la possibilité de le créer.",
+      "clear": "Effacer la recherche"
+    },
+    "footer": {
+      "title": "Vous utilisez un outil absent de la liste ?",
+      "description": "Créez un plugin avec le SDK Hay, ou encapsulez n'importe quel serveur MCP, et importez-le pour votre seule organisation.",
+      "docs": "Lire la documentation des plugins"
+    }
+  },
+  "manage": {
+    "title": "Gérer les intégrations personnalisées",
+    "description": "Consultez et gérez les intégrations personnalisées de votre organisation",
+    "headTitle": "Gérer les intégrations personnalisées - Hay.chat",
+    "uploadPlugin": "Importer une intégration",
+    "refresh": "Actualiser",
+    "stats": {
+      "customPlugins": "Intégrations personnalisées",
+      "uploadedByOrg": "Importées par votre organisation",
+      "enabled": "Activées",
+      "currentlyActive": "Actuellement actives",
+      "totalSize": "Taille totale",
+      "storageUsed": "Stockage utilisé"
+    },
+    "loading": "Chargement des intégrations...",
+    "empty": {
+      "title": "Aucune intégration personnalisée",
+      "description": "Importez votre première intégration personnalisée pour commencer"
+    },
+    "table": {
+      "title": "Intégrations personnalisées",
+      "version": "Version : {version}",
+      "id": "ID : {id}",
+      "uploaded": "Importée le : {date}"
+    },
+    "actions": {
+      "enable": "Activer",
+      "enabling": "Activation...",
+      "disable": "Désactiver",
+      "disabling": "Désactivation...",
+      "settings": "Paramètres",
+      "update": "Mettre à jour",
+      "delete": "Supprimer",
+      "deleting": "Suppression..."
+    },
+    "confirmDelete": "Voulez-vous vraiment supprimer cette intégration ? Cette action est irréversible.",
+    "updateComingSoon": "La mise à jour sera bientôt disponible",
+    "toast": {
+      "enabledSuccess": "Intégration activée",
+      "disabledSuccess": "Intégration désactivée",
+      "deletedSuccess": "Intégration supprimée",
+      "enableFailed": "Impossible d'activer l'intégration",
+      "disableFailed": "Impossible de désactiver l'intégration",
+      "deleteFailed": "Impossible de supprimer l'intégration"
+    }
+  },
+  "upload": {
+    "title": "Importer une intégration personnalisée",
+    "description": "Importez une intégration personnalisée pour étendre votre plateforme",
+    "headTitle": "Importer une intégration - Hay.chat",
+    "backToMarketplace": "Retour à la marketplace",
+    "card": {
+      "title": "Importer le ZIP de l'intégration",
+      "description": "Importez le ZIP généré par « hay plugin pack ». Il regroupe votre plugin, ses dépendances et un fichier hay-pack.json qui liste chaque fichier avec sa somme de contrôle."
+    },
+    "file": {
+      "label": "Fichier de l'intégration",
+      "dropHint": "Déposez le ZIP de votre intégration ici ou cliquez pour parcourir",
+      "maxSize": "Taille maximale du fichier : 50 Mo",
+      "selectFile": "Choisir un fichier",
+      "remove": "Retirer"
+    },
+    "success": {
+      "message": "Intégration importée !",
+      "uploadAnother": "En importer une autre",
+      "viewMarketplace": "Voir la marketplace"
+    },
+    "progress": {
+      "uploading": "Import en cours...",
+      "uploadPlugin": "Importer l'intégration"
+    },
+    "errors": {
+      "title": "Échec de l'import",
+      "zipOnly": "Seuls les fichiers ZIP sont autorisés",
+      "tooLarge": "La taille du fichier dépasse la limite de 50 Mo",
+      "uploadFailed": "Impossible d'importer l'intégration"
+    },
+    "requirements": {
+      "title": "Exigences pour les intégrations",
+      "manifest": {
+        "title": "package.json valide avec un champ hay-plugin",
+        "description": "Doit inclure un package.json avec un champ 'hay-plugin' contenant au moins une 'entry' pointant vers le serveur MCP"
+      },
+      "pluginId": {
+        "title": "ID d'intégration valide",
+        "description": "Le nom du package dans package.json doit être un nom npm valide (lettres minuscules, chiffres, tirets, scope facultatif)"
+      },
+      "zipFormat": {
+        "title": "Empaqueté avec hay plugin pack",
+        "description": "Le ZIP doit contenir hay-pack.json. Hay n'installe rien : chaque fichier doit y être listé avec son sha256 et ne pas avoir été modifié."
+      },
+      "noPathTraversal": {
+        "title": "Pas de traversée de répertoires",
+        "description": "Le ZIP ne doit pas contenir de fichiers avec des chemins absolus ou .."
+      }
+    },
+    "toast": {
+      "uploadedSuccess": "Intégration {name} importée !"
+    }
+  },
+  "pluginSettings": {
+    "backToMarketplace": "Retour à la marketplace",
+    "backToSetup": "Retour à la configuration",
+    "headTitle": "Paramètres de l'intégration - Hay.chat",
+    "headTitleWithName": "Paramètres de {name} - Hay.chat",
+    "restartWorker": "Redémarrer",
+    "restarting": "Redémarrage...",
+    "disablePlugin": "Déconnecter et retirer",
+    "disableConfirm": {
+      "title": "Déconnecter et retirer ?",
+      "description": "{name} cesse de fonctionner pour votre espace de travail ; ses paramètres sont conservés au cas où vous le reconnecteriez.",
+      "confirm": "Déconnecter"
+    },
+    "deletePlugin": "Supprimer le plugin",
+    "deleteConfirm": {
+      "title": "Supprimer ce plugin ?",
+      "description": "{name} est retiré de votre organisation. Cette action est irréversible.",
+      "confirm": "Supprimer"
+    },
+    "error": {
+      "loadFailed": "Impossible de charger l'intégration",
+      "returnToMarketplace": "Retourner à la marketplace"
+    },
+    "connection": {
+      "connectionFailed": "Échec de la connexion",
+      "oauthUnavailableTitle": "La connexion n'est pas encore disponible",
+      "oauthUnavailable": "{name} ne peut pas être connecté tant que son application OAuth n'est pas configurée sur ce serveur Hay.chat. Un administrateur doit ajouter l'ID client et le secret de cette intégration."
+    },
+    "capabilities": {
+      "title": "Fonctionnalités",
+      "description": "Ce que cette intégration peut faire",
+      "items": {
+        "messages": {
+          "title": "Conversations avec les clients",
+          "description": "Reçoit les messages de vos clients et envoie les réponses de Hay.chat."
+        },
+        "customers": {
+          "title": "Profils clients",
+          "description": "Associe chaque conversation au client qui l'a démarrée."
+        },
+        "mcp": {
+          "title": "Actions pour votre agent IA",
+          "description": "Permet à l'agent de rechercher des informations et d'agir pour vos clients, comme vérifier une commande."
+        },
+        "products": {
+          "title": "Catalogue produits",
+          "description": "Synchronise vos produits pour que l'agent puisse répondre aux questions les concernant."
+        },
+        "disputes": {
+          "title": "Preuves pour les rétrofacturations",
+          "description": "Rassemble l'historique de commande et de conversation nécessaire pour répondre à une rétrofacturation."
+        },
+        "tickets": {
+          "title": "Tickets de helpdesk",
+          "description": "Crée un ticket pour votre équipe lorsqu'un client a besoin d'une personne et que personne n'est disponible."
+        },
+        "documents": {
+          "title": "Import de connaissances",
+          "description": "Importe des pages et des documents dans votre base de connaissances."
+        },
+        "webchat": {
+          "title": "Chat web",
+          "description": "Enrichit le widget de chat de votre site web."
+        }
+      },
+      "empty": "Cette intégration fonctionne en arrière-plan et n'ajoute aucune action qui lui soit propre."
+    },
+    "availableActions": {
+      "title": "Actions disponibles",
+      "toolsAvailable": "{count} outils disponibles",
+      "showAll": "Tout afficher ({count})",
+      "hide": "Masquer",
+      "classification": {
+        "read": "Lecture",
+        "write": "Écriture",
+        "destructive": "Destructive"
+      },
+      "parameters": "Paramètres"
+    },
+    "connectionTest": {
+      "title": "Vérifier la connexion",
+      "description": "Assurez-vous que Hay.chat peut joindre {name} avec ces informations.",
+      "testConnection": "Tester la connexion",
+      "success": "Connexion réussie !",
+      "configRequired": "Configuration requise",
+      "failed": "Échec de la connexion"
+    },
+    "tabs": {
+      "label": "Sections de l'intégration",
+      "setup": "Configuration",
+      "capabilities": "Ce qu'elle peut faire",
+      "advanced": "Avancé"
+    },
+    "toast": {
+      "configSaved": "Configuration enregistrée",
+      "configSaveFailed": "Impossible d'enregistrer la configuration",
+      "enableFailed": "Impossible d'activer l'intégration",
+      "disabledSuccess": "Intégration désactivée",
+      "disableFailed": "Impossible de désactiver l'intégration",
+      "restartedSuccess": "Processus de l'intégration redémarré",
+      "restartFailed": "Impossible de redémarrer l'intégration",
+      "resetToEnv": "Retour à la valeur gérée",
+      "resetToEnvFailed": "Impossible de revenir à la valeur gérée",
+      "oauthSuccess": "Connexion OAuth établie",
+      "oauthFailed": "Échec de la connexion OAuth. Veuillez réessayer.",
+      "connectionEstablished": "Connexion établie",
+      "connectionCheckFailed": "Impossible d'établir la connexion. Vérifiez votre configuration.",
+      "oauthConnectFailed": "Impossible de se connecter à {name}",
+      "oauthConnectedTo": "Connecté à {name} !",
+      "oauthDisconnectedFrom": "Déconnecté de {name}",
+      "oauthDisconnectFailed": "Impossible de se déconnecter",
+      "deletedSuccess": "Plugin supprimé",
+      "deleteFailed": "Impossible de supprimer le plugin"
+    },
+    "channelHealth": {
+      "failingTitle": "Ce canal rencontre des erreurs",
+      "expiringTitle": "La connexion de ce canal va bientôt expirer",
+      "since": "Depuis {time}",
+      "reasons": {
+        "delivery_failures": "{detail} réponses n'ont pas pu être envoyées au cours de la dernière heure. Il est possible que les clients de ce canal ne reçoivent pas de réponses.",
+        "token_revoked": "La connexion a été révoquée ou a expiré. Reconnectez-la pour recevoir et envoyer à nouveau des messages.",
+        "token_expiring": "La connexion expire le {detail} et n'a pas pu être renouvelée automatiquement. Reconnectez-la d'ici là pour continuer à recevoir et envoyer des messages.",
+        "quality_drop": "Le fournisseur a abaissé la note de qualité de ce canal ({detail}). Les limites d'envoi de messages pourraient baisser si elle continue de chuter."
+      },
+      "alerted": "Les propriétaires et administrateurs ont été prévenus par e-mail et par notification push."
+    },
+    "advanced": {
+      "title": "Paramètres avancés",
+      "description": "Valeurs techniques que la plupart des espaces de travail ne modifient jamais. Les valeurs marquées Géré par Hay.chat sont configurées pour vous.",
+      "readOnlyDescription": "Hay.chat définit ces valeurs pour vous. Elles sont affichées ici à titre indicatif."
+    },
+    "form": {
+      "managedValue": "Défini par Hay.chat",
+      "override": "Remplacer",
+      "managedHint": "Hay.chat définit cette valeur pour vous. Ne la remplacez que pour utiliser votre propre valeur dans cet espace de travail.",
+      "overridingHint": "Vous remplacez la valeur définie par Hay.chat. Annulez pour y revenir.",
+      "cancelOverride": "Annuler le remplacement",
+      "encryptedValue": "Enregistré et masqué",
+      "edit": "Modifier",
+      "cancelEdit": "Annuler la modification",
+      "resetToManaged": "Revenir à la valeur gérée",
+      "encryptedHint": "Stocké chiffré. Modifiez-le pour le remplacer.",
+      "encryptedResetHint": "Stocké chiffré. La réinitialisation rétablit la valeur définie par Hay.chat.",
+      "overrideResetHint": "Vous avez remplacé la valeur définie par Hay.chat. La réinitialisation la rétablit.",
+      "willEncrypt": "Stocké chiffré.",
+      "selectPlaceholder": "Choisissez une option",
+      "discard": "Annuler les modifications",
+      "save": "Enregistrer",
+      "managedReadOnlyHint": "Hay.chat définit cette valeur pour vous.",
+      "badgeManaged": "Géré par Hay.chat",
+      "badgeSetByYou": "Défini par vous"
+    },
+    "oauth": {
+      "title": "Connectez votre compte {name}",
+      "description": "Connectez-vous à {name} pour donner accès à Hay.chat. Vous pouvez vous déconnecter à tout moment.",
+      "notConnected": "Non connecté",
+      "expired": "Connexion expirée",
+      "connectedAs": "Connecté en tant que {account}",
+      "connected": "Connecté",
+      "connectedAt": "Connecté le {date}",
+      "expiredAt": "Expirée le {date}. Reconnectez-vous pour qu'elle continue de fonctionner.",
+      "expiredHint": "Reconnectez-vous pour qu'elle continue de fonctionner.",
+      "expiresAt": "L'accès expire le {date}",
+      "connect": "Connecter {name}",
+      "reconnect": "Reconnecter",
+      "disconnect": "Déconnecter",
+      "statusFailed": "Impossible de vérifier la connexion. Actualisez la page pour réessayer."
+    },
+    "status": {
+      "not_set_up": "Non configurée",
+      "needs_action": "Action requise",
+      "connected": "Connectée",
+      "error": "Ne fonctionne pas"
+    },
+    "actions": {
+      "finishSetup": "Terminer la configuration",
+      "reviewSetup": "Revoir la configuration",
+      "more": "Plus d'options",
+      "advancedMode": "Mode avancé",
+      "version": "Version {version}"
+    },
+    "setup": {
+      "fieldsTitle": "Vos informations",
+      "fieldsDescription": "Ce dont {name} a besoin de votre part pour se connecter.",
+      "optional": "Facultatif",
+      "stepDone": "Terminé",
+      "stepsLabel": "Étapes de configuration",
+      "openExternal": "Ouvrir dans un nouvel onglet"
+    },
+    "connect": {
+      "title": "Connexion de {name} à Hay.chat",
+      "saving": "Enregistrement des informations de votre boutique…",
+      "redirecting": "Ouverture de votre boutique pour approuver l'accès. Vous reviendrez ici, puis dans l'administration de votre boutique.",
+      "failedTitle": "Nous n'avons pas pu lancer la connexion",
+      "networkError": "Hay.chat n'a pas répondu à temps. Vérifiez votre connexion et réessayez.",
+      "retry": "Réessayer"
+    },
+    "preConnect": {
+      "breadcrumb": "Fil d'Ariane",
+      "tags": "Catégorie et fonctionnalités",
+      "connect": "Connecter {name}",
+      "setupGuide": "Lire le guide de configuration",
+      "note": "Vous pouvez la retirer à tout moment.",
+      "noteOAuth": "Vous approuvez l'accès dans {name}. Vous pouvez la retirer à tout moment.",
+      "abilities": {
+        "title": "Ce que votre agent peut faire",
+        "handles": {
+          "orders": {
+            "title": "Répondre aux questions sur les commandes",
+            "description": "Retrouve les commandes d'un client et lui indique où elles en sont."
+          },
+          "refunds": {
+            "title": "Gérer les remboursements",
+            "description": "Rembourse une commande ou un paiement pour le client."
+          },
+          "order_changes": {
+            "title": "Modifier les commandes",
+            "description": "Annule une commande ou la modifie avant son expédition."
+          },
+          "billing": {
+            "title": "Répondre aux questions de facturation",
+            "description": "Consulte les factures et les paiements du client."
+          },
+          "subscriptions": {
+            "title": "Gérer les abonnements",
+            "description": "Consulte, modifie ou résilie l'abonnement d'un client."
+          },
+          "bookings": {
+            "title": "Prendre des réservations",
+            "description": "Trouve des créneaux libres et réserve, déplace ou annule pour le client."
+          }
+        }
+      },
+      "how": {
+        "title": "Comment fonctionne la connexion",
+        "steps": {
+          "connect": {
+            "title": "Cliquez sur Connecter",
+            "description": "Hay ajoute {name} à votre espace de travail et ouvre sa configuration."
+          },
+          "approve": {
+            "title": "Approuvez l'accès dans {name}",
+            "description": "Connectez-vous à {name} et approuvez ce que Hay peut utiliser."
+          },
+          "details": {
+            "title": "Ajoutez vos informations {name}",
+            "description": "La configuration vous indique ce dont elle a besoin et où le trouver."
+          },
+          "setup": {
+            "title": "Terminez la configuration",
+            "description": "Suivez les étapes indiquées par Hay. Il vous dit ce dont il a besoin et où le trouver."
+          },
+          "verify": {
+            "title": "Testez la connexion",
+            "description": "Hay vérifie qu'il peut joindre {name} avant que votre agent ne l'utilise."
+          }
+        }
+      },
+      "details": {
+        "title": "Détails",
+        "builtBy": "Développée par",
+        "builtByHay": "Hay",
+        "builtByCustom": "Votre organisation",
+        "category": "Catégorie",
+        "signIn": "Connexion",
+        "signInMethods": {
+          "oauth": "OAuth",
+          "apiKey": "Clé API"
+        },
+        "version": "Version",
+        "documentation": "Documentation"
+      },
+      "data": {
+        "title": "Données utilisées",
+        "noteOAuth": "{name} affiche les autorisations exactes avant que vous ne les approuviez.",
+        "items": {
+          "messages": "Messages des clients",
+          "customers": "Profils clients",
+          "orders": "Commandes",
+          "products": "Produits et stock",
+          "payments": "Paiements et remboursements",
+          "disputes": "Litiges",
+          "bookings": "Réservations",
+          "tickets": "Tickets",
+          "documents": "Pages et documents"
+        }
+      }
+    }
+  },
+  "pluginConnect": {
+    "title": "Connexion de {name}",
+    "subtitle": "Préparation pour la première utilisation. Cela peut prendre jusqu'à une minute.",
+    "readyTitle": "{name} est prêt",
+    "readySubtitle": "Il ne reste plus qu'à terminer sa configuration.",
+    "failedTitle": "Impossible de connecter {name}",
+    "failedSubtitle": "Rien n'a été activé, vous pouvez donc réessayer sans risque.",
+    "runningNote": "La première connexion compile le plugin. La prochaine fois, ce sera plus rapide.",
+    "ready": "Prêt",
+    "continue": "Passer à la configuration",
+    "close": "Fermer",
+    "tryAgain": "Réessayer",
+    "countdown": "Suite dans {seconds} secondes",
+    "seconds": "{value} s",
+    "skipped": "Déjà fait",
+    "failed": "Échec",
+    "unknownError": "Une erreur s'est produite lors de la connexion. Réessayez dans un instant.",
+    "steps": {
+      "install": {
+        "label": "Télécharger les dépendances",
+        "detail": "Installation des packages"
+      },
+      "build": {
+        "label": "Compiler le plugin",
+        "detail": "Compilation de {name}"
+      },
+      "enable": {
+        "label": "L'activer pour votre organisation",
+        "detail": "Enregistrement des paramètres"
+      },
+      "start": {
+        "label": "Le démarrer",
+        "detail": "Démarrage de {name} et chargement de ses outils"
+      }
+    },
+    "continueGeneric": "Continuer"
+  }
+}

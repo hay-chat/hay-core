@@ -1,0 +1,188 @@
+{
+  "aiActions": {
+    "categories": {
+      "refund": "Erstattungen",
+      "cancel": "Stornierungen",
+      "discount": "Rabatte und Gutscheine",
+      "exchange": "Umtausch und Artikeltausch",
+      "return": "Rücksendungen",
+      "address_change": "Adressänderungen",
+      "customer_update": "Änderungen von Kundendaten",
+      "note": "Bestellnotizen und erneut gesendete E-Mails",
+      "destructive": "Löschungen, Einrichtungsänderungen und Antworten auf Anfechtungen",
+      "other_write": "Weitere Aktionen"
+    },
+    "settings": {
+      "title": "Aktionen",
+      "headTitle": "Aktionseinstellungen - Hay.chat",
+      "description": "Lege fest, für welche Aktionen Hay.chat einen Menschen fragen muss, bevor sie in deinem Shop ausgeführt werden.",
+      "approval": {
+        "title": "Freigabe vor dem Ausführen",
+        "description": "Wenn eine Aktion eine Freigabe braucht, teilt Hay.chat dem Kunden mit, dass sie angefragt wurde, und wartet. Ein Mensch gibt sie in der Konversation oder im Posteingang frei oder lehnt sie ab.",
+        "master": "Vor diesen Aktionen einen Menschen fragen",
+        "masterOffHint": "Freigabe ist aus. Hay.chat führt jede Aktion sofort aus, außer solche, für die ein Playbook eine Freigabe verlangt.",
+        "categoriesLabel": "Braucht Freigabe",
+        "moneyBadge": "Geld",
+        "unclassifiedNote": "Löschungen, Einrichtungsänderungen und Aktionen von Integrationen, die nicht angeben, was sie tun, brauchen immer eine Freigabe, solange die Freigabe aktiv ist."
+      },
+      "threshold": {
+        "label": "Erstattungen und Rabatte automatisch freigeben bis",
+        "help": "In der Währung der Bestellung. Erstattungen und Rabatte bis zu diesem Betrag laufen ohne Freigabe. 0 bedeutet, dass jede eine Freigabe braucht. Stornierungen brauchen immer eine Freigabe, solange sie aktiviert sind."
+      },
+      "confirmation": {
+        "title": "Kundenbestätigung",
+        "description": "Vor einer Aktion sagt Hay.chat dem Kunden genau, was passieren wird, und fragt \"Soll ich fortfahren?\". Es geht erst weiter, wenn der Kunde antwortet.",
+        "label": "Kunden zuerst bestätigen lassen",
+        "cancelNote": "Bei Stornierungen immer aktiv, auch wenn dies ausgeschaltet ist."
+      },
+      "approvers": {
+        "title": "Wer freigeben darf",
+        "description": "Der Inhaber kann immer freigeben. Wähle, welche anderen Rollen Aktionen freigeben oder ablehnen dürfen.",
+        "admin": "Admins",
+        "member": "Mitglieder",
+        "contributor": "Mitwirkende"
+      },
+      "ownerOnly": "Nur der Inhaber der Organisation kann die Freigabe ausschalten, den Betrag für die automatische Freigabe erhöhen oder ändern, wer freigibt. Einschalten kannst du die Freigabe trotzdem.",
+      "save": "Änderungen speichern",
+      "saved": "Aktionseinstellungen gespeichert",
+      "saveFailed": "Aktionseinstellungen konnten nicht gespeichert werden",
+      "loadFailed": "Aktionseinstellungen konnten nicht geladen werden",
+      "typedConfirm": {
+        "title": "Freigabe ausschalten?",
+        "description": "Diese Aktionen werden ausgeführt, ohne dass sie vorher jemand sieht: {list}.",
+        "instruction": "Gib {word} ein, um zu bestätigen.",
+        "word": "AUSSCHALTEN",
+        "confirm": "Freigabe ausschalten"
+      }
+    },
+    "playbook": {
+      "title": "Freigabe in diesem Playbook",
+      "description": "Solange dieses Playbook aktiv ist, warten diese Aktionen immer auf einen Menschen, auch unterhalb des Betrags für die automatische Freigabe oder wenn die Freigabe unter Einstellungen > Aktionen ausgeschaltet ist. Ein Playbook kann eine Freigabe nur hinzufügen, nie entfernen.",
+      "orgRequired": "Braucht bereits eine Freigabe unter Einstellungen > Aktionen",
+      "saved": "Freigabeeinstellungen gespeichert",
+      "saveFailed": "Freigabeeinstellungen konnten nicht gespeichert werden"
+    },
+    "approvals": {
+      "title": "Warten auf deine Freigabe",
+      "description": "Aktionen, die die KI ausführen möchte. Nichts passiert, bis jemand entscheidet.",
+      "select": "{name} auswählen",
+      "selectHint": "Wähle Anfragen derselben Art aus, um sie gemeinsam freizugeben.",
+      "selected": "{count} ausgewählt",
+      "total": "Gesamt {amount}",
+      "noAmountCount": "{count} ohne Betrag",
+      "approveSelected": "{count} freigeben",
+      "approve": "Freigeben",
+      "approveAmount": "{amount} freigeben",
+      "editAmount": "Betrag senken",
+      "amountLabel": "Betrag (höchstens {max})",
+      "amountHelp": "Du kannst ihn nur senken, nie erhöhen.",
+      "reject": "Ablehnen",
+      "rejectReason": "Grund (die KI erklärt ihn dem Kunden)",
+      "confirmReject": "Anfrage ablehnen",
+      "open": "Konversation öffnen",
+      "noAmount": "Kein Betrag angegeben",
+      "untitled": "Konversation",
+      "approvedDone": "Freigegeben und erledigt.",
+      "approvedFailed": "Freigegeben, aber die Ausführung ist fehlgeschlagen. Die KI teilt dem Kunden mit, dass es nicht erledigt wurde.",
+      "rejected": "Abgelehnt. Die KI informiert den Kunden.",
+      "failed": "Die Entscheidung konnte nicht gespeichert werden",
+      "conversationClosed": "Diese Konversation ist geschlossen, daher wurde nichts ausgeführt. Öffne sie erneut, um freizugeben, oder lehne ab.",
+      "invalidAmount": "Der Betrag kann nur gesenkt werden und muss größer als null sein.",
+      "bulkDone": "{count} freigegeben",
+      "bulkPartial": "{done} freigegeben, {notDone} nicht erledigt. Prüfe sie in ihren Konversationen.",
+      "loadFailed": "Freigaben konnten nicht geladen werden"
+    },
+    "graduation": {
+      "message": "Du hast in den letzten 30 Tagen {approved} von {total} Anfragen ({category}) freigegeben, die größte über {amount}. Erstattungen und Rabatte bis {amount} automatisch freigeben?",
+      "apply": "Bis {amount} automatisch freigeben",
+      "dismiss": "Nicht jetzt",
+      "confirmTitle": "Bis {amount} automatisch freigeben?",
+      "confirmDescription": "Erstattungen und Rabatte bis {amount} laufen, ohne einen Menschen zu fragen. Größere warten weiterhin auf eine Freigabe. Du kannst das unter Einstellungen > Aktionen ändern.",
+      "confirm": "Automatische Freigabe einschalten",
+      "applied": "Erstattungen und Rabatte bis {amount} laufen jetzt ohne Freigabe.",
+      "applyFailed": "Der Betrag für die automatische Freigabe konnte nicht geändert werden",
+      "noun": {
+        "refund": "Erstattung",
+        "discount": "Rabatt"
+      }
+    },
+    "toolErrors": {
+      "generic": "Diese Aktion ist fehlgeschlagen.",
+      "codes": {
+        "BAD_INPUT": "Die KI hat Angaben gesendet, die der Shop nicht akzeptieren konnte, etwa eine falsche Bestellnummer oder ein falsches Format.",
+        "NOT_FOUND": "Der Shop konnte die angefragte Bestellung, den Kunden oder den Artikel nicht finden.",
+        "PRECONDITION": "Der aktuelle Status der Bestellung lässt diese Aktion nicht zu.",
+        "PROVIDER_REFUSED": "Der Shop hat die Anfrage abgelehnt.",
+        "AUTH_FAILED": "Die Verbindung zu dieser Integration ist abgelaufen oder wurde widerrufen. Verbinde sie unter Integrationen neu.",
+        "SCOPE_MISSING": "Der Integration fehlt eine Berechtigung, die diese Aktion braucht. Verbinde sie unter Integrationen neu und erlaube den angefragten Zugriff.",
+        "RATE_LIMITED": "Der Shop erhält gerade zu viele Anfragen. In ein paar Minuten sollte es wieder funktionieren.",
+        "PROVIDER_DOWN": "Der Dienst des Shops hat nicht geantwortet. Versuche es später erneut.",
+        "OUTCOME_UNKNOWN": "Der Shop hat nicht bestätigt, ob das geklappt hat. Prüfe die Bestellung in deinem Shop, bevor du es erneut versuchst.",
+        "NEEDS_APPROVAL": "Das liegt über dem für die Integration festgelegten Limit und braucht daher die Freigabe eines Menschen.",
+        "INTERNAL": "Beim Ausführen dieser Aktion ist ein unerwarteter Fehler aufgetreten.",
+        "APPROVAL_REJECTED": "Ein Teammitglied hat diese Anfrage abgelehnt."
+      },
+      "reasons": {
+        "ALREADY_HAS_COUPON": "Dieser Kunde hat bereits einen ungenutzten Gutschein.",
+        "GOODWILL_CHECK_INCOMPLETE": "Es konnte nicht bestätigt werden, dass dieser Kunde keinen ungenutzten Kulanzgutschein hat, daher wurde keiner erstellt.",
+        "EXCEEDS_REFUNDABLE": "Der Betrag übersteigt, was für diese Bestellung noch erstattet werden kann.",
+        "CUSTOMER_MISMATCH": "Die Bestellung gehört nicht zu diesem Kunden.",
+        "ALREADY_CANCELLED": "Die Bestellung wurde bereits storniert.",
+        "ALREADY_SHIPPED": "Die Bestellung wurde bereits versendet.",
+        "NOT_SUPPORTED": "Der Shop unterstützt diese Aktion nicht.",
+        "RECORD_ONLY_NOT_ALLOWED": "Diese Bestellung wurde über ein Zahlungsgateway bezahlt, daher kann eine Erstattung nicht nur erfasst werden, ohne das Geld zurückzuzahlen.",
+        "OUT_OF_STOCK": "Der Artikel ist nicht auf Lager.",
+        "NO_EMAIL": "Es gibt keine E-Mail-Adresse, an die gesendet werden kann.",
+        "NO_CUSTOMER": "Mit dieser Bestellung ist kein Kunde verknüpft.",
+        "NO_ACCOUNT": "Dieser Kunde hat kein Konto im Shop.",
+        "NOT_PAID": "Die Bestellung wurde nicht bezahlt.",
+        "IDENTITY_MISMATCH": "Die Angaben des Kunden stimmen nicht mit der Bestellung überein.",
+        "FULFILLMENT_IN_PROGRESS": "Die Bestellung wird bereits für den Versand vorbereitet.",
+        "EMAIL_MISMATCH": "Die angegebene E-Mail-Adresse stimmt nicht mit der Bestellung überein.",
+        "COUPON_CREATE_FAILED": "Der Shop konnte den Gutschein nicht erstellen.",
+        "COUPONS_DISABLED": "Gutscheine sind im Shop deaktiviert.",
+        "BALANCE_DUE": "Durch die Änderung müsste der Kunde etwas nachzahlen, daher wurde nichts geändert.",
+        "ALREADY_REFUNDED": "Das wurde bereits erstattet.",
+        "UNSUPPORTED_WC_VERSION": "Die Softwareversion des Shops unterstützt diese Aktion nicht.",
+        "PRICE_HIGHER": "Der neue Artikel kostet mehr, als der Kunde bezahlt hat.",
+        "PENDING_REFUND": "Für diese Bestellung läuft bereits eine Erstattung.",
+        "NOT_RETURNABLE": "Dieser Artikel kann nicht zurückgegeben werden.",
+        "NOT_REFUNDABLE": "Diese Bestellung kann nicht erstattet werden.",
+        "NOT_PRE_DISPATCH": "Die Bestellung ist über den Punkt hinaus, an dem sie noch geändert werden kann.",
+        "NOT_PENDING": "Die Bestellung wartet nicht auf Zahlung, daher gibt es keinen Zahlungslink zum Senden.",
+        "FULLY_REFUNDED": "Die Bestellung wurde bereits vollständig erstattet.",
+        "EMAIL_FAILED": "Die E-Mail konnte nicht gesendet werden.",
+        "DIFFERENT_PRODUCT": "Ein Tausch kann nur Größe oder Farbe desselben Produkts ändern.",
+        "ALREADY_DISPATCHED": "Die Bestellung wurde bereits verschickt."
+      }
+    },
+    "log": {
+      "title": "Aktionsprotokoll",
+      "headTitle": "Aktionsprotokoll - Hay.chat",
+      "description": "Jeder Tool-Aufruf der KI in Konversationen, neueste zuerst. Eine freigegebene Aktion erscheint zweimal: einmal, als sie zur Freigabe gesendet wurde, und einmal, als sie ausgeführt wurde.",
+      "refresh": "Aktualisieren",
+      "filters": {
+        "tool": "Tool",
+        "platform": "Plattform",
+        "outcome": "Ergebnis",
+        "all": "Alle"
+      },
+      "outcomes": {
+        "success": "Erledigt",
+        "error": "Fehlgeschlagen",
+        "simulated": "Testlauf",
+        "held": "Zur Freigabe gesendet",
+        "confirming": "Kunde wird gefragt"
+      },
+      "builtIn": "Integriert",
+      "readOnly": "Nur lesen",
+      "openConversation": "Konversation öffnen",
+      "empty": "Noch keine Aktionen. Tool-Aufrufe der KI erscheinen hier.",
+      "emptyFiltered": "Keine Aktionen entsprechen diesen Filtern.",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {page} von {pages}",
+      "loadFailed": "Das Aktionsprotokoll konnte nicht geladen werden"
+    }
+  }
+}

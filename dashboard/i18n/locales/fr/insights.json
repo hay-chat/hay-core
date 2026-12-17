@@ -1,0 +1,204 @@
+{
+  "insights": {
+    "feedback": {
+      "title": "Retours",
+      "description": "Les notes que votre équipe a attribuées aux réponses de l'IA. Ouvrez une note pour voir la réponse dans sa conversation.",
+      "seoTitle": "Retours - Hay.chat",
+      "refresh": "Actualiser",
+      "exportCsv": "Exporter en CSV",
+      "unknownSource": "Inconnue",
+      "stats": {
+        "total": "Total des retours",
+        "positive": "Positifs",
+        "negative": "Négatifs",
+        "positiveRate": "Taux de retours positifs"
+      },
+      "ratings": {
+        "good": "Bonne",
+        "bad": "Mauvaise",
+        "neutral": "Neutre"
+      },
+      "filters": {
+        "title": "Filtres",
+        "rating": "Note",
+        "allRatings": "Toutes les notes",
+        "source": "Source",
+        "allSources": "Toutes les sources",
+        "startDate": "Date de début",
+        "endDate": "Date de fin"
+      },
+      "list": {
+        "title": "Historique des retours",
+        "count": "{count} retour | {count} retours",
+        "loading": "Chargement des retours...",
+        "empty": "Aucun retour ne correspond à ces filtres",
+        "reviewer": "Noté par {email}",
+        "openConversation": "Ouvrir la conversation",
+        "showing": "Affichage de {from} à {to} sur {total}",
+        "previous": "Précédent",
+        "next": "Suivant"
+      }
+    },
+    "page": {
+      "title": "Tendances",
+      "description": "Les tendances qui se dégagent de vos conversations et des notes de votre équipe : ce que l'IA fait mal, ce qui fonctionne et ce qu'il faut changer. Mises à jour chaque nuit.",
+      "seoTitle": "Tendances - Hay.chat",
+      "refresh": "Actualiser",
+      "settings": "Paramètres",
+      "counts": {
+        "open": "Ouvertes",
+        "new": "Nouvelles",
+        "positive": "Positives",
+        "addressed": "Traitées",
+        "fixedRate": "Corrigées après traitement",
+        "fixedRateValue": "{fixed} sur {measured}",
+        "fixedRateNone": "Pas encore mesuré"
+      },
+      "filters": {
+        "polarity": "Polarité",
+        "state": "État",
+        "actionType": "Action suggérée",
+        "window": "Période",
+        "minSize": "Nombre minimum de conversations",
+        "all": "Toutes",
+        "open": "Ouvertes (nouvelles, prises en compte, en cours)",
+        "allStates": "Tous les états",
+        "days": "{days} derniers jours"
+      },
+      "polarity": {
+        "negative": "Problème",
+        "positive": "Fonctionne bien",
+        "neutral": "Neutre"
+      },
+      "states": {
+        "new": "Nouvelle",
+        "acknowledged": "Prise en compte",
+        "in_progress": "En cours",
+        "addressed": "Traitée",
+        "rejected": "Rejetée",
+        "archived": "Archivée"
+      },
+      "actionTypes": {
+        "playbook_edit": "Modifier un playbook",
+        "new_playbook": "Nouveau playbook",
+        "knowledge_edit": "Corriger les connaissances",
+        "knowledge_add": "Ajouter des connaissances",
+        "setup": "Configuration",
+        "policy_ambiguity": "Politique peu claire",
+        "product_bug": "Bug produit",
+        "ux_confusion": "Confusion sur le site",
+        "support_training": "Formation de l'équipe",
+        "none": "Aucune action"
+      },
+      "sources": {
+        "ai_review": "Bilan de conversation",
+        "user_feedback": "Note de l'équipe",
+        "docs_audit": "Audit de la documentation"
+      },
+      "list": {
+        "count": "{count} tendance | {count} tendances",
+        "empty": "Aucune tendance ne correspond à ces filtres",
+        "emptyDescription": "Les tendances apparaissent après l'analyse nocturne, dès qu'un schéma se retrouve dans au moins {min} conversations. Les schémas positifs apparaissent aussi ici.",
+        "periodSize": "{count} sur cette période",
+        "conversations": "{count} conversations",
+        "lastSeen": "Vue pour la dernière fois le {date}",
+        "untitled": "Schéma sans titre",
+        "recurring": "Réapparue",
+        "archiveSuggested": "Aucune nouvelle conversation depuis 45 jours",
+        "docsAudit": "Audit de la documentation",
+        "backfilling": "Analyse de vos conversations des 30 derniers jours en cours. Les nouvelles tendances apparaîtront ici après l'analyse.",
+        "loadError": "Impossible de charger les tendances"
+      },
+      "detail": {
+        "back": "Toutes les tendances",
+        "loadError": "Impossible de charger cette tendance",
+        "hypothesis": "Cause probable",
+        "stats": {
+          "periodSize": "Au cours des 30 derniers jours",
+          "total": "Depuis le début",
+          "conversations": "Conversations",
+          "takeovers": "Transférées à l'équipe",
+          "firstSeen": "Vue pour la première fois",
+          "lastSeen": "Vue pour la dernière fois"
+        },
+        "breakdown": {
+          "channels": "Canaux",
+          "sources": "Sources",
+          "polarity": "Sentiment"
+        },
+        "evidence": "Éléments",
+        "evidenceHint": "Courts extraits dont les données personnelles ont été retirées. Les liens ouvrent la conversation tant qu'elle est conservée.",
+        "paraphrases": "Ce que les acheteurs ont demandé, en d'autres termes",
+        "openConversation": "Ouvrir la conversation",
+        "conversationGone": "Conversation plus conservée",
+        "recent": "Conversations récentes",
+        "untitledConversation": "Conversation",
+        "audit": "Historique",
+        "auditEmpty": "Aucune modification pour le moment",
+        "auditSystem": "Hay.chat",
+        "auditRecurred": "Le schéma est réapparu après avoir été traité",
+        "auditMerged": "Fusionnée avec une tendance similaire",
+        "lifecycle": "Statut",
+        "suggestedAction": "Action suggérée",
+        "actions": {
+          "acknowledged": "Prendre en compte",
+          "in_progress": "Commencer",
+          "addressed": "Marquer comme traitée",
+          "rejected": "Rejeter",
+          "archived": "Archiver",
+          "new": "Rouvrir"
+        },
+        "stateChanged": "Tendance mise à jour",
+        "stateError": "Impossible de mettre à jour cette tendance",
+        "rejectTitle": "Rejeter cette tendance ?",
+        "rejectDescription": "Indiquez-nous pourquoi, pour que le motif reste dans l'historique. Rien ne change dans votre IA.",
+        "rejectReason": "Motif (facultatif)",
+        "rejectConfirm": "Rejeter",
+        "fixed": {
+          "title": "Après le traitement",
+          "watching": "En observation : nous comparons les {days} prochains jours aux 30 jours précédents.",
+          "fixed": "Corrigée : {after} par semaine désormais, contre {before} auparavant.",
+          "improved": "En amélioration : {after} par semaine désormais, contre {before} auparavant.",
+          "notFixed": "Pas encore corrigée : {after} par semaine désormais, {before} auparavant."
+        },
+        "archiveSuggestion": "Aucune nouvelle conversation depuis 45 jours. Vous pouvez archiver cette tendance.",
+        "approve": {
+          "playbook_edit": "Suggérer une modification de playbook",
+          "knowledge": "Suggérer une correction des connaissances",
+          "task": "Créer une tâche",
+          "hintPlaybook": "Ouvre une suggestion de modification du playbook à vérifier. L'enregistrement crée un brouillon ; il ne s'applique aux nouvelles conversations qu'une fois publié.",
+          "hintKnowledge": "Ouvre une suggestion de modification de vos connaissances à vérifier avant tout enregistrement.",
+          "hintTask": "Cela nécessite une modification en dehors de l'IA. Nous la conservons ici sous forme de tâche pour que vous puissiez en assurer le suivi.",
+          "error": "Impossible de préparer la suggestion",
+          "draftSaved": "Brouillon enregistré. Publiez le playbook pour l'utiliser dans les nouvelles conversations.",
+          "openPlaybook": "Ouvrir le playbook",
+          "knowledgeSaved": "Connaissances enregistrées et tendance marquée comme traitée",
+          "taskTitle": "Tâche",
+          "taskDescription": "Copiez ceci dans votre outil de suivi des tâches, ou conservez-le ici. Marquez la tendance comme traitée une fois la tâche terminée.",
+          "copy": "Copier",
+          "copied": "Copié",
+          "newPlaybook": "Créer un playbook"
+        },
+        "auditApproved": "Approuvée ; une suggestion a été ouverte pour vérification"
+      },
+      "settingsDialog": {
+        "title": "Paramètres des tendances",
+        "description": "Les valeurs de départ conviennent à la plupart des boutiques. Les modifications s'appliquent à partir de la prochaine analyse nocturne.",
+        "minClusterSize": "Nombre minimum de conversations avant qu'une tendance n'apparaisse",
+        "digestEnabled": "E-mail récapitulatif hebdomadaire aux propriétaires et administrateurs",
+        "advanced": "Avancé : similarité",
+        "joinThreshold": "Similarité de rattachement (0.70 à 0.98)",
+        "mergeThreshold": "Similarité de fusion (0.75 à 0.99)",
+        "tuning": "Au cours des 30 derniers jours : {issues} conversations analysées et notes, {clusters} schémas, {promoted} affichés, {singletons} vus une seule fois.",
+        "save": "Enregistrer",
+        "saved": "Paramètres des tendances enregistrés",
+        "error": "Impossible d'enregistrer les paramètres"
+      },
+      "fixedBadge": {
+        "fixed": "Corrigée",
+        "improved": "En amélioration",
+        "not_fixed": "Non corrigée"
+      }
+    }
+  }
+}

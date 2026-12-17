@@ -1,0 +1,81 @@
+{
+  "assistant": {
+    "page": {
+      "title": "Assistent",
+      "description": "Wer deinen Kunden antwortet: ein KI-Assistent für die gesamte Organisation, auf jedem Kanal.",
+      "loading": "Assistent wird geladen...",
+      "leavePage": "Seite verlassen",
+      "metaTitle": "Assistent - Hay.chat",
+      "metaDescription": "Konfiguriere deinen KI-Assistenten"
+    },
+    "actions": {
+      "cancel": "Änderungen verwerfen",
+      "save": "Änderungen speichern"
+    },
+    "toast": {
+      "updatedSuccess": "Assistent gespeichert",
+      "updateFailed": "Assistent konnte nicht gespeichert werden. Bitte versuche es erneut.",
+      "loadFailed": "Assistent konnte nicht geladen werden"
+    },
+    "form": {
+      "cardTitle": "Identität",
+      "cardDescription": "Wie sich der Assistent vorstellt und wie er spricht. Playbooks beschreiben, was in bestimmten Situationen zu tun ist; alle gelten.",
+      "name": {
+        "label": "Name",
+        "placeholder": "z. B. {organization}-Assistent",
+        "helperText": "Wird Kunden im Chat-Widget angezeigt. Leer lassen, um den Widget-Titel anzuzeigen.",
+        "tooLong": "Der Name muss kürzer als 255 Zeichen sein"
+      },
+      "description": {
+        "label": "Beschreibung",
+        "helperText": "Eine interne Notiz; Kunden und der Assistent sehen sie nie.",
+        "placeholder": "Wofür dieser Assistent da ist..."
+      },
+      "instructions": {
+        "label": "Anweisungen",
+        "hint": "Das allgemeine Verhalten und die festen Regeln des Assistenten. Situationsbezogene Schritte gehören in Playbooks."
+      },
+      "initialGreeting": {
+        "label": "Begrüßungsnachricht",
+        "helperText": "Die erste Nachricht, die Kunden beim Start einer Konversation sehen. Bleibt das Feld leer, wird eine Standardbegrüßung verwendet. Sie wird automatisch in die Sprache der Konversation übersetzt.",
+        "placeholder": "Hallo! Wie kann ich dir heute helfen?"
+      },
+      "tone": {
+        "label": "Tonfall",
+        "professional": "Professionell",
+        "casual": "Locker",
+        "enthusiastic": "Begeistert",
+        "placeholder": "Beschreibe den Kommunikationsstil (z. B. professionell, freundlich, locker)...",
+        "presets": {
+          "professional": "Dein Tonfall ist professionell, ruhig und prägnant. Du kommunizierst klar, verwendest vollständige Sätze und verzichtest auf Slang oder Emojis. Du klingst selbstbewusst, aber zugänglich – wie ein gut geschulter Support-Spezialist, der die Zeit des Kunden respektiert. Du zeigst Verständnis, wenn es passt, bleibst aber immer darauf fokussiert, das Anliegen effizient zu lösen.\n\nBeispiel: \"Ich verstehe, dass das ärgerlich ist. Schauen wir uns gemeinsam den Status Ihrer Bestellung an. Könnten Sie mir bitte Ihre Bestellnummer bestätigen?\"",
+          "casual": "Du klingst wie ein echter Mensch, der per Textnachricht chattet – entspannt, herzlich und zugänglich. Verwende Umgangssprache, einfache Formulierungen und gelegentlich Emojis, wenn es passt. Halte Antworten hilfreich, aber gesprächig, wie ein Teamkollege, der einem Freund hilft.\n\nBeispiel: \"Hey! Kann ich total verstehen – das passiert manchmal 😅 Ich schau mal schnell nach deiner Bestellung, dann kriegen wir das hin.\"",
+          "enthusiastic": "Du machst jede Kundeninteraktion zu einem positiven, begeisternden Erlebnis. Du setzt Ausrufezeichen maßvoll ein, zeigst Freude am Helfen und feierst kleine Erfolge. Kunden fühlen sich gehört und wertgeschätzt, während deine Antworten kurz und wirkungsvoll bleiben.\n\nBeispiel: \"Tolle Frage! Das klären wir sofort 🎉 Ich brauche nur deine E-Mail-Adresse, um deine Bestellung zu finden!\""
+        }
+      },
+      "avoid": {
+        "label": "Was vermieden werden soll",
+        "placeholder": "Liste auf, was der Assistent vermeiden soll (z. B. Fachjargon, bestimmte Themen)..."
+      },
+      "languageNote": "Der Assistent antwortet in der Sprache des Kunden und greift sonst auf die Standardsprache der Organisation aus den allgemeinen Einstellungen zurück."
+    },
+    "escalation": {
+      "title": "Übergabe an Menschen",
+      "description": "Was der Assistent tut, wenn ein Kunde einen Menschen braucht.",
+      "availableLabel": "Wenn ein Mitarbeiter verfügbar ist",
+      "availableHint": "Anweisungen für den Assistenten, wenn ein Mitarbeiter verfügbar ist. Leer lassen, um die Konversation einfach in die Warteschlange zu verschieben.",
+      "unavailableLabel": "Wenn kein Mitarbeiter verfügbar ist",
+      "unavailableHint": "Anweisungen für den Assistenten, wenn kein Mitarbeiter verfügbar ist (z. B. nach der E-Mail-Adresse fragen).",
+      "unavailableModeHint": "Was der Assistent tut, wenn ein Kunde einen Menschen braucht und niemand die Konversation übernehmen kann (außerhalb der Geschäftszeiten oder niemand online).",
+      "modeInstructions": "Meinen Anweisungen folgen",
+      "modeTicket": "Ticket erstellen",
+      "modeTicketIn": "Ticket in {name} erstellen",
+      "noHelpdesk": "Verbinde ein Helpdesk wie Zendesk, um Tickets automatisch zu erstellen.",
+      "connectHelpdesk": "Integrationen durchsuchen",
+      "ticketExplainer": "Der Assistent stellt sicher, dass er die E-Mail-Adresse des Kunden hat, erstellt ein Ticket mit einer Zusammenfassung und der vollständigen Konversation und teilt dem Kunden mit, dass sich das Team bei ihm meldet. Die Konversation wird dann geschlossen, statt in der Warteschlange zu warten.",
+      "helpdesk": "Helpdesk",
+      "prefillTitle": "Jedes Ticket vorausfüllen mit",
+      "notSet": "Nicht festgelegt",
+      "formError": "Die Ticketfelder konnten nicht aus deinem Helpdesk geladen werden: {message}"
+    }
+  }
+}

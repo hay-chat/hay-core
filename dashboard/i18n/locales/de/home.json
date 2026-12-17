@@ -1,0 +1,156 @@
+{
+  "home": {
+    "title": "Posteingang",
+    "headTitle": "Posteingang - Hay.chat",
+    "headline": {
+      "loading": "Prüfe, wer wartet…",
+      "waiting": "Niemand wartet auf einen Menschen | 1 Konversation wartet auf einen Menschen | {count} Konversationen warten auf einen Menschen"
+    },
+    "subline": {
+      "longestWait": "Längste Wartezeit: {time}.",
+      "aiHandling": "Hay.chat bearbeitet {count} offene Konversation. | Hay.chat bearbeitet {count} offene Konversationen.",
+      "allQuiet": "Gerade keine offenen Konversationen."
+    },
+    "waitingCount": "{count} warten auf einen Menschen",
+    "sections": {
+      "waiting": "Wartet auf einen Menschen",
+      "mine": "Von dir bearbeitet",
+      "team": "Von Teammitgliedern bearbeitet"
+    },
+    "questions": {
+      "title": "Fragen an das Team",
+      "description": "Das wusste die KI nicht und fragt bei dir nach. In der Zwischenzeit beantwortet sie die anderen Fragen des Kunden weiter.",
+      "untitled": "Konversation",
+      "asked": "Gefragt vor {time}",
+      "statusOpen": "Dem Kunden wurde gesagt, dass er hier in wenigen Minuten eine Antwort erhält.",
+      "statusTimedOut": "Wartet in deiner Warteschlange. Dem Kunden wurde gesagt, dass sich das Team meldet.",
+      "customerSaid": "Kunde schrieb: {message}",
+      "translated": "In deine Sprache übersetzt",
+      "answerLabel": "Deine Antwort",
+      "answerPlaceholder": "z. B. Ja, die 40-cm-Vase wird in einer Geschenkbox verschickt.",
+      "sendAsWritten": "Unverändert senden",
+      "saveToKnowledge": "Im Wissen speichern",
+      "rephraseHelp": "Die KI gibt deine Antwort in der Sprache des Kunden weiter und verwendet nur, was du geschrieben hast.",
+      "asWrittenHelp": "Deine Antwort geht genau so an den Kunden, wie du sie geschrieben hast.",
+      "send": "Antwort senden",
+      "dismiss": "Verwerfen",
+      "sent": "Antwort an den Kunden gesendet",
+      "dismissed": "Frage verworfen",
+      "dismissedOpen": "Frage verworfen. Dem Kunden wurde gesagt, dass sich das Team meldet, und der Chat liegt in deiner Warteschlange.",
+      "failed": "Etwas ist schiefgelaufen. Versuche es erneut."
+    },
+    "answerPage": {
+      "headTitle": "Kundenfrage beantworten - Hay.chat",
+      "title": "Ein Kunde wartet auf diese Antwort",
+      "description": "Die KI von {organization} konnte sie nicht beantworten und fragt beim Team nach. Deine Antwort geht im Chat an den Kunden.",
+      "sentTitle": "Antwort gesendet",
+      "sentDescription": "Der Kunde erhält deine Antwort im Chat. Du kannst diese Seite schließen.",
+      "unavailableTitle": "Diese Frage kann hier nicht beantwortet werden",
+      "alreadyHandled": "Jemand hat sie bereits beantwortet oder geschlossen.",
+      "invalidLink": "Dieser Link ist ungültig oder abgelaufen.",
+      "openInbox": "Posteingang öffnen"
+    },
+    "row": {
+      "noSummary": "Zusammenfassung noch nicht fertig. Öffne die Konversation, um sie zu lesen.",
+      "waitingFor": "Wartet seit {time}",
+      "since": "Seit {time}",
+      "unknownCustomer": "Kunde",
+      "takeOver": "Übernehmen",
+      "open": "Öffnen",
+      "handledBy": "Bearbeitet von {name}"
+    },
+    "empty": {
+      "title": "Alles ruhig",
+      "description": "Wenn Hay.chat eine Konversation an einen Menschen übergibt, erscheint sie zuerst hier. Aktiviere Benachrichtigungen, um auf diesem Gerät davon zu erfahren."
+    },
+    "error": {
+      "title": "Konversationen konnten nicht geladen werden",
+      "retry": "Erneut versuchen"
+    },
+    "metrics": "Kennzahlen und Berichte",
+    "push": {
+      "enable": "Benachrichtigungen auf diesem Gerät",
+      "enabled": "Benachrichtigungen an",
+      "description": "Erhalte auf diesem Gerät eine Benachrichtigung, sobald eine Konversation einen Menschen braucht, auch wenn Hay.chat nicht geöffnet ist. Benachrichtigungen gehen an Teammitglieder mit Status Verfügbar. Antwortet niemand innerhalb von 10 Minuten, benachrichtigt Hay.chat erneut und sendet dann eine E-Mail.",
+      "statusOn": "Dieses Gerät erhält Benachrichtigungen",
+      "statusOff": "Dieses Gerät erhält keine Benachrichtigungen",
+      "sendTest": "Testbenachrichtigung senden",
+      "testSent": "Testbenachrichtigung gesendet",
+      "testSentBody": "Sie sollte in wenigen Sekunden auf diesem Gerät erscheinen.",
+      "testNone": "Kein Gerät angemeldet",
+      "unsupported": "Dieser Browser kann keine Push-Benachrichtigungen empfangen. Füge Hay.chat auf dem iPhone zuerst zum Home-Bildschirm hinzu und öffne es von dort.",
+      "unavailable": "Push-Benachrichtigungen sind auf diesem Hay.chat-Server noch nicht eingerichtet. Bitte deinen Administrator, VAPID-Schlüssel hinzuzufügen.",
+      "denied": "Benachrichtigungen sind für diese Seite in deinen Browsereinstellungen blockiert. Erlaube sie und lade die Seite neu.",
+      "failed": "Benachrichtigungen konnten nicht aktiviert werden",
+      "blocked": "Benachrichtigungen aus",
+      "privacyLabel": "Kundendetails auf dem Sperrbildschirm ausblenden",
+      "privacyHelp": "Benachrichtigungen sagen nur \"Ein Kunde braucht einen Menschen\". Öffne Hay.chat, um zu sehen, wer es ist. Gilt für alle deine Geräte.",
+      "privacyOn": "Kundendetails in Benachrichtigungen ausgeblendet",
+      "privacyOff": "Benachrichtigungen zeigen Kunde und Zusammenfassung",
+      "privacyFailed": "Diese Einstellung konnte nicht geändert werden"
+    },
+    "aiPause": {
+      "title": "KI überall pausieren",
+      "description": "Stoppt sofort jede KI-Antwort auf jedem Kanal, einschließlich Nachfassnachrichten und Schließen wegen Inaktivität. Kunden, die schreiben, erhalten eine kurze Nachricht, dass dein Team antworten wird, und ihre Konversationen warten hier auf dich.",
+      "statusOn": "KI pausiert",
+      "statusOff": "KI antwortet",
+      "pausedBy": "Pausiert von {name} am {when}.",
+      "pausedAt": "Pausiert am {when}.",
+      "perChannel": "KI nur auf einem Kanal ausschalten (nur Entwürfe)",
+      "banner": "Die KI ist überall pausiert. Dein Team beantwortet jede Konversation.",
+      "resume": "KI fortsetzen",
+      "paused": "KI überall pausiert",
+      "resumed": "KI fortgesetzt",
+      "failed": "Die KI-Pause konnte nicht geändert werden. Versuche es erneut."
+    },
+    "install": {
+      "title": "Benachrichtigungen auf dem iPhone",
+      "description": "Das iPhone zeigt Hay.chat-Benachrichtigungen nur an, wenn Hay.chat auf deinem Home-Bildschirm ist. Das dauert drei Fingertipps.",
+      "stepShare": "Tippe in Safari auf die Teilen-Schaltfläche",
+      "stepAdd": "Scrolle nach unten und tippe auf \"Zum Home-Bildschirm\", dann auf \"Hinzufügen\"",
+      "stepOpen": "Öffne Hay.chat über das neue Symbol auf deinem Home-Bildschirm und aktiviere Benachrichtigungen",
+      "dismiss": "Diese Schritte ausblenden"
+    },
+    "spam": {
+      "title": "Spam",
+      "headTitle": "Spam - Hay.chat",
+      "description": "Als Spam zurückgehaltene Konversationen. Die KI von Hay.chat beantwortet sie nicht und sie werden nie berechnet.",
+      "link": "Spam",
+      "empty": {
+        "title": "Kein Spam",
+        "description": "Wenn Hay.chat eine Konversation als Spam zurückhält, erscheint sie hier, damit du sie prüfen kannst."
+      },
+      "error": "Spam konnte nicht geladen werden",
+      "notSpam": "Kein Spam",
+      "open": "Öffnen",
+      "flagged": "Zurückgehalten vor {time}",
+      "noPreview": "Keine Nachricht",
+      "unknownCustomer": "Besucher",
+      "notSpamDone": "Aus Spam verschoben",
+      "notSpamReengaged": "Aus Spam verschoben. Die KI von Hay.chat antwortet jetzt.",
+      "markSpam": "Als Spam markieren",
+      "markSpamDone": "Als Spam markiert. Die KI von Hay.chat antwortet nicht darauf.",
+      "actionFailed": "Die Konversation konnte nicht aktualisiert werden",
+      "sources": {
+        "detector": "Spamerkennung",
+        "staff": "Von deinem Team markiert",
+        "close_classifier": "Beim Schließen erkannt",
+        "other": "Spam"
+      },
+      "signals": {
+        "links": "Viele Links",
+        "link_only": "Nur ein Link",
+        "repeated": "Wiederholter Text",
+        "too_long": "Sehr lange Nachricht",
+        "no_text": "Keine Wörter",
+        "known_pattern": "Bekannte Spam-Phrasen",
+        "unverified": "Bot-Prüfung fehlgeschlagen"
+      },
+      "classifier": "KI-Prüfung: {reason}",
+      "banner": {
+        "title": "Als Spam zurückgehalten",
+        "description": "Die KI von Hay.chat beantwortet diese Konversation nicht und sie wird nicht berechnet."
+      }
+    }
+  }
+}

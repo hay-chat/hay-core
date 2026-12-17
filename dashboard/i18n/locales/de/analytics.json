@@ -1,0 +1,187 @@
+{
+  "analytics": {
+    "page": {
+      "title": "Analysen",
+      "description": "Wie sich die KI schlägt: was sie löst, was sie an dein Team übergibt und wie Kunden sie bewerten.",
+      "seoTitle": "Analysen - Hay.chat"
+    },
+    "actions": {
+      "refresh": "Aktualisieren",
+      "export": "CSV exportieren"
+    },
+    "tabs": {
+      "overview": "Übersicht",
+      "csat": "CSAT",
+      "handoffs": "Übergaben",
+      "topics": "Themen",
+      "playbooks": "Playbooks"
+    },
+    "comparisonNote": "Gezählt nach dem Tag, an dem eine Konversation geschlossen wurde. Änderungen werden mit dem gleich langen Zeitraum direkt davor verglichen.",
+    "vsPrevious": "ggü. Vorzeitraum",
+    "noPrevious": "Kein Vergleichswert",
+    "loadFailed": "Dieser Bericht konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "exportFailed": "Der Export ist fehlgeschlagen",
+    "empty": {
+      "title": "Keine geschlossenen Konversationen in diesem Zeitraum",
+      "description": "Wähle einen längeren Zeitraum oder schau wieder vorbei, wenn Konversationen geschlossen wurden."
+    },
+    "table": {
+      "closes": "Geschlossen",
+      "aiResolutionRate": "KI-Lösungsrate",
+      "handoffRate": "Übergaberate",
+      "csat": "CSAT"
+    },
+    "overview": {
+      "aiResolutionRate": "KI-Lösungsrate",
+      "aiResolved": "Von der KI gelöst",
+      "closes": "Geschlossene Konversationen",
+      "handoffRate": "Übergaberate",
+      "trendTitle": "KI-Lösungsrate pro Tag",
+      "trendDescription": "Anteil der täglich geschlossenen Konversationen, die die KI gelöst hat",
+      "outcomesTitle": "Wie Konversationen endeten",
+      "outcomesDescription": "Jede geschlossene Konversation erhält ein Ergebnis",
+      "definition": "Die KI-Lösungsrate sind die von der KI gelösten Konversationen geteilt durch alle geschlossenen Konversationen. Tests und Spam werden nicht berücksichtigt. Eine Lösung zählt nicht mehr, wenn der Kunde innerhalb von 72 Stunden zurückkommt oder dein Team sie ausschließt; so entspricht sie den Lösungen auf deiner Nutzungsseite."
+    },
+    "outcomes": {
+      "confirmed": {
+        "label": "Bestätigt",
+        "description": "Die KI hat es gelöst und der Kunde hat das bestätigt."
+      },
+      "assumed": {
+        "label": "Angenommen",
+        "description": "Die KI hat geantwortet und der Kunde kam nicht zurück."
+      },
+      "assisted": {
+        "label": "Geplante Übergabe",
+        "description": "Ein Playbook hat die KI angewiesen, an dein Team zu übergeben."
+      },
+      "human": {
+        "label": "Von deinem Team gelöst",
+        "description": "Die KI konnte es nicht lösen, ein Mensch schon."
+      },
+      "unhappy": {
+        "label": "Unzufrieden",
+        "description": "Der Kunde sagte, die Antwort habe nicht geholfen."
+      },
+      "abandoned": {
+        "label": "Abgebrochen",
+        "description": "Keine echte Frage, oder sie endete ohne echte Antwort."
+      }
+    },
+    "csat": {
+      "average": "Ø Bewertung",
+      "responseRate": "Antwortquote",
+      "aiAverage": "Nur KI",
+      "humanAverage": "Mit deinem Team",
+      "ratings": "{count} Bewertungen",
+      "trendTitle": "Ø Bewertung pro Tag",
+      "trendDescription": "Nach dem Tag der Bewertung durch den Kunden",
+      "distributionTitle": "Bewertungen nach Punktzahl",
+      "lowScoresTitle": "Niedrige Bewertungen",
+      "lowScoresDescription": "Mit 1 oder 2 bewertete Konversationen, niedrigste zuerst",
+      "noLowScores": "In diesem Zeitraum wurde keine Konversation mit 1 oder 2 bewertet.",
+      "untitled": "Unbenannte Konversation",
+      "ai": "Nur KI",
+      "human": "Mit deinem Team",
+      "columns": {
+        "conversation": "Konversation",
+        "rating": "Bewertung",
+        "handledBy": "Bearbeitet von",
+        "ratedAt": "Bewertet"
+      },
+      "emptyTitle": "Keine Bewertungen in diesem Zeitraum",
+      "emptyDescription": "{count} Webchat-Konversationen wurden geschlossen und keine wurde bewertet. Prüfe, ob die Bewertungsfrage unter Einstellungen, Webchat aktiviert ist.",
+      "definition": "Bewertungen stammen aus der Frage, die das Web-Widget am Ende einer Konversation stellt, von 1 bis 5. Andere Kanäle fragen noch nicht. Die Antwortquote sind bewertete Konversationen geteilt durch geschlossene Webchat-Konversationen."
+    },
+    "handoffs": {
+      "title": "Übergaben",
+      "rate": "Übergaberate",
+      "reasonsTitle": "Warum die KI übergeben hat",
+      "reasonsDescription": "Häufigste zuerst",
+      "trendTitle": "Übergaben pro Tag",
+      "trendDescription": "Geschlossene Konversationen, die dein Team erreicht haben",
+      "columns": {
+        "reason": "Grund",
+        "category": "Typ",
+        "count": "Übergaben",
+        "share": "Anteil"
+      },
+      "categories": {
+        "planned": { "label": "Geplant" },
+        "customer_asked": { "label": "Kunde hat gefragt" },
+        "fallback": { "label": "Fallback" },
+        "not_recorded": { "label": "Nicht erfasst" }
+      },
+      "reasons": {
+        "playbook": {
+          "label": "Playbook-Schritt",
+          "description": "Das Playbook sieht vor, dies an einen Menschen zu übergeben."
+        },
+        "customer_request": {
+          "label": "Kunde wollte einen Menschen",
+          "description": "Der Kunde wollte mit jemandem sprechen."
+        },
+        "low_confidence": {
+          "label": "Antwort unsicher",
+          "description": "Die KI konnte ihre Antwort nicht mit deinem Wissen belegen."
+        },
+        "company_interest": {
+          "label": "Schutz deines Unternehmens",
+          "description": "Die Antwort hätte deinen Interessen schaden können."
+        },
+        "action_claim": {
+          "label": "Aktion nicht ausgeführt",
+          "description": "Die Antwort behauptete eine Aktion, die die KI nicht ausgeführt hatte."
+        },
+        "broken_link": {
+          "label": "Defekter Link",
+          "description": "Die Antwort verlinkte auf eine Seite, die nicht existiert."
+        },
+        "unverified_date": {
+          "label": "Unbestätigtes Datum",
+          "description": "Die Antwort nannte ein Datum, das die KI nicht bestätigen konnte."
+        },
+        "unanswered_fact": {
+          "label": "Fehlende Information",
+          "description": "Die KI brauchte eine Information, die sie nicht hat."
+        },
+        "ai_unavailable": {
+          "label": "KI nicht verfügbar",
+          "description": "Der KI-Anbieter war nicht erreichbar oder das Tagesbudget war aufgebraucht."
+        },
+        "planning_exhausted": {
+          "label": "Zu viele Schritte",
+          "description": "Die KI konnte die Antwort nicht in den erlaubten Schritten fertigstellen."
+        },
+        "ai_decision": {
+          "label": "KI hat übergeben",
+          "description": "Die KI hat entschieden, dass ein Mensch übernehmen sollte."
+        },
+        "not_recorded": {
+          "label": "Nicht erfasst",
+          "description": "Aus der Zeit, bevor Gründe gespeichert wurden, oder ein Teammitglied hat übernommen."
+        }
+      },
+      "notRecordedNote": "{count} Übergaben haben keinen Grund: Sie fanden statt, bevor Gründe erfasst wurden, oder ein Teammitglied hat die Konversation übernommen.",
+      "emptyTitle": "Keine Übergaben in diesem Zeitraum",
+      "emptyDescription": "Keine geschlossene Konversation hat dein Team erreicht."
+    },
+    "topics": {
+      "title": "Themen",
+      "column": "Thema",
+      "coverage": "{labelled} von {closes} geschlossenen Konversationen haben ein Thema",
+      "emptyTitle": "Keine Themen in diesem Zeitraum",
+      "emptyDescription": "Themen stammen aus der Auswertung, die die KI beim Schließen einer Konversation schreibt.",
+      "definition": "Das Thema sind die ein oder zwei Wörter, die die Abschlussauswertung jeder Konversation gibt. Ähnliche Formulierungen werden noch nicht zusammengeführt, daher erscheinen \"Versand\" und \"Lieferung\" als zwei Themen. CSAT ist die durchschnittliche Bewertung, mit der Anzahl der Bewertungen in Klammern."
+    },
+    "playbooks": {
+      "title": "Playbooks",
+      "description": "Wie Konversationen endeten, nach dem Playbook, das sie bearbeitet hat",
+      "column": "Playbook",
+      "none": "Kein Playbook",
+      "deleted": "Gelöschtes Playbook",
+      "definition": "Eine Konversation zählt für das Playbook, in dem sie beim Schließen war. CSAT ist die durchschnittliche Bewertung, mit der Anzahl der Bewertungen in Klammern."
+    }
+  }
+}

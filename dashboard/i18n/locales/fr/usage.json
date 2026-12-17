@@ -1,0 +1,76 @@
+{
+  "usage": {
+    "headTitle": "Utilisation - Hay.chat",
+    "title": "Utilisation",
+    "description": "Les résolutions que Hay.chat comptabilise pour la facturation, et le registre qui justifie ce chiffre.",
+    "refresh": "Actualiser",
+    "period": "Période de facturation",
+    "loadFailed": "Impossible de charger l'utilisation",
+    "meter": {
+      "title": "Résolutions facturables",
+      "period": "Du {start} au {end}",
+      "periodNote": "Comptabilisées sur votre période de facturation, aux mêmes dates que votre facture.",
+      "included": "sur {included} incluses dans votre formule",
+      "planNote": "Le quota de votre formule et les éventuels frais de résolutions supplémentaires figurent sur votre page de facturation.",
+      "paused": "L'agent IA est en pause car les résolutions de la formule sont épuisées. Les conversations attendent votre équipe.",
+      "calendarNote": "Comptabilisées par mois calendaire (UTC). Votre facture peut utiliser des dates de période différentes."
+    },
+    "breakdown": {
+      "title": "Détail",
+      "billed": "Facturées",
+      "pendingReview": "dont envoyées à Hay.chat pour examen",
+      "reversed": "Annulées : l'acheteur est revenu dans les 72 h",
+      "excluded": "Exclues par votre équipe",
+      "notBilledTitle": "Non facturées",
+      "outcomes": {
+        "human": "Transférées, non résolues par l'IA",
+        "unhappy": "Acheteur reparti insatisfait",
+        "abandoned": "Pas de vraie question ou pas de vraie réponse",
+        "test": "Tests et bac à sable",
+        "spam": "Spam"
+      }
+    },
+    "ledger": {
+      "title": "Registre des résolutions",
+      "description": "Chaque résolution comptabilisée sur cette période, avec la raison pour laquelle elle a été comptée.",
+      "export": "Exporter en CSV",
+      "exportFailed": "Impossible d'exporter le registre",
+      "exclusionsUsed": "Exclusions en libre-service sur cette période : {used} sur {allowance}",
+      "exclusionsClosed": "Les résolutions de cette période ne peuvent plus être exclues ici.",
+      "empty": "Aucune résolution facturable sur cette période.",
+      "openConversation": "Ouvrir la conversation",
+      "conversationDeleted": "Conversation supprimée",
+      "exclude": "Exclure",
+      "reasonLabel": "Motif : {reason}",
+      "requestedBy": "Demandé par {who} le {date}",
+      "excludedBy": "Exclue par {who} le {date}",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "pageOf": "Page {page} sur {pages}",
+      "outcomes": {
+        "confirmed": "L'acheteur a confirmé que c'était résolu",
+        "assumed": "L'IA a répondu, l'acheteur n'est pas revenu"
+      },
+      "statuses": {
+        "billed": "Facturée",
+        "reversed": "Annulée",
+        "excluded": "Exclue",
+        "pending_review": "Envoyée à Hay.chat pour examen",
+        "denied": "Facturée : Hay.chat a refusé l'exclusion"
+      }
+    },
+    "excludeDialog": {
+      "title": "Exclure cette résolution",
+      "instant": "Elle est immédiatement retirée du décompte de cette période. Après celle-ci, il vous restera {left} exclusions en libre-service sur cette période.",
+      "review": "Vous avez utilisé les exclusions en libre-service de cette période (5 % des résolutions). Cette demande est envoyée à Hay.chat pour examen, et la résolution reste comptabilisée d'ici là.",
+      "reason": "Motif (obligatoire)",
+      "reasonPlaceholder": "Par exemple : il s'agissait de notre propre test, ou l'acheteur avait besoin d'une personne",
+      "confirm": "Exclure",
+      "confirmReview": "Envoyer pour examen",
+      "excluded": "Résolution exclue",
+      "sentForReview": "Envoyée à Hay.chat pour examen",
+      "failed": "Impossible d'exclure la résolution"
+    },
+    "manageBilling": "Gérer la facturation"
+  }
+}

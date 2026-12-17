@@ -1,0 +1,188 @@
+{
+  "aiActions": {
+    "categories": {
+      "refund": "Reembolsos",
+      "cancel": "Cancelaciones",
+      "discount": "Descuentos y cupones",
+      "exchange": "Cambios de producto",
+      "return": "Devoluciones",
+      "address_change": "Cambios de dirección",
+      "customer_update": "Cambios en los datos del cliente",
+      "note": "Notas de pedido y reenvío de correos",
+      "destructive": "Eliminaciones, cambios de configuración y respuestas a disputas",
+      "other_write": "Otras acciones"
+    },
+    "settings": {
+      "title": "Acciones",
+      "headTitle": "Configuración de acciones - Hay.chat",
+      "description": "Elige qué acciones debe consultar Hay.chat con una persona antes de ejecutarlas en tu tienda.",
+      "approval": {
+        "title": "Aprobación antes de ejecutar acciones",
+        "description": "Cuando una acción necesita aprobación, Hay.chat le dice al cliente que la solicitó y espera. Una persona la aprueba o la rechaza desde la conversación o la bandeja de entrada.",
+        "master": "Consultar a una persona antes de ejecutar estas acciones",
+        "masterOffHint": "La aprobación está desactivada. Hay.chat ejecuta todas las acciones de inmediato, excepto las que un playbook pide aprobar.",
+        "categoriesLabel": "Necesita aprobación",
+        "moneyBadge": "Dinero",
+        "unclassifiedNote": "Las eliminaciones, los cambios de configuración y las acciones de integraciones que no indican lo que hacen siempre necesitan aprobación mientras la aprobación esté activada."
+      },
+      "threshold": {
+        "label": "Aprobar automáticamente reembolsos y descuentos de hasta",
+        "help": "En la moneda del pedido. Los reembolsos y descuentos iguales o inferiores a este importe se ejecutan sin aprobación. 0 significa que todos necesitan aprobación. Las cancelaciones siempre necesitan aprobación mientras estén activadas."
+      },
+      "confirmation": {
+        "title": "Confirmación del cliente",
+        "description": "Antes de una acción, Hay.chat le dice al cliente exactamente qué va a hacer y le pregunta \"¿Continúo?\". Solo sigue cuando el cliente responde.",
+        "label": "Pedir primero la confirmación del cliente",
+        "cancelNote": "Siempre activada para las cancelaciones, aunque esta opción esté desactivada."
+      },
+      "approvers": {
+        "title": "Quién puede aprobar",
+        "description": "El propietario siempre puede aprobar. Elige qué otros roles pueden aprobar o rechazar acciones.",
+        "admin": "Administradores",
+        "member": "Miembros",
+        "contributor": "Colaboradores"
+      },
+      "ownerOnly": "Solo el propietario de la organización puede desactivar la aprobación, aumentar el importe de aprobación automática o cambiar quién aprueba. Aun así, puedes activar la aprobación.",
+      "save": "Guardar cambios",
+      "saved": "Configuración de acciones guardada",
+      "saveFailed": "No se pudo guardar la configuración de acciones",
+      "loadFailed": "No se pudo cargar la configuración de acciones",
+      "typedConfirm": {
+        "title": "¿Desactivar la aprobación?",
+        "description": "Estas acciones se ejecutarán sin que nadie las vea antes: {list}.",
+        "instruction": "Escribe {word} para confirmar.",
+        "word": "DESACTIVAR",
+        "confirm": "Desactivar la aprobación"
+      }
+    },
+    "playbook": {
+      "title": "Aprobación en este playbook",
+      "description": "Mientras este playbook esté activo, estas acciones siempre esperan a una persona, incluso por debajo del importe de aprobación automática o con la aprobación desactivada en Configuración > Acciones. Un playbook solo puede agregar aprobación, nunca quitarla.",
+      "orgRequired": "Ya necesita aprobación en Configuración > Acciones",
+      "saved": "Configuración de aprobación guardada",
+      "saveFailed": "No se pudo guardar la configuración de aprobación"
+    },
+    "approvals": {
+      "title": "Esperando tu aprobación",
+      "description": "Acciones que la IA pidió ejecutar. No pasa nada hasta que alguien decida.",
+      "select": "Seleccionar {name}",
+      "selectHint": "Selecciona solicitudes del mismo tipo para aprobarlas juntas.",
+      "selected": "{count} seleccionadas",
+      "total": "Total {amount}",
+      "noAmountCount": "{count} sin importe",
+      "approveSelected": "Aprobar {count}",
+      "approve": "Aprobar",
+      "approveAmount": "Aprobar {amount}",
+      "editAmount": "Reducir importe",
+      "amountLabel": "Importe (máximo {max})",
+      "amountHelp": "Solo puedes reducirlo, nunca aumentarlo.",
+      "reject": "Rechazar",
+      "rejectReason": "Motivo (la IA lo usa para explicárselo al cliente)",
+      "confirmReject": "Rechazar solicitud",
+      "open": "Abrir conversación",
+      "noAmount": "Sin importe indicado",
+      "untitled": "Conversación",
+      "approvedDone": "Aprobada y realizada.",
+      "approvedFailed": "Aprobada, pero falló al ejecutarse. La IA le dirá al cliente que no se hizo.",
+      "rejected": "Rechazada. La IA se lo comunicará al cliente.",
+      "failed": "No se pudo guardar la decisión",
+      "conversationClosed": "Esta conversación está cerrada, así que no se ejecutó nada. Vuelve a abrirla para aprobar, o rechaza la solicitud.",
+      "invalidAmount": "El importe solo se puede reducir y debe ser mayor que cero.",
+      "bulkDone": "{count} aprobadas",
+      "bulkPartial": "{done} aprobadas, {notDone} sin realizar. Revísalas en sus conversaciones.",
+      "loadFailed": "No se pudieron cargar las aprobaciones"
+    },
+    "graduation": {
+      "message": "Aprobaste {approved} de {total} solicitudes de {category} en los últimos 30 días; la mayor fue de {amount}. ¿Aprobar automáticamente reembolsos y descuentos de hasta {amount}?",
+      "apply": "Aprobar automáticamente hasta {amount}",
+      "dismiss": "Ahora no",
+      "confirmTitle": "¿Aprobar automáticamente hasta {amount}?",
+      "confirmDescription": "Los reembolsos y descuentos iguales o inferiores a {amount} se ejecutarán sin consultar a una persona. Los mayores seguirán esperando aprobación. Puedes cambiarlo en Configuración > Acciones.",
+      "confirm": "Activar la aprobación automática",
+      "applied": "Los reembolsos y descuentos de hasta {amount} ahora se ejecutan sin aprobación.",
+      "applyFailed": "No se pudo cambiar el importe de aprobación automática",
+      "noun": {
+        "refund": "reembolso",
+        "discount": "descuento"
+      }
+    },
+    "toolErrors": {
+      "generic": "Esta acción falló.",
+      "codes": {
+        "BAD_INPUT": "La IA envió datos que la tienda no pudo aceptar, como un número de pedido o un formato incorrecto.",
+        "NOT_FOUND": "La tienda no encontró el pedido, el cliente o el artículo que pidió la IA.",
+        "PRECONDITION": "El estado actual del pedido no permite esta acción.",
+        "PROVIDER_REFUSED": "La tienda rechazó la solicitud.",
+        "AUTH_FAILED": "La conexión con esta integración caducó o se revocó. Vuelve a conectarla en Integraciones.",
+        "SCOPE_MISSING": "A la integración le falta un permiso que necesita esta acción. Vuelve a conectarla en Integraciones y permite el acceso que solicita.",
+        "RATE_LIMITED": "La tienda está recibiendo demasiadas solicitudes en este momento. Debería volver a funcionar en unos minutos.",
+        "PROVIDER_DOWN": "El servicio de la tienda no respondió. Inténtalo de nuevo más tarde.",
+        "OUTCOME_UNKNOWN": "La tienda no confirmó si esto se realizó. Revisa el pedido en tu tienda antes de volver a intentarlo.",
+        "NEEDS_APPROVAL": "Esto supera el límite definido para la integración, así que necesita la aprobación de una persona.",
+        "INTERNAL": "Algo inesperado salió mal al ejecutar esta acción.",
+        "APPROVAL_REJECTED": "Un miembro del equipo rechazó esta solicitud."
+      },
+      "reasons": {
+        "ALREADY_HAS_COUPON": "Este cliente ya tiene un cupón sin usar.",
+        "GOODWILL_CHECK_INCOMPLETE": "No se pudo confirmar que este cliente no tenga un cupón de cortesía sin usar, así que no se creó ninguno.",
+        "EXCEEDS_REFUNDABLE": "El importe supera lo que aún se puede reembolsar en este pedido.",
+        "CUSTOMER_MISMATCH": "El pedido no pertenece a este cliente.",
+        "ALREADY_CANCELLED": "El pedido ya estaba cancelado.",
+        "ALREADY_SHIPPED": "El pedido ya se envió.",
+        "NOT_SUPPORTED": "La tienda no admite esta acción.",
+        "RECORD_ONLY_NOT_ALLOWED": "Este pedido se pagó a través de una pasarela de pago, así que no se puede solo registrar un reembolso sin devolver el dinero.",
+        "OUT_OF_STOCK": "El artículo está agotado.",
+        "NO_EMAIL": "No hay ninguna dirección de correo electrónico a la que enviarlo.",
+        "NO_CUSTOMER": "No hay ningún cliente vinculado a este pedido.",
+        "NO_ACCOUNT": "Este cliente no tiene cuenta en la tienda.",
+        "NOT_PAID": "El pedido no se pagó.",
+        "IDENTITY_MISMATCH": "Los datos del cliente no coinciden con el pedido.",
+        "FULFILLMENT_IN_PROGRESS": "El pedido ya se está preparando para el envío.",
+        "EMAIL_MISMATCH": "El correo electrónico indicado no coincide con el pedido.",
+        "COUPON_CREATE_FAILED": "La tienda no pudo crear el cupón.",
+        "COUPONS_DISABLED": "Los cupones están desactivados en la tienda.",
+        "BALANCE_DUE": "El cambio dejaría al cliente con un importe por pagar, así que no se modificó nada.",
+        "ALREADY_REFUNDED": "Esto ya se reembolsó.",
+        "UNSUPPORTED_WC_VERSION": "La versión del software de la tienda no admite esta acción.",
+        "PRICE_HIGHER": "El artículo nuevo cuesta más de lo que pagó el cliente.",
+        "PENDING_REFUND": "Ya hay un reembolso en curso para este pedido.",
+        "NOT_RETURNABLE": "Este artículo no se puede devolver.",
+        "NOT_REFUNDABLE": "Este pedido no se puede reembolsar.",
+        "NOT_PRE_DISPATCH": "El pedido ya pasó la etapa en la que todavía se podía modificar.",
+        "NOT_PENDING": "El pedido no está pendiente de pago, así que no hay ningún enlace de pago que enviar.",
+        "FULLY_REFUNDED": "El pedido ya se reembolsó por completo.",
+        "EMAIL_FAILED": "No se pudo enviar el correo electrónico.",
+        "DIFFERENT_PRODUCT": "Un cambio solo puede modificar la talla o el color del mismo producto.",
+        "ALREADY_DISPATCHED": "El pedido ya se despachó."
+      }
+    },
+    "log": {
+      "title": "Registro de acciones",
+      "headTitle": "Registro de acciones - Hay.chat",
+      "description": "Todas las llamadas a herramientas que hizo la IA en las conversaciones, de la más reciente a la más antigua. Una acción aprobada aparece dos veces: cuando se envió para aprobación y cuando se ejecutó.",
+      "refresh": "Actualizar",
+      "filters": {
+        "tool": "Herramienta",
+        "platform": "Plataforma",
+        "outcome": "Resultado",
+        "all": "Todos"
+      },
+      "outcomes": {
+        "success": "Realizada",
+        "error": "Fallida",
+        "simulated": "Simulación",
+        "held": "Enviada para aprobación",
+        "confirming": "Consultando al cliente"
+      },
+      "builtIn": "Integrada",
+      "readOnly": "Solo lectura",
+      "openConversation": "Abrir conversación",
+      "empty": "Aún no hay acciones. Aquí aparecerán las llamadas a herramientas que haga la IA.",
+      "emptyFiltered": "Ninguna acción coincide con estos filtros.",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "pageOf": "Página {page} de {pages}",
+      "loadFailed": "No se pudo cargar el registro de acciones"
+    }
+  }
+}

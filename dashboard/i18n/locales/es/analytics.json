@@ -1,0 +1,195 @@
+{
+  "analytics": {
+    "page": {
+      "title": "Analíticas",
+      "description": "Cómo le va a la IA: qué resuelve, qué deriva a tu equipo y cómo la valoran los clientes.",
+      "seoTitle": "Analíticas - Hay.chat"
+    },
+    "actions": {
+      "refresh": "Actualizar",
+      "export": "Exportar CSV"
+    },
+    "tabs": {
+      "overview": "Resumen",
+      "csat": "CSAT",
+      "handoffs": "Derivaciones",
+      "topics": "Temas",
+      "playbooks": "Playbooks"
+    },
+    "comparisonNote": "Se cuenta según el día en que se cerró cada conversación. Los cambios se comparan con el periodo de la misma duración inmediatamente anterior.",
+    "vsPrevious": "vs. periodo anterior",
+    "noPrevious": "No hay nada con qué comparar",
+    "loadFailed": "No se pudo cargar este informe.",
+    "retry": "Intentar de nuevo",
+    "exportFailed": "La exportación falló",
+    "empty": {
+      "title": "No hay conversaciones cerradas en este periodo",
+      "description": "Elige un periodo más largo o vuelve cuando se hayan cerrado conversaciones."
+    },
+    "table": {
+      "closes": "Cerradas",
+      "aiResolutionRate": "Tasa de resolución de la IA",
+      "handoffRate": "Tasa de derivación",
+      "csat": "CSAT"
+    },
+    "overview": {
+      "aiResolutionRate": "Tasa de resolución de la IA",
+      "aiResolved": "Resueltas por la IA",
+      "closes": "Conversaciones cerradas",
+      "handoffRate": "Tasa de derivación",
+      "trendTitle": "Tasa de resolución de la IA por día",
+      "trendDescription": "Porcentaje de las conversaciones cerradas cada día que resolvió la IA",
+      "outcomesTitle": "Cómo terminaron las conversaciones",
+      "outcomesDescription": "Cada conversación cerrada recibe un resultado",
+      "definition": "La tasa de resolución de la IA es el número de conversaciones que resolvió la IA dividido entre todas las conversaciones cerradas. No se incluyen las pruebas ni el spam. Una resolución deja de contar si el cliente vuelve en menos de 72 horas o si tu equipo la excluye, así que coincide con las resoluciones de tu página de Uso."
+    },
+    "outcomes": {
+      "confirmed": {
+        "label": "Confirmada",
+        "description": "La IA lo resolvió y el cliente lo confirmó."
+      },
+      "assumed": {
+        "label": "Supuesta",
+        "description": "La IA respondió y el cliente no volvió."
+      },
+      "assisted": {
+        "label": "Derivación planificada",
+        "description": "Un playbook le indicó a la IA que la pasara a tu equipo."
+      },
+      "human": {
+        "label": "Resuelta por tu equipo",
+        "description": "La IA no pudo resolverla y lo hizo una persona."
+      },
+      "unhappy": {
+        "label": "Insatisfecho",
+        "description": "El cliente dijo que la respuesta no le ayudó."
+      },
+      "abandoned": {
+        "label": "Abandonada",
+        "description": "No hubo una pregunta real o terminó sin una respuesta real."
+      }
+    },
+    "csat": {
+      "average": "Valoración promedio",
+      "responseRate": "Tasa de respuesta",
+      "aiAverage": "Solo IA",
+      "humanAverage": "Con tu equipo",
+      "ratings": "{count} valoraciones",
+      "trendTitle": "Valoración promedio por día",
+      "trendDescription": "Según el día en que el cliente valoró",
+      "distributionTitle": "Valoraciones por puntuación",
+      "lowScoresTitle": "Valoraciones bajas",
+      "lowScoresDescription": "Conversaciones valoradas con 1 o 2, de menor a mayor",
+      "noLowScores": "Ninguna conversación se valoró con 1 o 2 en este periodo.",
+      "untitled": "Conversación sin título",
+      "ai": "Solo IA",
+      "human": "Con tu equipo",
+      "columns": {
+        "conversation": "Conversación",
+        "rating": "Valoración",
+        "handledBy": "Atendida por",
+        "ratedAt": "Valorada"
+      },
+      "emptyTitle": "No hay valoraciones en este periodo",
+      "emptyDescription": "Se cerraron {count} conversaciones de webchat y ninguna se valoró. Comprueba que la pregunta de valoración esté activada en Configuración, Webchat.",
+      "definition": "Las valoraciones vienen de la pregunta que hace el widget web al terminar una conversación, del 1 al 5. Los demás canales todavía no la hacen. La tasa de respuesta es el número de conversaciones valoradas dividido entre las conversaciones de webchat cerradas."
+    },
+    "handoffs": {
+      "title": "Derivaciones",
+      "rate": "Tasa de derivación",
+      "reasonsTitle": "Por qué derivó la IA",
+      "reasonsDescription": "Las más comunes primero",
+      "trendTitle": "Derivaciones por día",
+      "trendDescription": "Conversaciones cerradas que llegaron a tu equipo",
+      "columns": {
+        "reason": "Motivo",
+        "category": "Tipo",
+        "count": "Derivaciones",
+        "share": "Porcentaje"
+      },
+      "categories": {
+        "planned": {
+          "label": "Planificada"
+        },
+        "customer_asked": {
+          "label": "La pidió el cliente"
+        },
+        "fallback": {
+          "label": "Respaldo"
+        },
+        "not_recorded": {
+          "label": "No registrada"
+        }
+      },
+      "reasons": {
+        "playbook": {
+          "label": "Paso del playbook",
+          "description": "El playbook indica pasar esto a una persona."
+        },
+        "customer_request": {
+          "label": "El cliente pidió hablar con una persona",
+          "description": "El cliente pidió hablar con alguien."
+        },
+        "low_confidence": {
+          "label": "No estaba segura de la respuesta",
+          "description": "La IA no pudo respaldar su respuesta con tu conocimiento."
+        },
+        "company_interest": {
+          "label": "Protección de tu negocio",
+          "description": "La respuesta podría haber ido en contra de tus intereses."
+        },
+        "action_claim": {
+          "label": "Acción no realizada",
+          "description": "La respuesta afirmaba una acción que la IA no había hecho."
+        },
+        "broken_link": {
+          "label": "Enlace roto",
+          "description": "La respuesta enlazaba a una página que no existe."
+        },
+        "unverified_date": {
+          "label": "Fecha sin verificar",
+          "description": "La respuesta dio una fecha que la IA no pudo confirmar."
+        },
+        "unanswered_fact": {
+          "label": "Falta un dato",
+          "description": "La IA necesitaba un dato que no tiene."
+        },
+        "ai_unavailable": {
+          "label": "IA no disponible",
+          "description": "El proveedor de IA no estaba disponible o se agotó el presupuesto diario."
+        },
+        "planning_exhausted": {
+          "label": "Demasiados pasos",
+          "description": "La IA no pudo terminar la respuesta en los pasos permitidos."
+        },
+        "ai_decision": {
+          "label": "La IA decidió derivar",
+          "description": "La IA decidió que debía atenderla una persona."
+        },
+        "not_recorded": {
+          "label": "No registrado",
+          "description": "Es anterior al registro de motivos, o un compañero tomó el control."
+        }
+      },
+      "notRecordedNote": "{count} derivaciones no tienen motivo: ocurrieron antes de que se registraran los motivos o un compañero tomó el control de la conversación.",
+      "emptyTitle": "No hay derivaciones en este periodo",
+      "emptyDescription": "Ninguna conversación cerrada llegó a tu equipo."
+    },
+    "topics": {
+      "title": "Temas",
+      "column": "Tema",
+      "coverage": "{labelled} de {closes} conversaciones cerradas tienen un tema",
+      "emptyTitle": "No hay temas en este periodo",
+      "emptyDescription": "Los temas provienen de la revisión que escribe la IA cuando se cierra una conversación.",
+      "definition": "El tema son las una o dos palabras que la revisión de cierre asigna a cada conversación. Las expresiones parecidas todavía no se agrupan, así que \"envío\" y \"entrega\" aparecen como dos temas. CSAT es la valoración promedio, con el número de valoraciones entre paréntesis."
+    },
+    "playbooks": {
+      "title": "Playbooks",
+      "description": "Cómo terminaron las conversaciones, según el playbook que las atendió",
+      "column": "Playbook",
+      "none": "Sin playbook",
+      "deleted": "Playbook eliminado",
+      "definition": "Una conversación cuenta para el playbook en el que estaba cuando se cerró. CSAT es la valoración promedio, con el número de valoraciones entre paréntesis."
+    }
+  }
+}

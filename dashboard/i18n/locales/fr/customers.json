@@ -1,0 +1,56 @@
+{
+  "customers": {
+    "title": "Clients",
+    "description": "Les personnes qui vous ont contacté sur vos canaux",
+    "refresh": "Actualiser",
+    "search": {
+      "label": "Rechercher",
+      "placeholder": "Rechercher par nom, e-mail ou ID",
+      "apply": "Rechercher"
+    },
+    "summary": "{total} clients",
+    "columns": {
+      "customer": "Client",
+      "channels": "Canaux",
+      "email": "E-mail",
+      "phone": "Téléphone",
+      "created": "Créé le"
+    },
+    "empty": {
+      "title": "Aucun client pour le moment",
+      "description": "Les clients apparaissent ici dès qu'ils vous écrivent sur un canal connecté."
+    },
+    "pagination": "Page {page} sur {totalPages}",
+    "fields": {
+      "email": "E-mail",
+      "phone": "Téléphone",
+      "externalId": "ID externe",
+      "created": "Créé le",
+      "notes": "Notes"
+    },
+    "profile": {
+      "description": "Profil du client et historique des conversations",
+      "back": "Retour aux clients",
+      "evidencePack": "Dossier de preuves",
+      "notFound": "Client introuvable"
+    },
+    "conversations": {
+      "title": "Conversations",
+      "none": "Aucune conversation pour le moment",
+      "messageCount": "{count} messages"
+    },
+    "merge": {
+      "title": "Peut-être la même personne",
+      "description": "Ces clients partagent un e-mail ou un numéro de téléphone : il s'agit souvent du même acheteur sur deux canaux. La fusion déplace toutes les conversations vers un seul client, et les réponses continuent d'être envoyées sur le canal où chaque conversation a commencé.",
+      "sameEmail": "Même e-mail : {value}",
+      "samePhone": "Même téléphone : {value}",
+      "merge": "Fusionner",
+      "dismiss": "Pas la même personne",
+      "confirmTitle": "Fusionner ces clients ?",
+      "confirmDescription": "{source} sera fusionné avec {target}. Ses conversations sont déplacées vers {target} et {source} est supprimé. Cette action est irréversible.",
+      "confirm": "Fusionner les clients",
+      "merged": "Clients fusionnés",
+      "failed": "Une erreur s'est produite. Veuillez réessayer."
+    }
+  }
+}

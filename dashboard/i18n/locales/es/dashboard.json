@@ -1,0 +1,60 @@
+{
+  "dashboard": {
+    "page": {
+      "title": "Panel",
+      "description": "¡Hola de nuevo! Esto es lo que está pasando con tu asistente de IA.",
+      "seoTitle": "Panel - Hay.chat",
+      "seoDescription": "Gestiona tu asistente de IA y consulta sus métricas de rendimiento"
+    },
+    "actions": {
+      "refresh": "Actualizar",
+      "viewAll": "Ver todo"
+    },
+    "metrics": {
+      "totalConversations": "Total de conversaciones",
+      "resolved": "resueltas por la IA",
+      "resolutionRate": "Tasa de resolución de la IA",
+      "avgMessages": "Mensajes promedio",
+      "messagesPer": "mensajes por",
+      "conversation": "conversación",
+      "avgResponseTime": "Tiempo de respuesta promedio",
+      "medianResponseTime": "mediana {value}",
+      "noRepliesYet": "No hay respuestas en este periodo"
+    },
+    "quota": {
+      "title": "Resoluciones en este periodo de facturación",
+      "period": "Del {start} al {end}",
+      "viewUsage": "Uso",
+      "ofIncluded": "de {included} incluidas",
+      "daysLeft": "Queda {count} día | Quedan {count} días",
+      "projected": "a este ritmo, {count}",
+      "noQuota": "Las resoluciones incluidas en tu plan aparecen en tu página de facturación."
+    },
+    "activity": {
+      "title": "Actividad de conversaciones",
+      "description": "Volumen diario de conversaciones",
+      "empty": "No hay actividad de conversaciones en este periodo"
+    },
+    "recentConversations": {
+      "title": "Conversaciones recientes",
+      "description": "Últimas interacciones con clientes",
+      "emptyTitle": "Aún no hay conversaciones",
+      "emptyDescription": "Empieza a chatear con tu asistente para ver las conversaciones aquí"
+    },
+    "sentiment": {
+      "scoreTitle": "Puntuación de sentimiento de los clientes",
+      "scorePeriod": "Últimos 30 días",
+      "breakdownTitle": "Desglose de sentimiento",
+      "breakdownDescription": "Análisis detallado por tipo de sentimiento",
+      "messages": "{count} mensajes",
+      "emptyTitle": "Aún no hay datos de sentimiento",
+      "emptyDescription": "El análisis aparecerá a medida que se procesen los mensajes"
+    },
+    "timeAgo": {
+      "justNow": "Justo ahora",
+      "minutesAgo": "hace {count} min",
+      "hoursAgo": "hace {count} h",
+      "daysAgo": "hace {count} d"
+    }
+  }
+}

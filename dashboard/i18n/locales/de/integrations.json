@@ -1,0 +1,528 @@
+{
+  "channels": {
+    "title": "Kanäle",
+    "description": "Wo deine Kunden dich erreichen. Jeder Kanal bringt seine Konversationen in denselben Posteingang.",
+    "headTitle": "Kanäle - Hay.chat",
+    "browseMarketplace": "Marktplatz durchsuchen",
+    "add": {
+      "title": "Kanal hinzufügen",
+      "description": "WhatsApp, Instagram, E-Mail und mehr"
+    },
+    "webchat": {
+      "description": "Der Chat für deine Website.",
+      "liveOn": "Der Chat auf deiner Website, {host}.",
+      "notInstalled": "Der Chat für deine Website. Füge eine Zeile Code hinzu, um live zu gehen.",
+      "off": "Der Chat für deine Website. Er ist ausgeschaltet."
+    }
+  },
+  "marketplace": {
+    "title": "Marktplatz",
+    "description": "Verbinde die Tools, mit denen du bereits arbeitest, damit dein Agent mit echten Bestellungen, Zahlungen und Buchungen antwortet statt zu raten.",
+    "headTitle": "Marktplatz - Hay.chat",
+    "uploadPlugin": "Plugin hochladen",
+    "manageCustom": "Eigene verwalten ({count})",
+    "requestIntegration": "Integration anfragen",
+    "custom": "Eigene",
+    "search": {
+      "label": "Integrationen durchsuchen",
+      "placeholder": "Nach Name oder Bedarf suchen, z. B. Erstattungen"
+    },
+    "categories": {
+      "label": "Kategorien",
+      "all": "Alle"
+    },
+    "sections": {
+      "channels": {
+        "label": "Kanäle",
+        "blurb": "Wo Kunden dich erreichen."
+      },
+      "commerce": {
+        "label": "E-Commerce",
+        "blurb": "Bestellungen, Produkte und Bestände aus deinem Shop."
+      },
+      "payments": {
+        "label": "Zahlungen",
+        "blurb": "Zahlungsstatus, Erstattungen und Anfechtungen."
+      },
+      "shipping": {
+        "label": "Versand",
+        "blurb": "Versandangebote und Sendungsverfolgung."
+      },
+      "crm": {
+        "label": "CRM und Support",
+        "blurb": "Kundendaten und Tickets."
+      },
+      "knowledge": {
+        "label": "Wissen",
+        "blurb": "Dokus, Wikis und Tabellen zum Lernen."
+      },
+      "booking": {
+        "label": "Buchungen",
+        "blurb": "Kalender und Reservierungen zum Prüfen und Buchen."
+      },
+      "security": {
+        "label": "Sicherheit",
+        "blurb": "Den Webchat schützen."
+      },
+      "other": {
+        "label": "Sonstiges",
+        "blurb": "Alles andere, einschließlich von dir hochgeladener Plugins."
+      }
+    },
+    "tags": {
+      "channel": "Kanal",
+      "knowledge": "Wissensquelle",
+      "tools": "Agent-Tools",
+      "catalog": "Katalogsync",
+      "disputes": "Anfechtungen",
+      "tickets": "Tickets",
+      "webchat": "Webchat"
+    },
+    "status": {
+      "connected": "Verbunden",
+      "needsSetup": "Einrichtung nötig",
+      "finishSetup": "Einrichtung abschließen"
+    },
+    "connected": {
+      "title": "Verbunden",
+      "configure": "Konfigurieren",
+      "configureNamed": "{name} konfigurieren"
+    },
+    "empty": {
+      "title": "Nichts passt zu dieser Suche",
+      "description": "Versuche einen Toolnamen oder eine Aufgabe wie \"Sendungsverfolgung\". Wenn wir es noch nicht haben, sag uns Bescheid und wir prüfen, ob wir es bauen.",
+      "clear": "Suche zurücksetzen"
+    },
+    "footer": {
+      "title": "Du nutzt etwas, das hier fehlt?",
+      "description": "Baue ein Plugin mit dem Hay SDK oder binde einen beliebigen MCP-Server ein und lade es nur für deine Organisation hoch.",
+      "docs": "Plugin-Doku lesen"
+    }
+  },
+  "manage": {
+    "title": "Eigene Integrationen verwalten",
+    "description": "Sieh dir die eigenen Integrationen deiner Organisation an und verwalte sie",
+    "headTitle": "Eigene Integrationen verwalten - Hay.chat",
+    "uploadPlugin": "Integration hochladen",
+    "refresh": "Aktualisieren",
+    "stats": {
+      "customPlugins": "Eigene Integrationen",
+      "uploadedByOrg": "Von deiner Organisation hochgeladen",
+      "enabled": "Aktiviert",
+      "currentlyActive": "Derzeit aktiv",
+      "totalSize": "Gesamtgröße",
+      "storageUsed": "Belegter Speicher"
+    },
+    "loading": "Integrationen werden geladen...",
+    "empty": {
+      "title": "Keine eigenen Integrationen",
+      "description": "Lade deine erste eigene Integration hoch, um loszulegen"
+    },
+    "table": {
+      "title": "Eigene Integrationen",
+      "version": "Version: {version}",
+      "id": "ID: {id}",
+      "uploaded": "Hochgeladen: {date}"
+    },
+    "actions": {
+      "enable": "Aktivieren",
+      "enabling": "Wird aktiviert...",
+      "disable": "Deaktivieren",
+      "disabling": "Wird deaktiviert...",
+      "settings": "Einstellungen",
+      "update": "Aktualisieren",
+      "delete": "Löschen",
+      "deleting": "Wird gelöscht..."
+    },
+    "confirmDelete": "Möchtest du diese Integration wirklich löschen? Das kann nicht rückgängig gemacht werden.",
+    "updateComingSoon": "Aktualisierungsfunktion folgt in Kürze",
+    "toast": {
+      "enabledSuccess": "Integration erfolgreich aktiviert",
+      "disabledSuccess": "Integration erfolgreich deaktiviert",
+      "deletedSuccess": "Integration erfolgreich gelöscht",
+      "enableFailed": "Integration konnte nicht aktiviert werden",
+      "disableFailed": "Integration konnte nicht deaktiviert werden",
+      "deleteFailed": "Integration konnte nicht gelöscht werden"
+    }
+  },
+  "upload": {
+    "title": "Eigene Integration hochladen",
+    "description": "Lade eine eigene Integration hoch, um deine Plattform zu erweitern",
+    "headTitle": "Integration hochladen - Hay.chat",
+    "backToMarketplace": "Zurück zum Marktplatz",
+    "card": {
+      "title": "Integrations-ZIP hochladen",
+      "description": "Lade das ZIP hoch, das \"hay plugin pack\" erstellt. Es bündelt dein Plugin mit seinen Abhängigkeiten und einer hay-pack.json, die jede Datei mit ihrer Prüfsumme auflistet."
+    },
+    "file": {
+      "label": "Integrationsdatei",
+      "dropHint": "Lege dein Integrations-ZIP hier ab oder klicke zum Durchsuchen",
+      "maxSize": "Maximale Dateigröße: 50 MB",
+      "selectFile": "Datei auswählen",
+      "remove": "Entfernen"
+    },
+    "success": {
+      "message": "Integration erfolgreich hochgeladen!",
+      "uploadAnother": "Weitere hochladen",
+      "viewMarketplace": "Marktplatz ansehen"
+    },
+    "progress": {
+      "uploading": "Wird hochgeladen...",
+      "uploadPlugin": "Integration hochladen"
+    },
+    "errors": {
+      "title": "Upload fehlgeschlagen",
+      "zipOnly": "Nur ZIP-Dateien sind erlaubt",
+      "tooLarge": "Die Datei überschreitet das Limit von 50 MB",
+      "uploadFailed": "Integration konnte nicht hochgeladen werden"
+    },
+    "requirements": {
+      "title": "Anforderungen an Integrationen",
+      "manifest": {
+        "title": "Gültige package.json mit hay-plugin-Feld",
+        "description": "Muss eine package.json mit einem 'hay-plugin'-Feld enthalten, das mindestens einen 'entry' auf den MCP-Server enthält"
+      },
+      "pluginId": {
+        "title": "Gültige Integrations-ID",
+        "description": "Der Paketname in der package.json muss ein gültiger npm-Name sein (Kleinbuchstaben, Zahlen, Bindestriche, optionaler Scope)"
+      },
+      "zipFormat": {
+        "title": "Mit hay plugin pack gepackt",
+        "description": "Das ZIP muss eine hay-pack.json enthalten. Hay installiert nichts: Jede Datei muss dort mit ihrem sha256 aufgeführt und unverändert sein."
+      },
+      "noPathTraversal": {
+        "title": "Kein Path Traversal",
+        "description": "Das ZIP darf keine Dateien mit absoluten Pfaden oder .. enthalten"
+      }
+    },
+    "toast": {
+      "uploadedSuccess": "Integration {name} erfolgreich hochgeladen!"
+    }
+  },
+  "pluginSettings": {
+    "backToMarketplace": "Zurück zum Marktplatz",
+    "backToSetup": "Zurück zur Einrichtung",
+    "headTitle": "Integrationseinstellungen - Hay.chat",
+    "headTitleWithName": "{name}-Einstellungen - Hay.chat",
+    "restartWorker": "Neu starten",
+    "restarting": "Wird neu gestartet...",
+    "disablePlugin": "Trennen und entfernen",
+    "disableConfirm": {
+      "title": "Trennen und entfernen?",
+      "description": "{name} funktioniert für deinen Workspace nicht mehr; die Einstellungen bleiben erhalten, falls du es wieder verbindest.",
+      "confirm": "Trennen"
+    },
+    "deletePlugin": "Plugin löschen",
+    "deleteConfirm": {
+      "title": "Dieses Plugin löschen?",
+      "description": "{name} wird aus deiner Organisation entfernt. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Löschen"
+    },
+    "error": {
+      "loadFailed": "Integration konnte nicht geladen werden",
+      "returnToMarketplace": "Zurück zum Marktplatz"
+    },
+    "connection": {
+      "connectionFailed": "Verbindung fehlgeschlagen",
+      "oauthUnavailableTitle": "Verbinden ist noch nicht verfügbar",
+      "oauthUnavailable": "{name} kann erst verbunden werden, wenn die OAuth-App auf diesem Hay.chat-Server eingerichtet ist. Ein Administrator muss Client-ID und Secret für diese Integration hinzufügen."
+    },
+    "capabilities": {
+      "title": "Funktionen",
+      "description": "Was diese Integration kann",
+      "items": {
+        "messages": {
+          "title": "Kundenkonversationen",
+          "description": "Empfängt die Nachrichten deiner Kunden und sendet die Antworten von Hay.chat."
+        },
+        "customers": {
+          "title": "Kundenprofile",
+          "description": "Verknüpft jede Konversation mit dem Kunden, der sie begonnen hat."
+        },
+        "mcp": {
+          "title": "Aktionen für deinen KI-Agenten",
+          "description": "Lässt den Agenten Dinge nachschlagen und für deine Kunden handeln, etwa eine Bestellung prüfen."
+        },
+        "products": {
+          "title": "Produktkatalog",
+          "description": "Hält deine Produkte synchron, damit der Agent Fragen dazu beantworten kann."
+        },
+        "disputes": {
+          "title": "Nachweise für Rückbuchungen",
+          "description": "Sammelt die Bestell- und Konversationshistorie, die du für die Antwort auf eine Rückbuchung brauchst."
+        },
+        "tickets": {
+          "title": "Helpdesk-Tickets",
+          "description": "Erstellt ein Ticket für dein Team, wenn ein Kunde einen Menschen braucht und niemand verfügbar ist."
+        },
+        "documents": {
+          "title": "Wissensimport",
+          "description": "Importiert Seiten und Dokumente in deine Wissensdatenbank."
+        },
+        "webchat": {
+          "title": "Webchat",
+          "description": "Erweitert das Chat-Widget auf deiner Website."
+        }
+      },
+      "empty": "Diese Integration arbeitet im Hintergrund und fügt keine eigenen Aktionen hinzu."
+    },
+    "availableActions": {
+      "title": "Verfügbare Aktionen",
+      "toolsAvailable": "{count} Tools verfügbar",
+      "showAll": "Alle anzeigen ({count})",
+      "hide": "Ausblenden",
+      "classification": {
+        "read": "Lesen",
+        "write": "Schreiben",
+        "destructive": "Destruktiv"
+      },
+      "parameters": "Parameter"
+    },
+    "connectionTest": {
+      "title": "Verbindung prüfen",
+      "description": "Stelle sicher, dass Hay.chat {name} mit diesen Angaben erreicht.",
+      "testConnection": "Verbindung testen",
+      "success": "Verbindung erfolgreich!",
+      "configRequired": "Konfiguration erforderlich",
+      "failed": "Verbindung fehlgeschlagen"
+    },
+    "tabs": {
+      "label": "Bereiche der Integration",
+      "setup": "Einrichtung",
+      "capabilities": "Was sie kann",
+      "advanced": "Erweitert"
+    },
+    "toast": {
+      "configSaved": "Konfiguration erfolgreich gespeichert",
+      "configSaveFailed": "Konfiguration konnte nicht gespeichert werden",
+      "enableFailed": "Integration konnte nicht aktiviert werden",
+      "disabledSuccess": "Integration erfolgreich deaktiviert",
+      "disableFailed": "Integration konnte nicht deaktiviert werden",
+      "restartedSuccess": "Integrations-Worker erfolgreich neu gestartet",
+      "restartFailed": "Integration konnte nicht neu gestartet werden",
+      "resetToEnv": "Zurück zum verwalteten Wert",
+      "resetToEnvFailed": "Zurücksetzen auf den verwalteten Wert fehlgeschlagen",
+      "oauthSuccess": "OAuth-Verbindung erfolgreich hergestellt",
+      "oauthFailed": "OAuth-Verbindung fehlgeschlagen. Bitte versuche es erneut.",
+      "connectionEstablished": "Verbindung erfolgreich hergestellt",
+      "connectionCheckFailed": "Verbindung konnte nicht hergestellt werden. Bitte prüfe deine Konfiguration.",
+      "oauthConnectFailed": "Verbindung mit {name} fehlgeschlagen",
+      "oauthConnectedTo": "Erfolgreich mit {name} verbunden!",
+      "oauthDisconnectedFrom": "Verbindung zu {name} getrennt",
+      "oauthDisconnectFailed": "Trennen fehlgeschlagen",
+      "deletedSuccess": "Plugin gelöscht",
+      "deleteFailed": "Plugin konnte nicht gelöscht werden"
+    },
+    "channelHealth": {
+      "failingTitle": "Dieser Kanal hat Probleme",
+      "expiringTitle": "Die Verbindung dieses Kanals läuft bald ab",
+      "since": "Seit {time}",
+      "reasons": {
+        "delivery_failures": "{detail} Antworten konnten in der letzten Stunde nicht zugestellt werden. Kunden auf diesem Kanal erhalten möglicherweise keine Antworten.",
+        "token_revoked": "Die Verbindung wurde widerrufen oder ist abgelaufen. Verbinde sie neu, um wieder Nachrichten zu empfangen und zu senden.",
+        "token_expiring": "Die Verbindung läuft am {detail} ab und konnte nicht automatisch verlängert werden. Verbinde sie vorher neu, um weiterhin Nachrichten zu empfangen und zu senden.",
+        "quality_drop": "Der Anbieter hat die Qualitätsbewertung dieses Kanals gesenkt ({detail}). Wenn sie weiter fällt, können die Nachrichtenlimits sinken."
+      },
+      "alerted": "Inhaber und Admins wurden per E-Mail und Push benachrichtigt."
+    },
+    "advanced": {
+      "title": "Erweiterte Einstellungen",
+      "description": "Technische Werte, die die meisten Workspaces nie ändern. Mit Von Hay.chat verwaltet markierte Werte werden für dich eingerichtet.",
+      "readOnlyDescription": "Hay.chat legt diese Werte für dich fest. Sie werden hier zur Information angezeigt."
+    },
+    "form": {
+      "managedValue": "Von Hay.chat festgelegt",
+      "override": "Überschreiben",
+      "managedHint": "Hay.chat legt diesen Wert für dich fest. Überschreibe ihn nur, um deinen eigenen Wert für diesen Workspace zu verwenden.",
+      "overridingHint": "Du ersetzt den Wert, den Hay.chat festlegt. Brich ab, um zu ihm zurückzukehren.",
+      "cancelOverride": "Überschreiben abbrechen",
+      "encryptedValue": "Gespeichert und verborgen",
+      "edit": "Bearbeiten",
+      "cancelEdit": "Bearbeiten abbrechen",
+      "resetToManaged": "Auf verwalteten Wert zurücksetzen",
+      "encryptedHint": "Verschlüsselt gespeichert. Bearbeite ihn, um ihn zu ersetzen.",
+      "encryptedResetHint": "Verschlüsselt gespeichert. Zurücksetzen stellt den von Hay.chat festgelegten Wert wieder her.",
+      "overrideResetHint": "Du hast den von Hay.chat festgelegten Wert ersetzt. Zurücksetzen stellt ihn wieder her.",
+      "willEncrypt": "Wird verschlüsselt gespeichert.",
+      "selectPlaceholder": "Option wählen",
+      "discard": "Änderungen verwerfen",
+      "save": "Speichern",
+      "managedReadOnlyHint": "Hay.chat legt diesen Wert für dich fest.",
+      "badgeManaged": "Von Hay.chat verwaltet",
+      "badgeSetByYou": "Von dir festgelegt"
+    },
+    "oauth": {
+      "title": "Verbinde dein {name}-Konto",
+      "description": "Melde dich bei {name} an, um Hay.chat Zugriff zu geben. Du kannst die Verbindung jederzeit trennen.",
+      "notConnected": "Nicht verbunden",
+      "expired": "Verbindung abgelaufen",
+      "connectedAs": "Verbunden als {account}",
+      "connected": "Verbunden",
+      "connectedAt": "Verbunden {date}",
+      "expiredAt": "Abgelaufen {date}. Verbinde neu, damit es weiter funktioniert.",
+      "expiredHint": "Verbinde neu, damit es weiter funktioniert.",
+      "expiresAt": "Zugriff läuft ab {date}",
+      "connect": "{name} verbinden",
+      "reconnect": "Neu verbinden",
+      "disconnect": "Trennen",
+      "statusFailed": "Die Verbindung konnte nicht geprüft werden. Lade die Seite neu, um es erneut zu versuchen."
+    },
+    "status": {
+      "not_set_up": "Nicht eingerichtet",
+      "needs_action": "Handlung nötig",
+      "connected": "Verbunden",
+      "error": "Funktioniert nicht"
+    },
+    "actions": {
+      "finishSetup": "Einrichtung abschließen",
+      "reviewSetup": "Einrichtung prüfen",
+      "more": "Weitere Optionen",
+      "advancedMode": "Erweiterter Modus",
+      "version": "Version {version}"
+    },
+    "setup": {
+      "fieldsTitle": "Deine Angaben",
+      "fieldsDescription": "Was {name} von dir zum Verbinden braucht.",
+      "optional": "Optional",
+      "stepDone": "Erledigt",
+      "stepsLabel": "Einrichtungsschritte",
+      "openExternal": "In neuem Tab öffnen"
+    },
+    "connect": {
+      "title": "{name} wird mit Hay.chat verbunden",
+      "saving": "Deine Shop-Angaben werden gespeichert…",
+      "redirecting": "Dein Shop wird geöffnet, um den Zugriff zu genehmigen. Du kommst hierher zurück und dann in deine Shop-Verwaltung.",
+      "failedTitle": "Wir konnten die Verbindung nicht starten",
+      "networkError": "Hay.chat hat nicht rechtzeitig geantwortet. Prüfe deine Verbindung und versuche es erneut.",
+      "retry": "Erneut versuchen"
+    },
+    "preConnect": {
+      "breadcrumb": "Brotkrumennavigation",
+      "tags": "Kategorie und Funktionen",
+      "connect": "{name} verbinden",
+      "setupGuide": "Einrichtungsanleitung lesen",
+      "note": "Jederzeit entfernbar.",
+      "noteOAuth": "Du genehmigst den Zugriff in {name}. Jederzeit entfernbar.",
+      "abilities": {
+        "title": "Was dein Agent tun kann",
+        "handles": {
+          "orders": {
+            "title": "Fragen zu Bestellungen beantworten",
+            "description": "Findet die Bestellungen eines Kunden und sagt ihm, wie der Stand ist."
+          },
+          "refunds": {
+            "title": "Erstattungen abwickeln",
+            "description": "Erstattet eine Bestellung oder Zahlung für den Kunden."
+          },
+          "order_changes": {
+            "title": "Bestellungen ändern",
+            "description": "Storniert eine Bestellung oder ändert sie vor dem Versand."
+          },
+          "billing": {
+            "title": "Fragen zur Abrechnung beantworten",
+            "description": "Schlägt die Rechnungen und Zahlungen des Kunden nach."
+          },
+          "subscriptions": {
+            "title": "Abos verwalten",
+            "description": "Prüft, ändert oder kündigt das Abo eines Kunden."
+          },
+          "bookings": {
+            "title": "Buchungen annehmen",
+            "description": "Findet freie Termine und bucht, verschiebt oder storniert für den Kunden."
+          }
+        }
+      },
+      "how": {
+        "title": "So funktioniert das Verbinden",
+        "steps": {
+          "connect": {
+            "title": "Auf Verbinden klicken",
+            "description": "Hay fügt {name} zu deinem Workspace hinzu und öffnet die Einrichtung."
+          },
+          "approve": {
+            "title": "Zugriff in {name} genehmigen",
+            "description": "Melde dich bei {name} an und genehmige, was Hay nutzen darf."
+          },
+          "details": {
+            "title": "Deine {name}-Angaben hinzufügen",
+            "description": "Die Einrichtung sagt dir, was sie braucht und wo du es findest."
+          },
+          "setup": {
+            "title": "Einrichtung abschließen",
+            "description": "Folge den Schritten, die Hay anzeigt. Es sagt dir, was es braucht und wo du es findest."
+          },
+          "verify": {
+            "title": "Verbindung testen",
+            "description": "Hay prüft, ob es {name} erreicht, bevor dein Agent es nutzt."
+          }
+        }
+      },
+      "details": {
+        "title": "Details",
+        "builtBy": "Entwickelt von",
+        "builtByHay": "Hay",
+        "builtByCustom": "Deine Organisation",
+        "category": "Kategorie",
+        "signIn": "Anmeldung",
+        "signInMethods": {
+          "oauth": "OAuth",
+          "apiKey": "API-Schlüssel"
+        },
+        "version": "Version",
+        "documentation": "Dokumentation"
+      },
+      "data": {
+        "title": "Daten, mit denen sie arbeitet",
+        "noteOAuth": "{name} zeigt die genauen Berechtigungen, bevor du sie genehmigst.",
+        "items": {
+          "messages": "Kundennachrichten",
+          "customers": "Kundenprofile",
+          "orders": "Bestellungen",
+          "products": "Produkte und Bestände",
+          "payments": "Zahlungen und Erstattungen",
+          "disputes": "Anfechtungen",
+          "bookings": "Buchungen",
+          "tickets": "Tickets",
+          "documents": "Seiten und Dokumente"
+        }
+      }
+    }
+  },
+  "pluginConnect": {
+    "title": "{name} wird verbunden",
+    "subtitle": "Wird zum ersten Mal vorbereitet. Das kann bis zu einer Minute dauern.",
+    "readyTitle": "{name} ist bereit",
+    "readySubtitle": "Schließe als Nächstes die Einrichtung ab.",
+    "failedTitle": "{name} konnte nicht verbunden werden",
+    "failedSubtitle": "Es wurde nichts eingeschaltet, du kannst es also gefahrlos erneut versuchen.",
+    "runningNote": "Beim ersten Verbinden wird das Plugin gebaut. Beim nächsten Mal geht es schneller.",
+    "ready": "Bereit",
+    "continue": "Weiter zur Einrichtung",
+    "close": "Schließen",
+    "tryAgain": "Erneut versuchen",
+    "countdown": "Weiter in {seconds} Sekunden",
+    "seconds": "{value} s",
+    "skipped": "Bereits erledigt",
+    "failed": "Fehlgeschlagen",
+    "unknownError": "Beim Verbinden ist etwas schiefgelaufen. Versuche es gleich noch einmal.",
+    "steps": {
+      "install": {
+        "label": "Abhängigkeiten herunterladen",
+        "detail": "Pakete werden installiert"
+      },
+      "build": {
+        "label": "Plugin bauen",
+        "detail": "{name} wird kompiliert"
+      },
+      "enable": {
+        "label": "Für deine Organisation einschalten",
+        "detail": "Einstellungen werden gespeichert"
+      },
+      "start": {
+        "label": "Starten",
+        "detail": "{name} wird gestartet und seine Tools werden geladen"
+      }
+    },
+    "continueGeneric": "Weiter"
+  }
+}

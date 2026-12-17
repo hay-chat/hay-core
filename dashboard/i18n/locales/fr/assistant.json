@@ -1,0 +1,81 @@
+{
+  "assistant": {
+    "page": {
+      "title": "Assistant",
+      "description": "Qui répond à vos clients : un seul assistant IA pour toute l'organisation, sur tous les canaux.",
+      "loading": "Chargement de l'assistant...",
+      "leavePage": "Quitter la page",
+      "metaTitle": "Assistant - Hay.chat",
+      "metaDescription": "Configurez votre assistant IA"
+    },
+    "actions": {
+      "cancel": "Annuler les modifications",
+      "save": "Enregistrer les modifications"
+    },
+    "toast": {
+      "updatedSuccess": "Assistant enregistré",
+      "updateFailed": "Impossible d'enregistrer l'assistant. Veuillez réessayer.",
+      "loadFailed": "Impossible de charger l'assistant"
+    },
+    "form": {
+      "cardTitle": "Identité",
+      "cardDescription": "La façon dont l'assistant se présente et s'exprime. Les playbooks décrivent la marche à suivre dans des situations précises ; ils s'appliquent tous.",
+      "name": {
+        "label": "Nom",
+        "placeholder": "ex. : Assistant {organization}",
+        "helperText": "Affiché aux clients dans le widget de chat. Laissez vide pour afficher le titre du widget.",
+        "tooLong": "Le nom doit comporter moins de 255 caractères"
+      },
+      "description": {
+        "label": "Description",
+        "helperText": "Une note interne ; ni les clients ni l'assistant ne la voient.",
+        "placeholder": "À quoi sert cet assistant..."
+      },
+      "instructions": {
+        "label": "Instructions",
+        "hint": "Le comportement général de l'assistant et ses règles permanentes. Placez les étapes propres à une situation dans les playbooks."
+      },
+      "initialGreeting": {
+        "label": "Message d'accueil",
+        "helperText": "Le premier message que voient les clients lorsqu'ils démarrent une conversation. S'il est vide, un message d'accueil par défaut est utilisé. Il est automatiquement traduit dans la langue de la conversation.",
+        "placeholder": "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
+      },
+      "tone": {
+        "label": "Ton",
+        "professional": "Professionnel",
+        "casual": "Décontracté",
+        "enthusiastic": "Enthousiaste",
+        "placeholder": "Décrivez le ton à adopter (ex. : professionnel, chaleureux, décontracté)...",
+        "presets": {
+          "professional": "Tu adoptes un ton professionnel, calme et concis. Tu communiques clairement, avec des phrases complètes, sans argot ni emojis. Tu parais sûr de toi mais accessible, comme un spécialiste du support bien formé qui respecte le temps du client. Tu fais preuve d'empathie quand c'est approprié, mais tu restes toujours concentré sur une résolution efficace du problème.\n\nExemple : « Je comprends que ce soit frustrant. Regardons ensemble l'état de votre commande. Pourriez-vous me confirmer votre numéro de commande ? »",
+          "casual": "Tu parles comme une vraie personne qui discute par message : détendu, chaleureux et accessible. Utilise des tournures simples et, à l'occasion, des emojis quand l'ambiance s'y prête. Tes réponses restent utiles mais conversationnelles, comme un collègue qui donne un coup de main à un ami.\n\nExemple : « Coucou ! Je comprends tout à fait, ça arrive parfois 😅 Je jette un œil à ta commande vite fait pour qu'on règle ça. »",
+          "enthusiastic": "Tu rends chaque échange avec le client positif et stimulant. Tu utilises les points d'exclamation avec modération, tu montres ton enthousiasme à aider et tu célèbres les petites victoires. Le client se sent écouté et valorisé, tandis que tes réponses restent courtes et percutantes.\n\nExemple : « Excellente question ! On règle ça tout de suite 🎉 J'ai juste besoin de votre e-mail pour retrouver votre commande ! »"
+        }
+      },
+      "avoid": {
+        "label": "À éviter",
+        "placeholder": "Listez ce que l'assistant doit éviter (ex. : jargon technique, certains sujets)..."
+      },
+      "languageNote": "L'assistant répond dans la langue du client et, à défaut, dans la langue par défaut de l'organisation définie dans les paramètres généraux."
+    },
+    "escalation": {
+      "title": "Escalade vers un humain",
+      "description": "Ce que fait l'assistant lorsqu'un client a besoin d'une personne.",
+      "availableLabel": "Si un agent humain est disponible",
+      "availableHint": "Instructions pour l'assistant lorsqu'un agent humain est disponible. Laissez vide pour simplement placer la conversation dans la file d'attente.",
+      "unavailableLabel": "Si aucun agent humain n'est disponible",
+      "unavailableHint": "Instructions pour l'assistant lorsqu'aucun agent humain n'est disponible (ex. : demander son e-mail).",
+      "unavailableModeHint": "Ce que fait l'assistant lorsqu'un client a besoin d'une personne et que personne ne peut prendre la conversation (en dehors des horaires d'ouverture, ou personne en ligne).",
+      "modeInstructions": "Suivre mes instructions",
+      "modeTicket": "Créer un ticket",
+      "modeTicketIn": "Créer un ticket dans {name}",
+      "noHelpdesk": "Connectez un helpdesk comme Zendesk pour créer des tickets automatiquement.",
+      "connectHelpdesk": "Parcourir les intégrations",
+      "ticketExplainer": "L'assistant s'assure d'avoir l'e-mail du client, crée un ticket avec un résumé et l'intégralité de la conversation, puis indique au client que l'équipe reviendra vers lui. La conversation est ensuite fermée au lieu d'attendre dans la file.",
+      "helpdesk": "Helpdesk",
+      "prefillTitle": "Préremplir chaque ticket avec",
+      "notSet": "Non défini",
+      "formError": "Impossible de charger les champs de ticket depuis votre helpdesk : {message}"
+    }
+  }
+}
