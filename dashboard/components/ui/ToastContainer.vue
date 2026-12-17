@@ -10,7 +10,10 @@
         ]"
       >
         <div class="flex items-center justify-between">
-          <span>{{ toast.title }}</span>
+          <div class="min-w-0 break-words">
+            <p>{{ toast.title }}</p>
+            <p v-if="toast.message" class="mt-1 font-normal">{{ toast.message }}</p>
+          </div>
           <div class="ml-4 flex items-center gap-3">
             <button
               v-if="toast.action"
