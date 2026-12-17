@@ -6,6 +6,9 @@ export default defineNuxtConfig({
   compatibilityDate: "2025-09-19",
   ssr: false,
 
+  // plugins/outdated-build.client.ts does this check without throwing when offline.
+  experimental: { checkOutdatedBuildInterval: false },
+
   // Dev-only tooling: never part of a production build.
   $development: {
     devtools: { enabled: true },
