@@ -11,15 +11,14 @@ import type {
   TicketFormField,
   TicketFormResponse,
 } from "@hay/plugin-sdk";
-
-export interface ZendeskCredentials {
-  subdomain: string;
-  email: string;
-  apiToken: string;
-}
-
-type Fetch = typeof fetch;
-type Json = Record<string, unknown>;
+import {
+  list,
+  zendesk,
+  ZendeskError,
+  type Fetch,
+  type Json,
+  type ZendeskCredentials,
+} from "./client.js";
 
 /** Every ticket Hay.chat raises carries this tag, so the team can build views and triggers on it. */
 export const HAY_TICKET_TAG = "hay_chat_handoff";
@@ -41,35 +40,6 @@ const CUSTOM_FIELD_TYPES: Record<string, TicketFormField["type"]> = {
 
 const CUSTOM_PREFIX = "custom_";
 
-class ZendeskError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-async function zendesk(
-  creds: ZendeskCredentials,
-  fetchImpl: Fetch,
-  method: "GET" | "POST",
-  path: string,
-  body?: unknown,
-): Promise<Json> {
-  const auth = Buffer.from(`${creds.email}/token:${creds.apiToken}`).toString("base64");
-  const response = await fetchImpl(`https://${creds.subdomain}.zendesk.com/api/v2${path}`, {
-    method,
-    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const text = await response.text().catch(() => "");
-    throw new ZendeskError(response.status, text.slice(0, 500) || response.statusText);
-  }
-  return (await response.json()) as Json;
-}
-
 function failure(error: unknown): {
   ok: false;
   code: "NOT_CONNECTED" | "INVALID_FIELDS" | "PROVIDER_ERROR";
@@ -89,10 +59,6 @@ function failure(error: unknown): {
     return { ok: false, code: "PROVIDER_ERROR", message: `Zendesk answered ${error.status}` };
   }
   return { ok: false, code: "PROVIDER_ERROR", message: "Zendesk could not be reached" };
-}
-
-function list(value: unknown): Json[] {
-  return Array.isArray(value) ? (value as Json[]) : [];
 }
 
 /** The fields a merchant can prefill, from their account. */

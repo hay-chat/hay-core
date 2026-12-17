@@ -208,8 +208,10 @@ export function createDisableContext(
   orgData: OrgRuntimeData,
   logger: HayLogger,
 ): HayDisableContext {
+  // A signal stop (SIGTERM on restart or shutdown) is never a disable.
   return {
     org: orgData.org,
+    reason: "stopped",
     logger,
   };
 }

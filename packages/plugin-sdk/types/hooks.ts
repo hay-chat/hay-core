@@ -170,8 +170,9 @@ export type OnConfigUpdateHook = (ctx: HayConfigUpdateContext) => Promise<void> 
 /**
  * Plugin disable/uninstall hook.
  *
- * Called when the plugin is uninstalled or disabled for an org.
- * Used to cleanup org-specific resources:
+ * Called whenever the worker stops; `ctx.reason` is `"disabled"` only when the
+ * org disabled the plugin. Used to cleanup org-specific resources (remove
+ * provider-side webhooks only when `ctx.reason === "disabled"`):
  * - Revoke tokens
  * - Remove webhooks or subscriptions on external services
  * - Stop long-running jobs (if not already stopped by worker shutdown)

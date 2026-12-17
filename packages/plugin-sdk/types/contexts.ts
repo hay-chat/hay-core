@@ -383,10 +383,14 @@ export interface HayConfigUpdateContext {
 /**
  * Context provided to onDisable hook.
  *
- * Used for cleanup when plugin is disabled/uninstalled for an org.
+ * Called when the worker stops: when the plugin is disabled for an org
+ * (`reason: "disabled"`), and also on every other stop, such as a restart
+ * after a settings change or a full worker pool (`reason: "stopped"`).
  *
  * @remarks
- * Plugin should clean up org-specific resources:
+ * Resources that must outlive the worker (a webhook registered at the
+ * provider, which is what wakes the worker again) are removed only when
+ * `reason` is `"disabled"`. On any disable the plugin may clean up:
  * - Revoke tokens
  * - Remove webhooks or subscriptions on external services
  * - Cancel scheduled jobs
@@ -397,13 +401,16 @@ export interface HayConfigUpdateContext {
  * @example
  * ```typescript
  * async onDisable(ctx: HayDisableContext) {
- *   const { org, logger } = ctx;
+ *   const { org, logger, reason } = ctx;
  *
- *   logger.info(`Disabling plugin for org: ${org.id}`);
+ *   logger.info(`Stopping plugin for org: ${org.id}`, { reason });
  *
- *   // Clean up external resources
- *   await removeWebhooks(org.id);
- *   await revokeTokens(org.id);
+ *   // Provider-side webhooks go only on a real disable: on a restart they
+ *   // must stay, or the provider stops calling the worker.
+ *   if (reason === "disabled") {
+ *     await removeWebhooks(org.id);
+ *     await revokeTokens(org.id);
+ *   }
  *
  *   logger.info('Cleanup complete');
  * }
@@ -416,6 +423,12 @@ export interface HayDisableContext {
    * Organization information.
    */
   org: HayOrg;
+
+  /**
+   * Why the worker is stopping: `"disabled"` when the org disabled the plugin,
+   * `"stopped"` for any other stop (restart, settings change, pool eviction).
+   */
+  reason: "disabled" | "stopped";
 
   /**
    * Logger for disable/cleanup messages.

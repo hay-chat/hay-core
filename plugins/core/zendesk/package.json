@@ -11,8 +11,17 @@
     "displayName": "Zendesk",
     "category": "integration",
     "marketplaceCategory": "crm",
+    "channel": "zendesk",
+    "inactivity": {
+      "closeMinutes": 2880
+    },
+    "rendering": {
+      "markdown": "plain",
+      "productRecommendations": "text"
+    },
     "capabilities": [
       "mcp",
+      "messages",
       "tickets",
       "credentials"
     ],
