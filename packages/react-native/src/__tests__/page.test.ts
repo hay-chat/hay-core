@@ -160,7 +160,8 @@ describe("private context", () => {
   /** Run the page's inline script against a fake window. */
   function loadPage() {
     const html = chatPageHtml(options);
-    const inline = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
+    const start = html.indexOf("<script>") + "<script>".length;
+    const inline = html.slice(start, html.indexOf("</script>", start));
     const listeners: Record<string, () => void> = {};
     const win: Record<string, any> = {
       ReactNativeWebView: { postMessage: () => {} },

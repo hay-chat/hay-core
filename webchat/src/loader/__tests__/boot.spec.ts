@@ -349,9 +349,15 @@ describe("widget loader", () => {
 
     window.HayChat!.addContext!("cart", { items: 2 });
     window.HayChat!.grantConsent!();
+    window.HayChat!.addPrivateContext!({ bearerToken: "token-before" });
 
     button()!.click();
     await loader.chatReady();
+    // Not in the recorded calls: the chat gets the live object, so a later refresh reaches it.
+    const { privateContext } = chunk.mountChat.mock.calls[0][0];
+    expect(privateContext).toEqual({ bearerToken: "token-before" });
+    window.HayChat!.addPrivateContext!({ bearerToken: "token-after" });
+    expect(privateContext).toEqual({ bearerToken: "token-after" });
     expect(chunk.mountChat.mock.calls[0][0].hostCalls).toEqual([
       { name: "addContext", args: ["cart", { items: 2 }] },
       { name: "grantConsent", args: [] },

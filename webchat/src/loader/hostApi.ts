@@ -1,4 +1,4 @@
-import { mergePrivateContext, sanitizePrivateContext } from "@/utils/privateContext";
+import { addPrivateContext } from "@/utils/privateContext";
 import type { HostCall, ModelContext, PageTool } from "@/types";
 
 /**
@@ -12,15 +12,8 @@ export function installHostApi(): HostCall[] {
   hayChat.addContext = (key, value) => {
     calls.push({ name: "addContext", args: [key, value] });
   };
-  // One recorded call that later calls merge into, so a token refreshed many
-  // times before the chat loads is not kept more than once. Memory only.
-  let privateCall: Extract<HostCall, { name: "addPrivateContext" }> | null = null;
-  hayChat.addPrivateContext = (values) => {
-    const clean = sanitizePrivateContext(values);
-    if (Object.keys(clean).length === 0) return;
-    if (privateCall) privateCall.args = [mergePrivateContext(privateCall.args[0], clean)];
-    else calls.push((privateCall = { name: "addPrivateContext", args: [clean] }));
-  };
+  // Not recorded: the chat reads the same object (utils/privateContext.ts).
+  hayChat.addPrivateContext = addPrivateContext;
   hayChat.grantConsent = () => {
     calls.push({ name: "grantConsent", args: [] });
   };

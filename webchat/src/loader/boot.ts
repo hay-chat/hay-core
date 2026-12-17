@@ -6,6 +6,7 @@ import type {
   LauncherBridge,
   PublicConfig,
 } from "@/types";
+import { privateContext } from "@/utils/privateContext";
 import { installHostApi } from "./hostApi";
 import { launcherLabels } from "./labels";
 import { buttonIcon, createLauncher } from "./launcher";
@@ -130,6 +131,7 @@ export function boot(
         publicConfig: await getPublicConfig(),
         launcher,
         hostCalls,
+        privateContext,
         open: wantOpen,
       });
       return handle;
@@ -224,6 +226,7 @@ function bootEmbedded(
         publicConfig: settings,
         launcher: bridge,
         hostCalls,
+        privateContext,
         open: wantOpen,
       });
       events.onReady?.();
@@ -258,6 +261,7 @@ function bootPreview(
         publicConfig: null,
         launcher,
         hostCalls: [],
+        privateContext: {},
         open,
       }),
     )

@@ -7,7 +7,7 @@ import { createApp } from "vue";
 import Widget from "./Widget.vue";
 import type { WidgetPreview } from "./composables/useChat";
 import { addContext } from "./composables/useWidgetContext";
-import { addPrivateContext } from "./composables/usePrivateContext";
+import { setPrivateContext } from "./composables/usePrivateContext";
 import {
   initConsent,
   configureConsentRecording,
@@ -22,7 +22,6 @@ import type { ChatHandle, ChatMountOptions, HayChatConfig, HostCall } from "./ty
 
 const hostApi = {
   addContext,
-  addPrivateContext,
   grantConsent,
   revokeConsent,
   registerTool,
@@ -34,8 +33,6 @@ function replay(call: HostCall): void {
   switch (call.name) {
     case "addContext":
       return addContext(...call.args);
-    case "addPrivateContext":
-      return addPrivateContext(...call.args);
     case "registerTool":
       return registerTool(...call.args);
     case "unregisterTool":
@@ -57,6 +54,7 @@ export async function mountChat(options: ChatMountOptions): Promise<ChatHandle> 
     // then apply what the host page asked for while the chat was loading.
     initConsent(config.consent);
     configureConsentRecording(config.baseUrl, config.organizationId);
+    setPrivateContext(options.privateContext);
     options.hostCalls.forEach(replay);
     // From now on the host page talks to the chat directly.
     if (window.HayChat) Object.assign(window.HayChat, hostApi);

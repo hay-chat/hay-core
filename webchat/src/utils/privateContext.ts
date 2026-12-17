@@ -9,36 +9,29 @@
  * token; a plain value such as a user id must not be trusted.
  */
 
-// Same bounds as the server (server/services/private-context.ts), which has the last word.
-const MAX_KEYS = 32;
-const MAX_KEY_LENGTH = 128;
-const MAX_VALUE_LENGTH = 8192;
-const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+/**
+ * The page's values. widget.js owns this object and adds to it; the chat gets a
+ * reference when it mounts (ChatMountOptions.privateContext), so it always
+ * sends the latest values without carrying this code.
+ */
+export const privateContext: Record<string, string> = {};
 
-/** The string entries within bounds; anything else is ignored. Never throws. */
-export function sanitizePrivateContext(input: unknown): Record<string, string> {
-  const clean: Record<string, string> = {};
-  if (!input || typeof input !== "object" || Array.isArray(input)) return clean;
-  for (const key of Object.keys(input)) {
-    if (Object.keys(clean).length >= MAX_KEYS) break;
-    const value = (input as Record<string, unknown>)[key];
-    if (key.length < 1 || key.length > MAX_KEY_LENGTH || UNSAFE_KEYS.has(key)) continue;
-    if (typeof value !== "string" || value.length === 0 || value.length > MAX_VALUE_LENGTH) {
-      continue;
+/**
+ * window.HayChat.addPrivateContext: add the usable entries of `values`, last
+ * one wins, and ignore the rest. Never throws. The server has the last word
+ * (server/services/private-context.ts): same bounds, and unsafe key names.
+ */
+export function addPrivateContext(values: unknown): void {
+  try {
+    if (!values || typeof values !== "object") return;
+    for (const [key, value] of Object.entries(values)) {
+      if (!key || key.length > 128) continue;
+      if (typeof value !== "string" || !value || value.length > 8192) continue;
+      if (key in privateContext || Object.keys(privateContext).length < 32) {
+        privateContext[key] = value;
+      }
     }
-    clean[key] = value;
+  } catch {
+    // A getter on the host page that throws.
   }
-  return clean;
-}
-
-/** Merge by key, last one wins, within the key cap (existing keys always update). */
-export function mergePrivateContext(
-  current: Record<string, string>,
-  incoming: Record<string, string>,
-): Record<string, string> {
-  const merged = { ...current };
-  for (const [key, value] of Object.entries(incoming)) {
-    if (key in merged || Object.keys(merged).length < MAX_KEYS) merged[key] = value;
-  }
-  return merged;
 }

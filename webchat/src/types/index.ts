@@ -259,7 +259,6 @@ export interface ModelContext {
 /** A host API call made before the chat chunk loaded, replayed in order. */
 export type HostCall =
   | { name: "addContext"; args: [key: string, value: unknown] }
-  | { name: "addPrivateContext"; args: [values: Record<string, string>] }
   | { name: "grantConsent"; args: [] }
   | { name: "revokeConsent"; args: [] }
   | { name: "registerTool"; args: [tool: PageTool] }
@@ -273,6 +272,8 @@ export interface ChatMountOptions {
   publicConfig: PublicConfig | null;
   launcher: LauncherBridge;
   hostCalls: HostCall[];
+  /** Live object: widget.js keeps adding to it (utils/privateContext.ts). */
+  privateContext: Record<string, string>;
   /** The visitor clicked the button while the chat was loading. */
   open: boolean;
 }
