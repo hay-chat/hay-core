@@ -7,8 +7,13 @@
  * - **Managed** (`authMode = "oauth"`, default): the merchant connects via
  *   hay.chat's Shopify App Store app with one click. Hay Core runs the
  *   authorization_code OAuth flow using the shared SHOPIFY_OAUTH_CLIENT_ID /
- *   SHOPIFY_OAUTH_CLIENT_SECRET server env credentials and stores a long-lived
- *   offline access token. `onStart` reads that token from config.
+ *   SHOPIFY_OAUTH_CLIENT_SECRET server env credentials. With
+ *   SHOPIFY_APP_PRIVATE_KEY set, Core then uses application-only access: tokens
+ *   lasting an hour that it requests with a JWT signed by that key and replaces
+ *   before they expire (no refresh token, which hay.chat's embedded Shopify app
+ *   would retire: both are one Shopify app). Without the key, Core keeps the
+ *   offline token from the connect, which Shopify stops accepting for public
+ *   apps on 1 April 2027.
  *
  * - **Self-hosted** (`authMode = "self_hosted"`): the merchant creates their own
  *   Shopify Dev Dashboard app and pastes its Client ID + secret. The plugin runs
@@ -120,6 +125,15 @@ function readSelfHostedCredentials(ctx: {
   const clientSecret = ctx.config.getOptional<string>("clientSecret");
   if (!shopDomain || !clientId || !clientSecret) return null;
   return { shopDomain, clientId, clientSecret };
+}
+
+/** The stored access token, unless it has an expiry that has passed. */
+function unexpiredToken(ctx: {
+  config: { getOptional: <T = unknown>(key: string) => T | undefined };
+}): string | undefined {
+  const expiresAt = Number(ctx.config.getOptional("expiresAt"));
+  if (expiresAt && expiresAt <= Date.now() / 1000) return undefined;
+  return ctx.config.getOptional<string>("accessToken");
 }
 
 function getAuthMode(ctx: {
@@ -336,7 +350,7 @@ function mapProduct(node: ShopifyProductNode): CanonicalProduct {
 
 async function bulkSync(
   shop: string,
-  accessToken: string,
+  currentToken: () => string,
   apiVersion: string,
   productSource: HayProductSourceRuntimeAPI,
   logger: {
@@ -356,7 +370,7 @@ async function bulkSync(
         pageInfo: { hasNextPage: boolean; endCursor: string };
         edges: Array<{ node: ShopifyProductNode }>;
       };
-    }>(shop, accessToken, apiVersion, PRODUCTS_QUERY, { cursor });
+    }>(shop, currentToken(), apiVersion, PRODUCTS_QUERY, { cursor });
 
     const batch = data.products.edges.map((e) => mapProduct(e.node));
     seen.push(...batch.map((p) => p.externalId));
@@ -637,6 +651,17 @@ export default defineHayPlugin((globalCtx) => {
         ],
         clientId: ctx.config.field("clientId"),
         clientSecret: ctx.config.field("clientSecret"),
+        // Managed mode only: Core applies it when the client id comes from server env.
+        clientAssertion: {
+          privateKeyEnv: "SHOPIFY_APP_PRIVATE_KEY",
+          // No non-expiring offline token is issued at connect.
+          codeExchangeParams: { expiring: "1" },
+          // Stores connected earlier: their token must work on the configured shop.
+          existingTokenCheck: {
+            url: "https://{shop}/admin/oauth/access_scopes.json",
+            header: "X-Shopify-Access-Token",
+          },
+        },
       });
 
       // Self-hosted: client-credentials path. Validating the secret runs the grant.
@@ -789,8 +814,8 @@ export default defineHayPlugin((globalCtx) => {
       let accessToken: string | undefined;
 
       if (mode === "oauth") {
-        // Managed: the offline access token was minted by Core's OAuth exchange and
-        // stored in authState. Core merges the DECRYPTED credentials into config, so
+        // Managed: Core obtains the access token (and replaces it before it
+        // expires) and stores it in authState. Core merges the DECRYPTED credentials into config, so
         // read the token via config — `ctx.auth.get()` returns the still-encrypted
         // credentials in the worker, and its methodId is Core's "${pluginId}-oauth"
         // convention rather than this plugin's registered method id.
@@ -803,11 +828,12 @@ export default defineHayPlugin((globalCtx) => {
           return;
         }
       } else {
-        // Self-hosted: an OAuth connect stores a non-expiring offline token in
-        // authState (which Core merges into config) — and that connect clobbers
-        // the stored clientSecret, so prefer the token when it exists. Fall back
-        // to the client-credentials grant for secret-only setups.
-        accessToken = ctx.config.getOptional<string>("accessToken");
+        // Self-hosted: an OAuth connect with the merchant's own app stores an
+        // offline token in authState (which Core merges into config) — and that
+        // connect clobbers the stored clientSecret, so prefer the token while it
+        // is valid. Fall back to the client-credentials grant for secret-only
+        // setups, and for an expired token (e.g. left over from managed mode).
+        accessToken = unexpiredToken(ctx);
         if (!accessToken) {
           const creds = readSelfHostedCredentials(ctx);
           if (!creds) {
@@ -843,18 +869,23 @@ export default defineHayPlugin((globalCtx) => {
           .catch((err) => ctx.logger.error("Failed to write Shopify app metafields", err));
       }
 
+      // A stored token is replaced under a running worker; one granted just above is not.
       const startToken = accessToken;
+      const fromStore = ctx.config.getOptional<string>("accessToken") === startToken;
+      const currentToken = () =>
+        (fromStore && ctx.config.getOptional<string>("accessToken")) || startToken;
+
       try {
         await ctx.mcp.startLocalStdio({
           id: "shopify-mcp",
           command: "node",
           args: ["index.js"],
           cwd: "./mcp",
-          // Read before every call: in self-hosted mode the cron stores a fresh 24h token
-          // (read back as config `accessToken`) while the worker runs. Managed tokens never change.
+          // Read before every call: Core (managed) or the cron (self-hosted)
+          // replaces the stored token while the worker runs.
           env: () => ({
             SHOPIFY_SHOP: shop,
-            SHOPIFY_ACCESS_TOKEN: ctx.config.getOptional<string>("accessToken") || startToken,
+            SHOPIFY_ACCESS_TOKEN: currentToken(),
             SHOPIFY_API_VERSION: apiVersion,
             ...staleTrackingEnv(ctx.config),
             ...returnInstructionsEnv(ctx.config),
@@ -869,7 +900,7 @@ export default defineHayPlugin((globalCtx) => {
 
       // Disputes capability (D2-8): webhook subscriptions + a sync of recent disputes.
       if (ctx.disputes) {
-        const client = createShopifyClient(shop, accessToken, apiVersion);
+        const client = createShopifyClient(shop, currentToken, apiVersion);
         const reporter = ctx.disputes;
         disputes = { client, report: (dispute) => reporter.report(dispute) };
         void startDisputeIntake(client, disputes.report, ctx.org.id, ctx.logger);
@@ -881,7 +912,7 @@ export default defineHayPlugin((globalCtx) => {
       // core's product-source coordinator re-invokes onStart on its schedule.
       if (ctx.productSource) {
         const productSource = ctx.productSource;
-        void bulkSync(shop, accessToken, apiVersion, productSource, {
+        void bulkSync(shop, currentToken, apiVersion, productSource, {
           info: (msg, c) => ctx.logger.info(msg, c),
           error: (msg, c) => ctx.logger.error(msg, c as Record<string, unknown> | undefined),
         }).catch((err) => ctx.logger.error("Shopify catalog sync failed", err));
@@ -942,14 +973,14 @@ async function startDisputeIntake(
 
 /**
  * Cron handler (self-hosted only): mint a fresh 24h access token via the client
- * credentials grant and persist it. Managed mode uses non-expiring offline tokens,
- * so this is a no-op there.
+ * credentials grant and persist it. Managed mode is a no-op: Core renews those
+ * tokens itself.
  */
 async function refreshTokenHandler(ctx: HayCronContext): Promise<void> {
   const mode =
     ctx.config.getOptional<AuthMode>("authMode") === "self_hosted" ? "self_hosted" : "oauth";
   if (mode === "oauth") {
-    ctx.logger.info("Shopify managed mode — offline token does not expire, skipping refresh");
+    ctx.logger.info("Shopify managed mode — Core renews the token, skipping refresh");
     return;
   }
 

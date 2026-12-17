@@ -106,18 +106,22 @@ function kindForStatus(status: number): ShopifyApiError["kind"] {
 
 export function createShopifyClient(
   shop: string,
-  accessToken: string,
+  /** A function when the token is replaced while the client lives. */
+  accessToken: string | (() => string),
   apiVersion: string,
   fetchImpl: FetchImpl = fetch,
 ): ShopifyClient {
   const base = `https://${shop}/admin/api/${apiVersion}`;
-  const headers = { "X-Shopify-Access-Token": accessToken, "Content-Type": "application/json" };
+  const headers = () => ({
+    "X-Shopify-Access-Token": typeof accessToken === "function" ? accessToken() : accessToken,
+    "Content-Type": "application/json",
+  });
   return {
     shop,
     async graphql(query, variables = {}) {
       const res = await fetchImpl(`${base}/graphql.json`, {
         method: "POST",
-        headers,
+        headers: headers(),
         body: JSON.stringify({ query, variables }),
       });
       if (!res.ok) throw new ShopifyApiError(kindForStatus(res.status), `HTTP ${res.status}`);
@@ -137,7 +141,7 @@ export function createShopifyClient(
     async rest(method, path, body) {
       const res = await fetchImpl(`${base}${path}`, {
         method,
-        headers,
+        headers: headers(),
         body: JSON.stringify(body),
       });
       const json = (await res.json().catch(() => ({}))) as Json;

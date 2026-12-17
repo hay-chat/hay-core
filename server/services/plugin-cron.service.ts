@@ -214,7 +214,10 @@ export class PluginCronService {
       const stored =
         (await pluginInstanceRepository.findByOrgAndPlugin(orgId, pluginId)) ?? instance;
       await pluginInstanceRepository.updateAuthState(instance.id, orgId, {
-        ...result.credentialsUpdated,
+        methodId: result.credentialsUpdated.methodId,
+        // Core's own records; a worker neither holds nor sets them.
+        account: stored.authState?.account,
+        appGrant: stored.authState?.appGrant,
         credentials: {
           ...stored.authState?.credentials,
           ...result.credentialsUpdated.credentials,

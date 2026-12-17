@@ -12,7 +12,7 @@ One-click connect via hay.chat's Shopify App Store app. No app to create.
 1. In the plugin settings, keep **Connection mode: Managed**, enter your
    **Store domain** (`yourstore.myshopify.com`), and save.
 2. Click **Connect with Shopify** and approve the permissions on Shopify.
-3. Done — Hay stores a long-lived offline access token and starts the MCP server.
+3. Done — Hay stores the access token and starts the MCP server.
 
 **Operator setup (hay.chat side, once):**
 
@@ -23,7 +23,29 @@ One-click connect via hay.chat's Shopify App Store app. No app to create.
 - Hay substitutes the per-merchant `{shop}` into the authorize/token URLs
   automatically (generic `{shop}` support added in `oauth.service.ts`).
 
-Managed offline tokens don't expire, so the refresh cron is a no-op in this mode.
+### Access tokens (application-only)
+
+Shopify stops accepting non-expiring offline tokens from public apps (new
+installs blocked 1 January 2027, API calls refused 1 April 2027). Hay uses
+[application-only access tokens](https://shopify.dev/docs/apps/build/authentication-authorization/application-only-access-tokens):
+one hour long, requested by Core with a JWT signed by the app's private key, and
+renewed by Core. Expiring offline tokens are not used because the embedded app
+(`hay-shopify-app`) is the same Shopify app, and each token exchange it makes
+retires every other refresh token for that store.
+
+Set up, in this order:
+
+1. `node scripts/generate-client-assertion-key.mjs <private-key-file>`
+2. Dev Dashboard → the app → Settings → Credentials → Public keys → **Add key**:
+   paste the printed public JWK (it has `kid`, `alg`, `use: "sig"`).
+3. Set `SHOPIFY_APP_PRIVATE_KEY` to the private file's single line, delete the
+   file, and restart the server.
+
+Stores connected earlier move over on their own: Core checks that the stored
+token works on the configured shop, then replaces it. This overwrites the old
+token. Without the key, nothing changes and the log says it is not configured.
+
+The refresh cron is a no-op in this mode.
 
 ## Self-hosted — `authMode = "self_hosted"`
 

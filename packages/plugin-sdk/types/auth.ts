@@ -351,6 +351,21 @@ export interface OAuth2AuthOptions {
    */
   codeGrantType?: string;
 
+  /**
+   * Application-only access with a signed client assertion (optional). When the
+   * connection uses the platform's own app (client id from server env) and the
+   * signing key is configured, the platform stops keeping the long-lived token
+   * from the connect: it requests short-lived tokens from `tokenUrl` with
+   * `grant_type=client_credentials` and a JWT signed by that key, and renews
+   * them before they expire. With no key configured, or when the organization
+   * uses its own app, the connection behaves as if this were not declared.
+   *
+   * Only core-shipped plugins may use it. A plugin that declares it must read
+   * `accessToken` at call time, since it changes while the worker runs (see
+   * `StdioMcpOptions.env`).
+   */
+  clientAssertion?: OAuthClientAssertionOptions;
+
   // Future: PKCE, redirect paths, etc.
 }
 
@@ -384,6 +399,32 @@ export interface OAuthTokenResponseEnvelope {
    * status) when the value there is anything other than `0`.
    */
   errorCodePath?: string;
+}
+
+/**
+ * See {@link OAuth2AuthOptions.clientAssertion}.
+ */
+export interface OAuthClientAssertionOptions {
+  /**
+   * Server env var holding the private JWK (with `kid` and `alg` RS256 or
+   * ES256) whose public half is registered with the provider. Must be listed in
+   * the manifest's `env`. The value never reaches the plugin worker.
+   */
+  privateKeyEnv: string;
+
+  /**
+   * Extra fields for the authorization-code exchange while application access is
+   * in use (e.g. `{ expiring: "1" }`). Standard OAuth fields cannot be set.
+   */
+  codeExchangeParams?: Record<string, string>;
+
+  /**
+   * How the platform checks that a token stored before application access was
+   * enabled belongs to the account now configured: a GET to `url` (same
+   * placeholders as `tokenUrl`) with the token in `header` must succeed.
+   * Without it, existing connections move over only by reconnecting.
+   */
+  existingTokenCheck?: { url: string; header: string };
 }
 
 /**
