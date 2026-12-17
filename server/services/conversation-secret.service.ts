@@ -2,10 +2,26 @@ import { redisService } from "./redis.service";
 import { decryptValue, encryptValue } from "@server/lib/auth/utils/encryption";
 
 const KEY_PREFIX = "hay:conv:secrets:";
+const VISITOR_KEY_PREFIX = "hay:conv:private-ctx:";
 const TTL_SECONDS = 60 * 60 * 24; // 24 hours
 
 function key(conversationId: string): string {
   return `${KEY_PREFIX}${conversationId}`;
+}
+
+function visitorKey(conversationId: string): string {
+  return `${VISITOR_KEY_PREFIX}${conversationId}`;
+}
+
+function decode(raw: string | null): Record<string, string> {
+  if (!raw) return {};
+  try {
+    // TODO: drop the plain JSON branch one day after this ships (entries live 24 hours).
+    const json = raw.startsWith("{") ? raw : decryptValue(raw);
+    return JSON.parse(json) as Record<string, string>;
+  } catch {
+    return {};
+  }
 }
 
 export class ConversationSecretService {
@@ -15,24 +31,49 @@ export class ConversationSecretService {
     await client.set(key(conversationId), encryptValue(JSON.stringify(secrets)), "EX", TTL_SECONDS);
   }
 
+  /**
+   * What a tool call may be filled from: the values the page sent
+   * (`mergeVisitorSecrets`) under the ones the customer's server set
+   * (`setSecrets`). The server's value wins on the same key.
+   */
   async getSecrets(conversationId: string): Promise<Record<string, string>> {
     const client = redisService.getClient();
     if (!client) return {};
-    const raw = await client.get(key(conversationId));
-    if (!raw) return {};
-    try {
-      // TODO: drop the plain JSON branch one day after this ships (entries live 24 hours).
-      const json = raw.startsWith("{") ? raw : decryptValue(raw);
-      return JSON.parse(json) as Record<string, string>;
-    } catch {
-      return {};
+    const [server, visitor] = await Promise.all([
+      client.get(key(conversationId)),
+      client.get(visitorKey(conversationId)),
+    ]);
+    return { ...decode(visitor), ...decode(server) };
+  }
+
+  /**
+   * Merge values the visitor's page sent, by key, last one wins. Kept apart from
+   * the server's set, so neither call can wipe or overwrite the other. Callers
+   * pass sanitized values (see `rememberPrivateContext`); `maxKeys` caps the total.
+   */
+  async mergeVisitorSecrets(
+    conversationId: string,
+    incoming: Record<string, string>,
+    maxKeys = Number.POSITIVE_INFINITY,
+  ): Promise<void> {
+    const client = redisService.getClient();
+    if (!client) throw new Error("Redis client not available");
+    const merged = decode(await client.get(visitorKey(conversationId)));
+    for (const [name, value] of Object.entries(incoming)) {
+      if (name in merged || Object.keys(merged).length < maxKeys) merged[name] = value;
     }
+    await client.set(
+      visitorKey(conversationId),
+      encryptValue(JSON.stringify(merged)),
+      "EX",
+      TTL_SECONDS,
+    );
   }
 
   async deleteSecrets(conversationId: string): Promise<void> {
     const client = redisService.getClient();
     if (!client) return;
-    await client.del(key(conversationId));
+    await client.del(key(conversationId), visitorKey(conversationId));
   }
 }
 

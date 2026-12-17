@@ -125,6 +125,15 @@ jest.mock("@server/services/webchat/webchat-settings.service", () => {
   };
 });
 
+const mockMergeVisitorSecrets = jest.fn<(...args: unknown[]) => Promise<void>>(
+  async () => undefined,
+);
+jest.mock("@server/services/conversation-secret.service", () => ({
+  conversationSecretService: {
+    mergeVisitorSecrets: (...args: unknown[]) => mockMergeVisitorSecrets(...args),
+  },
+}));
+
 const mockRateLimited =
   jest.fn<
     (
@@ -919,6 +928,107 @@ describe("publicConversations.sendMessage acks (C3)", () => {
         clientMessageId: "x".repeat(65),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("publicConversations private context (HAY-252)", () => {
+  const conversationId = "22222222-2222-4222-8222-222222222222";
+  const TOKEN = "visitor-bearer-token-123";
+  const order: string[] = [];
+  const addMessage = jest.fn(async (data: Record<string, unknown>) => {
+    order.push("addMessage");
+    return { id: "msg-1", created_at: new Date(), ...data };
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    order.length = 0;
+    mockMergeVisitorSecrets.mockImplementation(async () => {
+      order.push("store");
+    });
+    mockRateLimited.mockResolvedValue(false);
+    mockVerifyProof.mockResolvedValue({ success: true, newNonce: "nonce-2" });
+    mockFindOrganization.mockResolvedValue({ id: ORG_ID, suspendedAt: null, settings: {} });
+    mockIsEnabled.mockResolvedValue(true);
+    mockGetSettings.mockResolvedValue({ allowedDomains: ["*"] });
+    mockConversation.mockReturnValue({
+      id: conversationId,
+      organization_id: ORG_ID,
+      channel: "web",
+      context: null,
+      metadata: {},
+      addMessage,
+    });
+  });
+
+  it("stores the page's private values before the message is added", async () => {
+    await callerFor().sendMessage({
+      conversationId,
+      content: "where is my order?",
+      proof: "proof",
+      privateContext: { bearerToken: TOKEN, bad: 5 },
+    });
+
+    expect(order).toEqual(["store", "addMessage"]);
+    expect(mockMergeVisitorSecrets).toHaveBeenCalledWith(
+      conversationId,
+      { bearerToken: TOKEN },
+      32,
+    );
+  });
+
+  it("never puts the value in the context, the message or the metadata", async () => {
+    await callerFor().sendMessage({
+      conversationId,
+      content: "hi",
+      proof: "proof",
+      context: { page: "/cart" },
+      privateContext: { bearerToken: TOKEN },
+    });
+
+    const written = JSON.stringify([
+      (conversationRepository.updateById as jest.Mock).mock.calls,
+      (conversationRepository as unknown as { mergeMetadata?: jest.Mock }).mergeMetadata?.mock
+        ?.calls,
+      addMessage.mock.calls,
+    ]);
+    expect(written).not.toContain(TOKEN);
+  });
+
+  it("still sends the message when the private value is malformed", async () => {
+    const res = await callerFor().sendMessage({
+      conversationId,
+      content: "hi",
+      proof: "proof",
+      privateContext: "not an object",
+    });
+    expect(res.messageId).toBe("msg-1");
+    expect(mockMergeVisitorSecrets).not.toHaveBeenCalled();
+  });
+
+  it("still sends the message when storing fails", async () => {
+    mockMergeVisitorSecrets.mockRejectedValue(new Error("redis down"));
+    const res = await callerFor().sendMessage({
+      conversationId,
+      content: "hi",
+      proof: "proof",
+      privateContext: { bearerToken: TOKEN },
+    });
+    expect(res.messageId).toBe("msg-1");
+  });
+
+  it("stores the values on create, outside the conversation context", async () => {
+    await callerFor().create({
+      ...createInput,
+      context: { page: "/cart" },
+      privateContext: { bearerToken: TOKEN },
+    });
+
+    expect(mockMergeVisitorSecrets).toHaveBeenCalledWith("conv-1", { bearerToken: TOKEN }, 32);
+    expect(
+      JSON.stringify((conversationRepository.updateById as jest.Mock).mock.calls),
+    ).not.toContain(TOKEN);
+    expect(JSON.stringify(mockCreateConversation.mock.calls)).not.toContain(TOKEN);
   });
 });
 

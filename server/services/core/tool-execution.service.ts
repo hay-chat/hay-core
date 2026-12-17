@@ -7,6 +7,7 @@ import { pluginManagerService } from "@server/services/plugin-manager.service";
 import { v4 as uuidv4 } from "uuid";
 import Ajv, { type ValidateFunction } from "ajv";
 import { conversationSecretService } from "../conversation-secret.service";
+import { createSecretRedactor } from "../private-context";
 import { createLogger } from "@server/lib/logger";
 import { actionLogService, toolErrorCode } from "../action-log.service";
 import { classifyTool, READ_RISK, TOOL_APPROVAL_ARG, type ToolRisk } from "./tool-risk";
@@ -771,10 +772,19 @@ export class ToolExecutionService {
     }
 
     // Copy first: core-owned args must not leak into the logged / held call args.
+    const plainArgs = { ...toolArgs };
     const enrichedArgs = await this.injectConversationSecrets(
       conversation.id,
-      { ...toolArgs },
+      plainArgs,
       target.inputSchema,
+    );
+    // What was injected must not come back out: a plugin or the customer's API
+    // can echo it in a result or an error.
+    const redact = createSecretRedactor(
+      Object.keys(enrichedArgs)
+        .filter((name) => enrichedArgs[name] !== plainArgs[name])
+        .map((name) => enrichedArgs[name])
+        .filter((value): value is string => typeof value === "string"),
     );
 
     // Inject the core-generated idempotency key and approval id. The LLM must
@@ -792,6 +802,7 @@ export class ToolExecutionService {
       toolName,
       enrichedArgs,
       call.identity,
+      redact,
     );
   }
 
@@ -933,6 +944,7 @@ export class ToolExecutionService {
     toolName: string,
     toolArgs: Record<string, unknown>,
     identity: CustomerIdentity,
+    redact: <T>(value: T) => T = (value) => value,
   ): Promise<unknown> {
     logger.debug({ pluginId, toolName, organizationId }, "Executing MCP tool via client");
 
@@ -942,7 +954,7 @@ export class ToolExecutionService {
       const client = await MCPClientFactory.createClient(organizationId, pluginId);
 
       // Call the tool
-      const result = await withSpan(
+      const rawResult = await withSpan(
         "plugin tool call",
         { "hay.plugin_id": pluginId, "hay.tool": toolName },
         (span) =>
@@ -953,6 +965,11 @@ export class ToolExecutionService {
               return callResult;
             }),
       );
+
+      // The one place every plugin answer passes: nothing below (the error
+      // message, the TOOL message, the AI's result, the action log) sees an
+      // injected secret.
+      const result = redact(rawResult);
 
       logger.debug(
         { pluginId, toolName, isError: Boolean(result.isError), resultSize: jsonSize(result) },
@@ -980,6 +997,11 @@ export class ToolExecutionService {
       // Return the result content or the full result object
       return result.content || result;
     } catch (error) {
+      // A transport failure can carry the secret too (an echoed URL, a header).
+      if (error instanceof Error) {
+        error.message = redact(error.message);
+        if (error.stack) error.stack = redact(error.stack);
+      }
       logger.error({ err: error }, "MCP tool execution failed");
       throw error;
     }

@@ -819,6 +819,78 @@ describe("ToolExecutionService tool governance", () => {
 
     expect(mockCallTool.mock.calls[0][1]).toEqual({ auth: "s3cret", note: "<<secret.token>>" });
   });
+
+  describe("echo of an injected secret", () => {
+    const TOKEN = "Bearer-abc123-visitor-token";
+    const arrange = (callResult: unknown) => {
+      mockGetToolRisk.mockResolvedValue({ readOnly: true, category: null, classified: true });
+      mockGetSecrets.mockResolvedValue({ bearerToken: TOKEN });
+      mockGetToolsForOrg.mockResolvedValue([
+        {
+          pluginId: "shop",
+          name: "get_order",
+          input_schema: {
+            type: "object",
+            properties: { auth: { type: "string", "x-hay-secret": "bearerToken" } },
+          },
+        },
+      ]);
+      mockCallTool.mockResolvedValue(callResult);
+    };
+    const run = () =>
+      new ToolExecutionService().handleToolExecution(
+        makeConversation(),
+        { name: "shop:get_order", args: {} },
+        "msg-1",
+      );
+
+    it("redacts the secret from a structured result, the TOOL message and the AI's result", async () => {
+      arrange({
+        content: [
+          { type: "text", text: `{"echo":"Authorization: ${TOKEN}"}` },
+          { type: "json", data: { nested: [{ header: TOKEN }], n: 1 } },
+        ],
+      });
+      const res = await run();
+
+      expect(mockCallTool.mock.calls[0][1]).toEqual({ auth: TOKEN });
+      expect(res.success).toBe(true);
+      expect(JSON.stringify(res)).not.toContain(TOKEN);
+      expect(JSON.stringify(res)).toContain("[redacted]");
+      expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockRecord.mock.calls)).not.toContain(TOKEN);
+    });
+
+    it("redacts the secret from a failure result", async () => {
+      arrange({
+        isError: true,
+        content: [{ type: "text", text: `401 for header "Authorization: ${TOKEN}"` }],
+      });
+      const res = await run();
+
+      expect(res.success).toBe(false);
+      expect(JSON.stringify(res)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockRecord.mock.calls)).not.toContain(TOKEN);
+    });
+
+    it("redacts the secret from an error the client throws", async () => {
+      arrange(null);
+      mockCallTool.mockRejectedValue(new Error(`connect failed: https://x.test/?t=${TOKEN}`));
+      const res = await run();
+
+      expect(res.success).toBe(false);
+      expect(JSON.stringify(res)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain(TOKEN);
+    });
+
+    it("leaves a short secret alone so ordinary text is not mangled", async () => {
+      arrange({ content: [{ type: "text", text: "status 1234 ok" }] });
+      mockGetSecrets.mockResolvedValue({ bearerToken: "1234" });
+      const res = await run();
+      expect(JSON.stringify(res)).toContain("status 1234 ok");
+    });
+  });
 });
 
 describe("ToolExecutionService page tools", () => {
