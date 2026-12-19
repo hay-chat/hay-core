@@ -1,0 +1,27 @@
+{
+  "products": {
+    "title": "Produits",
+    "description": "Catalogue repris de vos plateformes e-commerce. L'agent recommande ces produits dans les conversations d'achat.",
+    "browseMarketplace": "Parcourir la marketplace",
+    "loading": "Chargement des produits…",
+    "loadMore": "Charger plus",
+    "inStock": "En stock",
+    "outOfStock": "En rupture de stock",
+    "summary": "{total} produit(s) · {embeddings} embedding(s)",
+    "search": {
+      "label": "Rechercher dans le catalogue",
+      "placeholder": "Rechercher par titre ou identifiant",
+      "apply": "Appliquer"
+    },
+    "filters": {
+      "source": "Source",
+      "availability": "Disponibilité",
+      "allSources": "Toutes les sources",
+      "any": "Toutes"
+    },
+    "empty": {
+      "title": "Aucun produit pour le moment",
+      "description": "Activez un plugin de source de produits (ex. : Shopify) ou envoyez une requête POST à l'API publique d'ingestion pour reprendre votre catalogue."
+    }
+  }
+}

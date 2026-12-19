@@ -83,7 +83,7 @@
               </div>
               <div
                 v-if="summary.breakdown.pendingReview > 0"
-                class="flex justify-between gap-4 pl-4 text-neutral-muted"
+                class="flex justify-between gap-4 ps-4 text-neutral-muted"
               >
                 <dt>{{ $t("usage.breakdown.pendingReview") }}</dt>
                 <dd class="tabular-nums">{{ summary.breakdown.pendingReview }}</dd>
@@ -129,7 +129,7 @@
             </p>
           </div>
           <Button variant="outline" :loading="exporting" :disabled="total === 0" @click="exportCsv">
-            <Download class="mr-2 h-4 w-4" />
+            <Download class="me-2 h-4 w-4" />
             {{ $t("usage.ledger.export") }}
           </Button>
         </CardHeader>

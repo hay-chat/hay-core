@@ -7,7 +7,7 @@
     <SettingsTabs />
     <template #header>
       <Button :loading="isSaving" :disabled="!unlocked || !hasChanges || isEu" @click="save">
-        <Save class="h-4 w-4 mr-2" />
+        <Save class="h-4 w-4 me-2" />
         {{ $t("llmSettings.save") }}
       </Button>
     </template>
@@ -63,7 +63,7 @@
       </CardHeader>
       <CardContent>
         <Button v-if="!unlocked" variant="outline" @click="unlocked = true">
-          <Unlock class="h-4 w-4 mr-2" />
+          <Unlock class="h-4 w-4 me-2" />
           {{ $t("llmSettings.warning.unlock") }}
         </Button>
         <div v-else class="flex items-center gap-2 text-sm text-neutral-muted">

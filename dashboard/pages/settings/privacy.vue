@@ -11,7 +11,7 @@
       </CardHeader>
       <CardContent>
         <div class="grid gap-4 md:grid-cols-3">
-          <div class="flex items-center space-x-3 p-3 border rounded-lg">
+          <div class="flex items-center space-x-3 p-3 border rounded-lg rtl:space-x-reverse">
             <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
               <Download class="h-5 w-5 text-blue-600" />
             </div>
@@ -21,7 +21,7 @@
             </div>
           </div>
 
-          <div class="flex items-center space-x-3 p-3 border rounded-lg">
+          <div class="flex items-center space-x-3 p-3 border rounded-lg rtl:space-x-reverse">
             <div class="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center">
               <Trash2 class="h-5 w-5 text-orange-600" />
             </div>
@@ -31,7 +31,7 @@
             </div>
           </div>
 
-          <div class="flex items-center space-x-3 p-3 border rounded-lg">
+          <div class="flex items-center space-x-3 p-3 border rounded-lg rtl:space-x-reverse">
             <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
               <Shield class="h-5 w-5 text-green-600" />
             </div>
@@ -57,7 +57,7 @@
             :key="request.id"
             class="flex items-center justify-between p-4 border rounded-lg"
           >
-            <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-4 rtl:space-x-reverse">
               <div
                 :class="{
                   'bg-blue-100': request.type === 'export',
@@ -82,7 +82,7 @@
                 </div>
               </div>
             </div>
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center space-x-2 rtl:space-x-reverse">
               <Badge :variant="getStatusVariant(request.status)">
                 {{ request.status }}
               </Badge>
@@ -92,7 +92,7 @@
                 size="sm"
                 @click="downloadExport(request.id)"
               >
-                <Download class="h-4 w-4 mr-2" />
+                <Download class="h-4 w-4 me-2" />
                 {{ $t("privacy.download") }}
               </Button>
             </div>
@@ -159,7 +159,7 @@
           class="w-full sm:w-auto"
           @click="requestExport"
         >
-          <Download class="h-4 w-4 mr-2" />
+          <Download class="h-4 w-4 me-2" />
           {{ $t("privacy.requestDataExport") }}
         </Button>
       </CardContent>
@@ -198,7 +198,7 @@
           class="w-full sm:w-auto"
           @click="showDeleteConfirmation = true"
         >
-          <Trash2 class="h-4 w-4 mr-2" />
+          <Trash2 class="h-4 w-4 me-2" />
           {{ $t("privacy.deleteMyAccount") }}
         </Button>
       </CardContent>
@@ -212,7 +212,7 @@
       </CardHeader>
       <CardContent class="space-y-3">
         <div class="flex items-center justify-between p-3 border rounded-lg">
-          <div class="flex items-center space-x-3">
+          <div class="flex items-center space-x-3 rtl:space-x-reverse">
             <FileText class="h-5 w-5 text-neutral-muted" />
             <div>
               <div class="font-medium">{{ $t("privacy.privacyPolicy") }}</div>
@@ -233,7 +233,7 @@
         </div>
 
         <div class="flex items-center justify-between p-3 border rounded-lg">
-          <div class="flex items-center space-x-3">
+          <div class="flex items-center space-x-3 rtl:space-x-reverse">
             <Shield class="h-5 w-5 text-neutral-muted" />
             <div>
               <div class="font-medium">{{ $t("privacy.dataRetentionPolicy") }}</div>

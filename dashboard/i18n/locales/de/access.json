@@ -1,0 +1,52 @@
+{
+  "suspended": {
+    "title": {
+      "trial_expired": "Deine Testphase ist abgelaufen",
+      "payment_failed": "Dein Agent ist pausiert",
+      "cancelled": "Dein Abo wurde gekündigt",
+      "manual": "Dieser Workspace ist gesperrt"
+    },
+    "description": {
+      "trial_expired": "Deine kostenlose Testphase ist vorbei und der KI-Agent antwortet Kunden nicht mehr.",
+      "payment_failed": "Wir konnten deine letzte Zahlung nicht einziehen, daher antwortet der KI-Agent Kunden nicht mehr.",
+      "cancelled": "Das Abo für diesen Workspace ist beendet, daher antwortet der KI-Agent Kunden nicht mehr.",
+      "manual": "Der Zugriff auf diesen Workspace wurde gesperrt."
+    },
+    "ownerHint": "Eingehende Nachrichten werden weiterhin gespeichert. Stelle den Zugriff wieder her, um nahtlos weiterzumachen.",
+    "memberHint": "Eingehende Nachrichten werden weiterhin gespeichert. Bitte einen Inhaber oder Admin des Workspace, den Zugriff wiederherzustellen.",
+    "openBilling": "Zugriff wiederherstellen",
+    "checkAgain": "Erneut prüfen",
+    "switchOrg": "Zu anderem Workspace wechseln",
+    "logout": "Abmelden",
+    "loggingOut": "Wird abgemeldet…"
+  },
+  "accessNotice": {
+    "trial_ending": "Deine kostenlose Testphase endet am {date}. Wähle einen Tarif, damit dein Agent weiterläuft.",
+    "payment_failed": "Deine letzte Zahlung ist fehlgeschlagen. Aktualisiere deine Zahlungsmethode vor dem {lockDate}, um eine Unterbrechung zu vermeiden.",
+    "usage_warning": "Du hast in diesem Zeitraum {percent} % deiner {included} inklusiven Lösungen verbraucht (bisher {used}).",
+    "usage_exceeded": "Du hast alle {included} inklusiven Lösungen in diesem Zeitraum verbraucht. Bis {periodEnd} wird jede zusätzliche Lösung mit {rate} berechnet.",
+    "usage_paused": "Dein KI-Agent ist pausiert: Alle {included} inklusiven Lösungen für diesen Zeitraum sind verbraucht. Erlaube zusätzliche Lösungen oder führe ein Upgrade durch, um sofort weiterzumachen; am {periodEnd} startet er automatisch wieder.",
+    "usage_cap_reached": "Dein KI-Agent ist pausiert: Du hast dein Ausgabenlimit für zusätzliche Lösungen in diesem Zeitraum erreicht ({used} von {cap}). Neue Konversationen gehen an dein Team. Erhöhe das Limit oder führe ein Upgrade durch, um sofort weiterzumachen; am {periodEnd} startet er automatisch wieder.",
+    "trial_grace": "Deine kostenlose Testphase ist abgelaufen und dein KI-Agent ist pausiert, daher gehen neue Konversationen an dein Team. Wähle vor dem {lockDate} einen Tarif, um ihn wieder einzuschalten. Danach wird das Konto gesperrt.",
+    "manual_suspension_pending": "Dein Hay.chat-Konto wird am {date} gesperrt. Wende dich bei Fragen an den Hay.chat-Support.",
+    "defaultCta": "Abrechnung verwalten",
+    "dismiss": "Ausblenden"
+  },
+  "accessNoticeCta": {
+    "trial_ending": "Tarif wählen",
+    "payment_failed": "Zahlungsmethode aktualisieren",
+    "usage_warning": "Nutzung ansehen",
+    "usage_exceeded": "Tarif upgraden",
+    "usage_paused": "Nutzung verwalten",
+    "usage_cap_reached": "Ausgabenlimit erhöhen",
+    "trial_grace": "Tarif wählen",
+    "manual_suspension_pending": "Hay.chat kontaktieren"
+  },
+  "noAccess": {
+    "title": "Du hast keinen Zugriff auf diese Organisation",
+    "description": "Dieser Link gehört zu einer Organisation, der dein Konto nicht angehört. Bitte einen ihrer Administratoren, dich einzuladen.",
+    "signedInAs": "Du bist angemeldet als {email}.",
+    "goToMyOrganization": "Zu meiner Organisation",
+    "useAnotherAccount": "Mit anderem Konto anmelden"
+  }
+}

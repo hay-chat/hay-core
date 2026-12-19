@@ -1,0 +1,56 @@
+{
+  "customers": {
+    "title": "Kunden",
+    "description": "Personen, die dich über deine Kanäle kontaktiert haben",
+    "refresh": "Aktualisieren",
+    "search": {
+      "label": "Suchen",
+      "placeholder": "Nach Name, E-Mail oder ID suchen",
+      "apply": "Suchen"
+    },
+    "summary": "{total} Kunden",
+    "columns": {
+      "customer": "Kunde",
+      "channels": "Kanäle",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "created": "Erstellt"
+    },
+    "empty": {
+      "title": "Noch keine Kunden",
+      "description": "Kunden erscheinen hier, sobald sie dir über einen verbundenen Kanal schreiben."
+    },
+    "pagination": "Seite {page} von {totalPages}",
+    "fields": {
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "externalId": "Externe ID",
+      "created": "Erstellt",
+      "notes": "Notizen"
+    },
+    "profile": {
+      "description": "Kundenprofil und Konversationsverlauf",
+      "back": "Zurück zu Kunden",
+      "evidencePack": "Nachweispaket",
+      "notFound": "Kunde nicht gefunden"
+    },
+    "conversations": {
+      "title": "Konversationen",
+      "none": "Noch keine Konversationen",
+      "messageCount": "{count} Nachrichten"
+    },
+    "merge": {
+      "title": "Möglicherweise dieselbe Person",
+      "description": "Diese Kunden haben dieselbe E-Mail-Adresse oder Telefonnummer, oft derselbe Käufer auf zwei Kanälen. Beim Zusammenführen werden alle Konversationen zu einem Kunden verschoben, und Antworten gehen weiterhin über den Kanal, auf dem die jeweilige Konversation begonnen hat.",
+      "sameEmail": "Gleiche E-Mail: {value}",
+      "samePhone": "Gleiche Telefonnummer: {value}",
+      "merge": "Zusammenführen",
+      "dismiss": "Nicht dieselbe Person",
+      "confirmTitle": "Diese Kunden zusammenführen?",
+      "confirmDescription": "{source} wird mit {target} zusammengeführt. Die Konversationen werden zu {target} verschoben und {source} wird entfernt. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Kunden zusammenführen",
+      "merged": "Kunden zusammengeführt",
+      "failed": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+    }
+  }
+}

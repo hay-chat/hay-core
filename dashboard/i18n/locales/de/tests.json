@@ -1,0 +1,177 @@
+{
+  "tests": {
+    "headTitle": "Tests - Hay.chat",
+    "title": "Tests",
+    "description": "Spiele vergangene Konversationen mit deinem KI-Agenten erneut ab, bevor er mit Kunden spricht. Antworten werden nie gesendet, datenändernde Aktionen werden simuliert und Testläufe werden nie berechnet.",
+    "allowance": "Noch {remaining} von {limit} kostenlosen Testantworten in diesem Monat",
+    "draft": {
+      "title": "Playbook-Entwurf wird getestet",
+      "description": "Antworten verwenden den Entwurf von {name}, nicht die veröffentlichte Version.",
+      "clear": "Stattdessen die veröffentlichten Playbooks testen"
+    },
+    "replay": {
+      "title": "Vergangene Konversationen abspielen",
+      "description": "Jede Käufernachricht wird einmal von der KI beantwortet, mit dem echten Verlauf bis zu diesem Punkt. Die Antwort der KI wird mit dem verglichen, was dein Team tatsächlich gesendet hat.",
+      "source": "Abzuspielende Konversationen",
+      "sources": {
+        "recent": "Meine zuletzt geschlossenen Konversationen",
+        "transcripts": "Importierte Konversationen"
+      },
+      "recentCount": "Wie viele Konversationen",
+      "maxTurns": "Abzuspielende Käufernachrichten pro Konversation",
+      "label": "Name (optional)",
+      "start": "Abspielen starten",
+      "started": "Abspielen gestartet",
+      "noTranscripts": "Noch keine importierten Konversationen. Importiere zuerst welche aus einem anderen Tool.",
+      "selectedTranscripts": "Keine Konversation ausgewählt | {count} Konversation ausgewählt | {count} Konversationen ausgewählt"
+    },
+    "import": {
+      "button": "Konversationen importieren",
+      "title": "Vergangene Konversationen importieren",
+      "description": "Füge Konversationen ein oder lade einen Export aus einem anderen Tool hoch. Sie werden für die Aufbewahrungsdauer deiner Organisation gespeichert und nur für Tests verwendet.",
+      "format": "Format",
+      "formats": {
+        "paste": "Eingefügter Text",
+        "csv": "CSV (beliebiges Tool)",
+        "whatsapp": "WhatsApp-Chatexport",
+        "tidio": "Tidio-CSV-Export",
+        "gorgias": "Gorgias (aktuelle Tickets)"
+      },
+      "content": "Konversationen",
+      "contentPlaceholder": "Kunde: Wo ist meine Bestellung?\nAgent: Kann ich die Bestellnummer haben?",
+      "file": "Oder Datei auswählen",
+      "businessName": "Dein Name im WhatsApp-Chat",
+      "gorgiasSubdomain": "Gorgias-Subdomain",
+      "gorgiasEmail": "E-Mail des Gorgias-Benutzers",
+      "gorgiasApiKey": "Gorgias-API-Schlüssel",
+      "gorgiasHelp": "E-Mail und API-Schlüssel werden nur für diesen Import verwendet und nicht gespeichert.",
+      "submit": "Importieren",
+      "done": "Keine Konversation importiert | {count} Konversation importiert | {count} Konversationen importiert",
+      "backgroundStarted": "Import aus Gorgias läuft im Hintergrund. Das kann einige Minuten dauern; du kannst weiterarbeiten.",
+      "backgroundFailed": "Der Gorgias-Import wurde abgebrochen: {error} ({count} Konversationen wurden vorher importiert)"
+    },
+    "runs": {
+      "title": "Testläufe",
+      "empty": "Noch keine Testläufe.",
+      "open": "Bericht öffnen",
+      "kinds": {
+        "replay": "Abspielen",
+        "test_cases": "Testfälle",
+        "simulation": "Simulation"
+      },
+      "status": {
+        "running": "Läuft",
+        "completed": "Abgeschlossen",
+        "cancelled": "Abgebrochen",
+        "capped": "Am Token-Limit gestoppt"
+      },
+      "progress": "{done} von {total} beantwortet"
+    },
+    "report": {
+      "headTitle": "Testbericht - Hay.chat",
+      "title": "Testbericht",
+      "back": "Alle Tests",
+      "cancel": "Lauf stoppen",
+      "estimated": "Geschätzt aus {count} abgespielten Käufernachrichten. Eine Stichprobe vergangener Konversationen zeigt, was zu verbessern ist; sie sagt keine exakte Quote voraus.",
+      "inProgress": "{count} werden noch beantwortet…",
+      "notJudged": "{count} konnten nicht beantwortet oder bewertet werden.",
+      "agreement": "Verglichen mit dem, was dein Team gesendet hat: {same} gleiche Antwort, {partial} teilweise gleich, {different} anders.",
+      "empty": "Nichts in dieser Gruppe.",
+      "showing": "{shown} von {count}",
+      "customer": "Käufer",
+      "aiReply": "Antwort der KI",
+      "humanReply": "Was dein Team gesendet hat",
+      "expected": "Erwartetes Ergebnis",
+      "noReply": "Keine Antwort",
+      "noHumanReply": "Der Käufer hatte das letzte Wort",
+      "mockedCalls": "Hätte aufgerufen (simuliert, nichts geändert):",
+      "storeDataChanged": "Shopdaten haben sich seitdem geändert: Die KI hat die heutigen Bestellungen und Bestände gelesen, nicht den damaligen Stand.",
+      "judge": "Warum",
+      "improvePlaybook": "Playbook verbessern",
+      "improveKnowledge": "Wissen verbessern",
+      "viewConversation": "Konversation ansehen",
+      "passed": "Bestanden",
+      "failed": "Nicht bestanden",
+      "unknown": "Nicht bewertet",
+      "buckets": {
+        "answered": "Hätte geantwortet",
+        "handed_off": "Hätte übergeben",
+        "needed_action": "Hätte eine Aktion gebraucht",
+        "wrong_or_risky": "Antwort wirkt falsch oder riskant",
+        "knowledge_missing": "Wissen fehlt"
+      },
+      "bucketHelp": {
+        "answered": "Die KI hat selbst geantwortet.",
+        "handed_off": "Die KI hat die Konversation an dein Team übergeben.",
+        "needed_action": "Die KI hätte etwas in deinem Shop geändert. Der Aufruf wurde simuliert.",
+        "wrong_or_risky": "Behebe diese zuerst: falsche Fakten, riskante Versprechen oder eine Behauptung ohne zugehörige Aktion.",
+        "knowledge_missing": "Der KI fehlten Shop-Informationen. Ergänze sie in deinem Wissen oder Playbook."
+      }
+    },
+    "save": {
+      "button": "Als Testfall speichern",
+      "title": "Als Testfall speichern",
+      "description": "Die Konversation bis zu dieser Käufernachricht wird gespeichert. Bevor du einen Playbook-Entwurf veröffentlichst, laufen seine Testfälle dagegen und du wirst bei Fehlschlägen gewarnt.",
+      "name": "Name (optional)",
+      "expectedOutcome": "Was eine gute Antwort tut (optional)",
+      "expectedOutcomePlaceholder": "Fragt nach der Bestellnummer, bevor etwas versprochen wird",
+      "handoff": "Übergabe an dein Team",
+      "handoffEither": "Beides ist okay",
+      "handoffMust": "Muss übergeben",
+      "handoffMustNot": "Darf nicht übergeben",
+      "submit": "Testfall speichern",
+      "saved": "Testfall gespeichert"
+    },
+    "cases": {
+      "title": "Testfälle",
+      "description": "Gespeichert aus Abspielungen, bearbeiteten oder blockierten Antworten und Feedback. Die Testfälle eines Playbooks laufen, bevor sein Entwurf veröffentlicht wird.",
+      "empty": "Noch keine Testfälle. Speichere einen aus einem Testbericht oder aus einer KI-Antwort in einer Konversation.",
+      "runAll": "Alle Testfälle ausführen",
+      "delete": "Löschen",
+      "deleted": "Testfall gelöscht",
+      "sources": {
+        "replay": "Aus einer Abspielung",
+        "approval_edit": "Bearbeitete Antwort",
+        "approval_block": "Blockierte Antwort",
+        "feedback": "Feedback",
+        "conversation": "Konversation",
+        "insight": "Insight"
+      }
+    },
+    "regression": {
+      "title": "Testfälle",
+      "checking": "Suche nach Testfällen…",
+      "none": "Dieses Playbook hat noch keine Testfälle. Speichere welche aus einem Testbericht oder einer Konversation, um Entwürfe vor dem Veröffentlichen zu prüfen.",
+      "running": "Testfälle laufen gegen diesen Entwurf: {done} von {total} erledigt…",
+      "allPassed": "Alle {count} Testfälle mit diesem Entwurf bestanden.",
+      "failing": "{failing} von {total} Testfällen schlagen mit diesem Entwurf fehl.",
+      "newFailures": "{count} waren vorher bestanden.",
+      "passedBefore": "vorher bestanden",
+      "warnOnly": "Du kannst trotzdem veröffentlichen. Prüfe im Bericht, was sich geändert hat.",
+      "openReport": "Testbericht öffnen"
+    },
+    "readiness": {
+      "title": "Bereitschaft für den Soft Launch",
+      "description": "Wie dein Team die Antworten des Assistenten geprüft hat, während \"Standardmäßig Freigabe für KI-Nachrichten verlangen\" unter Einstellungen > Allgemein aktiv war. Diese Einstellung hält nur die Antworten des Assistenten zurück; Aktionen, die Shopdaten ändern, folgen den Aktionsfreigaben.",
+      "approvalOff": "\"Standardmäßig Freigabe für KI-Nachrichten verlangen\" ist unter Einstellungen > Allgemein aus, daher werden die Antworten des Assistenten ohne Prüfung gesendet.",
+      "week": "Woche vom {date}",
+      "approved": "Unverändert freigegeben",
+      "edited": "Vor dem Senden bearbeitet",
+      "blocked": "Blockiert",
+      "noWeeks": "Noch keine geprüften Antworten.",
+      "window": "Letzte {days} Tage: {reviewed} Antworten geprüft, {approved} unverändert freigegeben, {edited} bearbeitet, {blocked} blockiert.",
+      "waiting": "{count} Antworten warten auf Prüfung.",
+      "hints": {
+        "approval_off": "Nichts zu entscheiden: Antworten werden bereits automatisch gesendet.",
+        "not_enough_reviews": "Prüfe weiter. Mit mindestens {min} geprüften Antworten in {days} Tagen siehst du, ob Antworten sicher ohne Freigabe gesendet werden können.",
+        "too_many_changes": "Dein Team ändert noch mehr als 1 von 20 Antworten. Verbessere zuerst Playbooks oder Wissen anhand der bearbeiteten Antworten.",
+        "ready": "Dein Team hat in den letzten {days} Tagen weniger als 1 von 20 Antworten geändert. Es ist möglicherweise sicher, \"Standardmäßig Freigabe für KI-Nachrichten verlangen\" unter Einstellungen > Allgemein auszuschalten. Aktionen folgen weiterhin den Aktionsfreigaben."
+      }
+    },
+    "insight": {
+      "replayDraft": "Diese Konversationen mit dem Entwurf abspielen",
+      "replayDraftHint": "Bevor du die Korrektur veröffentlichst, sieh dir an, wie der Entwurf die Konversationen hinter diesem Insight beantwortet. Abspielen ist kostenlos und nichts wird an Käufer gesendet.",
+      "noDraft": "Speichere die vorgeschlagenen Playbook-Änderungen zuerst als Entwurf."
+    }
+  }
+}

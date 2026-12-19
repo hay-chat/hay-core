@@ -19,13 +19,13 @@
     <SettingsTabs />
     <!-- Header -->
     <template #header>
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-2 rtl:space-x-reverse">
         <Button variant="outline" @click="resetToDefaults">
-          <RotateCcw class="h-4 w-4 mr-2" />
+          <RotateCcw class="h-4 w-4 me-2" />
           {{ $t("general.resetToDefaults") }}
         </Button>
         <Button :loading="isSaving" :disabled="!hasChanges" @click="saveSettings()">
-          <Save class="h-4 w-4 mr-2" />
+          <Save class="h-4 w-4 me-2" />
           {{ $t("general.saveChanges") }}
         </Button>
       </div>
@@ -118,7 +118,7 @@
                 :disabled="logoUpload.isUploading.value"
                 @click="removeLogo"
               >
-                <Trash2 class="h-4 w-4 mr-2" />
+                <Trash2 class="h-4 w-4 me-2" />
                 {{ $t("organization.removeLogo") }}
               </Button>
             </div>
@@ -201,7 +201,7 @@
           <p class="text-sm text-neutral-muted mb-3">
             {{ $t("platform.testModeDescription") }}
           </p>
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 rtl:space-x-reverse">
             <Checkbox
               id="testModeDefault"
               :checked="settings.testModeDefault"
@@ -454,7 +454,7 @@
         <div>
           <Label>Webhook Events</Label>
           <div class="grid gap-2 mt-2 md:grid-cols-2">
-            <div v-for="event in webhookEvents" :key="event.id" class="flex items-center space-x-2">
+            <div v-for="event in webhookEvents" :key="event.id" class="flex items-center space-x-2 rtl:space-x-reverse">
               <Checkbox
                 :id="event.id"
                 :checked="settings.webhooks.events.includes(event.id)"
@@ -465,18 +465,18 @@
           </div>
         </div>
 
-        <div class="flex space-x-2">
+        <div class="flex space-x-2 rtl:space-x-reverse">
           <Button
             variant="outline"
             size="sm"
             :disabled="!settings.webhooks.url"
             @click="testWebhook"
           >
-            <Zap class="h-4 w-4 mr-2" />
+            <Zap class="h-4 w-4 me-2" />
             Test Webhook
           </Button>
           <Button variant="outline" size="sm" @click="viewWebhookLogs">
-            <FileText class="h-4 w-4 mr-2" />
+            <FileText class="h-4 w-4 me-2" />
             View Logs
           </Button>
         </div>

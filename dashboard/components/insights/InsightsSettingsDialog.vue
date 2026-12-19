@@ -13,7 +13,7 @@
           type="number"
           :label="$t('insights.page.settingsDialog.minClusterSize')"
         />
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2 rtl:space-x-reverse">
           <Switch id="insights-digest" v-model="form.digestEnabled" />
           <Label for="insights-digest">{{
             $t("insights.page.settingsDialog.digestEnabled")

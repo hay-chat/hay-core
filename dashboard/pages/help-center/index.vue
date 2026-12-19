@@ -46,7 +46,7 @@
           <TabsTrigger value="appearance">
             {{ $t("helpCenter.tabs.appearance") }}
             <template v-if="themeDirty">
-              <span class="ml-1 inline-block h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+              <span class="ms-1 inline-block h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
               <span class="sr-only">{{ $t("helpCenter.unsaved.marker") }}</span>
             </template>
           </TabsTrigger>

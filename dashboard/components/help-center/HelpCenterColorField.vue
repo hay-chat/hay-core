@@ -26,7 +26,7 @@
       role="group"
       :aria-label="$t('helpCenter.theme.brandColors')"
     >
-      <span class="mr-1 text-xs text-neutral-muted">{{ $t("helpCenter.theme.brandColors") }}</span>
+      <span class="me-1 text-xs text-neutral-muted">{{ $t("helpCenter.theme.brandColors") }}</span>
       <button
         v-for="swatch in swatches"
         :key="swatch"

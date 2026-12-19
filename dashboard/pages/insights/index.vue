@@ -3,11 +3,11 @@
     <template #header>
       <div class="flex items-center gap-2">
         <Button variant="outline" :disabled="loading" @click="load">
-          <RefreshCw class="h-4 w-4 mr-2" :class="{ 'animate-spin': loading }" />
+          <RefreshCw class="h-4 w-4 me-2" :class="{ 'animate-spin': loading }" />
           {{ $t("insights.page.refresh") }}
         </Button>
         <Button v-if="userStore.isAdmin" variant="outline" @click="settingsOpen = true">
-          <Settings class="h-4 w-4 mr-2" />
+          <Settings class="h-4 w-4 me-2" />
           {{ $t("insights.page.settings") }}
         </Button>
       </div>
@@ -124,7 +124,7 @@
                 {{ item.summary }}
               </p>
             </div>
-            <div class="text-right shrink-0 text-sm">
+            <div class="text-end shrink-0 text-sm">
               <p class="font-semibold">
                 {{ $t("insights.page.list.periodSize", { count: item.periodSize }) }}
               </p>

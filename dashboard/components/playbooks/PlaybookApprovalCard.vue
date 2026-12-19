@@ -13,7 +13,7 @@
           :disabled="saving"
           @update:model-value="(checked: unknown) => toggle(category, Boolean(checked))"
         />
-        <p v-if="orgRequired.has(category)" class="ml-6 text-xs text-neutral-muted">
+        <p v-if="orgRequired.has(category)" class="ms-6 text-xs text-neutral-muted">
           {{ $t("aiActions.playbook.orgRequired") }}
         </p>
       </div>

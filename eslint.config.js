@@ -116,6 +116,7 @@ const vueAutoImportGlobals = {
   useLocale: "readonly",
   useLocalePath: "readonly",
   useLocaleRoute: "readonly",
+  useLocaleHead: "readonly",
   useSwitchLocalePath: "readonly",
   defineI18nConfig: "readonly",
   defineI18nRoute: "readonly",

@@ -59,7 +59,7 @@
             :href="safeHttpUrl(document.sourceUrl)"
             target="_blank"
             rel="noopener noreferrer"
-            class="ml-1 text-primary hover:underline"
+            class="ms-1 text-primary hover:underline"
           >
             {{ document.sourceUrl }}
           </a>
@@ -241,7 +241,7 @@ watch(
   ul,
   ol {
     margin-bottom: 1rem;
-    padding-left: 1.5rem;
+    padding-inline-start: 1.5rem;
   }
 
   ul {
@@ -281,9 +281,9 @@ watch(
 
   /* Blockquotes */
   blockquote {
-    border-left: 3px solid var(--primary);
-    padding-left: 1rem;
-    margin-left: 0;
+    border-inline-start: 3px solid var(--primary);
+    padding-inline-start: 1rem;
+    margin-inline-start: 0;
     margin-bottom: 1rem;
     color: var(--neutral-muted);
     font-style: italic;
@@ -331,7 +331,7 @@ watch(
 
   th + th,
   td + td {
-    border-left: 1px solid var(--color-border);
+    border-inline-start: 1px solid var(--color-border);
   }
 
   tbody tr:last-child td {
@@ -341,7 +341,7 @@ watch(
   th {
     background-color: var(--color-background-secondary);
     font-weight: 600;
-    text-align: left;
+    text-align: start;
   }
 
   tbody tr:nth-child(even) {
@@ -356,7 +356,7 @@ watch(
 
   th[align="right"],
   td[align="right"] {
-    text-align: right;
+    text-align: end;
   }
 }
 </style>

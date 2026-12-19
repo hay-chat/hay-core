@@ -36,7 +36,7 @@
           <ComboboxViewport class="max-h-72 overflow-y-auto p-1">
             <ComboboxItem v-if="allowNone && !searchTerm.trim()" :value="NONE" :class="itemClass">
               <span class="truncate">{{ noneLabel }}</span>
-              <ComboboxItemIndicator class="ml-auto">
+              <ComboboxItemIndicator class="ms-auto">
                 <Check class="h-4 w-4" />
               </ComboboxItemIndicator>
             </ComboboxItem>
@@ -53,7 +53,7 @@
               >
                 {{ option.englishName }}
               </span>
-              <ComboboxItemIndicator class="ml-auto">
+              <ComboboxItemIndicator class="ms-auto">
                 <Check class="h-4 w-4" />
               </ComboboxItemIndicator>
             </ComboboxItem>

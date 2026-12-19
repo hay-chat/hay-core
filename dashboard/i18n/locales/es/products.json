@@ -1,0 +1,27 @@
+{
+  "products": {
+    "title": "Productos",
+    "description": "Catálogo sincronizado desde tus plataformas de comercio electrónico. El agente recomienda estos productos en las conversaciones de compra.",
+    "browseMarketplace": "Explorar Marketplace",
+    "loading": "Cargando productos…",
+    "loadMore": "Cargar más",
+    "inStock": "En stock",
+    "outOfStock": "Agotado",
+    "summary": "{total} producto(s) · {embeddings} embedding(s)",
+    "search": {
+      "label": "Buscar en el catálogo",
+      "placeholder": "Buscar por título o handle",
+      "apply": "Aplicar"
+    },
+    "filters": {
+      "source": "Origen",
+      "availability": "Disponibilidad",
+      "allSources": "Todos los orígenes",
+      "any": "Cualquiera"
+    },
+    "empty": {
+      "title": "Aún no hay productos",
+      "description": "Activa un plugin de origen de productos (p. ej., Shopify) o haz un POST a la API pública de ingesta para sincronizar tu catálogo."
+    }
+  }
+}

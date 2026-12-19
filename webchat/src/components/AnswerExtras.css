@@ -5,7 +5,8 @@
   flex-direction: column;
   gap: 6px;
   align-self: stretch;
-  padding: 2px 2px 0 4px;
+  padding: 2px 2px 0;
+  padding-inline-start: 4px;
 }
 
 .hay-answer__row {
@@ -36,7 +37,7 @@
 .hay-answer__rate {
   display: flex;
   gap: 2px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .hay-answer__thumb {

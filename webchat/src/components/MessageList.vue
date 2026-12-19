@@ -81,13 +81,15 @@
               <div
                 v-if="part.message.sender === 'agent'"
                 class="hay-bubble__text"
+                dir="auto"
                 v-html="
                   animatingIds.has(part.message.id) && part.single
                     ? getAnimatedHtml(part.text, approvedImages(part.message))
                     : parseMarkdown(part.text, approvedImages(part.message))
                 "
               ></div>
-              <template v-else>{{ part.text }}</template>
+              <!-- dir="auto": an English message in an Arabic widget keeps its punctuation -->
+              <span v-else dir="auto">{{ part.text }}</span>
               <span v-if="part.last" class="hay-bubble__time"
                 >{{ formatTime(part.message.timestamp)
                 }}<template v-if="ticksFor(part.message)"
@@ -232,6 +234,7 @@
 </template>
 
 <script setup lang="ts">
+import { intlLocale } from "@/i18n/resolve";
 import { computed, defineAsyncComponent, ref, watch, nextTick, type Directive } from "vue";
 import type {
   AgentActivity,
@@ -502,7 +505,7 @@ const dayLabel = (timestamp: number): string => {
   const date = new Date(timestamp);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) return t("chat.today");
-  return new Intl.DateTimeFormat(props.locale, {
+  return new Intl.DateTimeFormat(intlLocale(props.locale), {
     day: "numeric",
     month: "short",
     year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
@@ -671,7 +674,8 @@ watch(
   align-items: center;
   gap: 8px;
   max-width: 92%;
-  padding: 4px 12px 4px 4px;
+  padding: 4px;
+  padding-inline-end: 12px;
   border-radius: 999px;
   background: var(--hay-bubble);
   font-size: 12.5px;
@@ -720,7 +724,7 @@ watch(
 }
 
 .hay-group__name {
-  padding-left: 4px;
+  padding-inline-start: 4px;
   font-size: 12px;
   color: var(--hay-meta);
 }
@@ -732,7 +736,7 @@ watch(
 }
 
 .hay-ticks {
-  margin-left: 3px;
+  margin-inline-start: 3px;
   letter-spacing: -0.12em;
 }
 
@@ -746,7 +750,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 5px;
-  padding-left: 4px;
+  padding-inline-start: 4px;
   font-size: 12px;
   color: var(--hay-meta);
 }
@@ -806,31 +810,37 @@ watch(
 .hay-bubble {
   max-width: 100%;
   padding: 9px 12px;
-  border-radius: 16px 16px 16px 6px;
+  /* The tail corner points at the sender: start side for the team, end side
+     for the visitor (logical corners, so it follows RTL). */
+  border-radius: 16px;
+  border-end-start-radius: 6px;
   background: var(--hay-bubble);
   color: var(--hay-text);
   overflow-wrap: anywhere;
 }
 
 .hay-bubble--follow {
-  border-top-left-radius: 6px;
+  border-start-start-radius: 6px;
 }
 
 .hay-group--visitor .hay-bubble {
-  border-radius: 16px 16px 6px 16px;
+  border-radius: 16px;
+  border-end-end-radius: 6px;
   background: var(--hay-brand);
   color: var(--hay-on-brand);
   white-space: pre-wrap;
 }
 
 .hay-group--visitor .hay-bubble--follow {
-  border-top-right-radius: 6px;
+  border-start-end-radius: 6px;
 }
 
 /* The time sits at the end of the last line, inside the bubble. */
 .hay-bubble__time {
-  float: right;
-  margin: 6px 0 0 10px;
+  float: right; /* fallback for browsers without inline-end (Chrome < 118) */
+  float: inline-end;
+  margin: 6px 0 0;
+  margin-inline-start: 10px;
   font-size: 11px;
   line-height: 1.2;
   color: var(--hay-meta);
@@ -882,7 +892,7 @@ watch(
 .hay-bubble--rich ul,
 .hay-bubble--rich ol {
   margin: 4px 0;
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 
 .hay-bubble--rich li {

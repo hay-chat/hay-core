@@ -3,10 +3,10 @@
     <TableHeader>
       <TableRow>
         <TableHead>{{ nameLabel }}</TableHead>
-        <TableHead class="!text-right">{{ $t("analytics.table.closes") }}</TableHead>
-        <TableHead class="!text-right">{{ $t("analytics.table.aiResolutionRate") }}</TableHead>
-        <TableHead class="!text-right">{{ $t("analytics.table.handoffRate") }}</TableHead>
-        <TableHead class="!text-right">{{ $t("analytics.table.csat") }}</TableHead>
+        <TableHead class="!text-end">{{ $t("analytics.table.closes") }}</TableHead>
+        <TableHead class="!text-end">{{ $t("analytics.table.aiResolutionRate") }}</TableHead>
+        <TableHead class="!text-end">{{ $t("analytics.table.handoffRate") }}</TableHead>
+        <TableHead class="!text-end">{{ $t("analytics.table.csat") }}</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -19,12 +19,12 @@
             {{ row.name }}
           </span>
         </TableCell>
-        <TableCell class="text-right tabular-nums">{{ row.closes.toLocaleString() }}</TableCell>
-        <TableCell class="text-right tabular-nums">
+        <TableCell class="text-end tabular-nums">{{ row.closes.toLocaleString() }}</TableCell>
+        <TableCell class="text-end tabular-nums">
           {{ formatRate(row.aiResolutionRate) }}
         </TableCell>
-        <TableCell class="text-right tabular-nums">{{ formatRate(row.handoffRate) }}</TableCell>
-        <TableCell class="text-right tabular-nums">
+        <TableCell class="text-end tabular-nums">{{ formatRate(row.handoffRate) }}</TableCell>
+        <TableCell class="text-end tabular-nums">
           {{ formatScore(row.csatAverage) }}
           <span v-if="row.csatRated > 0" class="text-xs text-neutral-muted">
             ({{ row.csatRated }})

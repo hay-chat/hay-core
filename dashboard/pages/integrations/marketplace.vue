@@ -7,11 +7,11 @@
         size="sm"
         @click="router.push('/integrations/plugins/manage')"
       >
-        <Settings class="h-4 w-4 mr-2" aria-hidden="true" />
+        <Settings class="h-4 w-4 me-2" aria-hidden="true" />
         {{ $t("marketplace.manageCustom", { count: customPluginsCount }) }}
       </Button>
       <Button variant="outline" size="sm" @click="router.push('/integrations/plugins/upload')">
-        <Upload class="h-4 w-4 mr-2" aria-hidden="true" />
+        <Upload class="h-4 w-4 me-2" aria-hidden="true" />
         {{ $t("marketplace.uploadPlugin") }}
       </Button>
     </template>
@@ -84,7 +84,7 @@
               <Badge :variant="plugin.status === 'connected' ? 'success' : 'warning'">
                 <span
                   :class="[
-                    'mr-1.5 inline-block h-1.5 w-1.5 rounded-full',
+                    'me-1.5 inline-block h-1.5 w-1.5 rounded-full',
                     plugin.status === 'connected' ? 'bg-green-600' : 'bg-amber-600',
                   ]"
                   aria-hidden="true"
@@ -136,7 +136,7 @@
                     <div class="flex items-center gap-1.5">
                       <h3 class="min-w-0 truncate text-[15px] font-semibold">{{ plugin.name }}</h3>
                       <PluginStatusDot v-if="plugin.status" :status="plugin.status" />
-                      <Badge v-if="plugin.isCustom" variant="outline" class="ml-auto">
+                      <Badge v-if="plugin.isCustom" variant="outline" class="ms-auto">
                         {{ $t("marketplace.custom") }}
                       </Badge>
                     </div>

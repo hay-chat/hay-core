@@ -86,7 +86,7 @@
           :data-testid="`${plugin.id}-connect-submit`"
         >
           Connect
-          <ChevronRight class="ml-2 h-4 w-4" />
+          <ChevronRight class="rtl:-scale-x-100 ms-2 h-4 w-4" />
         </Button>
       </div>
     </form>

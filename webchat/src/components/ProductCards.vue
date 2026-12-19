@@ -199,7 +199,7 @@ const formatPrice = (amount?: string | number, currency?: string): string => {
 }
 
 .hay-product-card__compare {
-  margin-left: 4px;
+  margin-inline-start: 4px;
   font-weight: 400;
   color: var(--hay-meta);
 }

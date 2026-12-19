@@ -24,7 +24,7 @@
       "
     >
       <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex items-center space-x-3">
+        <div class="flex items-center space-x-3 rtl:space-x-reverse">
           <div
             v-if="oauthStatus.connected && oauthStatus.expired"
             class="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center"
@@ -137,7 +137,7 @@
 
     <!-- Info/Alternative Text -->
     <div v-if="infoText" class="pt-2 border-t">
-      <div class="flex items-center space-x-2 text-sm text-neutral-muted">
+      <div class="flex items-center space-x-2 text-sm text-neutral-muted rtl:space-x-reverse">
         <Info class="h-4 w-4" />
         <span>{{ infoText }}</span>
       </div>

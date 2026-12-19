@@ -9,7 +9,7 @@
         :loading="connecting"
         @click="connectGitHub"
       >
-        <Github class="h-4 w-4 mr-2" />
+        <Github class="h-4 w-4 me-2" />
         {{ $t("gitConnections.connectGitHub") }}
       </Button>
     </template>
@@ -46,7 +46,7 @@
             {{ $t("gitConnections.noConnectionsDescription") }}
           </p>
           <Button :loading="connecting" @click="connectGitHub">
-            <Github class="h-4 w-4 mr-2" />
+            <Github class="h-4 w-4 me-2" />
             {{ $t("gitConnections.connectGitHub") }}
           </Button>
         </div>
@@ -83,11 +83,11 @@
 
             <div class="flex items-center gap-2">
               <Button variant="outline" size="sm" @click="openRepoDialog(connection)">
-                <FolderGit2 class="h-4 w-4 mr-2" />
+                <FolderGit2 class="h-4 w-4 me-2" />
                 {{ $t("gitConnections.browseRepos") }}
               </Button>
               <Button variant="outline" size="sm" @click="manageInstallation(connection)">
-                <Settings class="h-4 w-4 mr-2" />
+                <Settings class="h-4 w-4 me-2" />
                 {{ $t("gitConnections.manage") }}
               </Button>
               <Button
@@ -156,7 +156,7 @@
                 :loading="syncingPlugins[plugin.id]"
                 @click="syncPlugin(plugin)"
               >
-                <RefreshCcw class="h-4 w-4 mr-2" />
+                <RefreshCcw class="h-4 w-4 me-2" />
                 {{ $t("gitConnections.syncNow") }}
               </Button>
             </div>

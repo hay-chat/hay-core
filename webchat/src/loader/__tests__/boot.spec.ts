@@ -342,6 +342,24 @@ describe("widget loader", () => {
     expect(button()!.getAttribute("aria-label")).toBe("Abrir chat");
   });
 
+  it("lays the widget out right to left for Arabic, on its own root only", () => {
+    mockPublicConfig({ enabled: true });
+    boot({ ...config, locale: "ar-EG", loading: "interaction" }, fakeChunk().loadChat);
+    const root = document.getElementById("hay-webchat-root")!;
+    expect(root.getAttribute("dir")).toBe("rtl");
+    expect(root.getAttribute("lang")).toBe("ar-sa");
+    expect(button()!.getAttribute("aria-label")).toBe("فتح المحادثة");
+    expect(document.documentElement.hasAttribute("dir")).toBe(false);
+  });
+
+  it("stays left to right for English, even on a right-to-left page", () => {
+    mockPublicConfig({ enabled: true });
+    document.documentElement.dir = "rtl";
+    boot({ ...config, locale: "en-US", loading: "interaction" }, fakeChunk().loadChat);
+    expect(document.getElementById("hay-webchat-root")!.getAttribute("dir")).toBe("ltr");
+    document.documentElement.removeAttribute("dir");
+  });
+
   it("records host API calls made before the chat loaded and hands them to it in order", async () => {
     mockPublicConfig({ enabled: true });
     const chunk = fakeChunk();

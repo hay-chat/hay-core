@@ -1,0 +1,156 @@
+{
+  "home": {
+    "title": "Boîte de réception",
+    "headTitle": "Boîte de réception - Hay.chat",
+    "headline": {
+      "loading": "Vérification des personnes en attente…",
+      "waiting": "Aucune conversation n'attend une personne | 1 conversation attend une personne | {count} conversations attendent une personne"
+    },
+    "subline": {
+      "longestWait": "Attente la plus longue : {time}.",
+      "aiHandling": "Hay.chat gère {count} conversation ouverte. | Hay.chat gère {count} conversations ouvertes.",
+      "allQuiet": "Aucune conversation ouverte pour le moment."
+    },
+    "waitingCount": "{count} en attente d'une personne",
+    "sections": {
+      "waiting": "En attente d'une personne",
+      "mine": "Prises en charge par vous",
+      "team": "Prises en charge par vos coéquipiers"
+    },
+    "questions": {
+      "title": "Questions pour l'équipe",
+      "description": "L'IA ne connaissait pas la réponse et vous consulte. En attendant, elle continue de répondre aux autres questions du client.",
+      "untitled": "Conversation",
+      "asked": "Posée il y a {time}",
+      "statusOpen": "Le client a été informé qu'il recevrait une réponse ici d'ici quelques minutes.",
+      "statusTimedOut": "En attente dans votre file. Le client a été informé que l'équipe lui répondrait.",
+      "customerSaid": "Le client a écrit : {message}",
+      "translated": "Traduit dans votre langue",
+      "answerLabel": "Votre réponse",
+      "answerPlaceholder": "ex. : Oui, le vase de 40 cm est expédié dans une boîte cadeau.",
+      "sendAsWritten": "Envoyer tel quel",
+      "saveToKnowledge": "Enregistrer dans les connaissances",
+      "rephraseHelp": "L'IA transmet votre réponse dans la langue du client, en utilisant uniquement ce que vous avez écrit.",
+      "asWrittenHelp": "Votre réponse est envoyée au client exactement telle que vous l'avez écrite.",
+      "send": "Envoyer la réponse",
+      "dismiss": "Ignorer",
+      "sent": "Réponse envoyée au client",
+      "dismissed": "Question ignorée",
+      "dismissedOpen": "Question ignorée. Le client a été informé que l'équipe lui répondrait, et le chat se trouve dans votre file.",
+      "failed": "Une erreur s'est produite. Réessayez."
+    },
+    "answerPage": {
+      "headTitle": "Répondre à la question d'un client - Hay.chat",
+      "title": "Un client attend une réponse à cette question",
+      "description": "L'IA de {organization} n'a pas pu y répondre et consulte l'équipe. Votre réponse est envoyée au client dans le chat.",
+      "sentTitle": "Réponse envoyée",
+      "sentDescription": "Le client reçoit votre réponse dans le chat. Vous pouvez fermer cette page.",
+      "unavailableTitle": "Il n'est pas possible de répondre à cette question ici",
+      "alreadyHandled": "Quelqu'un y a déjà répondu ou l'a fermée.",
+      "invalidLink": "Ce lien est invalide ou a expiré.",
+      "openInbox": "Ouvrir la boîte de réception"
+    },
+    "row": {
+      "noSummary": "Le résumé n'est pas encore prêt. Ouvrez la conversation pour la lire.",
+      "waitingFor": "En attente depuis {time}",
+      "since": "Depuis {time}",
+      "unknownCustomer": "Client",
+      "takeOver": "Prendre en charge",
+      "open": "Ouvrir",
+      "handledBy": "Prise en charge par {name}"
+    },
+    "empty": {
+      "title": "Tout est calme",
+      "description": "Lorsque Hay.chat transfère une conversation à une personne, elle apparaît d'abord ici. Activez les alertes pour être prévenu sur cet appareil."
+    },
+    "error": {
+      "title": "Impossible de charger les conversations",
+      "retry": "Réessayer"
+    },
+    "metrics": "Indicateurs et rapports",
+    "push": {
+      "enable": "Alertes sur cet appareil",
+      "enabled": "Alertes activées",
+      "description": "Recevez une notification sur cet appareil chaque fois qu'une conversation a besoin d'une personne, même lorsque Hay.chat n'est pas ouvert. Les alertes sont envoyées aux membres de l'équipe dont le statut est Disponible. Si personne ne répond dans les 10 minutes, Hay.chat envoie une nouvelle alerte, puis un e-mail.",
+      "statusOn": "Cet appareil reçoit les alertes",
+      "statusOff": "Cet appareil ne reçoit pas les alertes",
+      "sendTest": "Envoyer une alerte de test",
+      "testSent": "Alerte de test envoyée",
+      "testSentBody": "Elle devrait apparaître sur cet appareil d'ici quelques secondes.",
+      "testNone": "Aucun appareil n'est abonné",
+      "unsupported": "Ce navigateur ne peut pas recevoir d'alertes push. Sur iPhone, ajoutez d'abord Hay.chat à votre écran d'accueil et ouvrez-le depuis celui-ci.",
+      "unavailable": "Les alertes push ne sont pas encore configurées sur ce serveur Hay.chat. Demandez à votre administrateur d'ajouter des clés VAPID.",
+      "denied": "Les notifications sont bloquées pour ce site dans les paramètres de votre navigateur. Autorisez-les, puis rechargez la page.",
+      "failed": "Impossible d'activer les alertes",
+      "blocked": "Alertes désactivées",
+      "privacyLabel": "Masquer les informations client sur l'écran verrouillé",
+      "privacyHelp": "Les alertes indiquent seulement « Un client a besoin d'une personne ». Ouvrez Hay.chat pour savoir de qui il s'agit. S'applique à tous vos appareils.",
+      "privacyOn": "Informations client masquées dans les alertes",
+      "privacyOff": "Les alertes affichent le client et le résumé",
+      "privacyFailed": "Impossible de modifier ce paramètre"
+    },
+    "aiPause": {
+      "title": "Mettre l'IA en pause partout",
+      "description": "Arrête immédiatement toutes les réponses de l'IA sur tous les canaux, y compris les relances et les fermetures pour inactivité. Les clients qui écrivent reçoivent un court message indiquant que votre équipe va répondre, et leurs conversations vous attendent ici.",
+      "statusOn": "IA en pause",
+      "statusOff": "L'IA répond",
+      "pausedBy": "Mise en pause par {name} le {when}.",
+      "pausedAt": "Mise en pause le {when}.",
+      "perChannel": "Désactiver l'IA sur un seul canal (brouillons uniquement)",
+      "banner": "L'IA est en pause partout. Votre équipe répond à toutes les conversations.",
+      "resume": "Réactiver l'IA",
+      "paused": "IA en pause partout",
+      "resumed": "IA réactivée",
+      "failed": "Impossible de modifier la pause de l'IA. Réessayez."
+    },
+    "install": {
+      "title": "Recevez les alertes sur votre iPhone",
+      "description": "L'iPhone n'affiche les alertes Hay.chat que si Hay.chat est sur votre écran d'accueil. Cela ne prend que trois gestes.",
+      "stepShare": "Dans Safari, touchez le bouton Partager",
+      "stepAdd": "Faites défiler vers le bas et touchez « Sur l'écran d'accueil », puis « Ajouter »",
+      "stepOpen": "Ouvrez Hay.chat depuis la nouvelle icône de votre écran d'accueil et activez les alertes",
+      "dismiss": "Masquer ces étapes"
+    },
+    "spam": {
+      "title": "Spam",
+      "headTitle": "Spam - Hay.chat",
+      "description": "Conversations retenues comme spam. L'IA de Hay.chat n'y répond pas et elles ne sont jamais comptées dans votre facture.",
+      "link": "Spam",
+      "empty": {
+        "title": "Aucun spam",
+        "description": "Lorsque Hay.chat retient une conversation comme spam, elle apparaît ici pour que vous puissiez la vérifier."
+      },
+      "error": "Impossible de charger le spam",
+      "notSpam": "Pas un spam",
+      "open": "Ouvrir",
+      "flagged": "Retenue il y a {time}",
+      "noPreview": "Aucun message",
+      "unknownCustomer": "Visiteur",
+      "notSpamDone": "Retirée du spam",
+      "notSpamReengaged": "Retirée du spam. L'IA de Hay.chat y répond maintenant.",
+      "markSpam": "Marquer comme spam",
+      "markSpamDone": "Marquée comme spam. L'IA de Hay.chat n'y répondra pas.",
+      "actionFailed": "Impossible de mettre à jour la conversation",
+      "sources": {
+        "detector": "Détecteur de spam",
+        "staff": "Marquée par votre équipe",
+        "close_classifier": "Détectée à la fermeture",
+        "other": "Spam"
+      },
+      "signals": {
+        "links": "Nombreux liens",
+        "link_only": "Un lien seulement",
+        "repeated": "Texte répété",
+        "too_long": "Message très long",
+        "no_text": "Aucun mot",
+        "known_pattern": "Expressions de spam connues",
+        "unverified": "Échec de la vérification anti-robot"
+      },
+      "classifier": "Vérification IA : {reason}",
+      "banner": {
+        "title": "Retenue comme spam",
+        "description": "L'IA de Hay.chat ne répond pas à cette conversation et celle-ci n'est pas comptée dans votre facture."
+      }
+    }
+  }
+}

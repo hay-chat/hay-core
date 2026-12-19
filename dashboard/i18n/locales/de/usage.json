@@ -1,0 +1,76 @@
+{
+  "usage": {
+    "headTitle": "Nutzung - Hay.chat",
+    "title": "Nutzung",
+    "description": "Lösungen, die Hay.chat für die Abrechnung zählt, und das Protokoll hinter der Zahl.",
+    "refresh": "Aktualisieren",
+    "period": "Abrechnungszeitraum",
+    "loadFailed": "Nutzung konnte nicht geladen werden",
+    "meter": {
+      "title": "Abrechenbare Lösungen",
+      "period": "{start} bis {end}",
+      "periodNote": "Gezählt über deinen Abrechnungszeitraum, dieselben Daten wie auf deiner Rechnung.",
+      "included": "von {included} in deinem Tarif inklusive",
+      "planNote": "Das Kontingent deines Tarifs und Gebühren für zusätzliche Lösungen findest du auf deiner Abrechnungsseite.",
+      "paused": "Der KI-Agent ist pausiert, weil die Lösungen des Tarifs aufgebraucht sind. Konversationen warten auf dein Team.",
+      "calendarNote": "Gezählt pro Kalendermonat (UTC). Deine Rechnung kann andere Zeiträume verwenden."
+    },
+    "breakdown": {
+      "title": "Aufschlüsselung",
+      "billed": "Berechnet",
+      "pendingReview": "davon zur Prüfung an Hay.chat gesendet",
+      "reversed": "Storniert: Käufer kam innerhalb von 72 h zurück",
+      "excluded": "Von deinem Team ausgeschlossen",
+      "notBilledTitle": "Nicht berechnet",
+      "outcomes": {
+        "human": "Übergeben, nicht von der KI gelöst",
+        "unhappy": "Käufer war unzufrieden",
+        "abandoned": "Keine echte Frage oder keine echte Antwort",
+        "test": "Tests und Playground",
+        "spam": "Spam"
+      }
+    },
+    "ledger": {
+      "title": "Lösungsprotokoll",
+      "description": "Jede in diesem Zeitraum gezählte Lösung, mit dem Grund, warum sie gezählt wurde.",
+      "export": "CSV exportieren",
+      "exportFailed": "Protokoll konnte nicht exportiert werden",
+      "exclusionsUsed": "Selbst vorgenommene Ausschlüsse in diesem Zeitraum: {used} von {allowance}",
+      "exclusionsClosed": "Lösungen aus diesem Zeitraum können hier nicht mehr ausgeschlossen werden.",
+      "empty": "Keine abrechenbaren Lösungen in diesem Zeitraum.",
+      "openConversation": "Konversation öffnen",
+      "conversationDeleted": "Konversation gelöscht",
+      "exclude": "Ausschließen",
+      "reasonLabel": "Grund: {reason}",
+      "requestedBy": "Angefragt von {who} am {date}",
+      "excludedBy": "Ausgeschlossen von {who} am {date}",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {page} von {pages}",
+      "outcomes": {
+        "confirmed": "Käufer hat bestätigt, dass es gelöst ist",
+        "assumed": "KI hat geantwortet, Käufer kam nicht zurück"
+      },
+      "statuses": {
+        "billed": "Berechnet",
+        "reversed": "Storniert",
+        "excluded": "Ausgeschlossen",
+        "pending_review": "Zur Prüfung an Hay.chat gesendet",
+        "denied": "Berechnet: Hay.chat hat den Ausschluss abgelehnt"
+      }
+    },
+    "excludeDialog": {
+      "title": "Diese Lösung ausschließen",
+      "instant": "Sie wird sofort aus der Zählung dieses Zeitraums entfernt. Danach bleiben dir in diesem Zeitraum noch {left} selbst vorgenommene Ausschlüsse.",
+      "review": "Du hast die selbst vorgenommenen Ausschlüsse dieses Zeitraums aufgebraucht (5 % der Lösungen). Diese Anfrage geht zur Prüfung an Hay.chat, und die Lösung bleibt bis dahin gezählt.",
+      "reason": "Grund (erforderlich)",
+      "reasonPlaceholder": "Zum Beispiel: Das war unser eigener Test, oder der Käufer brauchte einen Menschen",
+      "confirm": "Ausschließen",
+      "confirmReview": "Zur Prüfung senden",
+      "excluded": "Lösung ausgeschlossen",
+      "sentForReview": "Zur Prüfung an Hay.chat gesendet",
+      "failed": "Lösung konnte nicht ausgeschlossen werden"
+    },
+    "manageBilling": "Abrechnung verwalten"
+  }
+}

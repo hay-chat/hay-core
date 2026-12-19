@@ -35,7 +35,7 @@
       v-if="showStatus && status"
       :class="
         cn(
-          'absolute bottom-0 right-0 block  ring-2 ring-white aspect-square rounded-full',
+          'absolute bottom-0 end-0 block  ring-2 ring-white aspect-square rounded-full',
           statusSizeClasses,
           statusColorClasses,
         )

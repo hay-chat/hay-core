@@ -1,13 +1,13 @@
 <template>
   <Page :title="$t('manage.title')" :description="$t('manage.description')">
     <template #header>
-      <div class="flex space-x-2">
+      <div class="flex space-x-2 rtl:space-x-reverse">
         <Button size="sm" @click="navigateToUpload">
-          <Upload class="h-4 w-4 mr-2" />
+          <Upload class="h-4 w-4 me-2" />
           {{ $t("manage.uploadPlugin") }}
         </Button>
         <Button variant="outline" size="sm" @click="refreshPlugins">
-          <RefreshCcw class="h-4 w-4 mr-2" />
+          <RefreshCcw class="h-4 w-4 me-2" />
           {{ $t("manage.refresh") }}
         </Button>
       </div>
@@ -41,7 +41,7 @@
       <CardContent class="py-8">
         <div class="flex items-center justify-center">
           <RefreshCcw class="h-6 w-6 animate-spin text-neutral-muted" />
-          <span class="ml-2 text-neutral-muted">{{ $t("manage.loading") }}</span>
+          <span class="ms-2 text-neutral-muted">{{ $t("manage.loading") }}</span>
         </div>
       </CardContent>
     </Card>
@@ -55,7 +55,7 @@
           {{ $t("manage.empty.description") }}
         </p>
         <Button @click="navigateToUpload">
-          <Upload class="h-4 w-4 mr-2" />
+          <Upload class="h-4 w-4 me-2" />
           {{ $t("manage.uploadPlugin") }}
         </Button>
       </CardContent>
@@ -73,7 +73,7 @@
             :key="plugin.id"
             class="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors"
           >
-            <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-4 rtl:space-x-reverse">
               <!-- Thumbnail -->
               <div
                 class="w-12 h-12 rounded-lg overflow-hidden bg-neutral-muted flex items-center justify-center"
@@ -89,7 +89,7 @@
 
               <!-- Info -->
               <div>
-                <div class="flex items-center space-x-2">
+                <div class="flex items-center space-x-2 rtl:space-x-reverse">
                   <h4 class="font-medium">{{ plugin.name }}</h4>
                   <Badge v-if="plugin.enabled" variant="default" class="text-xs">
                     {{ $t("common.enabled") }}
@@ -98,7 +98,9 @@
                     {{ $t("common.disabled") }}
                   </Badge>
                 </div>
-                <div class="flex items-center space-x-4 text-sm text-neutral-muted mt-1">
+                <div
+                  class="flex items-center space-x-4 text-sm text-neutral-muted mt-1 rtl:space-x-reverse"
+                >
                   <span>{{ $t("manage.table.version", { version: plugin.version }) }}</span>
                   <span>{{ $t("manage.table.id", { id: plugin.id }) }}</span>
                   <span v-if="plugin.uploadedAt">
@@ -109,7 +111,7 @@
             </div>
 
             <!-- Actions -->
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center space-x-2 rtl:space-x-reverse">
               <Button
                 v-if="!plugin.enabled"
                 size="sm"
@@ -117,7 +119,7 @@
                 :disabled="enablingPlugin === plugin.id"
                 @click="enablePlugin(plugin.id)"
               >
-                <Plug class="h-3 w-3 mr-1" />
+                <Plug class="h-3 w-3 me-1" />
                 {{
                   enablingPlugin === plugin.id
                     ? $t("manage.actions.enabling")
@@ -131,7 +133,7 @@
                 :disabled="disablingPlugin === plugin.id"
                 @click="disablePlugin(plugin.id)"
               >
-                <Power class="h-3 w-3 mr-1" />
+                <Power class="h-3 w-3 me-1" />
                 {{
                   disablingPlugin === plugin.id
                     ? $t("manage.actions.disabling")
@@ -140,12 +142,12 @@
               </Button>
 
               <Button size="sm" variant="outline" @click="navigateToSettings(plugin.id)">
-                <Settings class="h-3 w-3 mr-1" />
+                <Settings class="h-3 w-3 me-1" />
                 {{ $t("manage.actions.settings") }}
               </Button>
 
               <Button size="sm" variant="outline" @click="updatePlugin(plugin.id)">
-                <Upload class="h-3 w-3 mr-1" />
+                <Upload class="h-3 w-3 me-1" />
                 {{ $t("manage.actions.update") }}
               </Button>
 
@@ -155,7 +157,7 @@
                 :disabled="deletingPlugin === plugin.id"
                 @click="deletePlugin(plugin.id)"
               >
-                <Trash2 class="h-3 w-3 mr-1" />
+                <Trash2 class="h-3 w-3 me-1" />
                 {{
                   deletingPlugin === plugin.id
                     ? $t("manage.actions.deleting")

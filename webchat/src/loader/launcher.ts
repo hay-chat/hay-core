@@ -10,7 +10,8 @@ import type {
 } from "@/types";
 import { brandTokens } from "@/utils/brandColor";
 import { launcherIconSvg } from "@/utils/icons";
-import type { LauncherLabels } from "./labels";
+import { localeDir, resolveLocale } from "@/i18n/resolve";
+import { launcherLabels } from "./labels";
 import css from "./launcher.css?inline";
 
 const ICON_CLOSE =
@@ -72,13 +73,19 @@ export function httpUrl(url: string | null | undefined, baseUrl: string): string
   }
 }
 
-export function createLauncher(config: HayChatConfig, labels: LauncherLabels): Launcher {
+export function createLauncher(config: HayChatConfig): Launcher {
+  const locale = resolveLocale(config.locale);
+  const labels = launcherLabels[locale];
   const style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
 
   const root = document.createElement("div");
   root.id = "hay-webchat-root";
+  // The widget's language and direction, not the host page's: the teaser and
+  // the chat (mounted inside) follow them, the corner stays the merchant's.
+  root.lang = locale;
+  root.dir = localeDir(locale);
   // The dashboard's live preview (C4).
   if (config.preview) root.setAttribute("data-preview", "");
   let position = config.position ?? "right";

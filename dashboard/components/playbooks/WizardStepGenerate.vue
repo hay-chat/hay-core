@@ -51,7 +51,7 @@
         {{ $t("wizard.generate.readyText") }}
       </p>
       <Button size="lg" @click="$emit('generate')">
-        <Sparkles class="h-4 w-4 mr-2" />
+        <Sparkles class="h-4 w-4 me-2" />
         {{ $t("wizard.generate.generateButton") }}
       </Button>
     </div>
@@ -102,7 +102,7 @@
       </Alert>
 
       <Button variant="outline" size="sm" @click="$emit('generate')">
-        <RefreshCw class="h-4 w-4 mr-2" />
+        <RefreshCw class="h-4 w-4 me-2" />
         {{ $t("wizard.generate.regenerateButton") }}
       </Button>
     </template>
@@ -199,7 +199,7 @@ const instructionsHtml = computed(() => {
 .instructions-preview :deep(ul),
 .instructions-preview :deep(ol) {
   margin-bottom: 0.5rem;
-  padding-left: 1.5rem;
+  padding-inline-start: 1.5rem;
 }
 
 .instructions-preview :deep(ul) {

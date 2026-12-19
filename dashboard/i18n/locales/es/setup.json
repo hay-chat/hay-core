@@ -1,0 +1,375 @@
+{
+  "setup": {
+    "nav": {
+      "title": "Configurar",
+      "progress": "{ready} de {total} listas",
+      "upNext": "Siguiente: {title}",
+      "continue": "Continuar la configuración",
+      "widgetLabel": "Progreso de la configuración"
+    },
+    "state": {
+      "loadingLabel": "Cargando tu configuración",
+      "errorTitle": "No pudimos cargar tu configuración",
+      "errorDescription": "Revisa tu conexión e inténtalo de nuevo. No se modificó nada.",
+      "retry": "Intentar de nuevo",
+      "forbiddenTitle": "Solo los propietarios y administradores pueden configurar Hay",
+      "forbiddenDescription": "Pide a un propietario o administrador de esta organización que termine la configuración.",
+      "goHome": "Ir al inicio"
+    },
+    "questions": {
+      "stepLabel": "Pregunta {current} de {total}",
+      "skip": "Omitir preguntas",
+      "backToList": "Volver a tu lista",
+      "back": "Volver",
+      "continue": "Continuar",
+      "finish": "Ver qué puede hacer tu asistente",
+      "chooseTypeHint": "Elige un tipo de negocio para continuar.",
+      "saveError": "No pudimos guardar tus respuestas. Inténtalo de nuevo.",
+      "type": {
+        "title": "¿Qué tipo de negocio es?",
+        "description": "Leemos tu sitio web para adaptar lo que te sugerimos después. Esto define lo que te preguntamos.",
+        "website": "Tu sitio web",
+        "websitePlaceholder": "tutienda.com",
+        "typeLabel": "Tipo de negocio",
+        "inferring": "Leyendo tu sitio web para sugerir un tipo",
+        "inferred": "Parece ser el tuyo, según tu sitio web"
+      },
+      "tools": {
+        "title": "¿Qué usas actualmente?",
+        "description": "Elige todo lo que corresponda. Esto define lo que tu asistente puede hacer por los clientes.",
+        "channelsTitle": "Dónde te contactan los clientes",
+        "loading": "Cargando sugerencias",
+        "error": "No pudimos cargar sugerencias para este tipo de negocio.",
+        "retry": "Intentar de nuevo",
+        "none": "Todavía no tenemos plataformas sugeridas para este tipo de negocio. Puedes conectar una más adelante."
+      },
+      "ask": {
+        "title": "¿Qué preguntan más los clientes?",
+        "description": "Probaremos a tu asistente con estas preguntas. Quita las que no apliquen y agrega las tuyas.",
+        "addLabel": "Agrega una pregunta que hagan los clientes",
+        "addPlaceholder": "Agrega otra pregunta",
+        "add": "Agregar"
+      }
+    },
+    "types": {
+      "store": {
+        "name": "Tienda en línea",
+        "hint": "Vendes productos en línea"
+      },
+      "saas": {
+        "name": "Software o SaaS",
+        "hint": "Los clientes se suscriben a tu producto"
+      },
+      "service": {
+        "name": "Proveedor de servicios",
+        "hint": "Los clientes te reservan o te contratan"
+      },
+      "other": {
+        "name": "Otro",
+        "hint": "Empezaremos por lo básico"
+      }
+    },
+    "groups": {
+      "commerce": "Dónde vendes",
+      "shipping": "Envíos",
+      "payments": "Pagos",
+      "crm": "Clientes y CRM",
+      "helpdesk": "Soporte",
+      "marketing": "Marketing",
+      "knowledge": "Documentación y conocimiento",
+      "booking": "Reservas"
+    },
+    "live": {
+      "title": "Lo que revisaremos por ti",
+      "label": "Tu lista hasta ahora",
+      "empty": "Elige algunas preguntas y aparecerán aquí.",
+      "readingOne": "Leyendo {site}: {count} página hasta ahora",
+      "readingOther": "Leyendo {site}: {count} páginas hasta ahora",
+      "readingOfOne": "Leyendo {site}: {processed} de {total} página",
+      "readingOfOther": "Leyendo {site}: {processed} de {total} páginas",
+      "doneOne": "Se leyó {count} página de {site}",
+      "doneOther": "Se leyeron {count} páginas de {site}",
+      "failed": "No pudimos leer {site}",
+      "yours": "Tuya",
+      "site": "Tu sitio",
+      "platform": "Tu plataforma",
+      "waiting": "Empezaremos a leer {site} en cuanto lo ingreses.",
+      "progressLabel": "Progreso de lectura",
+      "partialOne": "Se leyó {count} página de {site} hasta ahora. El resto llegará en la próxima actualización diaria.",
+      "partialOther": "Se leyeron {count} páginas de {site} hasta ahora. El resto llegará en la próxima actualización diaria."
+    },
+    "board": {
+      "title": "¿Qué puede resolver tu asistente?",
+      "answers": "Tus respuestas",
+      "changeAnswers": "Cambiar respuestas",
+      "finishLater": "Terminar más tarde",
+      "finishError": "No pudimos guardar tu avance. Inténtalo de nuevo.",
+      "addToSite": "Agregar a tu sitio",
+      "ready": "{ready} de {total} listas",
+      "testingOne": "Probando a tu asistente con {count} pregunta",
+      "testingOther": "Probando a tu asistente con {count} preguntas",
+      "testingHint": "Ya puedes empezar a usar el chat de prueba.",
+      "checkErrorTitle": "No pudimos ejecutar las comprobaciones",
+      "checkErrorDescription": "Tu lista no cambió. Vuelve a comprobar para ver en qué estado está cada solicitud.",
+      "checkAgain": "Volver a comprobar",
+      "rowsLabel": "Solicitudes de clientes",
+      "progressLabel": "Solicitudes listas",
+      "emptyTitle": "Aún no hay preguntas en tu lista",
+      "emptyDescription": "Agrega una pregunta que hagan los clientes y probaremos a tu asistente con ella.",
+      "addLabel": "Agrega una pregunta que hagan los clientes",
+      "addPlaceholder": "Agrega una pregunta que hagan los clientes",
+      "add": "Agregar",
+      "addError": "No pudimos agregar esa pregunta. Inténtalo de nuevo.",
+      "removed": "Pregunta quitada",
+      "undo": "Deshacer",
+      "undoError": "No pudimos deshacerlo. Vuelve a agregar la pregunta.",
+      "removeError": "No pudimos quitar esa pregunta. Inténtalo de nuevo.",
+      "partialNoticeOne": "Hasta ahora leímos {count} página de tu sitio, así que una solicitud que aparece sin respuesta podría estar en una página que aún no leímos.",
+      "partialNoticeOther": "Hasta ahora leímos {count} páginas de tu sitio, así que una solicitud que aparece sin respuesta podría estar en una página que aún no leímos.",
+      "filtersLabel": "Mostrar",
+      "filterAll": "Todas",
+      "filterNeedsYou": "Te necesitan",
+      "filterReady": "Listas",
+      "needYouOne": "1 te necesita",
+      "needYouOther": "{count} te necesitan",
+      "allSet": "Todo listo",
+      "groups": {
+        "needs_you": "Te necesitan",
+        "checking": "En revisión",
+        "ready": "Listas"
+      },
+      "filterEmpty": "No hay nada aquí por ahora."
+    },
+    "status": {
+      "checking": "Comprobando…",
+      "reading_site": "Leyendo tu sitio",
+      "ready": "Lista",
+      "missing": "Falta la respuesta",
+      "needs_connection": "Requiere conexión",
+      "playbook_off": "Playbook desactivado",
+      "playbook_missing": "Requiere un playbook",
+      "check_failed": "No se pudo comprobar"
+    },
+    "why": {
+      "checking": "Probando con tu asistente",
+      "readingSite": "Todavía leyendo tu sitio web",
+      "readyFound": "Basada en {source}",
+      "readyOwn": "Tu respuesta",
+      "readyLinked": "Tu respuesta, basada en {document}",
+      "readyTool": "{plugin} conectado, {playbook} activado",
+      "readyGeneric": "Tu asistente puede responder esto",
+      "missingSite": "Tu sitio web no lo dice",
+      "missingNoSite": "Tus documentos no lo dicen",
+      "connect": "Conecta {plugin} para {capability}",
+      "connectAny": "Conecta tu plataforma para {capability}",
+      "playbook": "El playbook {playbook} está listo para revisar",
+      "playbookAny": "Hay un playbook listo para revisar",
+      "playbookWriting": "Escribiendo un playbook a partir de tus herramientas de {plugin}",
+      "playbookNoTool": "{plugin} todavía no tiene una herramienta para esto. Puedes escribir tu propio playbook.",
+      "playbookFailed": "No pudimos escribir un playbook. Inténtalo de nuevo o escribe el tuyo.",
+      "failed": "Algo salió mal durante la comprobación. Inténtalo de nuevo.",
+      "missingHandedOff": "Encontramos algo, pero no lo suficiente para responder con seguridad. Esto se derivaría a tu equipo.",
+      "missingPartial": "No se encontró en las páginas leídas hasta ahora",
+      "readyFoundMoreOne": "Basada en {source} y 1 documento más",
+      "readyFoundMoreOther": "Basada en {source} y {count} documentos más",
+      "readyLinkedMoreOne": "Tu respuesta, basada en {document} y 1 documento más",
+      "readyLinkedMoreOther": "Tu respuesta, basada en {document} y {count} documentos más"
+    },
+    "needs": {
+      "orders": "consultar pedidos",
+      "refunds": "emitir reembolsos",
+      "order_changes": "modificar pedidos",
+      "billing": "encontrar facturas",
+      "subscriptions": "gestionar suscripciones",
+      "bookings": "reservar citas",
+      "generic": "realizar acciones para los clientes"
+    },
+    "action": {
+      "tryIt": "Probar",
+      "tryItFor": "Probar: {question}",
+      "edit": "Editar “{question}”",
+      "addAnswer": "Agregar respuesta",
+      "addAnswerFor": "Agregar respuesta: {question}",
+      "connect": "Conectar",
+      "connectFor": "Conectar: {question}",
+      "choosePlatform": "Elegir plataforma",
+      "writeOwn": "Escribir el tuyo",
+      "review": "Revisar",
+      "retry": "Reintentar",
+      "expand": "Expandir",
+      "collapse": "Contraer",
+      "connectPlugin": "Conectar {plugin}",
+      "tryInChat": "Probar en el chat"
+    },
+    "answer": {
+      "label": "¿Cómo debe responder tu asistente?",
+      "placeholder": "Escribe la respuesta que deben recibir los clientes",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "error": "No pudimos guardar tus cambios. Inténtalo de nuevo.",
+      "saveAnswer": "Guardar respuesta"
+    },
+    "panel": {
+      "questionLabel": "Pregunta",
+      "searchLabel": "Buscar en tus documentos",
+      "searchHint": "Escribe al menos 2 caracteres.",
+      "searching": "Buscando…",
+      "searchError": "No pudimos buscar en tus documentos. Inténtalo de nuevo.",
+      "noResults": "Ningún documento coincide con “{query}”.",
+      "resultsLabel": "Documentos que coinciden",
+      "draftReady": "Redactamos una respuesta a partir de tus documentos. Tu texto se mantiene hasta que lo reemplaces.",
+      "replaceDraft": "Reemplazar con el borrador",
+      "draftError": "No pudimos redactar una respuesta a partir de estos documentos. Escríbela tú o inténtalo de nuevo.",
+      "loadingAnswer": "Cargando tu respuesta",
+      "answerLoadError": "No pudimos cargar tu respuesta.",
+      "formatted": "Esta respuesta tiene un formato que se perdería aquí.",
+      "editInKnowledge": "Editarla en Conocimiento",
+      "removeQuestion": "Quitar pregunta",
+      "answerLabel": "Lo que dice tu asistente",
+      "editAnswer": "Editar respuesta",
+      "draftingOne": "Redactando una respuesta a partir de {document}…",
+      "draftingOther": "Redactando una respuesta a partir de {count} documentos…",
+      "noAnswerOne": "{document} no responde esto. Escribe la respuesta o agrega otro documento.",
+      "noAnswerOther": "Estos {count} documentos no responden esto. Escribe la respuesta o agrega otro documento."
+    },
+    "playbook": {
+      "whatItDoes": "Qué hace {playbook}",
+      "open": "Abrir playbook",
+      "close": "Ahora no",
+      "turnOn": "Activar",
+      "turnOnError": "No pudimos activar este playbook. Inténtalo de nuevo.",
+      "generateError": "No pudimos escribir el playbook. Inténtalo de nuevo.",
+      "reviewHint": "Nada cambia para los clientes hasta que lo actives.",
+      "stepsLabel": "Pasos",
+      "writtenFrom": "Escrito a partir de tus herramientas de {plugin}"
+    },
+    "connectError": {
+      "message": "No pudimos conectar {plugin}. No se modificó nada. Inténtalo de nuevo.",
+      "detail": "{plugin} respondió: {detail}"
+    },
+    "upNext": {
+      "connect": {
+        "title": "Conecta {plugin}",
+        "whyOne": "Para que tu asistente pueda hacer algo más que responder. Esto desbloquea {count} solicitud de tu lista.",
+        "whyOther": "Para que tu asistente pueda hacer algo más que responder. Esto desbloquea {count} solicitudes de tu lista.",
+        "whyCapabilityOne": "Para que tu asistente pueda {capability}. Esto desbloquea {count} solicitud de tu lista.",
+        "whyCapabilityOther": "Para que tu asistente pueda {capability}. Esto desbloquea {count} solicitudes de tu lista.",
+        "label": "Conectar {plugin}"
+      },
+      "choosePlatform": {
+        "title": "Elige tu plataforma",
+        "whyOne": "Cuéntanos qué usas para que tu asistente pueda actuar por los clientes. Esto desbloquea {count} solicitud de tu lista.",
+        "whyOther": "Cuéntanos qué usas para que tu asistente pueda actuar por los clientes. Esto desbloquea {count} solicitudes de tu lista.",
+        "whyCapabilityOne": "Cuéntanos qué usas para que tu asistente pueda {capability}. Esto desbloquea {count} solicitud de tu lista.",
+        "whyCapabilityOther": "Cuéntanos qué usas para que tu asistente pueda {capability}. Esto desbloquea {count} solicitudes de tu lista.",
+        "label": "Elegir plataforma"
+      },
+      "playbook": {
+        "title": "Activa {playbook}",
+        "why": "Escribimos este playbook para tu negocio. Revísalo y actívalo.",
+        "label": "Revisar playbook"
+      },
+      "writePlaybook": {
+        "title": "Escribe el playbook para “{question}”",
+        "why": "No pudimos escribirlo a partir de tus herramientas. Escribe el tuyo y tu asistente lo seguirá.",
+        "label": "Escribir playbook"
+      },
+      "answer": {
+        "title": "Responde “{question}”",
+        "why": "Tu sitio web no cubre esto, así que tu asistente te lo derivaría.",
+        "label": "Agregar respuesta"
+      },
+      "done": {
+        "title": "Tu asistente puede resolver todo lo de esta lista",
+        "why": "Agrégalo a tu sitio cuando quieras.",
+        "label": "Agregar a tu sitio"
+      }
+    },
+    "chat": {
+      "title": "Prueba a tu asistente",
+      "intro": "Pregunta lo que preguntaría un cliente. Nada de lo que pase aquí llega a clientes reales.",
+      "messageLabel": "Mensaje",
+      "placeholder": "Pregunta lo que preguntaría un cliente",
+      "send": "Enviar",
+      "typing": "Tu asistente está respondiendo",
+      "source": "Fuente",
+      "handedOff": "Tu asistente no estaba seguro de esta respuesta, así que la derivó a tu equipo.",
+      "startError": "No pudimos iniciar el chat de prueba.",
+      "replyError": "Todavía no hay respuesta. Intenta enviarlo de nuevo.",
+      "retry": "Intentar de nuevo",
+      "log": "Conversación de prueba"
+    },
+    "install": {
+      "title": "Agrega tu asistente a tu sitio",
+      "close": "Cerrar",
+      "instructions": "Pega esto en el HTML de tu sitio, justo antes del final de la página.",
+      "codeLabel": "Código de instalación",
+      "copy": "Copiar código",
+      "copied": "Copiado",
+      "copyError": "No pudimos copiarlo. Selecciona el código y cópialo a mano.",
+      "moreOptions": "Apariencia y más opciones",
+      "notReadyOne": "{count} solicitud de tu lista aún no está lista. Tu asistente la deriva a tu equipo en lugar de adivinar.",
+      "notReadyOther": "{count} solicitudes de tu lista aún no están listas. Tu asistente las deriva a tu equipo en lugar de adivinar.",
+      "allReady": "Todo lo de tu lista está listo.",
+      "noRequests": "Tu lista está vacía, así que todavía no hay nada que comprobar. Aun así, puedes agregar el chat a tu sitio."
+    },
+    "channels": {
+      "title": "Dónde te contactan los clientes",
+      "webchatHint": "Una ventana de chat en tu sitio web.",
+      "connectedHint": "Los clientes pueden contactar a tu asistente aquí.",
+      "connectHint": "Conecta {plugin} para que los clientes puedan contactar a tu asistente allí.",
+      "connected": "Conectado",
+      "notConnected": "No conectado",
+      "connect": "Conectar {plugin}",
+      "addToSite": "Agregar a tu sitio"
+    },
+    "replay": {
+      "title": "Prueba con conversaciones reales",
+      "description": "Importa conversaciones pasadas y mira cómo habría respondido tu asistente. Es opcional y no se envía nada a los clientes.",
+      "loading": "Buscando conversaciones pasadas…",
+      "loadError": "No pudimos cargar tus conversaciones pasadas.",
+      "retry": "Intentar de nuevo",
+      "import": "Importar conversaciones",
+      "importMore": "Importar más",
+      "runOne": "Reproducir {count} conversación",
+      "runOther": "Reproducir {count} conversaciones",
+      "again": "Volver a reproducir",
+      "cost": "Una reproducción ejecuta tu asistente en cada conversación, así que tarda unos minutos. No se factura. Cuenta para tu cupo mensual de conversaciones de prueba (te quedan {remaining} de {limit}).",
+      "allowanceUsed": "Ya usaste el cupo de conversaciones de prueba de este mes. Se renueva el próximo mes.",
+      "startError": "No pudimos iniciar la reproducción. Inténtalo de nuevo.",
+      "running": "Reproduciendo tus conversaciones: {done} de {total} mensajes listos",
+      "sampleOne": "De {count} mensaje de cliente reproducido",
+      "sampleOther": "De {count} mensajes de clientes reproducidos",
+      "resultsLabel": "Resultados de la reproducción",
+      "buckets": {
+        "answered": "Respondería",
+        "handed_off": "Derivaría",
+        "knowledge_missing": "Falta conocimiento",
+        "needed_action": "Necesitaba una acción",
+        "wrong_or_risky": "Incorrecta o riesgosa"
+      },
+      "notJudgedOne": "{count} no se pudo evaluar y no se cuenta.",
+      "notJudgedOther": "{count} no se pudieron evaluar y no se cuentan.",
+      "nothingJudged": "No se pudo evaluar ninguno de los mensajes reproducidos.",
+      "capped": "Esta reproducción se detuvo antes al alcanzar su límite de uso de IA. Los conteos cubren lo que terminó.",
+      "cancelled": "Esta reproducción se detuvo. Los conteos cubren lo que terminó.",
+      "openReport": "Abrir el informe completo"
+    },
+    "documents": {
+      "basedOnOne": "Basada en 1 documento",
+      "basedOnOther": "Basada en {count} documentos",
+      "draftingFromOne": "Redactando a partir de 1 documento",
+      "draftingFromOther": "Redactando a partir de {count} documentos",
+      "none": "No se basa en ningún documento",
+      "startFrom": "Empezar desde un documento",
+      "edit": "Editar documentos",
+      "addDocuments": "Agregar documentos",
+      "done": "Listo",
+      "remove": "Quitar {document}",
+      "removeTip": "Quitar documento",
+      "open": "Abrir {document}",
+      "openTip": "Abrir documento",
+      "redraftHint": "Cuando hagas clic en Listo, volveremos a redactar la respuesta a partir de estos documentos y la guardaremos como tuya."
+    }
+  }
+}

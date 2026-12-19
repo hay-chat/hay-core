@@ -26,7 +26,7 @@
               :disabled="avatarUpload.isUploading.value"
               @click="triggerFileInput"
             >
-              <Save class="h-4 w-4 mr-2" />
+              <Save class="h-4 w-4 me-2" />
               {{ $t("profile.changePhoto") }}
             </Button>
             <Button
@@ -36,7 +36,7 @@
               :disabled="avatarUpload.isUploading.value"
               @click="removeAvatar"
             >
-              <Trash2 class="h-4 w-4 mr-2" />
+              <Trash2 class="h-4 w-4 me-2" />
               {{ $t("profile.removePhoto") }}
             </Button>
           </div>
@@ -86,7 +86,7 @@
           />
         </div>
         <Button :loading="isSavingProfile" :disabled="!hasProfileChanges" @click="saveProfile">
-          <Save class="h-4 w-4 mr-2" />
+          <Save class="h-4 w-4 me-2" />
           {{ $t("profile.saveChanges") }}
         </Button>
       </CardContent>
@@ -130,7 +130,7 @@
         </CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2 rtl:space-x-reverse">
           <Input
             id="currentEmail"
             :value="currentUser?.email"
@@ -143,7 +143,7 @@
 
         <!-- Pending Email -->
         <div v-if="currentUser?.pendingEmail" class="space-y-2">
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 rtl:space-x-reverse">
             <Input
               id="pendingEmail"
               :value="currentUser?.pendingEmail"
@@ -153,14 +153,14 @@
             />
             <Badge variant="destructive" class="mt-6">{{ $t("profile.pending") }}</Badge>
           </div>
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 rtl:space-x-reverse">
             <Button
               variant="outline"
               size="sm"
               :loading="resendingEmail"
               @click="resendVerificationEmail"
             >
-              <Mail class="h-4 w-4 mr-2" />
+              <Mail class="h-4 w-4 me-2" />
               {{ $t("profile.resendVerification") }}
             </Button>
             <Button variant="outline" size="sm" @click="cancelEmailChange">{{
@@ -202,7 +202,7 @@
           "
           @click="initiateEmailChange"
         >
-          <Mail class="h-4 w-4 mr-2" />
+          <Mail class="h-4 w-4 me-2" />
           {{ $t("profile.changeEmail") }}
         </Button>
       </CardContent>
@@ -262,7 +262,7 @@
           :disabled="!canChangePassword"
           @click="changePassword"
         >
-          <Lock class="h-4 w-4 mr-2" />
+          <Lock class="h-4 w-4 me-2" />
           {{ $t("profile.updatePassword") }}
         </Button>
       </CardContent>
@@ -292,7 +292,7 @@
           <div class="min-w-0">
             <div class="font-medium truncate">
               {{ describeDevice(session.userAgent) }}
-              <Badge v-if="session.current" variant="success" class="ml-2">
+              <Badge v-if="session.current" variant="success" class="ms-2">
                 {{ $t("profile.thisDevice") }}
               </Badge>
             </div>
@@ -338,7 +338,7 @@
           <div
             v-for="event in securityEvents"
             :key="event.id"
-            class="flex items-start space-x-3 p-3 border rounded-lg"
+            class="flex items-start space-x-3 p-3 border rounded-lg rtl:space-x-reverse"
           >
             <component
               :is="getEventIcon(event.action)"

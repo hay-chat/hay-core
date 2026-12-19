@@ -46,7 +46,7 @@ const url = (() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 2px;
+  margin-inline-start: 2px;
   vertical-align: middle;
 }
 

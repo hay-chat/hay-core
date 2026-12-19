@@ -1,0 +1,56 @@
+{
+  "customers": {
+    "title": "Clientes",
+    "description": "Personas que te contactaron a través de tus canales",
+    "refresh": "Actualizar",
+    "search": {
+      "label": "Buscar",
+      "placeholder": "Buscar por nombre, correo electrónico o ID",
+      "apply": "Buscar"
+    },
+    "summary": "{total} clientes",
+    "columns": {
+      "customer": "Cliente",
+      "channels": "Canales",
+      "email": "Correo electrónico",
+      "phone": "Teléfono",
+      "created": "Creado"
+    },
+    "empty": {
+      "title": "Aún no hay clientes",
+      "description": "Los clientes aparecen aquí cuando te escriben por un canal conectado."
+    },
+    "pagination": "Página {page} de {totalPages}",
+    "fields": {
+      "email": "Correo electrónico",
+      "phone": "Teléfono",
+      "externalId": "ID externo",
+      "created": "Creado",
+      "notes": "Notas"
+    },
+    "profile": {
+      "description": "Perfil del cliente e historial de conversaciones",
+      "back": "Volver a clientes",
+      "evidencePack": "Paquete de evidencias",
+      "notFound": "No se encontró el cliente"
+    },
+    "conversations": {
+      "title": "Conversaciones",
+      "none": "Aún no hay conversaciones",
+      "messageCount": "{count} mensajes"
+    },
+    "merge": {
+      "title": "Posiblemente la misma persona",
+      "description": "Estos clientes comparten un correo electrónico o un número de teléfono; suele ser el mismo comprador en dos canales. Al fusionarlos, todas las conversaciones pasan a un solo cliente y las respuestas se siguen enviando al canal donde empezó cada conversación.",
+      "sameEmail": "Mismo correo electrónico: {value}",
+      "samePhone": "Mismo teléfono: {value}",
+      "merge": "Fusionar",
+      "dismiss": "No es la misma persona",
+      "confirmTitle": "¿Fusionar estos clientes?",
+      "confirmDescription": "{source} se fusionará con {target}. Sus conversaciones pasan a {target} y {source} se elimina. Esta acción no se puede deshacer.",
+      "confirm": "Fusionar clientes",
+      "merged": "Clientes fusionados",
+      "failed": "Algo salió mal. Inténtalo de nuevo."
+    }
+  }
+}

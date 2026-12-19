@@ -1,0 +1,108 @@
+{
+  "evidence": {
+    "headTitle": "Dossiers de preuves - Hay.chat",
+    "title": "Dossiers de preuves",
+    "description": "Rassemblez toutes les conversations concernant une commande dans un seul document, à joindre lorsqu'un client conteste un paiement.",
+    "search": {
+      "label": "Numéro de commande",
+      "placeholder": "ex. : #1001",
+      "submit": "Trouver la commande",
+      "forConversation": "Commandes mentionnées dans cette conversation",
+      "forCustomer": "Commandes évoquées par ce client",
+      "clear": "Rechercher plutôt par numéro de commande",
+      "empty": "Aucune conversation ne mentionne cette commande. Les commandes sont retrouvées lorsque Hay.chat les a consultées dans votre boutique ou qu'un message les cite (par exemple « #1001 »).",
+      "emptyConversation": "Cette conversation ne mentionne aucune commande.",
+      "emptyCustomer": "Les conversations de ce client ne mentionnent aucune commande."
+    },
+    "order": {
+      "label": "Commande #{number}",
+      "conversations": "{count} conversation | {count} conversations",
+      "lastSeen": "Dernière mention {at}",
+      "fromMessages": "D'après les messages",
+      "select": "Sélectionner",
+      "selected": "Sélectionnée"
+    },
+    "conversationOnly": {
+      "title": "Utiliser uniquement cette conversation",
+      "description": "Constituer le dossier à partir de cette conversation, sans commande."
+    },
+    "options": {
+      "title": "Constituer le dossier",
+      "forOrder": "Commande #{number}, {count} conversation | Commande #{number}, {count} conversations",
+      "forConversation": "Cette conversation",
+      "template": "Motif du litige",
+      "templates": {
+        "generic": "Général",
+        "item_not_received": "Article non reçu",
+        "not_as_described": "Article non conforme à la description ou défectueux",
+        "cancelled_credit": "Commande annulée ou remboursement non traité"
+      },
+      "templateHelp": "Détermine les actions de la boutique et les politiques que le résumé met en avant. L'intégralité de la conversation est toujours incluse.",
+      "pdf": "Télécharger le PDF",
+      "zip": "Télécharger le ZIP",
+      "zipHelp": "Le ZIP ajoute les pièces jointes, un README et un manifeste SHA-256 pour que chacun puisse vérifier qu'aucun fichier n'a été modifié.",
+      "downloaded": "Dossier de preuves téléchargé",
+      "imagesOmitted": "Certaines images dépassaient la limite de 4 Mo du PDF et n'y ont pas été incluses. Elles se trouvent dans le ZIP.",
+      "overCap": "Ce PDF dépasse 4 Mo. Certains prestataires de paiement n'acceptent pas des fichiers aussi volumineux ; choisissez moins de conversations ou réduisez-le avant de l'envoyer.",
+      "failed": "Impossible de constituer le dossier de preuves. Réessayez."
+    },
+    "notes": {
+      "title": "Avant de soumettre",
+      "honest": "Le dossier est un relevé de ce que Hay.chat a enregistré sur ces conversations. Il ne garantit aucune issue du litige, et chaque prestataire de paiement décide des preuves qu'il accepte.",
+      "retention": "Votre durée de conservation des données est de {days} jours. Les conversations plus anciennes sont supprimées et ne peuvent pas figurer dans un dossier. Les litiges peuvent être ouverts des mois après une commande : une durée de conservation courte vous laisse donc moins de preuves.",
+      "retentionOff": "Les conversations sont conservées jusqu'à ce que vous les supprimiez : les commandes plus anciennes peuvent donc toujours faire l'objet d'un dossier.",
+      "retentionLink": "Paramètres de conservation des données"
+    },
+    "disputes": {
+      "title": "Litiges de paiement",
+      "description": "Rétrofacturations signalées par vos plateformes de paiement connectées. Joignez le dossier de preuves, puis vérifiez-le sur la plateforme avant la date limite.",
+      "order": "Commande {order}",
+      "noOrderLabel": "Commande inconnue",
+      "status": {
+        "needs_response": "Réponse requise",
+        "under_review": "En cours d'examen",
+        "won": "Gagné",
+        "lost": "Perdu",
+        "closed": "Clos"
+      },
+      "drafted": "Preuves jointes, non soumises",
+      "dueBy": "Preuves à fournir avant le {at}",
+      "noOrder": "Aucune conversation ne mentionne encore cette commande, il n'y a donc rien à joindre.",
+      "download": "Télécharger le dossier",
+      "attach": "Joindre les preuves",
+      "attachAgain": "Joindre à nouveau",
+      "open": "Ouvrir dans {platform}",
+      "confirmTitle": "Joindre le dossier de preuves à ce litige ?",
+      "confirmDescription": "Hay.chat envoie le PDF de preuves vers ce litige sur {platform} et ajoute une courte note. Hay.chat ne soumet jamais la réponse, mais certaines plateformes (Shopify Payments, par exemple) envoient automatiquement les preuves enregistrées à la date limite : vérifiez-les donc sur {platform} avant. Les fichiers que vous y avez ajoutés sont conservés.",
+      "confirm": "Joindre les preuves",
+      "attached": "Preuves jointes au litige sur {platform}",
+      "attachedHelp": "Enregistrées sur {platform}, non soumises par Hay.chat. Vérifiez-les sur place avant la date limite : certaines plateformes envoient automatiquement les preuves enregistrées à cette date.",
+      "reasons": {
+        "product_not_received": "Article non reçu",
+        "product_unacceptable": "Non conforme à la description",
+        "credit_not_processed": "Remboursement non traité",
+        "subscription_canceled": "Abonnement résilié",
+        "duplicate": "Débit en double",
+        "fraudulent": "Frauduleux",
+        "unrecognized": "Débit non reconnu",
+        "general": "Général",
+        "customer_initiated": "À l'initiative du client",
+        "incorrect_account_details": "Coordonnées de compte incorrectes",
+        "insufficient_funds": "Fonds insuffisants",
+        "bank_cannot_process": "Traitement impossible par la banque",
+        "debit_not_authorized": "Prélèvement non autorisé"
+      },
+      "errors": {
+        "NOT_EDITABLE": "Ce litige n'accepte plus de preuves. Il a peut-être déjà été soumis ou clos.",
+        "SLOT_TAKEN": "Le litige contient déjà des fichiers que vous avez ajoutés sur la plateforme : Hay.chat ne les a donc pas remplacés. Téléchargez le dossier et ajoutez-le là-bas.",
+        "SCOPE_MISSING": "La connexion n'a pas l'autorisation de modifier les preuves des litiges. Reconnectez l'intégration et approuvez les nouvelles autorisations.",
+        "NOT_FOUND": "La plateforme n'a pas trouvé ce litige.",
+        "NOT_CONNECTED": "L'intégration qui a signalé ce litige n'est pas connectée ou ne peut pas joindre de preuves.",
+        "PROVIDER_ERROR": "La plateforme n'a pas accepté les preuves. Réessayez, ou téléchargez le dossier et ajoutez-le là-bas.",
+        "NO_ORDER": "Aucune conversation ne mentionne cette commande, il n'y a donc rien à joindre.",
+        "NO_CONVERSATIONS": "Les conversations concernant cette commande ne sont plus conservées.",
+        "TOO_LARGE": "Le fichier de preuves est trop volumineux pour être joint. Téléchargez-le depuis cette page et réduisez-le avant de l'envoyer."
+      }
+    }
+  }
+}

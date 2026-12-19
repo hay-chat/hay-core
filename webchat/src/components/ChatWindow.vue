@@ -430,6 +430,7 @@ onBeforeUnmount(() => restoreScroll?.());
   }
 }
 
+/* The corner is the merchant's choice, so it stays physical in RTL too. */
 .hay-chat-window--left {
   left: 20px;
   right: auto;
@@ -446,13 +447,14 @@ onBeforeUnmount(() => restoreScroll?.());
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 14px 10px 14px 14px;
+  padding: 14px;
+  padding-inline-end: 10px;
   background: var(--hay-brand);
   color: var(--hay-on-brand);
 }
 
 .hay-chat-header:has(.hay-chat-header__back) {
-  padding-left: 8px;
+  padding-inline-start: 8px;
 }
 
 .hay-chat-header__btn {
@@ -470,6 +472,11 @@ onBeforeUnmount(() => restoreScroll?.());
 
 .hay-chat-header__back {
   width: 30px;
+}
+
+/* The back arrow points to the start side. */
+#hay-webchat-root[dir="rtl"] .hay-chat-header__back svg {
+  transform: scaleX(-1);
 }
 
 .hay-chat-header__btn:hover {
@@ -577,7 +584,7 @@ onBeforeUnmount(() => restoreScroll?.());
 }
 
 .hay-chat-header .hay-chat-header__team-avatar + .hay-chat-header__team-avatar {
-  margin-left: -8px;
+  margin-inline-start: -8px;
   background: #dbeafe;
   color: #1e3a8a;
 }
@@ -594,14 +601,16 @@ onBeforeUnmount(() => restoreScroll?.());
 
 .hay-chat-skeleton__line {
   height: 38px;
-  border-radius: 16px 16px 16px 6px;
+  border-radius: 16px;
+  border-end-start-radius: 6px;
   background: var(--hay-bubble);
   animation: hay-skeleton 1.2s ease-in-out infinite;
 }
 
 .hay-chat-skeleton__line--visitor {
   align-self: flex-end;
-  border-radius: 16px 16px 6px 16px;
+  border-radius: 16px;
+  border-end-end-radius: 6px;
 }
 
 @keyframes hay-skeleton {
@@ -673,11 +682,12 @@ onBeforeUnmount(() => restoreScroll?.());
 }
 
 #hay-webchat-root[data-sheet] .hay-chat-header {
-  padding: calc(18px + env(safe-area-inset-top, 0px)) 12px 14px 14px;
+  padding-block: calc(18px + env(safe-area-inset-top, 0px)) 14px;
+  padding-inline: 14px 12px;
 }
 
 #hay-webchat-root[data-sheet] .hay-chat-header:has(.hay-chat-header__back) {
-  padding-left: 6px;
+  padding-inline-start: 6px;
 }
 
 #hay-webchat-root[data-sheet] .hay-chat-header__btn {

@@ -35,14 +35,14 @@
       >
         <div v-if="isQueued && showApproval" class="mb-2 flex-1">
           <Badge variant="outline" class="text-xs">
-            <Clock class="h-3 w-3 mr-1" />
+            <Clock class="h-3 w-3 me-1" />
             {{ t("conversations.draftApproval.queued") }}
           </Badge>
         </div>
 
         <div v-if="message.metadata?.isPlaybook" class="chat-message__playbook-badge">
           <Badge variant="outline" class="text-xs">
-            <Zap class="h-2 w-2 mr-1" />
+            <Zap class="h-2 w-2 me-1" />
             Playbook
           </Badge>
         </div>
@@ -80,7 +80,7 @@
       >
         <div v-if="message.type === 'Playbook'">
           <div class="chat-message__document-title font-bold">
-            <ListVideo class="mr-2 h-4 w-4 inline" /> Agent is now following a playbook
+            <ListVideo class="me-2 h-4 w-4 inline" /> Agent is now following a playbook
           </div>
           <a
             class="chat-message__document-title text-xs opacity-70 mt-2"
@@ -91,7 +91,7 @@
         </div>
         <div v-else-if="message.type === 'Document'">
           <div class="chat-message__document-title font-bold">
-            <FileSearch class="mr-2 h-4 w-4 inline" /> Agent is using a document to provide the
+            <FileSearch class="me-2 h-4 w-4 inline" /> Agent is using a document to provide the
             answer
           </div>
           <a
@@ -128,7 +128,7 @@
         </div>
         <div v-else-if="message.type === 'System'">
           <div class="chat-message__system-title font-bold">
-            <BrainCircuit class="mr-2 h-4 w-4 inline" /> Agent is following system instructions
+            <BrainCircuit class="me-2 h-4 w-4 inline" /> Agent is following system instructions
           </div>
           <div
             ref="systemMessageRef"
@@ -249,7 +249,7 @@
             class="h-6 px-2 text-xs hover:bg-red-50"
             @click="handleRetryClick"
           >
-            <RotateCcw class="h-3 w-3 mr-1" />
+            <RotateCcw class="h-3 w-3 me-1" />
             Retry
           </Button>
         </div>
@@ -345,11 +345,11 @@
       <div v-if="isQueued && showApproval" class="chat-message__actions">
         <div class="flex gap-2 mt-2 mb-4">
           <Button size="sm" variant="success" @click="handleApproveClick">
-            <Check class="h-3 w-3 mr-1" />
+            <Check class="h-3 w-3 me-1" />
             {{ t("conversations.draftApproval.approve") }}
           </Button>
           <Button size="sm" variant="destructive" @click="handleBlockClick">
-            <Ban class="h-3 w-3 mr-1" />
+            <Ban class="h-3 w-3 me-1" />
             {{ t("conversations.draftApproval.block") }}
           </Button>
         </div>
@@ -367,7 +367,7 @@
               >
                 {{ getConfidenceIcon(message.metadata.confidenceTier) }}
                 {{ (message.metadata.confidence * 100).toFixed(0) }}% Confidence
-                <span v-if="message.metadata.recheckAttempted" class="ml-1" title="Rechecked"
+                <span v-if="message.metadata.recheckAttempted" class="ms-1" title="Rechecked"
                   >↻</span
                 >
               </Badge>
@@ -390,7 +390,7 @@
           </div>
 
           <!-- Right side: timestamp + debug button -->
-          <div class="ml-auto flex items-center gap-2">
+          <div class="ms-auto flex items-center gap-2">
             <TooltipProvider v-if="showTimestamp" :delay-duration="200">
               <TooltipRoot>
                 <TooltipTrigger as-child>
@@ -456,14 +456,14 @@
                   <span class="font-medium">Status:</span>
                   <Badge
                     :variant="message.metadata.companyInterest.passed ? 'success' : 'destructive'"
-                    class="ml-2"
+                    class="ms-2"
                   >
                     {{ message.metadata.companyInterest.passed ? "Passed" : "Blocked" }}
                   </Badge>
                 </div>
                 <div v-if="message.metadata.companyInterest.violationType">
                   <span class="font-medium">Violation:</span>
-                  <span class="ml-2">{{ message.metadata.companyInterest.violationType }}</span>
+                  <span class="ms-2">{{ message.metadata.companyInterest.violationType }}</span>
                 </div>
               </div>
               <div v-if="message.metadata.companyInterest.reasoning" class="mt-3">
@@ -483,7 +483,7 @@
               <div class="grid grid-cols-2 gap-2 text-sm mb-3">
                 <div>
                   <span class="font-medium">Overall Score:</span>
-                  <span class="ml-2 font-mono">
+                  <span class="ms-2 font-mono">
                     {{ (message.metadata.confidence * 100).toFixed(1) }}%
                   </span>
                 </div>
@@ -491,7 +491,7 @@
                   <span class="font-medium">Tier:</span>
                   <Badge
                     :variant="getConfidenceBadgeVariant(message.metadata.confidenceTier)"
-                    class="ml-2"
+                    class="ms-2"
                   >
                     {{ message.metadata.confidenceTier?.toUpperCase() }}
                   </Badge>
@@ -504,19 +504,19 @@
                 <div class="grid grid-cols-3 gap-2 mt-2">
                   <div class="text-sm">
                     <span class="text-neutral-muted">Grounding:</span>
-                    <span class="ml-1 font-mono">
+                    <span class="ms-1 font-mono">
                       {{ (message.metadata.confidenceBreakdown.grounding * 100).toFixed(0) }}%
                     </span>
                   </div>
                   <div class="text-sm">
                     <span class="text-neutral-muted">Retrieval:</span>
-                    <span class="ml-1 font-mono">
+                    <span class="ms-1 font-mono">
                       {{ (message.metadata.confidenceBreakdown.retrieval * 100).toFixed(0) }}%
                     </span>
                   </div>
                   <div class="text-sm">
                     <span class="text-neutral-muted">Certainty:</span>
-                    <span class="ml-1 font-mono">
+                    <span class="ms-1 font-mono">
                       {{ (message.metadata.confidenceBreakdown.certainty * 100).toFixed(0) }}%
                     </span>
                   </div>
@@ -591,19 +591,19 @@
               <div class="grid grid-cols-2 gap-2 text-sm">
                 <div v-if="message.metadata.model">
                   <span class="font-medium">Model:</span>
-                  <span class="ml-2 font-mono text-xs">{{ message.metadata.model }}</span>
+                  <span class="ms-2 font-mono text-xs">{{ message.metadata.model }}</span>
                 </div>
                 <div v-if="message.metadata.latency_ms">
                   <span class="font-medium">Latency:</span>
-                  <span class="ml-2 font-mono">{{ message.metadata.latency_ms }}ms</span>
+                  <span class="ms-2 font-mono">{{ message.metadata.latency_ms }}ms</span>
                 </div>
                 <div v-if="message.metadata.total_tokens">
                   <span class="font-medium">Total Tokens:</span>
-                  <span class="ml-2 font-mono">{{ message.metadata.total_tokens }}</span>
+                  <span class="ms-2 font-mono">{{ message.metadata.total_tokens }}</span>
                 </div>
                 <div v-if="message.metadata.prompt_tokens">
                   <span class="font-medium">Prompt/Completion:</span>
-                  <span class="ml-2 font-mono text-xs">
+                  <span class="ms-2 font-mono text-xs">
                     {{ message.metadata.prompt_tokens }}/{{ message.metadata.completion_tokens }}
                   </span>
                 </div>
@@ -1186,21 +1186,21 @@ const getConfidenceIcon = (tier: string | undefined) => {
   /* Follow the message's side (mirrors the flex-direction rules above).
      Default (agent) messages are right-aligned, so push the narrower image
      bubble to the right. */
-  margin-left: auto;
-  margin-right: 0;
+  margin-inline-start: auto;
+  margin-inline-end: 0;
 }
 
 /* Left-aligned messages (Customer, or inverted) → image bubble to the left. */
 .chat-message--Customer .chat-message__bubble--image,
 .chat-message--inverted .chat-message__bubble--image {
-  margin-left: 0;
-  margin-right: auto;
+  margin-inline-start: 0;
+  margin-inline-end: auto;
 }
 
 /* Inverted Customer flips back to right-aligned. */
 .chat-message--inverted.chat-message--Customer .chat-message__bubble--image {
-  margin-left: auto;
-  margin-right: 0;
+  margin-inline-start: auto;
+  margin-inline-end: 0;
 }
 
 .chat-message__bubble--image img {
@@ -1559,11 +1559,11 @@ const getConfidenceIcon = (tier: string | undefined) => {
   color: var(--color-neutral-700);
   border-radius: 0.375rem;
   padding: 0.75rem;
-  border-left: 3px solid var(--color-orange-500);
+  border-inline-start: 3px solid var(--color-orange-500);
 }
 
 .confidence-fallback-section__text--sent {
-  border-left-color: var(--color-green-500);
+  border-inline-start-color: var(--color-green-500);
 }
 
 /* Debug Dialog Styles */

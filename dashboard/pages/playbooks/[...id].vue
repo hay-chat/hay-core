@@ -6,9 +6,9 @@
     >
       <div class="flex items-center justify-between gap-4 px-6 py-4">
         <!-- Left: back navigation + heading -->
-        <div class="flex items-center space-x-4">
-          <Button variant="ghost" size="sm" class="-ml-3" @click="handleCancel">
-            <ArrowLeft class="h-4 w-4 mr-2" />
+        <div class="flex items-center space-x-4 rtl:space-x-reverse">
+          <Button variant="ghost" size="sm" class="-ms-3" @click="handleCancel">
+            <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
             {{ t("actions.backToList") }}
           </Button>
           <div>
@@ -26,7 +26,7 @@
         <!-- Right: auto-save status + actions -->
         <div class="flex flex-wrap items-center justify-end gap-2">
           <!-- Auto-save status (edit mode) -->
-          <div v-if="isEditMode && draftVersion" class="flex items-center gap-1.5 text-xs mr-1 h-5">
+          <div v-if="isEditMode && draftVersion" class="flex items-center gap-1.5 text-xs me-1 h-5">
             <template v-if="autoSaveStatus === 'pending'">
               <Circle class="h-3 w-3 text-amber-500" />
               <span class="text-neutral-muted">{{ t("versioning.unsavedChanges") }}</span>
@@ -39,7 +39,7 @@
               <Check class="h-3 w-3 text-green-500" />
               <span class="text-neutral-muted">
                 {{ t("versioning.saved") }}
-                <span v-if="lastSavedAt" class="ml-1">{{
+                <span v-if="lastSavedAt" class="ms-1">{{
                   formatDateTime(lastSavedAt.toISOString())
                 }}</span>
               </span>
@@ -47,7 +47,7 @@
             <template v-else-if="autoSaveStatus === 'error'">
               <AlertCircle class="h-3 w-3 text-red-500" />
               <span class="text-red-500">{{ t("versioning.saveError") }}</span>
-              <button class="underline text-red-500 ml-1" @click="retryAutoSave">
+              <button class="underline text-red-500 ms-1" @click="retryAutoSave">
                 {{ t("versioning.retry") }}
               </button>
             </template>
@@ -70,7 +70,7 @@
               :disabled="!draftVersion"
               @click="openPublishDialog"
             >
-              <Upload class="h-4 w-4 mr-2" />
+              <Upload class="h-4 w-4 me-2" />
               {{ t("versioning.publish") }}
             </Button>
           </template>
@@ -90,21 +90,21 @@
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem @click="openSuggestDialog">
-                <Sparkles class="mr-2 h-4 w-4" />
+                <Sparkles class="me-2 h-4 w-4" />
                 {{ t("suggest.improveButton") }}
               </DropdownMenuItem>
               <DropdownMenuItem @click="showVersionHistory = true">
-                <History class="mr-2 h-4 w-4" />
+                <History class="me-2 h-4 w-4" />
                 {{ t("versioning.history.button") }}
               </DropdownMenuItem>
               <template v-if="draftVersion">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem data-testid="test-draft" @click="testDraft">
-                  <FlaskConical class="mr-2 h-4 w-4" />
+                  <FlaskConical class="me-2 h-4 w-4" />
                   {{ t("versioning.testDraft") }}
                 </DropdownMenuItem>
                 <DropdownMenuItem data-testid="replay-draft" @click="replayDraft">
-                  <Repeat class="mr-2 h-4 w-4" />
+                  <Repeat class="me-2 h-4 w-4" />
                   {{ t("versioning.replayDraft") }}
                 </DropdownMenuItem>
               </template>
@@ -115,7 +115,7 @@
                 :disabled="isSubmitting"
                 @click="handleDelete"
               >
-                <Trash2 class="mr-2 h-4 w-4" />
+                <Trash2 class="me-2 h-4 w-4" />
                 {{ t("actions.deletePlaybook") }}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -167,7 +167,7 @@
 
         <!-- Right sidebar — tinted flush panel (matches conversation playground) -->
         <aside
-          class="playbook-editor-sidebar border-t lg:border-t-0 lg:border-l bg-background-tertiary"
+          class="playbook-editor-sidebar border-t lg:border-t-0 lg:border-s bg-background-tertiary"
         >
           <div class="playbook-sidebar-inner space-y-6">
             <!-- Details -->
@@ -690,7 +690,7 @@ const handleSubmit = async () => {
     }
   } catch (error) {
     console.error("Failed to save playbook:", error);
-    toast.error(t("toast.saveFailed", { action: isEditMode.value ? "update" : "create" }));
+    toast.error(t(isEditMode.value ? "toast.updateFailed" : "toast.createFailed"));
   } finally {
     isSubmitting.value = false;
   }

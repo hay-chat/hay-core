@@ -23,7 +23,7 @@
     <!-- Page Header -->
     <template #header>
       <Button variant="outline" size="sm" @click="startTutorial">
-        <HelpCircle class="h-4 w-4 mr-2" />
+        <HelpCircle class="h-4 w-4 me-2" />
         {{ $t("documents.import.tutorial") }}
       </Button>
     </template>
@@ -176,7 +176,7 @@
             @click="proceedToNextStep"
           >
             {{ $t("documents.import.source.next") }}
-            <ChevronRight class="ml-2 h-4 w-4" />
+            <ChevronRight class="rtl:-scale-x-100 ms-2 h-4 w-4" />
           </Button>
         </div>
       </CardContent>
@@ -212,7 +212,7 @@
             {{ $t("documents.import.fileSelection.fileSizeLimit") }}
           </p>
           <Button variant="outline">
-            <Upload class="mr-2 h-4 w-4" />
+            <Upload class="me-2 h-4 w-4" />
             {{ $t("documents.import.fileSelection.browseFiles") }}
           </Button>
         </div>
@@ -257,12 +257,12 @@
 
         <div class="mt-6 flex justify-between">
           <Button variant="outline" @click="currentStep = 1">
-            <ChevronLeft class="mr-2 h-4 w-4" />
+            <ChevronLeft class="rtl:-scale-x-100 me-2 h-4 w-4" />
             {{ $t("documents.import.fileSelection.back") }}
           </Button>
           <Button :disabled="selectedFiles.length === 0" @click="proceedToNextStep">
             {{ $t("documents.import.fileSelection.nextAddDetails") }}
-            <ChevronRight class="ml-2 h-4 w-4" />
+            <ChevronRight class="rtl:-scale-x-100 ms-2 h-4 w-4" />
           </Button>
         </div>
       </CardContent>
@@ -308,7 +308,7 @@
 
         <div class="mt-6 flex justify-between">
           <Button variant="outline" @click="currentStep = 1">
-            <ChevronLeft class="mr-2 h-4 w-4" />
+            <ChevronLeft class="rtl:-scale-x-100 me-2 h-4 w-4" />
             {{ $t("documents.import.fileSelection.back") }}
           </Button>
           <Button
@@ -317,7 +317,7 @@
             @click="connectWebsite"
           >
             {{ $t("documents.import.webUrl.connectWebsite") }}
-            <ChevronRight class="ml-2 h-4 w-4" />
+            <ChevronRight class="rtl:-scale-x-100 ms-2 h-4 w-4" />
           </Button>
         </div>
       </CardContent>
@@ -406,7 +406,7 @@
                 />
               </div>
 
-              <div class="flex items-center space-x-2">
+              <div class="flex items-center space-x-2 rtl:space-x-reverse">
                 <Checkbox :id="`active-${index}`" v-model="file.isActive" />
                 <Label :for="`active-${index}`" class="text-sm font-normal">
                   {{ $t("documents.import.details.makeAvailable") }}
@@ -418,11 +418,11 @@
 
         <div class="mt-6 flex justify-between">
           <Button variant="outline" @click="currentStep = 2">
-            <ChevronLeft class="mr-2 h-4 w-4" />
+            <ChevronLeft class="rtl:-scale-x-100 me-2 h-4 w-4" />
             {{ $t("documents.import.fileSelection.back") }}
           </Button>
           <Button :loading="isProcessing" @click="startUpload">
-            <Upload class="mr-2 h-4 w-4" />
+            <Upload class="me-2 h-4 w-4" />
             {{ $t("documents.import.details.startUpload") }}
           </Button>
         </div>
@@ -441,7 +441,7 @@
         <PluginImportConnect :plugin="activePluginImporter" @connected="handlePluginConnected" />
         <div class="mt-6 flex justify-between">
           <Button variant="outline" @click="currentStep = 1">
-            <ChevronLeft class="mr-2 h-4 w-4" />
+            <ChevronLeft class="rtl:-scale-x-100 me-2 h-4 w-4" />
             {{ $t("documents.import.fileSelection.back") }}
           </Button>
         </div>
@@ -471,7 +471,7 @@
         />
         <div class="mt-6 flex justify-between">
           <Button variant="outline" @click="currentStep = 2">
-            <ChevronLeft class="mr-2 h-4 w-4" />
+            <ChevronLeft class="rtl:-scale-x-100 me-2 h-4 w-4" />
             {{ $t("documents.import.fileSelection.back") }}
           </Button>
         </div>
@@ -516,19 +516,19 @@
                   variant="default"
                   class="bg-green-600"
                 >
-                  <CheckCircle class="mr-1 h-3 w-3" />
+                  <CheckCircle class="me-1 h-3 w-3" />
                   {{ $t("documents.import.processing.completed") }}
                 </Badge>
                 <Badge v-else-if="file.uploadStatus === 'uploading'" variant="secondary">
-                  <Loader2 class="mr-1 h-3 w-3 animate-spin" />
+                  <Loader2 class="me-1 h-3 w-3 animate-spin" />
                   {{ $t("documents.import.processing.uploading") }}
                 </Badge>
                 <Badge v-else-if="file.uploadStatus === 'processing'" variant="secondary">
-                  <Loader2 class="mr-1 h-3 w-3 animate-spin" />
+                  <Loader2 class="me-1 h-3 w-3 animate-spin" />
                   {{ $t("documents.filters.processing") }}
                 </Badge>
                 <Badge v-else-if="file.uploadStatus === 'error'" variant="destructive">
-                  <AlertCircle class="mr-1 h-3 w-3" />
+                  <AlertCircle class="me-1 h-3 w-3" />
                   {{ $t("documents.filters.error") }}
                 </Badge>
                 <Badge v-else variant="outline">
@@ -571,7 +571,7 @@
               }
             "
           >
-            <CheckCircle class="mr-2 h-4 w-4" />
+            <CheckCircle class="me-2 h-4 w-4" />
             {{
               redirectPath
                 ? $t("documents.import.processing.continue")

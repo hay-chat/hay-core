@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="collapsible === 'icon'"
-    class="flex w-full flex-col bg-background text-foreground border-r border-border max-w-56 min-w-56 p-2"
+    class="flex w-full flex-col bg-background text-foreground border-e border-border max-w-56 min-w-56 p-2"
   >
     <slot />
   </div>

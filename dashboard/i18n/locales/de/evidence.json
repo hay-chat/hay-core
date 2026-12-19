@@ -1,0 +1,108 @@
+{
+  "evidence": {
+    "headTitle": "Nachweispakete - Hay.chat",
+    "title": "Nachweispakete",
+    "description": "Fasse alle Konversationen zu einer Bestellung in einem Dokument zusammen, das du anhängen kannst, wenn ein Kunde eine Zahlung anfechtet.",
+    "search": {
+      "label": "Bestellnummer",
+      "placeholder": "z. B. #1001",
+      "submit": "Bestellung finden",
+      "forConversation": "In dieser Konversation erwähnte Bestellungen",
+      "forCustomer": "Bestellungen, über die dieser Kunde gesprochen hat",
+      "clear": "Stattdessen nach Bestellnummer suchen",
+      "empty": "Keine Konversation erwähnt diese Bestellung. Bestellungen werden gefunden, wenn Hay.chat sie in deinem Shop nachgeschlagen hat oder eine Nachricht sie genannt hat (zum Beispiel \"#1001\").",
+      "emptyConversation": "Diese Konversation erwähnt keine Bestellung.",
+      "emptyCustomer": "Die Konversationen dieses Kunden erwähnen keine Bestellung."
+    },
+    "order": {
+      "label": "Bestellung #{number}",
+      "conversations": "{count} Konversation | {count} Konversationen",
+      "lastSeen": "Zuletzt erwähnt {at}",
+      "fromMessages": "Aus Nachrichten",
+      "select": "Auswählen",
+      "selected": "Ausgewählt"
+    },
+    "conversationOnly": {
+      "title": "Nur diese Konversation verwenden",
+      "description": "Das Paket ohne Bestellung aus dieser Konversation erstellen."
+    },
+    "options": {
+      "title": "Paket erstellen",
+      "forOrder": "Bestellung #{number}, {count} Konversation | Bestellung #{number}, {count} Konversationen",
+      "forConversation": "Diese Konversation",
+      "template": "Anfechtungsgrund",
+      "templates": {
+        "generic": "Allgemein",
+        "item_not_received": "Artikel nicht erhalten",
+        "not_as_described": "Artikel nicht wie beschrieben oder defekt",
+        "cancelled_credit": "Bestellung storniert oder Gutschrift nicht verarbeitet"
+      },
+      "templateHelp": "Legt fest, welche Shop-Aktionen und Richtlinien die Zusammenfassung zuerst nennt. Die vollständige Konversation ist immer enthalten.",
+      "pdf": "PDF herunterladen",
+      "zip": "ZIP herunterladen",
+      "zipHelp": "Das ZIP enthält zusätzlich die Anhänge, eine README und ein SHA-256-Manifest, damit jeder prüfen kann, dass keine Datei verändert wurde.",
+      "downloaded": "Nachweispaket heruntergeladen",
+      "imagesOmitted": "Einige Bilder waren zu groß für das PDF-Limit von 4 MB und wurden aus dem PDF weggelassen. Sie sind im ZIP enthalten.",
+      "overCap": "Dieses PDF ist größer als 4 MB. Manche Zahlungsanbieter akzeptieren so große Dateien nicht; wähle weniger Konversationen oder kürze es vor dem Hochladen.",
+      "failed": "Das Nachweispaket konnte nicht erstellt werden. Versuche es erneut."
+    },
+    "notes": {
+      "title": "Bevor du es einreichst",
+      "honest": "Das Paket dokumentiert, was Hay.chat zu diesen Konversationen gespeichert hat. Es garantiert keinen Ausgang der Anfechtung, und jeder Zahlungsanbieter entscheidet selbst, welche Nachweise er akzeptiert.",
+      "retention": "Deine Datenaufbewahrung ist auf {days} Tage eingestellt. Ältere Konversationen werden gelöscht und können nicht Teil eines Pakets sein. Anfechtungen können Monate nach einer Bestellung eröffnet werden, daher bleiben dir bei kurzer Aufbewahrung weniger Nachweise.",
+      "retentionOff": "Konversationen werden aufbewahrt, bis du sie löschst, daher können auch ältere Bestellungen gepackt werden.",
+      "retentionLink": "Einstellungen zur Datenaufbewahrung"
+    },
+    "disputes": {
+      "title": "Zahlungsanfechtungen",
+      "description": "Rückbuchungen, die deine verbundenen Zahlungsplattformen gemeldet haben. Hänge das Nachweispaket an und prüfe es vor der Frist auf der Plattform.",
+      "order": "Bestellung {order}",
+      "noOrderLabel": "Bestellung unbekannt",
+      "status": {
+        "needs_response": "Antwort erforderlich",
+        "under_review": "In Prüfung",
+        "won": "Gewonnen",
+        "lost": "Verloren",
+        "closed": "Geschlossen"
+      },
+      "drafted": "Nachweis angehängt, nicht eingereicht",
+      "dueBy": "Nachweis fällig {at}",
+      "noOrder": "Noch keine Konversation erwähnt diese Bestellung, daher gibt es nichts anzuhängen.",
+      "download": "Paket herunterladen",
+      "attach": "Nachweis anhängen",
+      "attachAgain": "Erneut anhängen",
+      "open": "In {platform} öffnen",
+      "confirmTitle": "Nachweispaket an diese Anfechtung anhängen?",
+      "confirmDescription": "Hay.chat lädt das Nachweis-PDF zu dieser Anfechtung auf {platform} hoch und fügt eine kurze Notiz hinzu. Hay.chat reicht die Antwort nie ein, aber manche Plattformen (zum Beispiel Shopify Payments) senden gespeicherte Nachweise am Fälligkeitstag automatisch, prüfe sie also vorher auf {platform}. Dateien, die du dort hinzugefügt hast, bleiben erhalten.",
+      "confirm": "Nachweis anhängen",
+      "attached": "Nachweis an die Anfechtung auf {platform} angehängt",
+      "attachedHelp": "Auf {platform} gespeichert, nicht von Hay.chat eingereicht. Prüfe es dort vor der Frist: Manche Plattformen senden gespeicherte Nachweise an diesem Tag automatisch.",
+      "reasons": {
+        "product_not_received": "Artikel nicht erhalten",
+        "product_unacceptable": "Nicht wie beschrieben",
+        "credit_not_processed": "Gutschrift nicht verarbeitet",
+        "subscription_canceled": "Abo gekündigt",
+        "duplicate": "Doppelte Belastung",
+        "fraudulent": "Betrug",
+        "unrecognized": "Unbekannte Belastung",
+        "general": "Allgemein",
+        "customer_initiated": "Vom Kunden veranlasst",
+        "incorrect_account_details": "Falsche Kontodaten",
+        "insufficient_funds": "Unzureichende Deckung",
+        "bank_cannot_process": "Bank kann nicht verarbeiten",
+        "debit_not_authorized": "Lastschrift nicht autorisiert"
+      },
+      "errors": {
+        "NOT_EDITABLE": "Diese Anfechtung nimmt keine Nachweise mehr an. Sie wurde möglicherweise bereits eingereicht oder geschlossen.",
+        "SLOT_TAKEN": "Die Anfechtung enthält bereits Dateien, die du auf der Plattform hinzugefügt hast, daher hat Hay.chat sie nicht ersetzt. Lade das Paket herunter und füge es dort hinzu.",
+        "SCOPE_MISSING": "Der Verbindung fehlt die Berechtigung, Anfechtungsnachweise zu bearbeiten. Verbinde die Integration neu und genehmige die neuen Berechtigungen.",
+        "NOT_FOUND": "Die Plattform konnte diese Anfechtung nicht finden.",
+        "NOT_CONNECTED": "Die Integration, die diese Anfechtung gemeldet hat, ist nicht verbunden oder kann keine Nachweise anhängen.",
+        "PROVIDER_ERROR": "Die Plattform hat den Nachweis nicht akzeptiert. Versuche es erneut oder lade das Paket herunter und füge es dort hinzu.",
+        "NO_ORDER": "Keine Konversation erwähnt diese Bestellung, daher gibt es nichts anzuhängen.",
+        "NO_CONVERSATIONS": "Die Konversationen zu dieser Bestellung sind nicht mehr gespeichert.",
+        "TOO_LARGE": "Die Nachweisdatei ist zu groß zum Anhängen. Lade sie auf dieser Seite herunter und kürze sie vor dem Hochladen."
+      }
+    }
+  }
+}

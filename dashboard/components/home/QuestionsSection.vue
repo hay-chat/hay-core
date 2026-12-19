@@ -43,7 +43,7 @@
         </p>
 
         <!-- Untrusted shopper/AI text: plain interpolation only -->
-        <blockquote class="whitespace-pre-line border-l-2 border-border pl-3 text-sm">
+        <blockquote class="whitespace-pre-line border-s-2 border-border ps-3 text-sm">
           {{ textFor(item, "question") }}
         </blockquote>
         <p

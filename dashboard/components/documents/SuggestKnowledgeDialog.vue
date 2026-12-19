@@ -36,7 +36,7 @@
       <!-- Review state -->
       <div
         v-else-if="phase === 'review' && result"
-        class="space-y-4 max-h-[60vh] overflow-y-auto pr-1"
+        class="space-y-4 max-h-[60vh] overflow-y-auto pe-1"
       >
         <div class="rounded-md bg-background-secondary border border-border p-3">
           <p class="text-xs font-medium text-neutral-muted mb-1">
@@ -96,7 +96,7 @@
           />
           <div>
             <Button variant="ghost" size="sm" @click="editingText = !editingText">
-              <Pencil v-if="!editingText" class="h-4 w-4 mr-2" />
+              <Pencil v-if="!editingText" class="h-4 w-4 me-2" />
               {{
                 editingText ? $t("knowledgeSuggest.showChanges") : $t("knowledgeSuggest.editText")
               }}
@@ -131,7 +131,7 @@
             :disabled="!conversationId && !feedback.trim()"
             @click="generate"
           >
-            <Sparkles class="h-4 w-4 mr-2" />
+            <Sparkles class="h-4 w-4 me-2" />
             {{ $t("suggest.generate") }}
           </Button>
           <Button
@@ -140,7 +140,7 @@
             :disabled="applying"
             @click="generate"
           >
-            <RefreshCw class="h-4 w-4 mr-2" />
+            <RefreshCw class="h-4 w-4 me-2" />
             {{ $t("suggest.regenerate") }}
           </Button>
           <Button
@@ -149,7 +149,7 @@
             :disabled="hasPlaceholder || !result.revisedMarkdown.trim()"
             @click="apply"
           >
-            <Check class="h-4 w-4 mr-2" />
+            <Check class="h-4 w-4 me-2" />
             {{ result.mode === "add" ? $t("knowledgeSuggest.addQa") : $t("knowledgeSuggest.save") }}
           </Button>
         </template>

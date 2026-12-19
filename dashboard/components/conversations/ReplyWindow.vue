@@ -21,7 +21,7 @@
         data-testid="reply-window-send-template"
         @click="openPicker"
       >
-        <FileText class="h-4 w-4 mr-2" />
+        <FileText class="h-4 w-4 me-2" />
         {{ t("conversations.replyWindow.sendTemplate") }}
       </Button>
     </div>
@@ -35,7 +35,7 @@
           </DialogDescription>
         </DialogHeader>
 
-        <div class="space-y-4 py-2 text-left">
+        <div class="space-y-4 py-2 text-start">
           <p v-if="loading" class="text-sm text-neutral-muted">
             {{ t("conversations.replyWindow.picker.loading") }}
           </p>

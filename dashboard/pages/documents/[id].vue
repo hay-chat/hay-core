@@ -3,7 +3,7 @@
     <template #header>
       <div class="flex items-center gap-3">
         <Button variant="ghost" @click="router.push('/documents')">
-          <ArrowLeft class="h-4 w-4 mr-2" />
+          <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
           {{ $t("documents.detail.backToDocuments") }}
         </Button>
 
@@ -14,7 +14,7 @@
             size="sm"
             @click="visitSource"
           >
-            <ExternalLink class="h-4 w-4 mr-2" />
+            <ExternalLink class="h-4 w-4 me-2" />
             {{ $t("documents.detail.visitSource") }}
           </Button>
           <Button
@@ -23,7 +23,7 @@
             size="sm"
             @click="startEditContent"
           >
-            <Pencil class="h-4 w-4 mr-2" />
+            <Pencil class="h-4 w-4 me-2" />
             {{ $t("documents.detail.edit") }}
           </Button>
           <Button
@@ -33,7 +33,7 @@
             data-testid="improve-document-button"
             @click="showSuggestDialog = true"
           >
-            <Sparkles class="h-4 w-4 mr-2" />
+            <Sparkles class="h-4 w-4 me-2" />
             {{ $t("suggest.improveButton") }}
           </Button>
           <Button
@@ -44,7 +44,7 @@
             :loading="deleting"
             @click="showDeleteDialog = true"
           >
-            <Trash2 v-if="!deleting" class="h-4 w-4 mr-2" />
+            <Trash2 v-if="!deleting" class="h-4 w-4 me-2" />
             {{ $t("documents.actions.delete") }}
           </Button>
         </template>
@@ -92,7 +92,7 @@
         >
           {{ document.title }}
           <Pencil
-            class="inline h-3.5 w-3.5 ml-1 text-neutral-muted opacity-0 group-hover:opacity-100 transition-opacity"
+            class="inline h-3.5 w-3.5 ms-1 text-neutral-muted opacity-0 group-hover:opacity-100 transition-opacity"
           />
         </span>
       </div>
@@ -110,7 +110,7 @@
       <!-- Metadata -->
       <div class="flex flex-wrap items-center gap-2">
         <Badge variant="outline">
-          <component :is="getFileIcon(document.type)" class="h-3 w-3 mr-1" />
+          <component :is="getFileIcon(document.type)" class="h-3 w-3 me-1" />
           {{ document.type ? $t(`documents.filters.${document.type}`) : "DOC" }}
         </Badge>
         <Badge
@@ -133,7 +133,7 @@
           <Globe class="h-3 w-3" />
           {{ $t("documents.detail.webImport") }}
         </Badge>
-        <div class="flex flex-wrap items-center gap-2 ml-auto">
+        <div class="flex flex-wrap items-center gap-2 ms-auto">
           <template v-if="canEdit">
             <span id="document-visibility-label" class="text-xs text-neutral-muted">
               {{ $t("documents.detail.visibilityLabel") }}
@@ -168,7 +168,7 @@
           :href="safeHttpUrl(document.sourceUrl)"
           target="_blank"
           rel="noopener noreferrer"
-          class="ml-1 text-primary hover:underline"
+          class="ms-1 text-primary hover:underline"
         >
           {{ document.sourceUrl }}
         </a>
@@ -623,7 +623,7 @@ useHead({
   ul,
   ol {
     margin-bottom: 1rem;
-    padding-left: 1.5rem;
+    padding-inline-start: 1.5rem;
   }
 
   ul {
@@ -661,9 +661,9 @@ useHead({
   }
 
   blockquote {
-    border-left: 3px solid var(--primary);
-    padding-left: 1rem;
-    margin-left: 0;
+    border-inline-start: 3px solid var(--primary);
+    padding-inline-start: 1rem;
+    margin-inline-start: 0;
     margin-bottom: 1rem;
     color: var(--neutral-muted);
     font-style: italic;
@@ -708,7 +708,7 @@ useHead({
 
   th + th,
   td + td {
-    border-left: 1px solid var(--color-border);
+    border-inline-start: 1px solid var(--color-border);
   }
 
   tbody tr:last-child td {
@@ -718,7 +718,7 @@ useHead({
   th {
     background-color: var(--color-background-secondary);
     font-weight: 600;
-    text-align: left;
+    text-align: start;
   }
 
   tbody tr:nth-child(even) {
@@ -733,7 +733,7 @@ useHead({
 
   th[align="right"],
   td[align="right"] {
-    text-align: right;
+    text-align: end;
   }
 
   img {

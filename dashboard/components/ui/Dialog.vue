@@ -31,7 +31,7 @@
               :class="[
                 'w-full transform overflow-hidden rounded-2xl bg-background p-6 align-middle shadow-xl transition-all',
                 sizeClass,
-                centered ? 'text-center dialog-centered' : 'text-left',
+                centered ? 'text-center dialog-centered' : 'text-start',
               ]"
             >
               <slot />
@@ -105,6 +105,6 @@ const sizeClass = computed(() => {
 }
 
 :deep(.dialog-centered .dialog-footer > div) {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 </style>

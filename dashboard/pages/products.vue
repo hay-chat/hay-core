@@ -2,7 +2,7 @@
   <Page :title="$t('products.title')" :description="$t('products.description')">
     <template #header>
       <Button variant="outline" size="sm" @click="goToMarketplace">
-        <Store class="h-4 w-4 mr-2" />
+        <Store class="h-4 w-4 me-2" />
         {{ $t("products.browseMarketplace") }}
       </Button>
     </template>
@@ -37,7 +37,7 @@
             />
           </div>
           <Button :loading="loading" @click="reload">
-            <RefreshCcw class="h-4 w-4 mr-2" />
+            <RefreshCcw class="h-4 w-4 me-2" />
             {{ $t("products.search.apply") }}
           </Button>
         </div>

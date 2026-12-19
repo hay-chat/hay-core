@@ -5,11 +5,11 @@
       <div class="flex flex-wrap items-center gap-2">
         <RefreshIndicator :active="listRefreshing || statsRefreshing" />
         <Button @click="openPlayground">
-          <Plus class="h-4 w-4 mr-2" />
+          <Plus class="h-4 w-4 me-2" />
           {{ $t("conversations.actions.playground") }}
         </Button>
         <Button variant="outline" @click="refreshConversations">
-          <RefreshCcw class="h-4 w-4 mr-2" />
+          <RefreshCcw class="h-4 w-4 me-2" />
           {{ $t("conversations.actions.refresh") }}
         </Button>
       </div>
@@ -76,13 +76,13 @@
         <Input v-model="selectedTimeframe" type="select" :options="timeframeOptions" />
       </div>
 
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-2 rtl:space-x-reverse">
         <Button variant="outline" size="sm" @click="toggleBulkMode">
-          <CheckSquare class="h-4 w-4 mr-2" />
+          <CheckSquare class="h-4 w-4 me-2" />
           {{ bulkMode ? $t("conversations.actions.exit") : $t("conversations.actions.select") }}
         </Button>
         <Button v-if="selectedConversations.length > 0" variant="outline" size="sm">
-          <Archive class="h-4 w-4 mr-2" />
+          <Archive class="h-4 w-4 me-2" />
           {{ $t("conversations.actions.archive", { count: selectedConversations.length }) }}
         </Button>
       </div>
@@ -93,7 +93,7 @@
       <div v-for="i in 5" :key="i" class="animate-pulse">
         <Card>
           <CardContent class="p-4">
-            <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-4 rtl:space-x-reverse">
               <div class="w-10 h-10 bg-gray-200 rounded-full" />
               <div class="flex-1">
                 <div class="h-4 bg-gray-200 rounded w-1/3 mb-2" />
@@ -113,7 +113,7 @@
         {{ error }}
       </p>
       <Button variant="outline" @click="refreshList">
-        <RefreshCcw class="h-4 w-4 mr-2" />
+        <RefreshCcw class="h-4 w-4 me-2" />
         {{ $t("conversations.actions.tryAgain") }}
       </Button>
     </div>
@@ -187,7 +187,7 @@
                   />
                 </TableCell>
                 <TableCell>
-                  <div class="flex items-center space-x-3">
+                  <div class="flex items-center space-x-3 rtl:space-x-reverse">
                     <div>
                       <div class="font-medium">
                         {{
@@ -226,13 +226,16 @@
                 <TableCell>
                   <SettleValue :value="conversation?.status">
                     <Badge :variant="getStatusVariant(conversation?.status)">
-                      <component :is="getStatusIcon(conversation?.status)" class="h-3 w-3 mr-1" />
+                      <component :is="getStatusIcon(conversation?.status)" class="h-3 w-3 me-1" />
                       {{ formatStatus(conversation?.status) }}
                     </Badge>
                   </SettleValue>
                 </TableCell>
                 <TableCell class="hidden md:table-cell text-sm">
-                  <div v-if="conversation.assignedUser" class="flex items-center space-x-2">
+                  <div
+                    v-if="conversation.assignedUser"
+                    class="flex items-center space-x-2 rtl:space-x-reverse"
+                  >
                     <Avatar
                       :name="getFullName(conversation.assignedUser)"
                       :url="conversation.assignedUser.avatarUrl"
@@ -248,7 +251,7 @@
                 <TableCell class="hidden lg:table-cell">
                   <div
                     v-if="conversation.metadata?.satisfaction"
-                    class="flex items-center space-x-1"
+                    class="flex items-center space-x-1 rtl:space-x-reverse"
                   >
                     <Star class="h-4 w-4 text-yellow-500 fill-current" />
                     <span class="text-sm">{{ conversation.metadata.satisfaction }}/5</span>

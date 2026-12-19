@@ -9,7 +9,7 @@
       data-testid="push-enable"
       @click="enable"
     >
-      <Bell class="mr-2 h-4 w-4" />
+      <Bell class="me-2 h-4 w-4" />
       {{ $t("home.push.enable") }}
     </Button>
     <Button
@@ -20,7 +20,7 @@
       data-testid="push-enabled"
       @click="router.push('/settings/profile')"
     >
-      <BellRing class="mr-2 h-4 w-4 text-green-600" />
+      <BellRing class="me-2 h-4 w-4 text-green-600" />
       {{ $t("home.push.enabled") }}
     </Button>
     <!-- Blocked or unsupported here: the Profile card explains what to do -->
@@ -31,7 +31,7 @@
       data-testid="push-blocked"
       @click="router.push('/settings/profile')"
     >
-      <BellOff class="mr-2 h-4 w-4" />
+      <BellOff class="me-2 h-4 w-4" />
       {{ $t("home.push.blocked") }}
     </Button>
   </template>
@@ -78,7 +78,7 @@
         data-testid="push-send-test"
         @click="sendTest"
       >
-        <Send class="mr-2 h-4 w-4" />
+        <Send class="me-2 h-4 w-4" />
         {{ $t("home.push.sendTest") }}
       </Button>
     </div>

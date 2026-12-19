@@ -71,6 +71,7 @@
     },
     "groups": {
       "commerce": "Waar je verkoopt",
+      "shipping": "Verzending",
       "payments": "Betalingen",
       "crm": "Klanten en CRM",
       "helpdesk": "Support",

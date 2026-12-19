@@ -1,7 +1,7 @@
 <template>
   <Dialog :open="open" size="sm" @update:open="onOpenChange">
     <div
-      class="-m-6 text-left"
+      class="-m-6 text-start"
       data-testid="plugin-connect-progress"
       @mouseenter="setCountdownPaused(true)"
       @mouseleave="setCountdownPaused(false)"
@@ -37,7 +37,7 @@
           <div
             v-if="index < viewSteps.length - 1"
             aria-hidden="true"
-            class="absolute bottom-0.5 left-[13px] top-[30px] w-0.5 rounded-full transition-colors duration-500"
+            class="absolute bottom-0.5 start-[13px] top-[30px] w-0.5 rounded-full transition-colors duration-500"
             :class="step.finished ? 'bg-green-200' : 'bg-neutral-200'"
           />
 
@@ -68,7 +68,7 @@
                   stroke-dasharray="22 54"
                 />
               </svg>
-              <div class="connect-dot absolute left-2.5 top-2.5 h-2 w-2 rounded-full bg-primary" />
+              <div class="connect-dot absolute start-2.5 top-2.5 h-2 w-2 rounded-full bg-primary" />
             </template>
             <div
               v-else-if="step.finished"
@@ -106,7 +106,7 @@
               </span>
               <span
                 v-if="step.meta"
-                class="ml-auto whitespace-nowrap text-xs"
+                class="ms-auto whitespace-nowrap text-xs"
                 :class="{
                   'text-green-700': step.finished,
                   'text-red-700': step.status === 'failed',
@@ -157,7 +157,7 @@
           >
             <span
               aria-hidden="true"
-              class="absolute inset-y-0 left-0 bg-white/15 transition-[width] duration-100 ease-linear"
+              class="absolute inset-y-0 start-0 bg-white/15 transition-[width] duration-100 ease-linear"
               :style="{ width: `${countdownProgress}%` }"
             />
             <span class="relative inline-flex items-center gap-2">

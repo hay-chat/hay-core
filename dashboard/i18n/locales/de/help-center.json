@@ -1,0 +1,303 @@
+{
+  "helpCenter": {
+    "title": "Hilfecenter",
+    "description": "Veröffentliche deine Dokumente als öffentliche Website, die deine Kunden durchsuchen und lesen können.",
+    "loading": "Dein Hilfecenter wird geladen...",
+    "loadFailed": "Wir konnten dein Hilfecenter nicht laden.",
+    "tryAgain": "Erneut versuchen",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren fehlgeschlagen. Markiere den Text und kopiere ihn selbst.",
+    "untitled": "Unbenannt",
+    "live": "Live",
+    "offline": "Offline",
+    "reset": "Zurücksetzen",
+    "saveChanges": "Änderungen speichern",
+    "saved": "Änderungen gespeichert",
+    "saveFailed": "Deine Änderungen konnten nicht gespeichert werden",
+    "cancel": "Abbrechen",
+    "opensInNewTab": "(öffnet in neuem Tab)",
+    "disabled": {
+      "title": "Hilfecenter sind auf diesem Server nicht eingerichtet",
+      "description": "Dieser Server hat keine Hilfecenter-Domain, daher gibt es keinen Ort zum Veröffentlichen. Wenn du Hay selbst hostest, setze HELP_CENTER_DOMAIN in der Serverumgebung und starte den Server neu."
+    },
+    "notLive": {
+      "title": "Dein Hilfecenter ist noch nicht live",
+      "description": "Niemand außerhalb deines Teams kann es sehen. Füge Inhalte hinzu, prüfe die Vorschau und gehe dann im Tab Übersicht live."
+    },
+    "tabs": {
+      "overview": "Übersicht",
+      "content": "Inhalt",
+      "appearance": "Darstellung",
+      "domain": "Domain"
+    },
+    "unsaved": {
+      "marker": "hat ungespeicherte Änderungen",
+      "title": "Ohne Speichern verlassen?",
+      "description": "Deine Änderungen an der Darstellung wurden nicht gespeichert. Wenn du die Seite jetzt verlässt, gehen sie verloren.",
+      "leave": "Seite verlassen"
+    },
+    "basics": {
+      "name": "Name",
+      "namePlaceholder": "Acme Hilfecenter",
+      "nameHint": "Wird oben auf der Website und in Browser-Tabs angezeigt.",
+      "address": "Adresse",
+      "addressCurrent": "{address} ist deine aktuelle Adresse.",
+      "addressAvailable": "{address} ist verfügbar.",
+      "addressChecking": "Adresse wird geprüft...",
+      "addressCheckFailed": "Wir konnten diese Adresse gerade nicht prüfen. Du kannst fortfahren: Beim Speichern wird sie erneut geprüft.",
+      "addressTooShort": "Verwende mindestens 3 Zeichen.",
+      "addressTooLong": "Verwende höchstens 63 Zeichen.",
+      "addressInvalid": "Verwende nur Kleinbuchstaben, Zahlen und Bindestriche, und beginne und ende mit einem Buchstaben oder einer Zahl.",
+      "addressReserved": "Diese Adresse ist reserviert. Wähle eine andere.",
+      "addressTaken": "Diese Adresse ist bereits vergeben. Wähle eine andere.",
+      "language": "Sprache",
+      "languageHint": "Die Sprache der Website-eigenen Beschriftungen, etwa des Suchfelds. Deine Artikel werden so angezeigt, wie sie geschrieben sind."
+    },
+    "theme": {
+      "accentColor": "Akzentfarbe",
+      "accentColorPicker": "Akzentfarbe wählen",
+      "colorInvalid": "Gib eine 6-stellige Hex-Farbe ein, z. B. #2747d6.",
+      "contrastWarning": "Auf einer weißen Seite hat diese Farbe einen Kontrast von {ratio}:1, unter den 4,5:1, die Text braucht. Links werden stattdessen in der normalen Textfarbe angezeigt; Schaltflächen bleiben lesbar.",
+      "font": "Schriftart",
+      "brandColors": "Von deiner Website",
+      "useBrandColor": "{color} verwenden",
+      "fontSource": "Sans, Serif, Rounded und Mono werden von Google Fonts geladen. System verwendet die Schriften des jeweiligen Besuchers und lädt nichts.",
+      "fonts": {
+        "sans": "Sans",
+        "serif": "Serif",
+        "rounded": "Rounded",
+        "mono": "Mono",
+        "system": "System"
+      },
+      "layout": "Layout der Startseite",
+      "layouts": {
+        "cards": "Karten",
+        "cardsHint": "Eine Karte pro Sammlung.",
+        "list": "Liste",
+        "listHint": "Alle Artikel unter ihrer Sammlung aufgelistet."
+      },
+      "heroTitle": "Hero-Titel",
+      "heroTitlePlaceholder": "Wie können wir helfen?",
+      "heroSubtitle": "Hero-Untertitel",
+      "heroSubtitlePlaceholder": "Durchsuche unsere Anleitungen oder stöbere nach Thema.",
+      "showPoweredBy": "\"Powered by Hay\" anzeigen",
+      "presets": "Theme",
+      "presetsHint": "Starte mit einem fertigen Look und ändere dann alles unten.",
+      "presetCustomised": "Angepasst ausgehend von {name}.",
+      "presetSample": "Hilfecenter",
+      "presetNames": {
+        "classic": "Classic",
+        "aurora": "Aurora",
+        "minimal": "Minimal",
+        "midnight": "Midnight",
+        "editorial": "Editorial",
+        "playful": "Playful"
+      },
+      "colorScheme": "Farbschema",
+      "colorSchemeOptions": {
+        "auto": "Automatisch",
+        "light": "Hell",
+        "dark": "Dunkel"
+      },
+      "corners": "Ecken",
+      "cornersOptions": {
+        "sharp": "Eckig",
+        "rounded": "Abgerundet",
+        "pill": "Pille"
+      },
+      "hero": "Hero",
+      "heroStyle": "Hintergrund",
+      "heroStyleOptions": {
+        "solid": "Akzent",
+        "gradient": "Verlauf",
+        "tint": "Getönt",
+        "image": "Bild",
+        "plain": "Keiner"
+      },
+      "heroGradientFrom": "Verlaufsanfang",
+      "heroGradientFromPicker": "Anfangsfarbe des Verlaufs wählen",
+      "heroGradientTo": "Verlaufsende",
+      "heroGradientToPicker": "Endfarbe des Verlaufs wählen",
+      "gradientContrastWarning": "Weder schwarzer noch weißer Text erreicht 4,5:1 an beiden Enden dieses Verlaufs (bestenfalls {ratio}:1). Mache beide Farben heller oder beide dunkler.",
+      "heroGradientDirection": "Richtung",
+      "heroGradientDirectionOptions": {
+        "diagonal": "Diagonal",
+        "right": "Quer",
+        "down": "Nach unten"
+      },
+      "heroImage": "Hintergrundbild",
+      "heroImageAlt": "Aktuelles Hero-Bild",
+      "heroImageUpload": "Bild hochladen",
+      "heroImageReplace": "Ersetzen",
+      "heroImageRemove": "Entfernen",
+      "heroImageHint": "JPEG, PNG oder WebP, bis 5 MB; ein breites Foto eignet sich am besten. Das Bild wird sofort beim Hochladen gespeichert, deine anderen Änderungen beim Speichern.",
+      "heroImageMissing": "Bis du ein Bild hochlädst, zeigt der Hero-Bereich deine Akzentfarbe.",
+      "heroImageTooLarge": "Dieses Bild ist größer als 5 MB.",
+      "heroOverlay": "Bild abdunkeln",
+      "heroOverlayOptions": {
+        "light": "Etwas",
+        "medium": "Mittel",
+        "strong": "Stark"
+      },
+      "heroOverlayHint": "Der Hero-Text ist weiß. Dunkle ein helles Foto stärker ab, damit der Text lesbar bleibt.",
+      "heroAlign": "Ausrichtung",
+      "heroAlignOptions": {
+        "center": "Zentriert",
+        "left": "Links"
+      }
+    },
+    "collection": {
+      "title": "Titel",
+      "titlePlaceholder": "Erste Schritte",
+      "description": "Beschreibung",
+      "descriptionPlaceholder": "Was Besucher hier finden",
+      "icon": "Symbol",
+      "iconSuggestions": "Vorgeschlagene Symbole",
+      "iconPlaceholder": "Beliebiges Emoji",
+      "iconHint": "Wähle oben eines aus oder gib ein beliebiges Emoji ein. Leer lassen für kein Symbol."
+    },
+    "picker": {
+      "search": "Dokumente durchsuchen",
+      "searchPlaceholder": "Nach Titel suchen",
+      "loadFailed": "Wir konnten deine Dokumente nicht laden.",
+      "noMatches": "Keine Dokumente entsprechen deiner Suche.",
+      "noDocuments": "Du hast noch keine Dokumente. Erstelle oder importiere zuerst welche unter Dokumente.",
+      "alreadyHere": "Bereits in dieser Sammlung",
+      "inCollection": "In {collection} (wird verschoben)",
+      "notPublished": "Nicht veröffentlicht",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {page} von {total}"
+    },
+    "setup": {
+      "steps": {
+        "label": "Einrichtungsschritte",
+        "basics": "Grundlagen",
+        "brand": "Marke",
+        "content": "Inhalt"
+      },
+      "basics": {
+        "title": "Benenne dein Hilfecenter",
+        "description": "Wähle, wie es heißt und wo man es findet. Du kannst all das später ändern."
+      },
+      "brand": {
+        "title": "Gestalte es nach deinem Stil",
+        "description": "Wähle eine Farbe, eine Schriftart und ein Layout. Danach kannst du alles mit einer Live-Vorschau feinjustieren."
+      },
+      "content": {
+        "title": "Erste Sammlung hinzufügen",
+        "description": "Sammlungen gruppieren zusammengehörige Artikel, etwa Erste Schritte oder Abrechnung. Du kannst das überspringen und Inhalte später hinzufügen.",
+        "documents": "Dokumente für diese Sammlung"
+      },
+      "back": "Zurück",
+      "continue": "Weiter",
+      "skipContent": "Überspringen und erstellen",
+      "create": "Hilfecenter erstellen",
+      "createFailed": "Dein Hilfecenter konnte nicht erstellt werden",
+      "created": "Hilfecenter erstellt",
+      "createdNotLive": "Es ist noch nicht live. Prüfe es und gehe live, wenn du bereit bist.",
+      "createdPartly": "Dein Hilfecenter wurde erstellt, aber ein Teil der Einrichtung wurde nicht abgeschlossen. Prüfe die Tabs Inhalt und Darstellung."
+    },
+    "articles": {
+      "publicNotice": "Durch das Hinzufügen werden diese Dokumente als öffentlich markiert. Sobald deine Website live ist, kann jeder im Internet die veröffentlichten lesen.",
+      "addTitle": "Artikel zu {collection} hinzufügen",
+      "addDescription": "Wähle die Dokumente, die in dieser Sammlung erscheinen sollen. Ein Dokument kann jeweils nur in einer Sammlung sein.",
+      "addConfirm": "Artikel hinzufügen | 1 Artikel hinzufügen | {count} Artikel hinzufügen",
+      "added": "Artikel hinzugefügt"
+    },
+    "overview": {
+      "statusTitle": "Deine Website",
+      "liveDescription": "Dein Hilfecenter ist live: Jeder im Internet kann es öffnen.",
+      "offlineDescription": "Dein Hilfecenter ist offline: Besucher sehen eine \"Nicht gefunden\"-Seite.",
+      "copyAddress": "Website-Adresse kopieren",
+      "liveArticles": "Noch keine Artikel bereit zur Anzeige. | 1 Artikel ist bereit zur Anzeige. | {count} Artikel sind bereit zur Anzeige.",
+      "goLive": "Live gehen",
+      "goOffline": "Offline nehmen",
+      "preview": "Vorschau",
+      "detailsTitle": "Details",
+      "detailsDescription": "Name, Adresse und Sprache deines Hilfecenters.",
+      "addressChangeWarning": "Wenn du die Adresse änderst, funktionieren Links auf die alte nicht mehr, auch gespeicherte oder geteilte Links.",
+      "searchIndexing": "Suchmaschinen dürfen diese Website indexieren",
+      "searchIndexingHint": "Schalte das aus, um Suchmaschinen wie Google zu bitten, dein Hilfecenter nicht aufzuführen.",
+      "goLiveTitle": "Live gehen?",
+      "goLiveDescription": "Dein Hilfecenter wird unter {url} öffentlich. Es hat noch keine Artikel zur Anzeige, daher sehen Besucher eine leere Website. | Dein Hilfecenter wird unter {url} öffentlich. 1 Artikel wird für alle im Internet sichtbar. | Dein Hilfecenter wird unter {url} öffentlich. {count} Artikel werden für alle im Internet sichtbar.",
+      "goOfflineTitle": "Hilfecenter offline nehmen?",
+      "goOfflineDescription": "Besucher sehen eine \"Nicht gefunden\"-Seite und Links zu deinen Artikeln funktionieren nicht mehr, bis du wieder live gehst. Nichts wird gelöscht.",
+      "nowLive": "Dein Hilfecenter ist live",
+      "nowOffline": "Dein Hilfecenter ist offline"
+    },
+    "content": {
+      "intro": "Ein Artikel erscheint auf deiner Website, wenn sein Dokument veröffentlicht, öffentlich und einer Sammlung zugeordnet ist.",
+      "newCollection": "Neue Sammlung",
+      "loadFailed": "Wir konnten deine Sammlungen nicht laden.",
+      "emptyTitle": "Noch keine Sammlungen",
+      "emptyDescription": "Sammlungen gruppieren zusammengehörige Artikel auf deiner Website. Erstelle eine und füge dann Dokumente hinzu.",
+      "articleCount": "Keine Artikel | 1 Artikel | {count} Artikel",
+      "moveCollectionUp": "{title} nach oben verschieben",
+      "moveCollectionDown": "{title} nach unten verschieben",
+      "editCollection": "{title} bearbeiten",
+      "deleteCollection": "{title} löschen",
+      "noArticles": "Diese Sammlung hat noch keine Artikel.",
+      "notLive": {
+        "draft": "Nicht live: Entwurf",
+        "unpublished": "Nicht live: nicht veröffentlicht",
+        "notPublic": "Nicht live: nicht öffentlich"
+      },
+      "moveArticleUp": "{title} nach oben verschieben",
+      "moveArticleDown": "{title} nach unten verschieben",
+      "removeArticle": "{title} aus dieser Sammlung entfernen",
+      "addArticles": "Artikel hinzufügen",
+      "editCollectionTitle": "Sammlung bearbeiten",
+      "collectionDialogHint": "Besucher sehen Titel, Beschreibung und Symbol auf der Startseite deiner Website.",
+      "create": "Sammlung erstellen",
+      "deleteTitle": "{title} löschen?",
+      "deleteDescription": "Die Sammlung und ihr Platz auf deiner Website werden entfernt, und ihre Artikel verlassen das Hilfecenter. Die Dokumente selbst werden nicht gelöscht.",
+      "deleteConfirm": "Sammlung löschen",
+      "deleted": "Sammlung gelöscht",
+      "articleRemoved": "Artikel aus dem Hilfecenter entfernt",
+      "stillPublicHint": "Die Dokumente sind weiterhin als öffentlich markiert. Du kannst das auf der Seite des jeweiligen Dokuments ändern."
+    },
+    "appearance": {
+      "title": "Darstellung",
+      "description": "Änderungen erscheinen sofort in der Vorschau. Besucher sehen sie, sobald du speicherst.",
+      "previewTitle": "Vorschau",
+      "previewWidth": "Vorschaubreite",
+      "desktop": "Desktop",
+      "mobile": "Mobil",
+      "previewUnsaved": "Zeigt deine ungespeicherten Änderungen.",
+      "previewSaved": "Zeigt deine Website wie gespeichert.",
+      "previewFrameTitle": "Vorschau deines Hilfecenters",
+      "previewUnavailable": "Die Vorschau ist gerade nicht verfügbar. Du kannst deine Einstellungen trotzdem ändern und speichern."
+    },
+    "domain": {
+      "title": "Eigene Domain",
+      "connected": "Verbunden",
+      "pending": "Ausstehend",
+      "description": "Stelle dein Hilfecenter über deine eigene Domain bereit. Deine integrierte Adresse {address} funktioniert in jedem Fall weiter.",
+      "inputLabel": "Domain",
+      "add": "Domain hinzufügen",
+      "addHint": "Verwende eine Subdomain, die du verwaltest, z. B. help.yourcompany.com. Du fügst einen DNS-Eintrag hinzu, um zu belegen, dass sie dir gehört.",
+      "addFailed": "Diese Domain konnte nicht hinzugefügt werden.",
+      "pendingIntro": "Um {domain} zu verbinden, füge einen dieser Einträge dort hinzu, wo du ihr DNS verwaltest, und prüfe dann.",
+      "recordType": "Typ",
+      "recordName": "Name",
+      "recordValue": "Wert",
+      "recommended": "Empfohlen",
+      "alternative": "Alternative",
+      "copyName": "{type}-Name kopieren",
+      "copyValue": "{type}-Wert kopieren",
+      "recordsHint": "Verwende wenn möglich den CNAME-Eintrag: Er leitet Besucher auch zu deinem Hilfecenter. Wenn dein DNS-Anbieter CNAME-Einträge verbirgt, etwa wenn die Domain über Cloudflare geproxyt wird, füge den TXT-Eintrag hinzu, um zu belegen, dass die Domain dir gehört.",
+      "checkNow": "Jetzt prüfen",
+      "checkedAt": "Zuletzt geprüft {date}.",
+      "verifyFailed": "Wir konnten die Domain gerade nicht prüfen. Versuche es gleich noch einmal.",
+      "verified": "Domain verbunden",
+      "verifiedAt": "Verifiziert {date}.",
+      "httpsNote": "Nachdem eine neue Domain verifiziert wurde, kann es einige Minuten dauern, bis HTTPS funktioniert.",
+      "remove": "Domain entfernen",
+      "removeTitle": "{domain} entfernen?",
+      "removeDescription": "Dein Hilfecenter ist unter dieser Domain nicht mehr erreichbar, und Links darauf funktionieren nicht mehr. Unter {address} bleibt es verfügbar.",
+      "removed": "Domain entfernt"
+    }
+  }
+}

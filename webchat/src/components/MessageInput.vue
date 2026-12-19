@@ -95,6 +95,7 @@
           ref="textareaRef"
           :disabled="!isReady"
           :maxlength="MAX_LENGTH"
+          dir="auto"
           class="hay-composer__textarea"
         ></textarea>
         <button
@@ -265,7 +266,7 @@ defineExpose({ focus: () => textareaRef.value?.focus() });
 .hay-composer__counter {
   position: absolute;
   top: -18px;
-  right: 4px;
+  inset-inline-end: 4px;
   font-size: 11px;
   color: var(--hay-meta);
   line-height: 1;
@@ -323,7 +324,8 @@ defineExpose({ focus: () => textareaRef.value?.focus() });
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 6px 6px 6px 8px;
+  padding: 6px;
+  padding-inline-start: 8px;
   border: 1px solid var(--hay-line);
   border-radius: 16px;
   background: var(--hay-surface);
@@ -416,7 +418,8 @@ defineExpose({ focus: () => textareaRef.value?.focus() });
   gap: 6px;
   align-self: flex-start;
   max-width: 100%;
-  padding: 4px 4px 4px 9px;
+  padding: 4px;
+  padding-inline-start: 9px;
   border-radius: 10px;
   background: var(--hay-bubble);
   color: var(--hay-text);
@@ -455,7 +458,8 @@ defineExpose({ focus: () => textareaRef.value?.focus() });
 
 /* Home view: two lines of text, the buttons underneath */
 .hay-composer--home .hay-composer__field {
-  padding: 12px 10px 10px 14px;
+  padding-block: 12px 10px;
+  padding-inline: 14px 10px;
 }
 
 .hay-composer--home .hay-composer__row {
@@ -470,7 +474,7 @@ defineExpose({ focus: () => textareaRef.value?.focus() });
 }
 
 .hay-composer--home .hay-composer__attach {
-  margin-left: -6px;
+  margin-inline-start: -6px;
 }
 
 /* Phones: 44px targets */

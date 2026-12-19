@@ -1,0 +1,76 @@
+{
+  "usage": {
+    "headTitle": "Uso - Hay.chat",
+    "title": "Uso",
+    "description": "Las resoluciones que Hay.chat cuenta para la facturación y el registro detrás de esa cifra.",
+    "refresh": "Actualizar",
+    "period": "Periodo de facturación",
+    "loadFailed": "No se pudo cargar el uso",
+    "meter": {
+      "title": "Resoluciones facturables",
+      "period": "Del {start} al {end}",
+      "periodNote": "Se cuentan durante tu periodo de facturación, con las mismas fechas que tu factura.",
+      "included": "de {included} incluidas en tu plan",
+      "planNote": "Lo que incluye tu plan y los cargos por resoluciones adicionales están en tu página de facturación.",
+      "paused": "El agente de IA está en pausa porque se agotaron las resoluciones del plan. Las conversaciones esperan a tu equipo.",
+      "calendarNote": "Se cuentan por mes calendario (UTC). Tu factura puede usar otras fechas de periodo."
+    },
+    "breakdown": {
+      "title": "Desglose",
+      "billed": "Facturadas",
+      "pendingReview": "de las cuales se enviaron a Hay.chat para revisión",
+      "reversed": "Revertidas: el comprador volvió en menos de 72 h",
+      "excluded": "Excluidas por tu equipo",
+      "notBilledTitle": "No facturadas",
+      "outcomes": {
+        "human": "Derivadas, no resueltas por la IA",
+        "unhappy": "El comprador se fue insatisfecho",
+        "abandoned": "Sin una pregunta real o sin una respuesta real",
+        "test": "Pruebas y playground",
+        "spam": "Spam"
+      }
+    },
+    "ledger": {
+      "title": "Registro de resoluciones",
+      "description": "Cada resolución contada en este periodo, con el motivo por el que se contó.",
+      "export": "Exportar CSV",
+      "exportFailed": "No se pudo exportar el registro",
+      "exclusionsUsed": "Exclusiones por tu cuenta en este periodo: {used} de {allowance}",
+      "exclusionsClosed": "Las resoluciones de este periodo ya no se pueden excluir aquí.",
+      "empty": "No hay resoluciones facturables en este periodo.",
+      "openConversation": "Abrir conversación",
+      "conversationDeleted": "Conversación eliminada",
+      "exclude": "Excluir",
+      "reasonLabel": "Motivo: {reason}",
+      "requestedBy": "Solicitado por {who} el {date}",
+      "excludedBy": "Excluido por {who} el {date}",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "pageOf": "Página {page} de {pages}",
+      "outcomes": {
+        "confirmed": "El comprador confirmó que se resolvió",
+        "assumed": "La IA respondió y el comprador no volvió"
+      },
+      "statuses": {
+        "billed": "Facturada",
+        "reversed": "Revertida",
+        "excluded": "Excluida",
+        "pending_review": "Enviada a Hay.chat para revisión",
+        "denied": "Facturada: Hay.chat rechazó la exclusión"
+      }
+    },
+    "excludeDialog": {
+      "title": "Excluir esta resolución",
+      "instant": "Sale del conteo de este periodo de inmediato. Después de esta, te quedan {left} exclusiones por tu cuenta en este periodo.",
+      "review": "Ya usaste las exclusiones por tu cuenta de este periodo (5 % de las resoluciones). Esta solicitud se envía a Hay.chat para revisión y la resolución sigue contando hasta entonces.",
+      "reason": "Motivo (obligatorio)",
+      "reasonPlaceholder": "Por ejemplo: fue una prueba nuestra o el comprador necesitaba a una persona",
+      "confirm": "Excluir",
+      "confirmReview": "Enviar a revisión",
+      "excluded": "Resolución excluida",
+      "sentForReview": "Enviada a Hay.chat para revisión",
+      "failed": "No se pudo excluir la resolución"
+    },
+    "manageBilling": "Gestionar facturación"
+  }
+}

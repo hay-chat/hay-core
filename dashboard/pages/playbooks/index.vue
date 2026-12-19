@@ -15,7 +15,7 @@
         <DropdownMenu @update:open="(open: boolean) => open && loadTemplates()">
           <DropdownMenuTrigger as-child>
             <Button variant="outline" :loading="creatingFromTemplate">
-              <LayoutTemplate class="h-4 w-4 mr-2" />
+              <LayoutTemplate class="h-4 w-4 me-2" />
               {{ t("templates.button") }}
             </Button>
           </DropdownMenuTrigger>
@@ -26,7 +26,7 @@
             <DropdownMenuItem
               v-for="template in templates"
               :key="template.id"
-              class="flex-col items-start gap-1 whitespace-normal text-left"
+              class="flex-col items-start gap-1 whitespace-normal text-start"
               @click="createFromTemplate(template)"
             >
               <span class="font-medium">{{ template.title }}</span>
@@ -35,7 +35,7 @@
           </DropdownMenuContent>
         </DropdownMenu>
         <Button @click="router.push('/playbooks/wizard')">
-          <Sparkles class="h-4 w-4 mr-2" />
+          <Sparkles class="h-4 w-4 me-2" />
           {{ t("actions.generatePlaybook") }}
         </Button>
       </ButtonGroup>
@@ -69,12 +69,12 @@
 
     <!-- Filters and Search -->
     <div class="flex items-center justify-between">
-      <div class="flex items-center space-x-4">
+      <div class="flex items-center space-x-4 rtl:space-x-reverse">
         <div class="relative">
           <Input
             v-model="searchQuery"
             :placeholder="t('filters.searchPlaceholder')"
-            class="pl-8 min-w-[300px]"
+            class="ps-8 min-w-[300px]"
             :icon-start="Search"
           />
         </div>
@@ -105,7 +105,7 @@
         />
       </div>
 
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-2 rtl:space-x-reverse">
         <Button
           variant="outline"
           size="sm"
@@ -156,7 +156,7 @@
         <CardHeader>
           <div class="flex items-start justify-between">
             <div class="space-y-2">
-              <div class="flex items-center space-x-2">
+              <div class="flex items-center space-x-2 rtl:space-x-reverse">
                 <Badge :variant="getStatusVariant(playbook.status || 'draft')">
                   {{ getStatusLabel(playbook.status || "draft") }}
                 </Badge>
@@ -183,30 +183,30 @@
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem @click="editPlaybook(playbook.id)">
-                    <Pencil class="mr-2 h-4 w-4" />
+                    <Pencil class="me-2 h-4 w-4" />
                     {{ t("actions.edit") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem @click="duplicatePlaybook(playbook.id)">
-                    <Copy class="mr-2 h-4 w-4" />
+                    <Copy class="me-2 h-4 w-4" />
                     {{ t("actions.duplicate") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     v-if="playbook.status === 'active'"
                     @click="archivePlaybook(playbook.id)"
                   >
-                    <Archive class="mr-2 h-4 w-4" />
+                    <Archive class="me-2 h-4 w-4" />
                     {{ t("actions.archive") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     v-else-if="playbook.status === 'archived'"
                     @click="restorePlaybook(playbook.id)"
                   >
-                    <ArchiveRestore class="mr-2 h-4 w-4" />
+                    <ArchiveRestore class="me-2 h-4 w-4" />
                     {{ t("actions.restoreAsDraft") }}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem class="text-destructive" @click="deletePlaybook(playbook.id)">
-                    <Trash2 class="mr-2 h-4 w-4" />
+                    <Trash2 class="me-2 h-4 w-4" />
                     {{ t("actions.deletePlaybook") }}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -235,10 +235,10 @@
           <table class="w-full">
             <thead>
               <tr class="border-b">
-                <th class="text-left py-3 px-4 font-medium">{{ t("table.name") }}</th>
-                <th class="text-left py-3 px-4 font-medium">{{ t("table.status") }}</th>
-                <th class="text-left py-3 px-4 font-medium">{{ t("table.created") }}</th>
-                <th class="text-left py-3 px-4 font-medium">{{ t("table.actions") }}</th>
+                <th class="text-start py-3 px-4 font-medium">{{ t("table.name") }}</th>
+                <th class="text-start py-3 px-4 font-medium">{{ t("table.status") }}</th>
+                <th class="text-start py-3 px-4 font-medium">{{ t("table.created") }}</th>
+                <th class="text-start py-3 px-4 font-medium">{{ t("table.actions") }}</th>
               </tr>
             </thead>
             <tbody>

@@ -21,56 +21,82 @@
     "headTitle": "Integratie-marketplace - Hay.chat",
     "uploadPlugin": "Integratie uploaden",
     "manageCustom": "Eigen integraties beheren ({count})",
-    "refresh": "Vernieuwen",
-    "stats": {
-      "totalPlugins": "Totaal integraties",
-      "availablePlugins": "Beschikbare integraties",
-      "installed": "Geïnstalleerd",
-      "activePlugins": "Actieve integraties",
-      "channels": "Kanalen",
-      "communicationChannels": "Communicatiekanalen",
-      "mcpConnectors": "MCP-connectors",
-      "modelContextProtocol": "Model Context Protocol"
+    "requestIntegration": "Integratie aanvragen",
+    "custom": "Eigen",
+    "search": {
+      "label": "Integraties zoeken",
+      "placeholder": "Zoek op naam of op wat je nodig hebt, bijv. terugbetalingen"
     },
     "categories": {
       "label": "Categorieën:",
-      "all": "Alle integraties",
-      "channels": "Kanalen",
-      "mcpConnectors": "MCP-connectors",
-      "documentImporters": "Documentimporteurs",
-      "retrievers": "Retrievers",
-      "playbooks": "Playbooks"
+      "all": "Alle integraties"
     },
-    "search": "Integraties zoeken...",
+    "sections": {
+      "channels": {
+        "label": "Kanalen",
+        "blurb": "Waar klanten je bereiken."
+      },
+      "commerce": {
+        "label": "E-commerce",
+        "blurb": "Bestellingen, producten en voorraad uit je winkel."
+      },
+      "payments": {
+        "label": "Betalingen",
+        "blurb": "Betaalstatus, terugbetalingen en geschillen."
+      },
+      "shipping": {
+        "label": "Verzending",
+        "blurb": "Verzendtarieven en pakketten volgen."
+      },
+      "crm": {
+        "label": "CRM en support",
+        "blurb": "Klantgegevens en tickets."
+      },
+      "knowledge": {
+        "label": "Kennis",
+        "blurb": "Documentatie, wiki's en spreadsheets om van te leren."
+      },
+      "booking": {
+        "label": "Boekingen",
+        "blurb": "Agenda's en reserveringen om te controleren en te boeken."
+      },
+      "security": {
+        "label": "Beveiliging",
+        "blurb": "Bescherm de webchat."
+      },
+      "other": {
+        "label": "Overig",
+        "blurb": "Al het andere, inclusief integraties die je zelf hebt geüpload."
+      }
+    },
+    "tags": {
+      "channel": "Kanaal",
+      "knowledge": "Kennisbron",
+      "tools": "Agenttools",
+      "catalog": "Catalogussynchronisatie",
+      "disputes": "Geschillen",
+      "tickets": "Tickets",
+      "webchat": "Webchat"
+    },
+    "status": {
+      "connected": "Gekoppeld",
+      "needsSetup": "Instellen vereist",
+      "finishSetup": "Instellen afronden"
+    },
+    "connected": {
+      "title": "Gekoppeld",
+      "configure": "Instellen",
+      "configureNamed": "{name} instellen"
+    },
     "empty": {
       "title": "Geen integraties gevonden",
-      "searchHint": "Pas je zoektermen aan.",
-      "categoryHint": "Er zijn geen integraties in de gekozen categorie."
+      "description": "Probeer de naam van een tool of een taak zoals \"tracking\". Hebben we het nog niet? Laat het ons weten, dan kijken we of we het kunnen bouwen.",
+      "clear": "Zoekopdracht wissen"
     },
-    "pluginTypes": {
-      "channel": "Kanaal",
-      "mcpConnector": "MCP-connector",
-      "documentImporter": "Documentimporteur",
-      "retriever": "Retriever",
-      "playbook": "Playbook"
-    },
-    "actions": {
-      "configure": "Instellen",
-      "remove": "Verwijderen",
-      "removing": "Verwijderen...",
-      "delete": "Verwijderen",
-      "deleting": "Verwijderen...",
-      "connect": "Koppelen",
-      "connecting": "Koppelen…"
-    },
-    "custom": "Eigen",
-    "confirmDelete": "Weet je zeker dat je deze integratie wilt verwijderen? Dit kan niet ongedaan worden gemaakt.",
-    "toast": {
-      "disabledSuccess": "Integratie {name} uitgeschakeld",
-      "deletedSuccess": "Integratie verwijderd",
-      "enableFailed": "Integratie inschakelen mislukt",
-      "disableFailed": "Integratie uitschakelen mislukt",
-      "deleteFailed": "Integratie verwijderen mislukt"
+    "footer": {
+      "title": "Gebruik je iets wat hier niet staat?",
+      "description": "Bouw een integratie met de Hay SDK, of verpak een willekeurige MCP-server, en upload hem alleen voor je eigen organisatie.",
+      "docs": "Lees de documentatie over integraties"
     }
   },
   "manage": {

@@ -1,3 +1,4 @@
+import { intlLocale } from "@/i18n/resolve";
 import type { HayChatConfig } from "@/types";
 import type { TranslationKey } from "@/i18n";
 
@@ -30,7 +31,7 @@ export async function fetchAvailability(config: HayChatConfig): Promise<WidgetAv
 
 /** The next opening in the shopper's own clock, e.g. "Mon 09:00". */
 export function formatOpening(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",

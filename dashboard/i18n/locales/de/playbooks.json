@@ -1,0 +1,320 @@
+{
+  "page": {
+    "title": "Playbooks",
+    "description": "Automatisierte Gesprächsabläufe und Antworten für deinen Assistenten",
+    "headTitle": "Playbooks - Hay.chat"
+  },
+  "actions": {
+    "generatePlaybook": "Playbook generieren",
+    "createPlaybook": "Playbook erstellen",
+    "createFirstPlaybook": "Erstes Playbook erstellen",
+    "createPlaybookOpenEditor": "Playbook erstellen & Editor öffnen",
+    "deletePlaybook": "Playbook löschen",
+    "saveChanges": "Änderungen speichern",
+    "viewAllPlaybooks": "Alle Playbooks ansehen",
+    "continueEditing": "Weiter bearbeiten",
+    "backToList": "Zurück zur Liste",
+    "previous": "Zurück",
+    "continue": "Weiter",
+    "confirmLeave": "Seite verlassen",
+    "leave": "Verlassen",
+    "moreActions": "Weitere Aktionen",
+    "showCards": "Als Karten anzeigen",
+    "showTable": "Als Tabelle anzeigen",
+    "edit": "Bearbeiten",
+    "duplicate": "Duplizieren",
+    "copyTitle": "{name} (Kopie)",
+    "archive": "Archivieren",
+    "restoreAsDraft": "Als Entwurf wiederherstellen"
+  },
+  "stats": {
+    "totalPlaybooks": "Playbooks gesamt",
+    "active": "Aktiv",
+    "totalTriggers": "Auslöser gesamt",
+    "newThisMonth": "+{count} diesen Monat",
+    "percentOfTotal": "{percent} % der Gesamtzahl",
+    "last30Days": "Letzte 30 Tage"
+  },
+  "filters": {
+    "searchPlaceholder": "Playbooks suchen...",
+    "allCategories": "Alle Kategorien",
+    "customerSupport": "Kundensupport",
+    "sales": "Vertrieb",
+    "technical": "Technik",
+    "custom": "Benutzerdefiniert",
+    "allStatus": "Alle Status",
+    "statusActive": "Aktiv",
+    "statusArchived": "Archiviert",
+    "statusDraft": "Entwurf"
+  },
+  "table": {
+    "playbooks": "Playbooks",
+    "name": "Name",
+    "status": "Status",
+    "created": "Erstellt",
+    "actions": "Aktionen"
+  },
+  "empty": {
+    "noPlaybooksFound": "Keine Playbooks gefunden",
+    "noPlaybooksCreated": "Noch keine Playbooks erstellt",
+    "adjustSearch": "Versuche, deine Suchbegriffe anzupassen.",
+    "createFirst": "Erstelle dein erstes Playbook, um Konversationen zu automatisieren."
+  },
+  "form": {
+    "titleLabel": "Titel",
+    "titlePlaceholder": "z. B. Kundensupport-Automatisierung",
+    "triggerLabel": "Auslöser",
+    "triggerPlaceholder": "Dieses Playbook wird aktiviert, wenn der Kunde sagt:\n - Ich brauche Hilfe mit meinem Konto...",
+    "triggerHint": "Lege fest, wann dieses Playbook aktiviert werden soll",
+    "descriptionLabel": "Beschreibung",
+    "descriptionPlaceholder": "Beschreibe, was dieses Playbook tut...",
+    "instructionsLabel": "Anweisungen",
+    "instructionsHint": "Erstelle nummerierte Schritt-für-Schritt-Anweisungen, denen der Assistent beim Ausführen dieses Playbooks folgt",
+    "editorHintMention": "für Aktionen/Dokumente",
+    "editorHintBlocks": "für Blöcke",
+    "editorHintUndo": "zum Rückgängigmachen",
+    "statusLabel": "Status",
+    "createdDate": "Erstellt: {date}",
+    "lastUpdated": "Zuletzt aktualisiert: {date}"
+  },
+  "edit": {
+    "title": "{name} bearbeiten",
+    "description": "Aktualisiere die Konfiguration deines Playbooks",
+    "headTitle": "Playbook bearbeiten - Hay.chat"
+  },
+  "create": {
+    "title": "Neu erstellen",
+    "description": "Lege automatisierte Gesprächsabläufe für deinen Assistenten fest",
+    "headTitle": "Playbook erstellen - Hay.chat",
+    "headDescription": "Erstelle ein neues Playbook für automatisierte Konversationen",
+    "editHeadDescription": "Bearbeite dein Playbook für automatisierte Konversationen"
+  },
+  "validation": {
+    "titleRequired": "Playbook-Titel ist erforderlich",
+    "titleMaxLength": "Der Playbook-Titel muss kürzer als 255 Zeichen sein",
+    "triggerRequired": "Auslöser ist erforderlich",
+    "triggerMaxLength": "Der Auslöser muss kürzer als 255 Zeichen sein"
+  },
+  "toast": {
+    "deleteSuccess": "Playbook erfolgreich gelöscht",
+    "deleteFailed": "Playbook konnte nicht gelöscht werden",
+    "updateSuccess": "Playbook erfolgreich aktualisiert",
+    "createSuccess": "Playbook erfolgreich erstellt",
+    "updateFailed": "Playbook konnte nicht aktualisiert werden. Bitte versuche es erneut.",
+    "createFailed": "Playbook konnte nicht erstellt werden. Bitte versuche es erneut.",
+    "loadFailed": "Playbooks konnten nicht geladen werden",
+    "playbookNotFound": "Playbook nicht gefunden",
+    "generateFailed": "Anweisungen konnten nicht generiert werden. Bitte versuche es erneut.",
+    "duplicateSuccess": "Playbook dupliziert",
+    "duplicateFailed": "Playbook konnte nicht dupliziert werden",
+    "archiveSuccess": "Playbook archiviert",
+    "restoreSuccess": "Playbook als Entwurf wiederhergestellt",
+    "statusFailed": "Playbook-Status konnte nicht aktualisiert werden"
+  },
+  "delete": {
+    "title": "Playbook löschen",
+    "confirmMessage": "Möchtest du \"{name}\" wirklich löschen? Das kann nicht rückgängig gemacht werden."
+  },
+  "versioning": {
+    "unsavedChanges": "Ungespeicherte Änderungen",
+    "saving": "Wird gespeichert...",
+    "saved": "Alle Änderungen gespeichert",
+    "saveError": "Speichern fehlgeschlagen",
+    "retry": "Erneut versuchen",
+    "publish": "Veröffentlichen",
+    "publishTitle": "Playbook veröffentlichen",
+    "publishDescription": "Dadurch ändert sich das Verhalten des Live-Assistenten. Der aktuelle Entwurf wird zur aktiven Version.",
+    "publishConfirm": "Jetzt veröffentlichen",
+    "publishNoteLabel": "Was hat sich geändert? (optional)",
+    "publishNotePlaceholder": "z. B. Schritte der Erstattungsrichtlinie aktualisiert...",
+    "publishSuccess": "Playbook erfolgreich veröffentlicht",
+    "publishFailed": "Playbook konnte nicht veröffentlicht werden",
+    "history": {
+      "button": "Versionsverlauf",
+      "title": "Versionsverlauf",
+      "description": "Alle Versionen dieses Playbooks ansehen",
+      "empty": "Noch keine Versionen",
+      "loadFailed": "Versionsverlauf konnte nicht geladen werden",
+      "status": {
+        "active": "Aktiv",
+        "draft": "Entwurf",
+        "archived": "Archiviert"
+      },
+      "rollback": "Wiederherstellen",
+      "rollbackTitle": "Version wiederherstellen",
+      "rollbackDescription": "Dadurch wird eine neue aktive Version auf Basis von v{version} erstellt. Die aktuelle aktive Version wird archiviert.",
+      "rollbackConfirm": "Version wiederherstellen",
+      "rollbackReasonLabel": "Grund (optional)",
+      "rollbackReasonPlaceholder": "z. B. Zurückgesetzt wegen falscher Anweisungen...",
+      "restoring": "Version wird wiederhergestellt...",
+      "rollbackSuccess": "Version erfolgreich wiederhergestellt",
+      "rollbackFailed": "Version konnte nicht wiederhergestellt werden",
+      "discard": "Verwerfen",
+      "discardTitle": "Entwurf verwerfen",
+      "discardDescription": "Dadurch wird der aktuelle Entwurf endgültig gelöscht und der Editor auf die aktive Version zurückgesetzt. Das kann nicht rückgängig gemacht werden.",
+      "discardConfirm": "Entwurf verwerfen",
+      "discardSuccess": "Entwurf verworfen",
+      "discardFailed": "Entwurf konnte nicht verworfen werden"
+    },
+    "testDraft": "Diesen Entwurf testen",
+    "replayDraft": "Vergangene Konversationen abspielen",
+    "diff": {
+      "compareWithActive": "Mit aktiver Version vergleichen",
+      "hide": "Änderungen ausblenden",
+      "against": "Änderungen im Vergleich zur aktiven Version (v{version})",
+      "neverPublished": "Nie veröffentlicht: alles unten ist neu",
+      "noChanges": "Gleiche Anweisungen wie in der aktiven Version",
+      "loadFailed": "Die Änderungen konnten nicht geladen werden"
+    }
+  },
+  "loading": {
+    "loadingPlaybook": "Playbook wird geladen...",
+    "playbookNotFound": "Playbook nicht gefunden"
+  },
+  "wizard": {
+    "title": "Playbook erstellen",
+    "description": "Folge den Schritten, um ein neues Playbook zu erstellen",
+    "headTitle": "Playbook erstellen - Hay.chat",
+    "steps": {
+      "purpose": "Zweck",
+      "actions": "Aktionen",
+      "documents": "Dokumente",
+      "boundaries": "Grenzen",
+      "generate": "Generieren"
+    },
+    "cancelDialog": {
+      "title": "Assistenten verlassen?",
+      "description": "Dein Fortschritt geht verloren. Möchtest du wirklich verlassen?"
+    },
+    "successDialog": {
+      "title": "Playbook erstellt",
+      "description": "Dein Playbook wurde erfolgreich erstellt. Was möchtest du als Nächstes tun?"
+    },
+    "purpose": {
+      "label": "Wofür ist dieses Playbook?",
+      "placeholder": "z. B. Erstattungsanfragen für Bestellungen der letzten 30 Tage bearbeiten",
+      "helperText": "Beschreibe, was dieses Playbook lösen oder automatisieren soll. Empfohlen sind 1–3 Sätze.",
+      "tipsTitle": "Tipps für eine gute Beschreibung",
+      "tipsFocus": "Konzentriere dich auf das konkrete Problem oder die Aufgabe, die dieses Playbook übernehmen soll",
+      "tipsMention": "Nenne, wer dabei typischerweise Hilfe braucht (z. B. Kunden, internes Team)",
+      "tipsOutcomes": "Nenne wichtige erwartete Ergebnisse (z. B. Erstattung auslösen, an Vorgesetzte eskalieren)"
+    },
+    "actions": {
+      "label": "Welche Aktionen darf dieses Playbook ausführen?",
+      "helperText": "Wähle die Tools aus, die dieses Playbook verwenden darf. Ist keines ausgewählt, beantwortet das Playbook nur Fragen.",
+      "errorLoadTools": "Verfügbare Tools konnten nicht geladen werden. Bitte versuche es später erneut.",
+      "noTools": "Noch keine Integrationen verbunden. Dieses Playbook beantwortet nur Fragen, bis du in den Einstellungen Integrationen verbindest."
+    },
+    "documents": {
+      "label": "Welche Dokumente soll dieses Playbook verwenden?",
+      "helperText": "Wähle Dokumente aus, um das Playbook auf deine Wissensdatenbank zu stützen. Du kannst diesen Schritt überspringen, wenn keine Dokumente nötig sind.",
+      "errorLoad": "Dokumente konnten nicht geladen werden. Bitte versuche es später erneut.",
+      "noDocuments": "Keine Dokumente gefunden. Du kannst ohne Dokumente fortfahren – das Playbook stützt sich dann nur auf deine Anweisungen.",
+      "suggestedTitle": "Vorschläge für dich",
+      "suggestedHint": "Basierend auf deiner Playbook-Beschreibung",
+      "allDocumentsTitle": "Alle Dokumente",
+      "filterPlaceholder": "Dokumente filtern...",
+      "documentsSelected": "{count} Dokument ausgewählt | {count} Dokumente ausgewählt"
+    },
+    "boundaries": {
+      "label": "Grenzen und Übergaberegeln festlegen",
+      "helperText": "Lege fest, wann das Playbook an einen Menschen übergeben soll und welche Themen es vermeiden soll.",
+      "whyMatters": "Warum das wichtig ist",
+      "warningText": "Klare Übergaberegeln verhindern, dass dein Playbook heikle Situationen übernimmt, die es nicht übernehmen sollte. Grenzen halten Antworten fokussiert und sicher.",
+      "escalationLabel": "Immer übergeben, wenn...",
+      "escalationPlaceholder": "z. B. der Kunde rechtliche Schritte erwähnt, eine Erstattung über 500 $ verlangt...",
+      "boundariesLabel": "Nie Fragen beantworten zu...",
+      "boundariesPlaceholder": "z. B. internen Unternehmensrichtlinien, Preisen der Konkurrenz...",
+      "acknowledgment": "Ich habe die Übergaberegeln und Grenzen geprüft",
+      "escalationExamples": {
+        "legal": "Rechtliche Drohungen",
+        "refund": "Erstattungsanfragen über 500 $",
+        "safety": "Sicherheitsbedenken",
+        "manager": "Kunde verlangt Vorgesetzten"
+      },
+      "boundaryExamples": {
+        "policies": "Interne Richtlinien",
+        "competitor": "Vergleiche mit der Konkurrenz",
+        "medical": "Medizinische/rechtliche Beratung",
+        "employee": "Mitarbeiterinformationen"
+      }
+    },
+    "generate": {
+      "summaryTitle": "Zusammenfassung",
+      "purposeLabel": "Zweck",
+      "actionsLabel": "Aktionen",
+      "actionsNone": "Keine (nur Antworten)",
+      "actionsSelected": "{count} ausgewählt",
+      "documentsLabel": "Dokumente",
+      "documentsNone": "Keine",
+      "documentsSelected": "{count} ausgewählt",
+      "boundariesLabel": "Grenzen",
+      "boundariesConfigured": "Konfiguriert",
+      "boundariesNone": "Keine festgelegt",
+      "readyText": "Bereit, die Anweisungen für dein Playbook auf Basis deiner Angaben zu generieren.",
+      "generateButton": "Anweisungen generieren",
+      "generatingText": "Anweisungen werden generiert...",
+      "generatingHint": "Das kann ein paar Sekunden dauern.",
+      "titleLabel": "Titel",
+      "triggerLabel": "Auslöser",
+      "descriptionLabel": "Beschreibung",
+      "instructionsLabel": "Anweisungen",
+      "startingPointText": "Das ist ein Ausgangspunkt. Im Editor kannst du alles verfeinern.",
+      "regenerateButton": "Neu generieren"
+    }
+  },
+  "editor": {
+    "titlePlaceholder": "Unbenanntes Playbook",
+    "documentLabel": "Playbook-Inhalt",
+    "detailsSection": "Details",
+    "actionsSection": "Verfügbare Aktionen",
+    "actionsHint": "Gib {'@'} im Inhalt ein, um eine Aktion oder ein Dokument einzufügen.",
+    "actionsLoading": "Aktionen werden geladen...",
+    "actionsEmpty": "Noch keine Aktionen verfügbar. Verbinde ein Plugin, um Aktionen hinzuzufügen.",
+    "actionsCount": "{count} Aktionen",
+    "actionsAdd": "Zum Playbook hinzufügen",
+    "actionsNoDescription": "Keine Beschreibung verfügbar.",
+    "metadataSection": "Info",
+    "dangerSection": "Gefahrenbereich"
+  },
+  "suggest": {
+    "title": "Playbook mit KI verbessern",
+    "descriptionConversation": "Analysiere diese Konversation und schlage Verbesserungen für das Playbook vor. Du kannst optional Feedback hinzufügen, um den Vorschlag zu steuern.",
+    "descriptionFeedback": "Beschreibe, was du ändern möchtest, und die KI schlägt eine überarbeitete Version der Anweisungen vor.",
+    "feedbackLabel": "Feedback",
+    "feedbackPlaceholderOptional": "Optional: Was soll konkret verbessert werden…",
+    "feedbackPlaceholderRequired": "Beschreibe, was du ändern möchtest…",
+    "selectionLabel": "Ausgewählter Text (Änderungen beschränken sich darauf)",
+    "loadingConversation": "Konversation wird analysiert und Verbesserungen werden entworfen…",
+    "loadingFeedback": "Anweisungen werden umgeschrieben…",
+    "analysisLabel": "Analyse",
+    "changesLabel": "Vorgeschlagene Änderungen",
+    "changeType": {
+      "added": "Hinzugefügt",
+      "modified": "Geändert",
+      "removed": "Entfernt"
+    },
+    "noChangesTitle": "Keine Änderungen empfohlen",
+    "noChangesText": "Die aktuellen Anweisungen decken dieses Szenario bereits gut ab.",
+    "staleWarning": "Der Entwurf hat sich geändert, seit dieser Vorschlag erstellt wurde. Beim Übernehmen wird der aktuelle Entwurf überschrieben – klicke zur Bestätigung erneut auf Übernehmen.",
+    "generate": "Vorschlag generieren",
+    "regenerate": "Neu generieren",
+    "discard": "Verwerfen",
+    "applyToDraft": "In Entwurf übernehmen",
+    "appliedToast": "Vorschlag in Entwurf übernommen",
+    "generateError": "Vorschlag konnte nicht generiert werden. Bitte versuche es erneut.",
+    "applyError": "Vorschlag konnte nicht übernommen werden.",
+    "improveButton": "Mit KI verbessern",
+    "improveFromConversation": "Playbook verbessern",
+    "openPlaybook": "Playbook öffnen",
+    "diff": {
+      "showHidden": "{count} ausgeblendete Zeilen anzeigen"
+    }
+  },
+  "templates": {
+    "button": "Aus Vorlage",
+    "loadFailed": "Vorlagen konnten nicht geladen werden",
+    "created": "Playbook-Entwurf aus der Vorlage erstellt. Prüfe ihn und aktiviere ihn dann.",
+    "createFailed": "Playbook konnte nicht aus der Vorlage erstellt werden"
+  }
+}

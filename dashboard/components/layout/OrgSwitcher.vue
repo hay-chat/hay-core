@@ -3,7 +3,7 @@
     <DropdownMenuTrigger as-child>
       <button
         v-if="userStore.activeOrganization"
-        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+        class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm transition-colors hover:bg-accent hover:text-accent-foreground"
       >
         <div
           v-if="userStore.activeOrganization.logo"
@@ -33,14 +33,14 @@
             />
           </svg>
         </div>
-        <div class="flex-1 text-left">
+        <div class="flex-1 text-start">
           <div class="flex items-center gap-2">
             <p class="font-semibold truncate">
               {{ userStore.activeOrganization.name }}
             </p>
           </div>
         </div>
-        <ChevronsUpDown class="ml-auto size-4 flex-shrink-0" />
+        <ChevronsUpDown class="ms-auto size-4 flex-shrink-0" />
       </button>
     </DropdownMenuTrigger>
     <DropdownMenuContent class="w-[280px]" align="start" side="bottom">
@@ -72,7 +72,7 @@
         >
           {{ organization.name.charAt(0) }}
         </div>
-        <div class="font-medium truncate flex-1 min-w-0 text-left">
+        <div class="font-medium truncate flex-1 min-w-0 text-start">
           {{ organization.name }}
           <span v-if="organization.role" class="text-xs text-neutral-muted capitalize">
             {{ organization.role }}

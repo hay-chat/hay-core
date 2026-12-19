@@ -2,27 +2,27 @@
   <Page :title="$t('documents.page.title')" :description="$t('documents.page.description')">
     <!-- Page Header -->
     <template #header>
-      <div class="mt-4 sm:mt-0 flex space-x-3">
+      <div class="mt-4 sm:mt-0 flex space-x-3 rtl:space-x-reverse">
         <RefreshIndicator :active="refreshing" class="self-center" />
         <Button variant="outline" :disabled="loading" @click="refreshData">
-          <RefreshCw class="mr-2 h-4 w-4" />
+          <RefreshCw class="me-2 h-4 w-4" />
           {{ $t("documents.actions.refresh") }}
         </Button>
         <NuxtLink to="/documents/sources">
           <Button variant="outline">
-            <Plug class="mr-2 h-4 w-4" />
+            <Plug class="me-2 h-4 w-4" />
             {{ $t("documents.actions.connectedSources") }}
           </Button>
         </NuxtLink>
         <NuxtLink to="/documents/new">
           <Button variant="outline">
-            <FilePlus class="mr-2 h-4 w-4" />
+            <FilePlus class="me-2 h-4 w-4" />
             {{ $t("documents.actions.writeDocument") }}
           </Button>
         </NuxtLink>
         <NuxtLink to="/documents/import">
           <Button>
-            <Upload class="mr-2 h-4 w-4" />
+            <Upload class="me-2 h-4 w-4" />
             {{ $t("documents.actions.importDocument") }}
           </Button>
         </NuxtLink>
@@ -36,7 +36,7 @@
           <Input
             v-model="searchQuery"
             :placeholder="$t('documents.search.placeholder')"
-            class="pl-10"
+            class="ps-10"
             :icon-start="Search"
             @keyup.enter="searchDocuments"
           />
@@ -99,12 +99,12 @@
             </p>
           </div>
         </div>
-        <div class="flex space-x-2">
+        <div class="flex space-x-2 rtl:space-x-reverse">
           <Button variant="outline" size="sm" @click="viewFailedDocuments">
             {{ $t("documents.actions.viewFailed") }}
           </Button>
           <Button size="sm" :disabled="retryingAll" @click="retryAllFailed">
-            <RotateCw class="mr-2 h-4 w-4" :class="{ 'animate-spin': retryingAll }" />
+            <RotateCw class="me-2 h-4 w-4" :class="{ 'animate-spin': retryingAll }" />
             {{ retryingAll ? $t("documents.actions.retrying") : $t("documents.actions.retryAll") }}
           </Button>
         </div>
@@ -123,17 +123,17 @@
             )
           }}
         </p>
-        <div class="flex space-x-2">
+        <div class="flex space-x-2 rtl:space-x-reverse">
           <Button variant="outline" size="sm" @click="bulkArchive">
-            <Archive class="mr-2 h-4 w-4" />
+            <Archive class="me-2 h-4 w-4" />
             {{ $t("documents.actions.archive") }}
           </Button>
           <Button variant="outline" size="sm" @click="bulkDownload">
-            <Download class="mr-2 h-4 w-4" />
+            <Download class="me-2 h-4 w-4" />
             {{ $t("documents.actions.download") }}
           </Button>
           <Button variant="destructive" size="sm" @click="bulkDelete">
-            <Trash2 class="mr-2 h-4 w-4" />
+            <Trash2 class="me-2 h-4 w-4" />
             {{ $t("documents.actions.delete") }}
           </Button>
         </div>
@@ -156,7 +156,7 @@
             <TableHead class="w-40">{{ $t("documents.table.source") }}</TableHead>
             <TableHead class="w-32">{{ $t("documents.table.status") }}</TableHead>
             <TableHead class="w-44">{{ $t("documents.table.lastModified") }}</TableHead>
-            <TableHead class="w-12 text-right" />
+            <TableHead class="w-12 text-end" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -232,7 +232,7 @@
               >
                 <div
                   :class="[
-                    'w-2 h-2 rounded-full mr-2',
+                    'w-2 h-2 rounded-full me-2',
                     document.status === 'published'
                       ? 'bg-green-600'
                       : document.status === 'processing'
@@ -250,7 +250,7 @@
             <TableCell class="whitespace-nowrap">
               {{ formatDateTime(document.updatedAt) }}
             </TableCell>
-            <TableCell class="text-right">
+            <TableCell class="text-end">
               <DropdownMenu>
                 <DropdownMenuTrigger as-child>
                   <Button
@@ -264,37 +264,37 @@
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem @click="$router.push(`/documents/${document.id}`)">
-                    <Eye class="mr-2 h-4 w-4" />
+                    <Eye class="me-2 h-4 w-4" />
                     {{ $t("documents.actions.view") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     v-if="document.importMethod === 'web' && document.sourceUrl"
                     @click="visitSourcePage(document)"
                   >
-                    <ExternalLink class="mr-2 h-4 w-4" />
+                    <ExternalLink class="me-2 h-4 w-4" />
                     {{ $t("documents.actions.visitPage") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     v-else-if="document.hasAttachment"
                     @click="downloadDocument(document)"
                   >
-                    <Download class="mr-2 h-4 w-4" />
+                    <Download class="me-2 h-4 w-4" />
                     {{ $t("documents.actions.download") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem @click="editDocument(document)">
-                    <Edit class="mr-2 h-4 w-4" />
+                    <Edit class="me-2 h-4 w-4" />
                     {{ $t("documents.actions.edit") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     v-if="document.status === 'error'"
                     @click="retryDocument(document)"
                   >
-                    <RotateCw class="mr-2 h-4 w-4" />
+                    <RotateCw class="me-2 h-4 w-4" />
                     {{ $t("documents.actions.retryProcessing") }}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem @click="archiveDocument(document)">
-                    <Archive class="mr-2 h-4 w-4" />
+                    <Archive class="me-2 h-4 w-4" />
                     {{
                       document.status === "archived"
                         ? $t("documents.actions.unarchive")
@@ -305,7 +305,7 @@
                     class="text-destructive"
                     @click="() => deleteDocument(document)"
                   >
-                    <Trash2 class="mr-2 h-4 w-4" />
+                    <Trash2 class="me-2 h-4 w-4" />
                     {{ $t("documents.actions.delete") }}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -356,7 +356,9 @@
     <!-- Loading State -->
     <div v-if="loading" class="space-y-4">
       <div v-for="i in 5" :key="i" class="animate-pulse">
-        <div class="bg-background-tertiary rounded-lg p-4 flex items-center space-x-4">
+        <div
+          class="bg-background-tertiary rounded-lg p-4 flex items-center space-x-4 rtl:space-x-reverse"
+        >
           <div class="h-10 w-10 bg-neutral-muted/20 rounded" />
           <div class="flex-1 space-y-2">
             <div class="h-4 bg-neutral-muted/20 rounded w-1/4" />
@@ -411,7 +413,7 @@
               <input
                 type="file"
                 accept=".txt,.md,.pdf"
-                class="block w-full text-sm text-neutral-muted file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
+                class="block w-full text-sm text-neutral-muted file:me-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
                 @change="handleFileUpload"
               />
               <p class="text-xs text-neutral-muted mt-2">
@@ -420,7 +422,7 @@
             </div>
           </div>
 
-          <div class="flex justify-end space-x-2">
+          <div class="flex justify-end space-x-2 rtl:space-x-reverse">
             <Button variant="outline" @click="showUploadDialog = false">
               {{ $t("common.cancel") }}
             </Button>

@@ -66,7 +66,7 @@
           :name="row.lastSenderName ?? undefined"
           :src="isHuman(row) ? teamAvatar(row.lastSenderName) : assistantAvatarUrl"
         />
-        <span class="hay-home__row-text">
+        <span class="hay-home__row-text" dir="auto">
           <b v-if="row.status === 'open'">{{ senderLabel(row) }}:</b>
           {{ row.lastMessagePreview || t("attachment.file") }}
         </span>
@@ -86,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import { intlLocale } from "@/i18n/resolve";
 import { computed, nextTick, onMounted, ref } from "vue";
 import css from "./HomeView.css?inline";
 import Avatar from "./Avatar.vue";
@@ -142,7 +143,8 @@ const emit = defineEmits<{
   open: [conversationId: string];
 }>();
 
-const randomPart = globalThis.crypto.getRandomValues(new Uint32Array(1))[0]
+const randomPart = globalThis.crypto
+  .getRandomValues(new Uint32Array(1))[0]
   .toString(36)
   .slice(0, 6)
   .padEnd(6, "0");
@@ -178,11 +180,12 @@ function dateLabel(iso: string): string {
   const date = new Date(iso);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) {
-    return new Intl.DateTimeFormat(props.locale, { hour: "2-digit", minute: "2-digit" }).format(
-      date,
-    );
+    return new Intl.DateTimeFormat(intlLocale(props.locale), {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
   }
-  return new Intl.DateTimeFormat(props.locale, {
+  return new Intl.DateTimeFormat(intlLocale(props.locale), {
     day: "numeric",
     month: "short",
     year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",

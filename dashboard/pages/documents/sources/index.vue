@@ -4,14 +4,14 @@
     description="External knowledge sources that sync documents into Hay.chat."
   >
     <template #header>
-      <div class="mt-4 sm:mt-0 flex space-x-3">
+      <div class="mt-4 sm:mt-0 flex space-x-3 rtl:space-x-reverse">
         <Button variant="outline" :loading="loading" @click="refreshData">
-          <RefreshCw class="mr-2 h-4 w-4" />
+          <RefreshCw class="me-2 h-4 w-4" />
           Refresh
         </Button>
         <NuxtLink to="/documents/import">
           <Button>
-            <Plus class="mr-2 h-4 w-4" />
+            <Plus class="me-2 h-4 w-4" />
             Connect a source
           </Button>
         </NuxtLink>
@@ -87,11 +87,11 @@
             >
               <Loader2
                 v-if="source.lastSyncStatus === 'running'"
-                class="h-3 w-3 mr-1.5 animate-spin"
+                class="h-3 w-3 me-1.5 animate-spin"
               />
               <div
                 v-else
-                :class="['w-2 h-2 rounded-full mr-1.5', statusDotClass(source.lastSyncStatus)]"
+                :class="['w-2 h-2 rounded-full me-1.5', statusDotClass(source.lastSyncStatus)]"
               />
               {{ statusLabel(source.lastSyncStatus) }}
             </div>
@@ -134,14 +134,14 @@
           >
             <RefreshCw
               v-if="!syncingIds.has(source.id) && source.lastSyncStatus !== 'running'"
-              class="mr-2 h-3.5 w-3.5"
+              class="me-2 h-3.5 w-3.5"
             />
             Sync now
           </Button>
           <NuxtLink :to="`/documents/sources/${source.id}`">
             <Button variant="ghost" size="sm">
               Open
-              <ArrowRight class="ml-1.5 h-3.5 w-3.5" />
+              <ArrowRight class="rtl:-scale-x-100 ms-1.5 h-3.5 w-3.5" />
             </Button>
           </NuxtLink>
         </CardFooter>

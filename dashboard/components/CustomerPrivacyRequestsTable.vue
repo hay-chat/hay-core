@@ -3,7 +3,7 @@
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center py-8">
       <Loader2 class="h-6 w-6 animate-spin text-neutral-muted" />
-      <span class="ml-2 text-neutral-muted">Loading requests...</span>
+      <span class="ms-2 text-neutral-muted">Loading requests...</span>
     </div>
 
     <!-- Empty State -->
@@ -29,14 +29,14 @@
             <TableHead>Status</TableHead>
             <TableHead>Created</TableHead>
             <TableHead>Completed</TableHead>
-            <TableHead class="text-right">Actions</TableHead>
+            <TableHead class="text-end">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           <TableRow v-for="request in requests" :key="request.id">
             <!-- Type -->
             <TableCell>
-              <div class="flex items-center space-x-2">
+              <div class="flex items-center space-x-2 rtl:space-x-reverse">
                 <div
                   :class="{
                     'bg-blue-100': request.type === 'export',
@@ -92,14 +92,14 @@
             </TableCell>
 
             <!-- Actions -->
-            <TableCell class="text-right">
+            <TableCell class="text-end">
               <Button
                 v-if="request.status === 'completed' && request.type === 'export'"
                 variant="ghost"
                 size="sm"
                 @click="viewDetails(request.id)"
               >
-                <Eye class="h-4 w-4 mr-1" />
+                <Eye class="h-4 w-4 me-1" />
                 View
               </Button>
               <Button
@@ -108,11 +108,11 @@
                 size="sm"
                 disabled
               >
-                <Clock class="h-4 w-4 mr-1" />
+                <Clock class="h-4 w-4 me-1" />
                 Pending
               </Button>
               <Button v-else variant="ghost" size="sm" @click="viewDetails(request.id)">
-                <Eye class="h-4 w-4 mr-1" />
+                <Eye class="h-4 w-4 me-1" />
                 Details
               </Button>
             </TableCell>

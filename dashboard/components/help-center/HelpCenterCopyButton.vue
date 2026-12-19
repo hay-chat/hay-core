@@ -1,7 +1,7 @@
 <template>
   <Button variant="outline" size="sm" :aria-label="label" @click="copyValue">
-    <Check v-if="copied" class="h-3 w-3" :class="{ 'mr-1': !iconOnly }" />
-    <Copy v-else class="h-3 w-3" :class="{ 'mr-1': !iconOnly }" />
+    <Check v-if="copied" class="h-3 w-3" :class="{ 'me-1': !iconOnly }" />
+    <Copy v-else class="h-3 w-3" :class="{ 'me-1': !iconOnly }" />
     <span :class="{ 'sr-only': iconOnly }" aria-live="polite">
       {{ copied ? $t("helpCenter.copied") : $t("helpCenter.copy") }}
     </span>

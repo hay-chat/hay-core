@@ -11,8 +11,8 @@ const locales = Object.entries(modules).map(([path, mod]) => [
 ]) as [string, Record<string, string>][];
 
 describe("widget locales", () => {
-  it("ships all 13 locales", () => {
-    expect(locales).toHaveLength(13);
+  it("ships all 14 locales", () => {
+    expect(locales).toHaveLength(14);
   });
 
   it.each(locales)("%s defines every key en-us defines", (_name, messages) => {
@@ -36,6 +36,21 @@ describe("widget locales", () => {
   );
 });
 
+describe("resolveLocale and localeDir", () => {
+  it("maps any Arabic tag to ar-sa", async () => {
+    const { resolveLocale } = await import("../resolve");
+    expect(resolveLocale("ar")).toBe("ar-sa");
+    expect(resolveLocale("ar-EG")).toBe("ar-sa");
+    expect(resolveLocale("ar-AE")).toBe("ar-sa");
+  });
+
+  it("is right to left for Arabic, Hebrew, Persian and Urdu only", async () => {
+    const { localeDir } = await import("../resolve");
+    for (const tag of ["ar-sa", "AR", "he-IL", "fa", "ur-PK"]) expect(localeDir(tag)).toBe("rtl");
+    for (const tag of ["en-us", "tr-tr", "fr", "zh-cn"]) expect(localeDir(tag)).toBe("ltr");
+  });
+});
+
 describe("loadTranslations (one locale chunk per visitor)", () => {
   it("loads the configured locale", async () => {
     const { loadTranslations } = await import("../index");
@@ -51,5 +66,18 @@ describe("loadTranslations (one locale chunk per visitor)", () => {
     Object.defineProperty(navigator, "language", { value: "xx-XX", configurable: true });
     expect(await loadTranslations("xx")).toBe(enUs);
     Object.defineProperty(navigator, "language", { value: original, configurable: true });
+  });
+});
+
+describe("intlLocale", () => {
+  it("formats Arabic dates with Western digits and the Gregorian calendar", async () => {
+    const { intlLocale } = await import("../resolve");
+    const date = new Date("2026-12-08T12:00:00Z");
+    const text = new Intl.DateTimeFormat(intlLocale("ar-sa"), {
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+    expect(text).toBe("8");
+    expect(intlLocale("en-us")).toBe("en-us");
   });
 });

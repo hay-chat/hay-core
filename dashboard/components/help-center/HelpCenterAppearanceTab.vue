@@ -90,7 +90,7 @@
               :aria-pressed="width === option"
               @click="width = option"
             >
-              <component :is="option === 'desktop' ? Monitor : Smartphone" class="mr-1 h-4 w-4" />
+              <component :is="option === 'desktop' ? Monitor : Smartphone" class="me-1 h-4 w-4" />
               {{ $t(`helpCenter.appearance.${option}`) }}
             </Button>
           </div>
@@ -123,7 +123,7 @@
             >
               <span v-for="dot in 3" :key="dot" class="h-2 w-2 rounded-full bg-neutral-300" />
               <span
-                class="ml-2 min-w-0 flex-1 truncate rounded bg-white px-2 py-0.5 text-[10px] text-neutral-muted"
+                class="ms-2 min-w-0 flex-1 truncate rounded bg-white px-2 py-0.5 text-[10px] text-neutral-muted"
               >
                 {{ siteHost }}
               </span>

@@ -12,7 +12,7 @@
             }}</CardDescription>
           </div>
           <Button v-if="userStore.isAdmin" @click="inviteDialogOpen = true">
-            <UserPlus class="h-4 w-4 mr-2" />
+            <UserPlus class="h-4 w-4 me-2" />
             {{ $t("users.inviteMember") }}
           </Button>
         </div>
@@ -91,7 +91,7 @@
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem @click="openRoleDialog(member)">
-                    <Shield class="h-4 w-4 mr-2" />
+                    <Shield class="h-4 w-4 me-2" />
                     {{ $t("users.changeRole") }}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -99,7 +99,7 @@
                     class="text-destructive"
                     @click="openRemoveMemberDialog(member)"
                   >
-                    <Trash2 class="h-4 w-4 mr-2" />
+                    <Trash2 class="h-4 w-4 me-2" />
                     {{ $t("users.removeMember") }}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -124,7 +124,7 @@
           </div>
           <div class="flex items-center gap-2">
             <Button variant="outline" size="sm" :disabled="currentPage === 1" @click="prevPage">
-              <ChevronLeft class="h-4 w-4 mr-1" />
+              <ChevronLeft class="rtl:-scale-x-100 h-4 w-4 me-1" />
               {{ $t("users.previous") }}
             </Button>
 
@@ -148,7 +148,7 @@
               @click="nextPage"
             >
               {{ $t("users.next") }}
-              <ChevronRight class="h-4 w-4 ml-1" />
+              <ChevronRight class="rtl:-scale-x-100 h-4 w-4 ms-1" />
             </Button>
           </div>
         </div>

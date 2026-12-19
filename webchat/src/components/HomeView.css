@@ -95,7 +95,7 @@
 .hay-home__ask {
   width: 100%;
   margin-top: 8px;
-  text-align: left;
+  text-align: start;
 }
 
 .hay-home__ask .hay-composer__field {
@@ -135,7 +135,7 @@
   border-radius: 12px;
   background: transparent;
   color: var(--hay-text);
-  text-align: left;
+  text-align: start;
 }
 
 .hay-home__row--open {

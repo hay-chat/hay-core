@@ -2,7 +2,7 @@
   <Page :title="$t('channels.title')" :description="$t('channels.description')">
     <template #header>
       <Button variant="outline" size="sm" @click="goToMarketplace">
-        <Store class="h-4 w-4 mr-2" />
+        <Store class="h-4 w-4 me-2" />
         {{ $t("channels.browseMarketplace") }}
       </Button>
     </template>
@@ -16,14 +16,14 @@
       >
         <Card class="h-full cursor-pointer transition-colors hover:border-primary/50">
           <CardContent class="p-4">
-            <div class="flex items-start space-x-4">
+            <div class="flex items-start space-x-4 rtl:space-x-reverse">
               <div
                 class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#e8f3ff] text-primary"
               >
                 <MessageCircle class="h-6 w-6" aria-hidden="true" />
               </div>
               <div class="min-w-0 flex-1">
-                <div class="flex items-center space-x-2">
+                <div class="flex items-center space-x-2 rtl:space-x-reverse">
                   <h4 class="truncate font-medium">{{ $t("webchat.title") }}</h4>
                   <WebchatStatusPill v-if="webchatStatus" :status="webchatStatus" />
                 </div>
@@ -42,7 +42,7 @@
           @click="openPluginSettings(plugin.id)"
         >
           <CardContent class="p-4">
-            <div class="flex items-start space-x-4">
+            <div class="flex items-start space-x-4 rtl:space-x-reverse">
               <div
                 class="w-12 h-12 rounded-lg overflow-hidden bg-neutral-muted flex items-center justify-center shrink-0"
               >
@@ -55,7 +55,7 @@
                 <Radio class="h-6 w-6 text-neutral-muted hidden" />
               </div>
               <div class="flex-1 min-w-0">
-                <div class="flex items-center space-x-2">
+                <div class="flex items-center space-x-2 rtl:space-x-reverse">
                   <h4 class="font-medium truncate">{{ plugin.name }}</h4>
                   <Badge variant="default" class="text-xs">{{ $t("common.enabled") }}</Badge>
                 </div>
@@ -71,7 +71,7 @@
       <!-- Add a channel: always last -->
       <NuxtLink
         to="/integrations/marketplace"
-        class="flex min-h-[88px] items-center gap-4 rounded-lg border border-dashed border-neutral-300 p-4 text-left transition-colors hover:border-neutral-400 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        class="flex min-h-[88px] items-center gap-4 rounded-lg border border-dashed border-neutral-300 p-4 text-start transition-colors hover:border-neutral-400 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         data-testid="channel-add"
       >
         <span

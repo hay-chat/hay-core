@@ -51,7 +51,7 @@
           </p>
         </div>
       </div>
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:pl-8">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:ps-8">
         <div class="w-full sm:max-w-xs">
           <LanguageSelect
             v-model="automaticLanguage"

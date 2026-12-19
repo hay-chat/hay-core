@@ -174,7 +174,7 @@ defineExpose({
 .tiptap-editor-content ul,
 .tiptap-editor-content ol {
   margin-bottom: 0.5rem;
-  padding-left: 1.5rem;
+  padding-inline-start: 1.5rem;
 }
 
 .tiptap-editor-content li {

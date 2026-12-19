@@ -1,0 +1,187 @@
+{
+  "analytics": {
+    "page": {
+      "title": "Statistiques",
+      "description": "Les performances de l'IA : ce qu'elle résout, ce qu'elle transfère à votre équipe et la note que lui donnent les clients.",
+      "seoTitle": "Statistiques - Hay.chat"
+    },
+    "actions": {
+      "refresh": "Actualiser",
+      "export": "Exporter en CSV"
+    },
+    "tabs": {
+      "overview": "Vue d'ensemble",
+      "csat": "CSAT",
+      "handoffs": "Transferts",
+      "topics": "Sujets",
+      "playbooks": "Playbooks"
+    },
+    "comparisonNote": "Comptabilisé selon le jour de fermeture de la conversation. Les évolutions sont comparées à la période de même durée qui précède.",
+    "vsPrevious": "par rapport à la période précédente",
+    "noPrevious": "Aucune donnée de comparaison",
+    "loadFailed": "Impossible de charger ce rapport.",
+    "retry": "Réessayer",
+    "exportFailed": "L'export a échoué",
+    "empty": {
+      "title": "Aucune conversation fermée sur cette période",
+      "description": "Choisissez une période plus longue, ou revenez une fois que des conversations auront été fermées."
+    },
+    "table": {
+      "closes": "Fermées",
+      "aiResolutionRate": "Taux de résolution par l'IA",
+      "handoffRate": "Taux de transfert",
+      "csat": "CSAT"
+    },
+    "overview": {
+      "aiResolutionRate": "Taux de résolution par l'IA",
+      "aiResolved": "Résolues par l'IA",
+      "closes": "Conversations fermées",
+      "handoffRate": "Taux de transfert",
+      "trendTitle": "Taux de résolution par l'IA par jour",
+      "trendDescription": "Part des conversations fermées chaque jour que l'IA a résolues",
+      "outcomesTitle": "Issue des conversations",
+      "outcomesDescription": "Chaque conversation fermée reçoit une issue",
+      "definition": "Le taux de résolution par l'IA correspond aux conversations résolues par l'IA, divisées par l'ensemble des conversations fermées. Les tests et le spam sont exclus. Une résolution cesse d'être comptée si le client revient dans les 72 heures ou si votre équipe l'exclut : ce chiffre correspond donc aux résolutions de votre page Utilisation."
+    },
+    "outcomes": {
+      "confirmed": {
+        "label": "Confirmée",
+        "description": "L'IA l'a résolue et le client l'a confirmé."
+      },
+      "assumed": {
+        "label": "Présumée",
+        "description": "L'IA a répondu et le client n'est pas revenu."
+      },
+      "assisted": {
+        "label": "Transfert prévu",
+        "description": "Un playbook a demandé à l'IA de la transmettre à votre équipe."
+      },
+      "human": {
+        "label": "Résolue par votre équipe",
+        "description": "L'IA n'a pas pu la résoudre et une personne l'a fait."
+      },
+      "unhappy": {
+        "label": "Insatisfait",
+        "description": "Le client a indiqué que la réponse ne l'avait pas aidé."
+      },
+      "abandoned": {
+        "label": "Abandonnée",
+        "description": "Pas de vraie question, ou elle s'est terminée sans vraie réponse."
+      }
+    },
+    "csat": {
+      "average": "Note moyenne",
+      "responseRate": "Taux de réponse",
+      "aiAverage": "IA seule",
+      "humanAverage": "Avec votre équipe",
+      "ratings": "{count} notes",
+      "trendTitle": "Note moyenne par jour",
+      "trendDescription": "Selon le jour où le client a noté",
+      "distributionTitle": "Notes par score",
+      "lowScoresTitle": "Notes basses",
+      "lowScoresDescription": "Conversations notées 1 ou 2, les plus basses en premier",
+      "noLowScores": "Aucune conversation n'a été notée 1 ou 2 sur cette période.",
+      "untitled": "Conversation sans titre",
+      "ai": "IA seule",
+      "human": "Avec votre équipe",
+      "columns": {
+        "conversation": "Conversation",
+        "rating": "Note",
+        "handledBy": "Traitée par",
+        "ratedAt": "Notée le"
+      },
+      "emptyTitle": "Aucune note sur cette période",
+      "emptyDescription": "{count} conversations webchat ont été fermées et aucune n'a été notée. Vérifiez que la question d'évaluation est activée dans Paramètres, Webchat.",
+      "definition": "Les notes proviennent de la question que le widget web pose à la fin d'une conversation, de 1 à 5. Les autres canaux ne la posent pas encore. Le taux de réponse correspond aux conversations notées divisées par les conversations webchat fermées."
+    },
+    "handoffs": {
+      "title": "Transferts",
+      "rate": "Taux de transfert",
+      "reasonsTitle": "Pourquoi l'IA a transféré",
+      "reasonsDescription": "Les plus fréquents en premier",
+      "trendTitle": "Transferts par jour",
+      "trendDescription": "Conversations fermées qui sont arrivées à votre équipe",
+      "columns": {
+        "reason": "Motif",
+        "category": "Type",
+        "count": "Transferts",
+        "share": "Part"
+      },
+      "categories": {
+        "planned": { "label": "Prévu" },
+        "customer_asked": { "label": "Demandé par le client" },
+        "fallback": { "label": "Solution de repli" },
+        "not_recorded": { "label": "Non enregistré" }
+      },
+      "reasons": {
+        "playbook": {
+          "label": "Étape de playbook",
+          "description": "Le playbook indique de transmettre à une personne."
+        },
+        "customer_request": {
+          "label": "Le client a demandé une personne",
+          "description": "Le client a demandé à parler à quelqu'un."
+        },
+        "low_confidence": {
+          "label": "Réponse incertaine",
+          "description": "L'IA n'a pas pu appuyer sa réponse sur vos connaissances."
+        },
+        "company_interest": {
+          "label": "Protection de votre entreprise",
+          "description": "La réponse aurait pu aller à l'encontre de vos intérêts."
+        },
+        "action_claim": {
+          "label": "Action non effectuée",
+          "description": "La réponse affirmait une action que l'IA n'avait pas effectuée."
+        },
+        "broken_link": {
+          "label": "Lien cassé",
+          "description": "La réponse renvoyait vers une page qui n'existe pas."
+        },
+        "unverified_date": {
+          "label": "Date non vérifiée",
+          "description": "La réponse donnait une date que l'IA n'a pas pu confirmer."
+        },
+        "unanswered_fact": {
+          "label": "Information manquante",
+          "description": "L'IA avait besoin d'une information dont elle ne dispose pas."
+        },
+        "ai_unavailable": {
+          "label": "IA indisponible",
+          "description": "Le fournisseur d'IA était en panne ou le budget quotidien était épuisé."
+        },
+        "planning_exhausted": {
+          "label": "Trop d'étapes",
+          "description": "L'IA n'a pas pu terminer la réponse dans le nombre d'étapes autorisé."
+        },
+        "ai_decision": {
+          "label": "L'IA a choisi de transférer",
+          "description": "L'IA a estimé qu'une personne devait prendre le relais."
+        },
+        "not_recorded": {
+          "label": "Non enregistré",
+          "description": "Antérieur à l'enregistrement des motifs, ou un coéquipier a pris la conversation en charge."
+        }
+      },
+      "notRecordedNote": "{count} transferts n'ont pas de motif : ils ont eu lieu avant que les motifs ne soient enregistrés, ou un coéquipier a pris la conversation en charge.",
+      "emptyTitle": "Aucun transfert sur cette période",
+      "emptyDescription": "Aucune conversation fermée n'est arrivée à votre équipe."
+    },
+    "topics": {
+      "title": "Sujets",
+      "column": "Sujet",
+      "coverage": "{labelled} conversations fermées sur {closes} ont un sujet",
+      "emptyTitle": "Aucun sujet sur cette période",
+      "emptyDescription": "Les sujets proviennent du bilan que l'IA rédige à la fermeture d'une conversation.",
+      "definition": "Le sujet est le ou les deux mots que le bilan de fermeture attribue à chaque conversation. Les formulations proches ne sont pas encore fusionnées : « expédition » et « livraison » apparaissent donc comme deux sujets. Le CSAT est la note moyenne, avec le nombre de notes entre parenthèses."
+    },
+    "playbooks": {
+      "title": "Playbooks",
+      "description": "Issue des conversations, selon le playbook qui les a traitées",
+      "column": "Playbook",
+      "none": "Aucun playbook",
+      "deleted": "Playbook supprimé",
+      "definition": "Une conversation est comptée pour le playbook sur lequel elle se trouvait à sa fermeture. Le CSAT est la note moyenne, avec le nombre de notes entre parenthèses."
+    }
+  }
+}

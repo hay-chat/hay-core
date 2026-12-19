@@ -134,6 +134,9 @@ const strengthPercentage = computed(() => {
 });
 
 const requirementClass = (met: boolean) => {
-  return ["flex items-center space-x-2 text-xs", met ? "text-green-600" : "text-neutral-muted"];
+  return [
+    "flex items-center space-x-2 text-xs rtl:space-x-reverse",
+    met ? "text-green-600" : "text-neutral-muted",
+  ];
 };
 </script>

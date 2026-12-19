@@ -21,7 +21,7 @@
         >
           <AccordionHeader>
             <AccordionTrigger
-              class="group flex w-full items-center gap-2 p-2 text-left transition-colors hover:bg-muted"
+              class="group flex w-full items-center gap-2 p-2 text-start transition-colors hover:bg-muted"
             >
               <img
                 v-if="!failedThumbnails.includes(group.pluginId)"
@@ -50,7 +50,7 @@
               >
                 <AccordionHeader>
                   <AccordionTrigger
-                    class="group flex w-full items-center gap-1.5 p-2.5 text-left transition-colors hover:bg-muted"
+                    class="group flex w-full items-center gap-1.5 p-2.5 text-start transition-colors hover:bg-muted"
                   >
                     <TooltipRoot>
                       <TooltipTrigger as-child>
@@ -85,7 +85,7 @@
                     {{ t("editor.actionsNoDescription") }}
                   </p>
                   <Button size="sm" class="w-full" @click="emit('add', tool)">
-                    <Plus class="mr-1.5 h-3.5 w-3.5" />
+                    <Plus class="me-1.5 h-3.5 w-3.5" />
                     {{ t("editor.actionsAdd") }}
                   </Button>
                 </AccordionContent>

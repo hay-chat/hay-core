@@ -24,11 +24,11 @@
     </div>
 
     <div v-else class="feedback-submitted">
-      <Check class="h-3 w-3 text-green-600 mr-1" />
+      <Check class="h-3 w-3 text-green-600 me-1" />
       <span class="text-xs text-neutral-muted">Feedback recorded</span>
       <a
         href="javascript:void(0)"
-        class="text-xs ml-1 underline text-primary"
+        class="text-xs ms-1 underline text-primary"
         @click="resetFeedback"
       >
         Edit
@@ -49,7 +49,7 @@
                 @click="pendingRating = FeedbackRating.GOOD"
               >
                 <ThumbsUp
-                  class="h-4 w-4 mr-2"
+                  class="h-4 w-4 me-2"
                   :class="{ 'text-green-600': pendingRating === FeedbackRating.GOOD }"
                 />
                 Good
@@ -61,7 +61,7 @@
                 @click="pendingRating = FeedbackRating.BAD"
               >
                 <ThumbsDown
-                  class="h-4 w-4 mr-2"
+                  class="h-4 w-4 me-2"
                   :class="{ 'text-red-600': pendingRating === FeedbackRating.BAD }"
                 />
                 Bad

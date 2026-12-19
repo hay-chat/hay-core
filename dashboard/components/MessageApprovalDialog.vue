@@ -105,7 +105,7 @@
       <DialogFooter>
         <template #secondary>
           <Button variant="destructive" :disabled="loading" @click="handleBlock">
-            <Ban class="h-4 w-4 mr-2" />
+            <Ban class="h-4 w-4 me-2" />
             {{ t("conversations.draftApproval.blockMessage") }}
           </Button>
         </template>
@@ -118,7 +118,7 @@
             :disabled="loading || !editedContent.trim()"
             @click="handleApprove"
           >
-            <Check class="h-4 w-4 mr-2" />
+            <Check class="h-4 w-4 me-2" />
             {{
               isEdited
                 ? t("conversations.draftApproval.approveEdited")

@@ -14,7 +14,7 @@
               :aria-label="$t('conversations.detail.exitPlayground')"
               @click="exitPlayground"
             >
-              <X class="h-4 w-4 sm:mr-2" />
+              <X class="h-4 w-4 sm:me-2" />
               <span class="hidden sm:inline">{{ $t("conversations.detail.exitPlayground") }}</span>
             </Button>
             <div class="min-w-0">
@@ -23,7 +23,7 @@
                   {{ $t("conversations.detail.playgroundTitle") }}
                 </h1>
                 <Badge variant="outline" class="text-xs max-sm:!hidden">
-                  <Info class="h-3 w-3 mr-1" />
+                  <Info class="h-3 w-3 me-1" />
                   {{ $t("conversations.detail.autoSends") }}
                 </Badge>
                 <Badge
@@ -32,8 +32,8 @@
                   class="text-xs shrink-0"
                   data-testid="playground-action-mode"
                 >
-                  <FlaskConical v-if="!isLiveStore" class="h-3 w-3 mr-1" />
-                  <Zap v-else class="h-3 w-3 mr-1" />
+                  <FlaskConical v-if="!isLiveStore" class="h-3 w-3 me-1" />
+                  <Zap v-else class="h-3 w-3 me-1" />
                   {{
                     isLiveStore
                       ? $t("conversations.detail.liveStoreBadge")
@@ -60,7 +60,7 @@
             <!-- Desktop actions -->
             <div class="hidden md:flex items-center gap-2">
               <Button v-if="isLocalhost" variant="outline" size="sm" @click="copyConversationJson">
-                <Braces class="h-4 w-4 mr-2" />
+                <Braces class="h-4 w-4 me-2" />
                 Copy JSON
               </Button>
               <Button
@@ -69,7 +69,7 @@
                 size="sm"
                 @click="showSuggestDialog = true"
               >
-                <Sparkles class="h-4 w-4 mr-2" />
+                <Sparkles class="h-4 w-4 me-2" />
                 {{ $t("suggest.improveFromConversation") }}
               </Button>
               <Button
@@ -79,7 +79,7 @@
                 data-testid="improve-knowledge-button"
                 @click="showKnowledgeDialog = true"
               >
-                <BookOpen class="h-4 w-4 mr-2" />
+                <BookOpen class="h-4 w-4 me-2" />
                 {{ $t("knowledgeSuggest.improveFromConversation") }}
               </Button>
               <Button
@@ -101,7 +101,7 @@
                 :disabled="isResetting"
                 @click="resetConversation"
               >
-                <RefreshCw class="h-4 w-4 mr-2" />
+                <RefreshCw class="h-4 w-4 me-2" />
                 {{ $t("conversations.detail.newTest") }}
               </Button>
             </div>
@@ -118,7 +118,7 @@
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem :disabled="isResetting" @click="resetConversation">
-                  <RefreshCw class="mr-2 h-4 w-4" />
+                  <RefreshCw class="me-2 h-4 w-4" />
                   {{ $t("conversations.detail.newTest") }}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -126,7 +126,7 @@
                   :disabled="isSwitchingActionMode"
                   @click="toggleActionMode"
                 >
-                  <Zap class="mr-2 h-4 w-4" />
+                  <Zap class="me-2 h-4 w-4" />
                   {{
                     isLiveStore
                       ? $t("conversations.detail.useSimulatedActions")
@@ -134,18 +134,18 @@
                   }}
                 </DropdownMenuItem>
                 <DropdownMenuItem v-if="isLocalhost" @click="copyConversationJson">
-                  <Braces class="mr-2 h-4 w-4" />
+                  <Braces class="me-2 h-4 w-4" />
                   Copy JSON
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   v-if="conversation?.playbook_id"
                   @click="showSuggestDialog = true"
                 >
-                  <Sparkles class="mr-2 h-4 w-4" />
+                  <Sparkles class="me-2 h-4 w-4" />
                   {{ $t("suggest.improveFromConversation") }}
                 </DropdownMenuItem>
                 <DropdownMenuItem v-if="conversation" @click="showKnowledgeDialog = true">
-                  <BookOpen class="mr-2 h-4 w-4" />
+                  <BookOpen class="me-2 h-4 w-4" />
                   {{ $t("knowledgeSuggest.improveFromConversation") }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -172,7 +172,7 @@
               :aria-label="$t('conversations.detail.backToConversations')"
               @click="goBack"
             >
-              <ArrowLeft class="h-4 w-4 sm:mr-2" />
+              <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 sm:me-2" />
               <span class="hidden sm:inline">{{
                 $t("conversations.detail.backToConversations")
               }}</span>
@@ -198,12 +198,12 @@
               data-testid="customer-language"
               :title="$t('conversations.translation.customerLanguage')"
             >
-              <Languages class="h-3 w-3 mr-1" aria-hidden="true" />
+              <Languages class="h-3 w-3 me-1" aria-hidden="true" />
               <span class="sr-only">{{ $t("conversations.translation.customerLanguage") }}:</span>
               {{ languageName(customerLanguage, locale) }}
             </Badge>
             <Badge :variant="getStatusVariant(conversation?.status)">
-              <component :is="getStatusIcon(conversation?.status)" class="h-3 w-3 mr-1" />
+              <component :is="getStatusIcon(conversation?.status)" class="h-3 w-3 me-1" />
               {{ formatStatus(conversation?.status) }}
             </Badge>
             <Badge
@@ -211,7 +211,7 @@
               :variant="isTestMode ? 'default' : 'secondary'"
               class="bg-orange-100 text-orange-700 hover:bg-orange-200 max-sm:!hidden"
             >
-              <ShieldAlert class="h-3 w-3 mr-1" />
+              <ShieldAlert class="h-3 w-3 me-1" />
               {{
                 $t("conversations.detail.testMode", {
                   state: isTestMode
@@ -226,7 +226,7 @@
               data-testid="take-over-button"
               @click="takeOverConversation"
             >
-              <UserCheck class="h-4 w-4 mr-2" />
+              <UserCheck class="h-4 w-4 me-2" />
               {{ $t("conversations.detail.takeOver") }}
             </Button>
             <!-- Secondary actions -->
@@ -247,7 +247,7 @@
                   v-if="conversation?.playbook_id"
                   @click="showSuggestDialog = true"
                 >
-                  <Sparkles class="mr-2 h-4 w-4" />
+                  <Sparkles class="me-2 h-4 w-4" />
                   {{ $t("suggest.improveFromConversation") }}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -255,26 +255,26 @@
                   data-testid="improve-knowledge-button"
                   @click="showKnowledgeDialog = true"
                 >
-                  <BookOpen class="mr-2 h-4 w-4" />
+                  <BookOpen class="me-2 h-4 w-4" />
                   {{ $t("knowledgeSuggest.improveFromConversation") }}
                 </DropdownMenuItem>
                 <template v-if="userStore.canExportConversations">
                   <DropdownMenuSeparator />
                   <DropdownMenuItem :disabled="isExporting" @click="exportConversation('pdf')">
-                    <FileText class="mr-2 h-4 w-4" />
+                    <FileText class="me-2 h-4 w-4" />
                     {{ $t("conversations.detail.exportPdf") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem :disabled="isExporting" @click="exportConversation('csv')">
-                    <FileSpreadsheet class="mr-2 h-4 w-4" />
+                    <FileSpreadsheet class="me-2 h-4 w-4" />
                     {{ $t("conversations.detail.exportCsv") }}
                   </DropdownMenuItem>
                   <DropdownMenuItem data-testid="open-evidence-pack" @click="openEvidencePack">
-                    <FileCheck class="mr-2 h-4 w-4" />
+                    <FileCheck class="me-2 h-4 w-4" />
                     {{ $t("conversations.detail.evidencePack") }}
                   </DropdownMenuItem>
                 </template>
                 <DropdownMenuItem v-if="isLocalhost" @click="copyConversationJson">
-                  <Braces class="mr-2 h-4 w-4" />
+                  <Braces class="me-2 h-4 w-4" />
                   Copy JSON
                 </DropdownMenuItem>
                 <template v-if="conversation && !conversation.spam_flagged_at">
@@ -285,7 +285,7 @@
                     :disabled="isMarkingSpam"
                     @click="markSpam"
                   >
-                    <ShieldAlert class="mr-2 h-4 w-4" />
+                    <ShieldAlert class="me-2 h-4 w-4" />
                     {{ $t("home.spam.markSpam") }}
                   </DropdownMenuItem>
                 </template>
@@ -338,7 +338,7 @@
           <!-- Playground Loading State -->
           <div v-if="isPlaygroundMode && messagesLoading" class="space-y-4">
             <div v-for="i in 3" :key="i" class="animate-pulse">
-              <div class="flex space-x-3">
+              <div class="flex space-x-3 rtl:space-x-reverse">
                 <div class="w-8 h-8 bg-gray-200 rounded-full" />
                 <div class="flex-1">
                   <div class="h-3 bg-gray-200 rounded w-1/4 mb-2" />
@@ -379,11 +379,11 @@
 
           <!-- Agent Typing indicator (outside TransitionGroup) -->
           <div v-if="isPlaygroundMode">
-            <div v-if="isAgentTyping" class="flex space-x-3 max-w-2xl">
+            <div v-if="isAgentTyping" class="flex space-x-3 max-w-2xl rtl:space-x-reverse">
               <div class="w-8 h-8"></div>
               <div class="max-w-sm">
                 <div class="bg-background-tertiary p-3 rounded-lg">
-                  <div class="flex space-x-1">
+                  <div class="flex space-x-1 rtl:space-x-reverse">
                     <div class="w-1 h-1 bg-neutral-700 rounded-full animate-bounce" />
                     <div
                       class="w-1 h-1 bg-neutral-700 rounded-full animate-bounce"
@@ -402,7 +402,7 @@
           <!-- Regular Conversation Loading State -->
           <div v-else-if="loading" class="space-y-4">
             <div v-for="i in 5" :key="i" class="animate-pulse">
-              <div class="flex space-x-3">
+              <div class="flex space-x-3 rtl:space-x-reverse">
                 <div class="w-8 h-8 bg-gray-200 rounded-full" />
                 <div class="flex-1">
                   <div class="h-3 bg-gray-200 rounded w-1/4 mb-2" />
@@ -425,7 +425,7 @@
               <div
                 class="inline-flex items-center px-3 py-1 bg-background-tertiary rounded-full text-sm text-neutral-muted"
               >
-                <Clock class="h-3 w-3 mr-1" />
+                <Clock class="h-3 w-3 me-1" />
                 {{
                   $t("conversations.detail.conversationStarted", {
                     date: formatDateTime(conversation?.created_at),
@@ -467,13 +467,13 @@
             </TransitionGroup>
 
             <!-- Typing indicator -->
-            <div v-if="isTyping" class="flex space-x-3 max-w-2xl">
+            <div v-if="isTyping" class="flex space-x-3 max-w-2xl rtl:space-x-reverse">
               <div class="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
                 <Bot class="h-4 w-4 text-primary" />
               </div>
               <div class="flex-1">
                 <div class="bg-background-tertiary p-3 rounded-lg">
-                  <div class="flex space-x-1">
+                  <div class="flex space-x-1 rtl:space-x-reverse">
                     <div class="w-2 h-2 bg-neutral-muted/50 rounded-full animate-bounce" />
                     <div
                       class="w-2 h-2 bg-neutral-muted/50 rounded-full animate-bounce"
@@ -493,7 +493,7 @@
         <!-- Human Takeover Panel -->
         <div v-if="isTakenOverByCurrentUser" class="border-t bg-blue-50 p-4">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-center space-x-2">
+            <div class="flex items-center space-x-2 rtl:space-x-reverse">
               <UserCheck class="h-4 w-4 text-blue-600" />
               <span class="text-sm font-medium text-blue-800">{{
                 $t("conversations.detail.youAreHandling")
@@ -518,7 +518,7 @@
         <!-- Pending Human Panel (Playground Mode) -->
         <div v-if="isPlaygroundMode && isPendingHuman" class="border-t bg-amber-50 p-4">
           <div class="space-y-4">
-            <div class="flex items-start space-x-3">
+            <div class="flex items-start space-x-3 rtl:space-x-reverse">
               <AlertCircle class="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div class="flex-1">
                 <p class="text-sm font-medium text-amber-900">
@@ -531,7 +531,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" @click="resetConversation">
-                <RefreshCw class="h-4 w-4 mr-2" />
+                <RefreshCw class="h-4 w-4 me-2" />
                 {{ $t("conversations.pendingHuman.startNew") }}
               </Button>
               <Button
@@ -540,11 +540,11 @@
                 size="sm"
                 @click="navigateToPlaybook"
               >
-                <BookOpen class="h-4 w-4 mr-2" />
+                <BookOpen class="h-4 w-4 me-2" />
                 {{ $t("conversations.pendingHuman.editPlaybook") }}
               </Button>
               <Button v-else variant="outline" size="sm" @click="navigateToPlaybook">
-                <BookOpen class="h-4 w-4 mr-2" />
+                <BookOpen class="h-4 w-4 me-2" />
                 {{ $t("conversations.pendingHuman.editPlaybooks") }}
               </Button>
             </div>
@@ -554,7 +554,7 @@
         <!-- Pending Human Panel: handoff summary + take over -->
         <div v-if="!isPlaygroundMode && isPendingHuman" class="border-t bg-amber-50 p-4">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <div class="flex items-start space-x-3 min-w-0">
+            <div class="flex items-start space-x-3 min-w-0 rtl:space-x-reverse">
               <AlertCircle class="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
               <div class="min-w-0">
                 <p class="text-sm font-medium text-amber-900">
@@ -571,7 +571,7 @@
               data-testid="pending-human-take-over"
               @click="takeOverConversation"
             >
-              <UserCheck class="h-4 w-4 mr-2" />
+              <UserCheck class="h-4 w-4 me-2" />
               {{ $t("conversations.detail.takeOver") }}
             </Button>
           </div>
@@ -688,7 +688,7 @@
             <Card>
               <CardHeader>
                 <CardTitle class="text-base flex items-center">
-                  <Activity class="h-4 w-4 mr-2" />
+                  <Activity class="h-4 w-4 me-2" />
                   {{ $t("conversations.orchestrator.title") }}
                 </CardTitle>
               </CardHeader>
@@ -736,7 +736,7 @@
                   class="w-full justify-start"
                   @click="sendQuickMessage('What are your business hours?')"
                 >
-                  <Clock class="h-4 w-4 mr-2" />
+                  <Clock class="h-4 w-4 me-2" />
                   {{ $t("conversations.testScenarios.askAboutHours") }}
                 </Button>
                 <Button
@@ -745,7 +745,7 @@
                   class="w-full justify-start"
                   @click="sendQuickMessage('I need help with my account')"
                 >
-                  <HelpCircle class="h-4 w-4 mr-2" />
+                  <HelpCircle class="h-4 w-4 me-2" />
                   {{ $t("conversations.testScenarios.requestSupport") }}
                 </Button>
                 <Button
@@ -754,7 +754,7 @@
                   class="w-full justify-start"
                   @click="sendQuickMessage('I want to cancel my subscription')"
                 >
-                  <DollarSign class="h-4 w-4 mr-2" />
+                  <DollarSign class="h-4 w-4 me-2" />
                   {{ $t("conversations.testScenarios.cancelSubscription") }}
                 </Button>
                 <Button
@@ -763,7 +763,7 @@
                   class="w-full justify-start"
                   @click="sendQuickMessage('I want to speak to a human')"
                 >
-                  <UserCheck class="h-4 w-4 mr-2" />
+                  <UserCheck class="h-4 w-4 me-2" />
                   {{ $t("conversations.testScenarios.requestHuman") }}
                 </Button>
               </CardContent>
@@ -779,15 +779,15 @@
               <CardContent>
                 <ul class="text-sm space-y-2 text-neutral-muted">
                   <li class="flex items-start">
-                    <Info class="h-3 w-3 mr-2 mt-0.5 flex-shrink-0" />
+                    <Info class="h-3 w-3 me-2 mt-0.5 flex-shrink-0" />
                     <span>{{ $t("conversations.testingTips.tip1") }}</span>
                   </li>
                   <li class="flex items-start">
-                    <Info class="h-3 w-3 mr-2 mt-0.5 flex-shrink-0" />
+                    <Info class="h-3 w-3 me-2 mt-0.5 flex-shrink-0" />
                     <span>{{ $t("conversations.testingTips.tip2") }}</span>
                   </li>
                   <li class="flex items-start">
-                    <Info class="h-3 w-3 mr-2 mt-0.5 flex-shrink-0" />
+                    <Info class="h-3 w-3 me-2 mt-0.5 flex-shrink-0" />
                     <span>{{ $t("conversations.testingTips.tip3") }}</span>
                   </li>
                 </ul>
@@ -807,7 +807,7 @@
               <CardContent class="space-y-3">
                 <button
                   type="button"
-                  class="flex items-center space-x-3 w-full text-left rounded-md -m-1 p-1 hover:bg-background-secondary transition-colors disabled:cursor-default disabled:hover:bg-transparent"
+                  class="flex items-center space-x-3 w-full text-start rounded-md -m-1 p-1 hover:bg-background-secondary transition-colors disabled:cursor-default disabled:hover:bg-transparent rtl:space-x-reverse"
                   :disabled="!customerDisplay.id"
                   @click="viewCustomer"
                 >
@@ -979,7 +979,7 @@
           </template>
         </div>
       </DefinePanel>
-      <div class="hidden lg:block lg:w-80 border-l bg-background-tertiary overflow-y-auto">
+      <div class="hidden lg:block lg:w-80 border-s bg-background-tertiary overflow-y-auto">
         <ReusePanel />
       </div>
     </div>
@@ -1004,7 +1004,7 @@
           </DialogDescription>
         </DialogHeader>
         <div class="space-y-4 py-4">
-          <div class="flex items-start space-x-3">
+          <div class="flex items-start space-x-3 rtl:space-x-reverse">
             <input id="release-ai" v-model="releaseMode" type="radio" value="ai" class="mt-1" />
             <label for="release-ai" class="flex-1 cursor-pointer">
               <div class="font-medium">{{ $t("conversations.releaseDialog.returnToAi") }}</div>
@@ -1013,7 +1013,7 @@
               </div>
             </label>
           </div>
-          <div class="flex items-start space-x-3">
+          <div class="flex items-start space-x-3 rtl:space-x-reverse">
             <input
               id="release-queue"
               v-model="releaseMode"

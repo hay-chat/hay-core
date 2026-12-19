@@ -2,11 +2,11 @@
   <PaginationLink
     :aria-label="ariaLabel"
     :size="size"
-    :class="cn('gap-1 pr-2.5', props.class)"
+    :class="cn('gap-1 pe-2.5', props.class)"
     v-bind="$attrs"
   >
     <span>Next</span>
-    <ChevronRightIcon class="h-4 w-4" />
+    <ChevronRightIcon class="rtl:-scale-x-100 h-4 w-4" />
   </PaginationLink>
 </template>
 

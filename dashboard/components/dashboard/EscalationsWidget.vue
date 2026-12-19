@@ -8,7 +8,7 @@
         </div>
         <div class="flex items-center gap-2">
           <RefreshIndicator :active="isRefreshing" />
-          <ChevronRight class="h-4 w-4 text-neutral-muted" />
+          <ChevronRight class="rtl:-scale-x-100 h-4 w-4 text-neutral-muted" />
         </div>
       </div>
     </CardHeader>

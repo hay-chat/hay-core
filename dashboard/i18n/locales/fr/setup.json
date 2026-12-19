@@ -1,0 +1,375 @@
+{
+  "setup": {
+    "nav": {
+      "title": "Configuration",
+      "progress": "{ready} sur {total} prêtes",
+      "upNext": "Prochaine étape : {title}",
+      "continue": "Poursuivre la configuration",
+      "widgetLabel": "Progression de la configuration"
+    },
+    "state": {
+      "loadingLabel": "Chargement de votre configuration",
+      "errorTitle": "Nous n'avons pas pu charger votre configuration",
+      "errorDescription": "Vérifiez votre connexion et réessayez. Rien n'a été modifié.",
+      "retry": "Réessayer",
+      "forbiddenTitle": "Seuls les propriétaires et administrateurs peuvent configurer Hay",
+      "forbiddenDescription": "Demandez à un propriétaire ou à un administrateur de cette organisation de terminer la configuration.",
+      "goHome": "Aller à l'accueil"
+    },
+    "questions": {
+      "stepLabel": "Question {current} sur {total}",
+      "skip": "Passer les questions",
+      "backToList": "Retour à votre liste",
+      "back": "Retour",
+      "continue": "Continuer",
+      "finish": "Voir ce que votre assistant sait faire",
+      "chooseTypeHint": "Choisissez un type d'activité pour continuer.",
+      "saveError": "Nous n'avons pas pu enregistrer vos réponses. Réessayez.",
+      "type": {
+        "title": "Quel est votre type d'activité ?",
+        "description": "Nous lisons votre site web pour adapter nos prochaines suggestions. Cela détermine les questions que nous vous posons.",
+        "website": "Votre site web",
+        "websitePlaceholder": "yourstore.com",
+        "typeLabel": "Type d'activité",
+        "inferring": "Lecture de votre site web pour suggérer un type",
+        "inferred": "D'après votre site web, cela vous correspond"
+      },
+      "tools": {
+        "title": "Qu'utilisez-vous déjà ?",
+        "description": "Choisissez tout ce qui s'applique. Cela détermine ce que votre assistant peut faire pour vos clients.",
+        "channelsTitle": "Là où les clients vous contactent",
+        "loading": "Chargement des suggestions",
+        "error": "Nous n'avons pas pu charger de suggestions pour ce type d'activité.",
+        "retry": "Réessayer",
+        "none": "Nous n'avons pas encore de suggestions de plateformes pour ce type d'activité. Vous pourrez en connecter une plus tard."
+      },
+      "ask": {
+        "title": "Que demandent le plus souvent vos clients ?",
+        "description": "Nous testerons votre assistant sur ces questions. Retirez celles qui ne conviennent pas et ajoutez les vôtres.",
+        "addLabel": "Ajouter une question que posent les clients",
+        "addPlaceholder": "Ajouter une autre question",
+        "add": "Ajouter"
+      }
+    },
+    "types": {
+      "store": {
+        "name": "Boutique en ligne",
+        "hint": "Vous vendez des produits en ligne"
+      },
+      "saas": {
+        "name": "Logiciel ou SaaS",
+        "hint": "Vos clients s'abonnent à votre produit"
+      },
+      "service": {
+        "name": "Prestataire de services",
+        "hint": "Vos clients vous réservent ou font appel à vous"
+      },
+      "other": {
+        "name": "Autre chose",
+        "hint": "Nous commencerons par l'essentiel"
+      }
+    },
+    "groups": {
+      "commerce": "Où vous vendez",
+      "shipping": "Expédition",
+      "payments": "Paiements",
+      "crm": "Clients et CRM",
+      "helpdesk": "Support",
+      "marketing": "Marketing",
+      "knowledge": "Documentation et connaissances",
+      "booking": "Réservations"
+    },
+    "live": {
+      "title": "Ce que nous allons vérifier pour vous",
+      "label": "Votre liste pour l'instant",
+      "empty": "Choisissez quelques questions et elles apparaîtront ici.",
+      "readingOne": "Lecture de {site} : {count} page pour l'instant",
+      "readingOther": "Lecture de {site} : {count} pages pour l'instant",
+      "readingOfOne": "Lecture de {site} : {processed} page sur {total}",
+      "readingOfOther": "Lecture de {site} : {processed} pages sur {total}",
+      "doneOne": "{count} page de {site} lue",
+      "doneOther": "{count} pages de {site} lues",
+      "failed": "Nous n'avons pas pu lire {site}",
+      "yours": "La vôtre",
+      "site": "Votre site",
+      "platform": "Votre plateforme",
+      "waiting": "Nous commencerons à lire {site} dès que vous l'aurez saisi.",
+      "progressLabel": "Progression de la lecture",
+      "partialOne": "{count} page de {site} lue pour l'instant. La suite viendra lors de la prochaine mise à jour quotidienne.",
+      "partialOther": "{count} pages de {site} lues pour l'instant. La suite viendra lors de la prochaine mise à jour quotidienne."
+    },
+    "board": {
+      "title": "Que peut gérer votre assistant ?",
+      "answers": "Vos réponses",
+      "changeAnswers": "Modifier les réponses",
+      "finishLater": "Terminer plus tard",
+      "finishError": "Nous n'avons pas pu enregistrer votre progression. Réessayez.",
+      "addToSite": "Ajouter à votre site",
+      "ready": "{ready} sur {total} prêtes",
+      "testingOne": "Test de votre assistant sur {count} question",
+      "testingOther": "Test de votre assistant sur {count} questions",
+      "testingHint": "Vous pouvez dès maintenant utiliser le chat de test.",
+      "checkErrorTitle": "Nous n'avons pas pu lancer les vérifications",
+      "checkErrorDescription": "Votre liste n'a pas changé. Vérifiez à nouveau pour voir où en est chaque demande.",
+      "checkAgain": "Vérifier à nouveau",
+      "rowsLabel": "Demandes des clients",
+      "progressLabel": "Demandes prêtes",
+      "emptyTitle": "Aucune question dans votre liste pour le moment",
+      "emptyDescription": "Ajoutez une question que posent les clients et nous testerons votre assistant dessus.",
+      "addLabel": "Ajouter une question que posent les clients",
+      "addPlaceholder": "Ajouter une question que posent les clients",
+      "add": "Ajouter",
+      "addError": "Nous n'avons pas pu ajouter cette question. Réessayez.",
+      "removed": "Question retirée",
+      "undo": "Annuler",
+      "undoError": "Nous n'avons pas pu annuler. Ajoutez à nouveau la question.",
+      "removeError": "Nous n'avons pas pu retirer cette question. Réessayez.",
+      "partialNoticeOne": "Nous avons lu {count} page de votre site pour l'instant : une demande indiquée comme manquante se trouve peut-être sur une page que nous n'avons pas encore atteinte.",
+      "partialNoticeOther": "Nous avons lu {count} pages de votre site pour l'instant : une demande indiquée comme manquante se trouve peut-être sur une page que nous n'avons pas encore atteinte.",
+      "filtersLabel": "Afficher",
+      "filterAll": "Toutes",
+      "filterNeedsYou": "À traiter",
+      "filterReady": "Prêtes",
+      "needYouOne": "1 à traiter",
+      "needYouOther": "{count} à traiter",
+      "allSet": "Tout est prêt",
+      "groups": {
+        "needs_you": "À traiter",
+        "checking": "En cours de vérification",
+        "ready": "Prêtes"
+      },
+      "filterEmpty": "Rien ici pour le moment."
+    },
+    "status": {
+      "checking": "Vérification…",
+      "reading_site": "Lecture de votre site",
+      "ready": "Prête",
+      "missing": "Réponse manquante",
+      "needs_connection": "Connexion requise",
+      "playbook_off": "Playbook désactivé",
+      "playbook_missing": "Playbook requis",
+      "check_failed": "Vérification impossible"
+    },
+    "why": {
+      "checking": "Test sur votre assistant",
+      "readingSite": "Lecture de votre site web en cours",
+      "readyFound": "D'après {source}",
+      "readyOwn": "Votre réponse",
+      "readyLinked": "Votre réponse, d'après {document}",
+      "readyTool": "{plugin} connecté, {playbook} activé",
+      "readyGeneric": "Votre assistant peut répondre à cette question",
+      "missingSite": "Votre site web ne le précise pas",
+      "missingNoSite": "Vos documents ne le précisent pas",
+      "connect": "Connectez {plugin} pour {capability}",
+      "connectAny": "Connectez votre plateforme pour {capability}",
+      "playbook": "Le playbook {playbook} est prêt à être vérifié",
+      "playbookAny": "Un playbook est prêt à être vérifié",
+      "playbookWriting": "Rédaction d'un playbook à partir de vos outils {plugin}",
+      "playbookNoTool": "{plugin} n'a pas encore d'outil pour cela. Vous pouvez rédiger votre propre playbook.",
+      "playbookFailed": "Nous n'avons pas pu rédiger de playbook. Réessayez ou rédigez le vôtre.",
+      "failed": "Une erreur s'est produite pendant la vérification. Réessayez.",
+      "missingHandedOff": "Nous avons trouvé des éléments, mais pas assez pour répondre avec certitude. Cette demande serait transférée à votre équipe.",
+      "missingPartial": "Introuvable dans les pages lues jusqu'ici",
+      "readyFoundMoreOne": "D'après {source} et 1 autre document",
+      "readyFoundMoreOther": "D'après {source} et {count} autres documents",
+      "readyLinkedMoreOne": "Votre réponse, d'après {document} et 1 autre document",
+      "readyLinkedMoreOther": "Votre réponse, d'après {document} et {count} autres documents"
+    },
+    "needs": {
+      "orders": "consulter les commandes",
+      "refunds": "effectuer des remboursements",
+      "order_changes": "modifier les commandes",
+      "billing": "retrouver les factures",
+      "subscriptions": "gérer les abonnements",
+      "bookings": "prendre des rendez-vous",
+      "generic": "agir pour les clients"
+    },
+    "action": {
+      "tryIt": "Essayer",
+      "tryItFor": "Essayer : {question}",
+      "edit": "Modifier « {question} »",
+      "addAnswer": "Ajouter une réponse",
+      "addAnswerFor": "Ajouter une réponse : {question}",
+      "connect": "Connecter",
+      "connectFor": "Connecter : {question}",
+      "choosePlatform": "Choisir une plateforme",
+      "writeOwn": "Rédiger le vôtre",
+      "review": "Vérifier",
+      "retry": "Réessayer",
+      "expand": "Développer",
+      "collapse": "Réduire",
+      "connectPlugin": "Connecter {plugin}",
+      "tryInChat": "Essayer dans le chat"
+    },
+    "answer": {
+      "label": "Comment votre assistant doit-il répondre ?",
+      "placeholder": "Rédigez la réponse que les clients doivent recevoir",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "error": "Nous n'avons pas pu enregistrer vos modifications. Réessayez.",
+      "saveAnswer": "Enregistrer la réponse"
+    },
+    "panel": {
+      "questionLabel": "Question",
+      "searchLabel": "Rechercher dans vos documents",
+      "searchHint": "Saisissez au moins 2 caractères.",
+      "searching": "Recherche…",
+      "searchError": "Nous n'avons pas pu effectuer la recherche dans vos documents. Réessayez.",
+      "noResults": "Aucun document ne correspond à « {query} ».",
+      "resultsLabel": "Documents correspondants",
+      "draftReady": "Nous avons rédigé une réponse à partir de vos documents. Votre texte est conservé tant que vous ne le remplacez pas.",
+      "replaceDraft": "Remplacer par la proposition",
+      "draftError": "Nous n'avons pas pu rédiger de réponse à partir de ces documents. Rédigez-la vous-même ou réessayez.",
+      "loadingAnswer": "Chargement de votre réponse",
+      "answerLoadError": "Nous n'avons pas pu charger votre réponse.",
+      "formatted": "Cette réponse contient une mise en forme qui serait perdue ici.",
+      "editInKnowledge": "La modifier dans Connaissances",
+      "removeQuestion": "Retirer la question",
+      "answerLabel": "Ce que dit votre assistant",
+      "editAnswer": "Modifier la réponse",
+      "draftingOne": "Rédaction d'une réponse à partir de {document}…",
+      "draftingOther": "Rédaction d'une réponse à partir de {count} documents…",
+      "noAnswerOne": "{document} ne répond pas à cette question. Rédigez la réponse ou ajoutez un autre document.",
+      "noAnswerOther": "Ces {count} documents ne répondent pas à cette question. Rédigez la réponse ou ajoutez un autre document."
+    },
+    "playbook": {
+      "whatItDoes": "Ce que fait {playbook}",
+      "open": "Ouvrir le playbook",
+      "close": "Pas maintenant",
+      "turnOn": "Activer",
+      "turnOnError": "Nous n'avons pas pu activer ce playbook. Réessayez.",
+      "generateError": "Nous n'avons pas pu rédiger le playbook. Réessayez.",
+      "reviewHint": "Rien ne change pour les clients tant que vous ne l'avez pas activé.",
+      "stepsLabel": "Étapes",
+      "writtenFrom": "Rédigé à partir de vos outils {plugin}"
+    },
+    "connectError": {
+      "message": "Nous n'avons pas pu connecter {plugin}. Rien n'a été modifié. Réessayez.",
+      "detail": "Réponse de {plugin} : {detail}"
+    },
+    "upNext": {
+      "connect": {
+        "title": "Connecter {plugin}",
+        "whyOne": "Pour que votre assistant puisse faire plus que répondre. Cela débloque {count} demande de votre liste.",
+        "whyOther": "Pour que votre assistant puisse faire plus que répondre. Cela débloque {count} demandes de votre liste.",
+        "whyCapabilityOne": "Pour que votre assistant puisse {capability}. Cela débloque {count} demande de votre liste.",
+        "whyCapabilityOther": "Pour que votre assistant puisse {capability}. Cela débloque {count} demandes de votre liste.",
+        "label": "Connecter {plugin}"
+      },
+      "choosePlatform": {
+        "title": "Choisissez votre plateforme",
+        "whyOne": "Indiquez-nous ce que vous utilisez pour que votre assistant puisse agir pour vos clients. Cela débloque {count} demande de votre liste.",
+        "whyOther": "Indiquez-nous ce que vous utilisez pour que votre assistant puisse agir pour vos clients. Cela débloque {count} demandes de votre liste.",
+        "whyCapabilityOne": "Indiquez-nous ce que vous utilisez pour que votre assistant puisse {capability}. Cela débloque {count} demande de votre liste.",
+        "whyCapabilityOther": "Indiquez-nous ce que vous utilisez pour que votre assistant puisse {capability}. Cela débloque {count} demandes de votre liste.",
+        "label": "Choisir une plateforme"
+      },
+      "playbook": {
+        "title": "Activer {playbook}",
+        "why": "Nous avons rédigé ce playbook pour votre activité. Vérifiez-le et activez-le.",
+        "label": "Vérifier le playbook"
+      },
+      "writePlaybook": {
+        "title": "Rédiger le playbook pour « {question} »",
+        "why": "Nous n'avons pas pu le rédiger à partir de vos outils. Rédigez le vôtre et votre assistant le suivra.",
+        "label": "Rédiger le playbook"
+      },
+      "answer": {
+        "title": "Répondre à « {question} »",
+        "why": "Votre site web n'aborde pas ce point : votre assistant vous transférerait donc la demande.",
+        "label": "Ajouter une réponse"
+      },
+      "done": {
+        "title": "Votre assistant peut gérer tout ce qui figure dans cette liste",
+        "why": "Ajoutez-le à votre site dès que vous êtes prêt.",
+        "label": "Ajouter à votre site"
+      }
+    },
+    "chat": {
+      "title": "Testez votre assistant",
+      "intro": "Posez n'importe quelle question qu'un client poserait. Rien ici ne parvient à de vrais clients.",
+      "messageLabel": "Message",
+      "placeholder": "Posez une question comme un client",
+      "send": "Envoyer",
+      "typing": "Votre assistant répond",
+      "source": "Source",
+      "handedOff": "Votre assistant n'était pas sûr de cette réponse : il a donc transféré la demande à votre équipe.",
+      "startError": "Nous n'avons pas pu démarrer le chat de test.",
+      "replyError": "Pas encore de réponse. Essayez de renvoyer le message.",
+      "retry": "Réessayer",
+      "log": "Conversation de test"
+    },
+    "install": {
+      "title": "Ajoutez votre assistant à votre site",
+      "close": "Fermer",
+      "instructions": "Collez ceci dans le code HTML de votre site, juste avant la fin de la page.",
+      "codeLabel": "Code d'installation",
+      "copy": "Copier le code",
+      "copied": "Copié",
+      "copyError": "Nous n'avons pas pu le copier. Sélectionnez le code et copiez-le manuellement.",
+      "moreOptions": "Apparence et autres options",
+      "notReadyOne": "{count} demande de votre liste n'est pas encore prête. Votre assistant la transfère à votre équipe au lieu de deviner.",
+      "notReadyOther": "{count} demandes de votre liste ne sont pas encore prêtes. Votre assistant les transfère à votre équipe au lieu de deviner.",
+      "allReady": "Tout ce qui figure dans votre liste est prêt.",
+      "noRequests": "Votre liste est vide : il n'y a donc encore rien à vérifier. Vous pouvez quand même ajouter le chat à votre site."
+    },
+    "channels": {
+      "title": "Là où les clients vous joignent",
+      "webchatHint": "Une fenêtre de chat sur votre site web.",
+      "connectedHint": "Les clients peuvent joindre votre assistant ici.",
+      "connectHint": "Connectez {plugin} pour que les clients puissent y joindre votre assistant.",
+      "connected": "Connecté",
+      "notConnected": "Non connecté",
+      "connect": "Connecter {plugin}",
+      "addToSite": "Ajouter à votre site"
+    },
+    "replay": {
+      "title": "Tester sur de vraies conversations",
+      "description": "Importez des conversations passées et découvrez comment votre assistant aurait répondu. Facultatif, et rien n'est envoyé aux clients.",
+      "loading": "Recherche de conversations passées…",
+      "loadError": "Nous n'avons pas pu charger vos conversations passées.",
+      "retry": "Réessayer",
+      "import": "Importer des conversations",
+      "importMore": "En importer d'autres",
+      "runOne": "Rejouer {count} conversation",
+      "runOther": "Rejouer {count} conversations",
+      "again": "Rejouer à nouveau",
+      "cost": "Un rejeu exécute votre assistant sur chaque conversation : cela prend donc quelques minutes. Il n'est pas facturé. Il est décompté de votre quota mensuel de conversations de test (il en reste {remaining} sur {limit}).",
+      "allowanceUsed": "Vous avez épuisé le quota de conversations de test de ce mois-ci. Il sera réinitialisé le mois prochain.",
+      "startError": "Nous n'avons pas pu lancer le rejeu. Réessayez.",
+      "running": "Rejeu de vos conversations : {done} messages sur {total} traités",
+      "sampleOne": "Sur {count} message client rejoué",
+      "sampleOther": "Sur {count} messages clients rejoués",
+      "resultsLabel": "Résultats du rejeu",
+      "buckets": {
+        "answered": "Répondrait",
+        "handed_off": "Transférerait",
+        "knowledge_missing": "Connaissances manquantes",
+        "needed_action": "Action nécessaire",
+        "wrong_or_risky": "Erroné ou risqué"
+      },
+      "notJudgedOne": "{count} message n'a pas pu être évalué et n'est pas comptabilisé.",
+      "notJudgedOther": "{count} messages n'ont pas pu être évalués et ne sont pas comptabilisés.",
+      "nothingJudged": "Aucun des messages rejoués n'a pu être évalué.",
+      "capped": "Ce rejeu s'est arrêté prématurément en atteignant sa limite d'utilisation de l'IA. Les chiffres portent sur ce qui a été terminé.",
+      "cancelled": "Ce rejeu a été arrêté. Les chiffres portent sur ce qui a été terminé.",
+      "openReport": "Ouvrir le rapport complet"
+    },
+    "documents": {
+      "basedOnOne": "D'après 1 document",
+      "basedOnOther": "D'après {count} documents",
+      "draftingFromOne": "Rédaction à partir de 1 document",
+      "draftingFromOther": "Rédaction à partir de {count} documents",
+      "none": "Ne s'appuie sur aucun document",
+      "startFrom": "Partir d'un document",
+      "edit": "Modifier les documents",
+      "addDocuments": "Ajouter des documents",
+      "done": "Terminé",
+      "remove": "Retirer {document}",
+      "removeTip": "Retirer le document",
+      "open": "Ouvrir {document}",
+      "openTip": "Ouvrir le document",
+      "redraftHint": "Lorsque vous cliquez sur Terminé, nous rédigeons à nouveau la réponse à partir de ces documents et l'enregistrons comme la vôtre."
+    }
+  }
+}

@@ -15,6 +15,7 @@ export const SUPPORTED_LOCALES = [
   "zh-cn",
   "ko-kr",
   "tr-tr",
+  "ar-sa",
 ] as const;
 
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
@@ -33,6 +34,7 @@ const languageFallbacks: Record<string, Locale> = {
   zh: "zh-cn",
   ko: "ko-kr",
   tr: "tr-tr",
+  ar: "ar-sa",
 };
 
 function match(value: string | undefined): Locale | null {
@@ -46,4 +48,23 @@ function match(value: string | undefined): Locale | null {
 /** The configured locale, else the browser's, else English. */
 export function resolveLocale(requested?: string): Locale {
   return match(requested) ?? match(navigator.language) ?? "en-us";
+}
+
+// Languages written right to left (Arabic, Hebrew, Persian, Urdu), by prefix,
+// so a locale added later for one of them is laid out RTL without a change here.
+const RTL_LANGUAGES = ["ar", "he", "fa", "ur"];
+
+/** The text direction of a locale, for the widget root's `dir` attribute. */
+export function localeDir(locale: string): "rtl" | "ltr" {
+  return RTL_LANGUAGES.includes(locale.toLowerCase().split("-")[0]) ? "rtl" : "ltr";
+}
+
+/**
+ * The locale to format dates and numbers with. Arabic keeps Western digits and
+ * the Gregorian calendar, like the bubble times ("ar-SA" alone gives ١٧ and may
+ * pick the Hijri calendar).
+ */
+export function intlLocale(locale: string | undefined): string | undefined {
+  if (!locale) return locale;
+  return locale.toLowerCase().startsWith("ar") ? `${locale}-u-nu-latn-ca-gregory` : locale;
 }

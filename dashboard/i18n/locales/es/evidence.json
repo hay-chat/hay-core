@@ -1,0 +1,108 @@
+{
+  "evidence": {
+    "headTitle": "Paquetes de evidencias - Hay.chat",
+    "title": "Paquetes de evidencias",
+    "description": "Reúne todas las conversaciones sobre un pedido en un solo documento que puedes adjuntar cuando un cliente disputa un pago.",
+    "search": {
+      "label": "Número de pedido",
+      "placeholder": "p. ej., #1001",
+      "submit": "Buscar pedido",
+      "forConversation": "Pedidos mencionados en esta conversación",
+      "forCustomer": "Pedidos de los que habló este cliente",
+      "clear": "Buscar por número de pedido",
+      "empty": "Ninguna conversación menciona este pedido. Los pedidos se encuentran cuando Hay.chat los consultó en tu tienda o cuando un mensaje los mencionó (por ejemplo, \"#1001\").",
+      "emptyConversation": "Esta conversación no menciona ningún pedido.",
+      "emptyCustomer": "Las conversaciones de este cliente no mencionan ningún pedido."
+    },
+    "order": {
+      "label": "Pedido #{number}",
+      "conversations": "{count} conversación | {count} conversaciones",
+      "lastSeen": "Última mención: {at}",
+      "fromMessages": "De los mensajes",
+      "select": "Seleccionar",
+      "selected": "Seleccionado"
+    },
+    "conversationOnly": {
+      "title": "Usar solo esta conversación",
+      "description": "Crea el paquete a partir de esta conversación, sin un pedido."
+    },
+    "options": {
+      "title": "Crear el paquete",
+      "forOrder": "Pedido #{number}, {count} conversación | Pedido #{number}, {count} conversaciones",
+      "forConversation": "Esta conversación",
+      "template": "Motivo de la disputa",
+      "templates": {
+        "generic": "General",
+        "item_not_received": "Artículo no recibido",
+        "not_as_described": "Artículo distinto a lo descrito o defectuoso",
+        "cancelled_credit": "Pedido cancelado o reembolso no procesado"
+      },
+      "templateHelp": "Define qué acciones y políticas de la tienda aparecen primero en el resumen. La conversación completa siempre se incluye.",
+      "pdf": "Descargar PDF",
+      "zip": "Descargar ZIP",
+      "zipHelp": "El ZIP agrega los archivos adjuntos, un README y un manifiesto SHA-256 para que cualquiera pueda comprobar que ningún archivo se modificó.",
+      "downloaded": "Paquete de evidencias descargado",
+      "imagesOmitted": "Algunas imágenes superaban el límite de 4 MB del PDF y se dejaron fuera. Están en el ZIP.",
+      "overCap": "Este PDF pesa más de 4 MB. Algunos proveedores de pago no aceptan archivos tan grandes; elige menos conversaciones o recórtalo antes de subirlo.",
+      "failed": "No se pudo crear el paquete de evidencias. Inténtalo de nuevo."
+    },
+    "notes": {
+      "title": "Antes de enviarlo",
+      "honest": "El paquete es un registro de lo que Hay.chat guardó sobre estas conversaciones. No garantiza ningún resultado en la disputa, y cada proveedor de pago decide qué evidencias acepta.",
+      "retention": "Tu retención de datos está configurada en {days} días. Las conversaciones más antiguas se eliminan y no pueden formar parte de un paquete. Las disputas pueden abrirse meses después de un pedido, así que una retención corta te deja con menos evidencias.",
+      "retentionOff": "Las conversaciones se conservan hasta que las eliminas, así que los pedidos más antiguos también pueden incluirse en un paquete.",
+      "retentionLink": "Configuración de retención de datos"
+    },
+    "disputes": {
+      "title": "Disputas de pago",
+      "description": "Contracargos que informaron tus plataformas de pago conectadas. Adjunta el paquete de evidencias y revísalo en la plataforma antes de la fecha límite.",
+      "order": "Pedido {order}",
+      "noOrderLabel": "Pedido desconocido",
+      "status": {
+        "needs_response": "Requiere respuesta",
+        "under_review": "En revisión",
+        "won": "Ganada",
+        "lost": "Perdida",
+        "closed": "Cerrada"
+      },
+      "drafted": "Evidencias adjuntas, sin enviar",
+      "dueBy": "Evidencias hasta el {at}",
+      "noOrder": "Ninguna conversación menciona este pedido todavía, así que no hay nada que adjuntar.",
+      "download": "Descargar paquete",
+      "attach": "Adjuntar evidencias",
+      "attachAgain": "Volver a adjuntar",
+      "open": "Abrir en {platform}",
+      "confirmTitle": "¿Adjuntar el paquete de evidencias a esta disputa?",
+      "confirmDescription": "Hay.chat sube el PDF de evidencias a esta disputa en {platform} y agrega una nota breve. Hay.chat nunca envía la respuesta, pero algunas plataformas (Shopify Payments, por ejemplo) envían automáticamente las evidencias guardadas en la fecha límite, así que revísalas en {platform} antes. Los archivos que agregaste allí se conservan.",
+      "confirm": "Adjuntar evidencias",
+      "attached": "Evidencias adjuntadas a la disputa en {platform}",
+      "attachedHelp": "Guardadas en {platform}, no enviadas por Hay.chat. Revísalas allí antes de la fecha límite: algunas plataformas envían automáticamente las evidencias guardadas en esa fecha.",
+      "reasons": {
+        "product_not_received": "Artículo no recibido",
+        "product_unacceptable": "Distinto a lo descrito",
+        "credit_not_processed": "Reembolso no procesado",
+        "subscription_canceled": "Suscripción cancelada",
+        "duplicate": "Cargo duplicado",
+        "fraudulent": "Fraudulento",
+        "unrecognized": "Cargo no reconocido",
+        "general": "General",
+        "customer_initiated": "Iniciado por el cliente",
+        "incorrect_account_details": "Datos de cuenta incorrectos",
+        "insufficient_funds": "Fondos insuficientes",
+        "bank_cannot_process": "El banco no puede procesarlo",
+        "debit_not_authorized": "Débito no autorizado"
+      },
+      "errors": {
+        "NOT_EDITABLE": "Esta disputa ya no admite evidencias. Es posible que ya se haya enviado o cerrado.",
+        "SLOT_TAKEN": "La disputa ya contiene archivos que agregaste en la plataforma, así que Hay.chat no los reemplazó. Descarga el paquete y agrégalo allí.",
+        "SCOPE_MISSING": "La conexión no tiene permiso para editar las evidencias de disputas. Vuelve a conectar la integración y aprueba los nuevos permisos.",
+        "NOT_FOUND": "La plataforma no encontró esta disputa.",
+        "NOT_CONNECTED": "La integración que informó esta disputa no está conectada o no puede adjuntar evidencias.",
+        "PROVIDER_ERROR": "La plataforma no aceptó las evidencias. Inténtalo de nuevo o descarga el paquete y agrégalo allí.",
+        "NO_ORDER": "Ninguna conversación menciona este pedido, así que no hay nada que adjuntar.",
+        "NO_CONVERSATIONS": "Las conversaciones sobre este pedido ya no están guardadas.",
+        "TOO_LARGE": "El archivo de evidencias es demasiado grande para adjuntarlo. Descárgalo desde esta página y recórtalo antes de subirlo."
+      }
+    }
+  }
+}

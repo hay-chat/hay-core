@@ -1,0 +1,52 @@
+{
+  "suspended": {
+    "title": {
+      "trial_expired": "Tu prueba terminó",
+      "payment_failed": "Tu agente está en pausa",
+      "cancelled": "Tu suscripción se canceló",
+      "manual": "Este espacio de trabajo está suspendido"
+    },
+    "description": {
+      "trial_expired": "Tu prueba gratuita terminó y el agente de IA dejó de responder a los clientes.",
+      "payment_failed": "No pudimos cobrar tu último pago, así que el agente de IA dejó de responder a los clientes.",
+      "cancelled": "La suscripción de este espacio de trabajo terminó, así que el agente de IA dejó de responder a los clientes.",
+      "manual": "Se suspendió el acceso a este espacio de trabajo."
+    },
+    "ownerHint": "Los mensajes entrantes se siguen guardando. Restablece el acceso para continuar donde lo dejaste.",
+    "memberHint": "Los mensajes entrantes se siguen guardando. Pide a un propietario o administrador del espacio de trabajo que restablezca el acceso.",
+    "openBilling": "Restablecer acceso",
+    "checkAgain": "Volver a comprobar",
+    "switchOrg": "Cambiar a otro espacio de trabajo",
+    "logout": "Cerrar sesión",
+    "loggingOut": "Cerrando sesión…"
+  },
+  "accessNotice": {
+    "trial_ending": "Tu prueba gratuita termina el {date}. Elige un plan para que tu agente siga funcionando.",
+    "payment_failed": "Tu último pago falló. Actualiza tu método de pago antes del {lockDate} para evitar una interrupción.",
+    "usage_warning": "Usaste el {percent}% de tus {included} resoluciones incluidas en este periodo ({used} hasta ahora).",
+    "usage_exceeded": "Usaste todas tus {included} resoluciones incluidas en este periodo. Hasta el {periodEnd}, cada resolución adicional se factura a {rate}.",
+    "usage_paused": "Tu agente de IA está en pausa: ya usaste las {included} resoluciones incluidas en este periodo. Permite resoluciones adicionales o mejora tu plan para reanudarlo ahora; se reactivará solo el {periodEnd}.",
+    "usage_cap_reached": "Tu agente de IA está en pausa: alcanzaste tu límite de gasto en resoluciones adicionales para este periodo ({used} de {cap}). Las conversaciones nuevas van a tu equipo. Aumenta el límite o mejora tu plan para reanudarlo ahora; se reactivará solo el {periodEnd}.",
+    "trial_grace": "Tu prueba gratuita terminó y tu agente de IA está en pausa, así que las conversaciones nuevas van a tu equipo. Elige un plan antes del {lockDate} para volver a activarlo. Después de esa fecha, la cuenta se bloquea.",
+    "manual_suspension_pending": "Tu cuenta de Hay.chat se suspenderá el {date}. Contacta al soporte de Hay.chat si tienes preguntas.",
+    "defaultCta": "Gestionar facturación",
+    "dismiss": "Descartar"
+  },
+  "accessNoticeCta": {
+    "trial_ending": "Elegir un plan",
+    "payment_failed": "Actualizar método de pago",
+    "usage_warning": "Ver uso",
+    "usage_exceeded": "Mejorar plan",
+    "usage_paused": "Gestionar uso",
+    "usage_cap_reached": "Aumentar límite de gasto",
+    "trial_grace": "Elegir un plan",
+    "manual_suspension_pending": "Contactar a Hay.chat"
+  },
+  "noAccess": {
+    "title": "No tienes acceso a esta organización",
+    "description": "Este enlace pertenece a una organización de la que tu cuenta no forma parte. Pide a uno de sus administradores que te invite.",
+    "signedInAs": "Iniciaste sesión como {email}.",
+    "goToMyOrganization": "Ir a mi organización",
+    "useAnotherAccount": "Iniciar sesión con otra cuenta"
+  }
+}

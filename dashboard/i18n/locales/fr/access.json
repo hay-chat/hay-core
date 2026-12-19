@@ -1,0 +1,52 @@
+{
+  "suspended": {
+    "title": {
+      "trial_expired": "Votre essai est terminé",
+      "payment_failed": "Votre agent est en pause",
+      "cancelled": "Votre abonnement a été résilié",
+      "manual": "Cet espace de travail est suspendu"
+    },
+    "description": {
+      "trial_expired": "Votre essai gratuit est terminé et l'agent IA ne répond plus aux clients.",
+      "payment_failed": "Nous n'avons pas pu encaisser votre dernier paiement, l'agent IA ne répond donc plus aux clients.",
+      "cancelled": "L'abonnement de cet espace de travail a pris fin, l'agent IA ne répond donc plus aux clients.",
+      "manual": "L'accès à cet espace de travail a été suspendu."
+    },
+    "ownerHint": "Les messages entrants sont toujours enregistrés. Rétablissez l'accès pour reprendre là où vous en étiez.",
+    "memberHint": "Les messages entrants sont toujours enregistrés. Demandez à un propriétaire ou à un administrateur de l'espace de travail de rétablir l'accès.",
+    "openBilling": "Rétablir l'accès",
+    "checkAgain": "Vérifier à nouveau",
+    "switchOrg": "Passer à un autre espace de travail",
+    "logout": "Se déconnecter",
+    "loggingOut": "Déconnexion…"
+  },
+  "accessNotice": {
+    "trial_ending": "Votre essai gratuit se termine le {date}. Choisissez une formule pour que votre agent continue de fonctionner.",
+    "payment_failed": "Votre dernier paiement a échoué. Mettez à jour votre moyen de paiement avant le {lockDate} pour éviter une interruption.",
+    "usage_warning": "Vous avez utilisé {percent} % de vos {included} résolutions incluses sur cette période ({used} jusqu'ici).",
+    "usage_exceeded": "Vous avez utilisé les {included} résolutions incluses sur cette période. Jusqu'au {periodEnd}, chaque résolution supplémentaire est facturée {rate}.",
+    "usage_paused": "Votre agent IA est en pause : les {included} résolutions incluses sur cette période sont épuisées. Autorisez des résolutions supplémentaires ou changez de formule pour le relancer maintenant ; il redémarrera de lui-même le {periodEnd}.",
+    "usage_cap_reached": "Votre agent IA est en pause : vous avez atteint votre plafond de dépenses pour les résolutions supplémentaires sur cette période ({used} sur {cap}). Les nouvelles conversations sont transmises à votre équipe. Relevez le plafond ou changez de formule pour le relancer maintenant ; il redémarrera de lui-même le {periodEnd}.",
+    "trial_grace": "Votre essai gratuit est terminé et votre agent IA est en pause : les nouvelles conversations sont donc transmises à votre équipe. Choisissez une formule avant le {lockDate} pour le réactiver. Passé cette date, le compte sera verrouillé.",
+    "manual_suspension_pending": "Votre compte Hay.chat sera suspendu le {date}. Contactez le support Hay.chat si vous avez des questions.",
+    "defaultCta": "Gérer la facturation",
+    "dismiss": "Ignorer"
+  },
+  "accessNoticeCta": {
+    "trial_ending": "Choisir une formule",
+    "payment_failed": "Mettre à jour le moyen de paiement",
+    "usage_warning": "Voir l'utilisation",
+    "usage_exceeded": "Changer de formule",
+    "usage_paused": "Gérer l'utilisation",
+    "usage_cap_reached": "Relever le plafond de dépenses",
+    "trial_grace": "Choisir une formule",
+    "manual_suspension_pending": "Contacter Hay.chat"
+  },
+  "noAccess": {
+    "title": "Vous n'avez pas accès à cette organisation",
+    "description": "Ce lien appartient à une organisation dont votre compte ne fait pas partie. Demandez à l'un de ses administrateurs de vous inviter.",
+    "signedInAs": "Vous êtes connecté en tant que {email}.",
+    "goToMyOrganization": "Aller à mon organisation",
+    "useAnotherAccount": "Se connecter avec un autre compte"
+  }
+}

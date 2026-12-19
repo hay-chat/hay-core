@@ -10,7 +10,7 @@
           <RefreshIndicator :active="isRefreshing" />
           <Button variant="ghost" size="sm" @click="viewAllAttention">
             View All
-            <ChevronRight class="ml-1 h-4 w-4" />
+            <ChevronRight class="rtl:-scale-x-100 ms-1 h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -20,7 +20,7 @@
       <div v-if="isLoading" class="space-y-3">
         <div v-for="i in 3" :key="i" class="animate-pulse">
           <div class="flex items-center justify-between p-3 border rounded-lg">
-            <div class="flex items-center space-x-3 flex-1">
+            <div class="flex items-center space-x-3 flex-1 rtl:space-x-reverse">
               <div class="h-5 w-5 bg-background-tertiary rounded"></div>
               <div class="flex-1 space-y-2">
                 <div class="h-4 bg-background-tertiary rounded w-3/4"></div>
@@ -49,7 +49,7 @@
           @click="viewConversation(conversation.id)"
         >
           <!-- Left: Customer info -->
-          <div class="flex items-center space-x-3 flex-1 min-w-0">
+          <div class="flex items-center space-x-3 flex-1 min-w-0 rtl:space-x-reverse">
             <!-- Channel icon -->
             <div class="flex-shrink-0">
               <component
@@ -74,7 +74,7 @@
           </div>
 
           <!-- Right: Wait time badge -->
-          <div class="flex-shrink-0 ml-3">
+          <div class="flex-shrink-0 ms-3">
             <Badge :variant="getWaitTimeBadgeVariant(conversation.waitTime)">
               {{ formatWaitTime(conversation.waitTime) }}
             </Badge>

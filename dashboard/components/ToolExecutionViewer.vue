@@ -10,7 +10,7 @@
         <Badge :variant="statusVariant" class="text-xs font-mono">
           <component
             :is="statusIcon"
-            :class="['h-3 w-3 mr-1', { 'animate-spin': toolStatus === 'RUNNING' }]"
+            :class="['h-3 w-3 me-1', { 'animate-spin': toolStatus === 'RUNNING' }]"
           />
           {{ statusText }}
         </Badge>

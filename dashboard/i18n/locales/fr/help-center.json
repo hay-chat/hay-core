@@ -1,0 +1,303 @@
+{
+  "helpCenter": {
+    "title": "Centre d'aide",
+    "description": "Publiez vos documents sous la forme d'un site web public que vos clients peuvent consulter et dans lequel ils peuvent faire des recherches.",
+    "loading": "Chargement de votre centre d'aide...",
+    "loadFailed": "Nous n'avons pas pu charger votre centre d'aide.",
+    "tryAgain": "Réessayer",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyFailed": "Impossible de copier. Sélectionnez le texte et copiez-le vous-même.",
+    "untitled": "Sans titre",
+    "live": "En ligne",
+    "offline": "Hors ligne",
+    "reset": "Réinitialiser",
+    "saveChanges": "Enregistrer les modifications",
+    "saved": "Modifications enregistrées",
+    "saveFailed": "Impossible d'enregistrer vos modifications",
+    "cancel": "Annuler",
+    "opensInNewTab": "(s'ouvre dans un nouvel onglet)",
+    "disabled": {
+      "title": "Les centres d'aide ne sont pas configurés sur ce serveur",
+      "description": "Ce serveur n'a pas de domaine de centre d'aide : il n'y a donc nulle part où publier un site. Si vous hébergez Hay vous-même, définissez HELP_CENTER_DOMAIN dans l'environnement du serveur et redémarrez-le."
+    },
+    "notLive": {
+      "title": "Votre centre d'aide n'est pas encore en ligne",
+      "description": "Personne en dehors de votre équipe ne peut le voir. Ajoutez votre contenu, vérifiez l'aperçu, puis mettez-le en ligne depuis l'onglet Vue d'ensemble."
+    },
+    "tabs": {
+      "overview": "Vue d'ensemble",
+      "content": "Contenu",
+      "appearance": "Apparence",
+      "domain": "Domaine"
+    },
+    "unsaved": {
+      "marker": "contient des modifications non enregistrées",
+      "title": "Quitter sans enregistrer ?",
+      "description": "Vos modifications d'apparence n'ont pas été enregistrées. Si vous quittez maintenant, elles seront perdues.",
+      "leave": "Quitter la page"
+    },
+    "basics": {
+      "name": "Nom",
+      "namePlaceholder": "Centre d'aide Acme",
+      "nameHint": "Affiché en haut du site et dans les onglets du navigateur.",
+      "address": "Adresse",
+      "addressCurrent": "{address} est votre adresse actuelle.",
+      "addressAvailable": "{address} est disponible.",
+      "addressChecking": "Vérification de cette adresse...",
+      "addressCheckFailed": "Nous ne pouvons pas vérifier cette adresse pour le moment. Vous pouvez continuer : elle sera vérifiée à nouveau lors de l'enregistrement.",
+      "addressTooShort": "Utilisez au moins 3 caractères.",
+      "addressTooLong": "Utilisez 63 caractères au maximum.",
+      "addressInvalid": "Utilisez uniquement des lettres minuscules, des chiffres et des tirets, et commencez et terminez par une lettre ou un chiffre.",
+      "addressReserved": "Cette adresse est réservée. Choisissez-en une autre.",
+      "addressTaken": "Cette adresse est déjà prise. Choisissez-en une autre.",
+      "language": "Langue",
+      "languageHint": "La langue des libellés du site, comme le champ de recherche. Vos articles sont affichés tels qu'ils ont été rédigés."
+    },
+    "theme": {
+      "accentColor": "Couleur d'accent",
+      "accentColorPicker": "Choisir une couleur d'accent",
+      "colorInvalid": "Saisissez une couleur hexadécimale à 6 chiffres, comme #2747d6.",
+      "contrastWarning": "Sur une page blanche, cette couleur a un contraste de {ratio}:1, inférieur au 4.5:1 nécessaire pour du texte. Les liens s'afficheront dans la couleur de texte normale au lieu de celle-ci ; les boutons restent lisibles.",
+      "font": "Police",
+      "brandColors": "Depuis votre site web",
+      "useBrandColor": "Utiliser {color}",
+      "fontSource": "Sans, Serif, Arrondie et Mono sont chargées depuis Google Fonts. Système utilise les polices de chaque visiteur et ne charge rien.",
+      "fonts": {
+        "sans": "Sans",
+        "serif": "Serif",
+        "rounded": "Arrondie",
+        "mono": "Mono",
+        "system": "Système"
+      },
+      "layout": "Mise en page de l'accueil",
+      "layouts": {
+        "cards": "Cartes",
+        "cardsHint": "Une carte par collection.",
+        "list": "Liste",
+        "listHint": "Chaque article listé sous sa collection."
+      },
+      "heroTitle": "Titre de la bannière",
+      "heroTitlePlaceholder": "Comment pouvons-nous vous aider ?",
+      "heroSubtitle": "Sous-titre de la bannière",
+      "heroSubtitlePlaceholder": "Recherchez dans nos guides ou parcourez-les par thème.",
+      "showPoweredBy": "Afficher « Powered by Hay »",
+      "presets": "Thème",
+      "presetsHint": "Partez d'un style prêt à l'emploi, puis modifiez ce que vous voulez ci-dessous.",
+      "presetCustomised": "Personnalisé à partir de {name}.",
+      "presetSample": "Centre d'aide",
+      "presetNames": {
+        "classic": "Classique",
+        "aurora": "Aurore",
+        "minimal": "Minimal",
+        "midnight": "Minuit",
+        "editorial": "Éditorial",
+        "playful": "Ludique"
+      },
+      "colorScheme": "Jeu de couleurs",
+      "colorSchemeOptions": {
+        "auto": "Automatique",
+        "light": "Clair",
+        "dark": "Sombre"
+      },
+      "corners": "Coins",
+      "cornersOptions": {
+        "sharp": "Droits",
+        "rounded": "Arrondis",
+        "pill": "Pilule"
+      },
+      "hero": "Bannière",
+      "heroStyle": "Arrière-plan",
+      "heroStyleOptions": {
+        "solid": "Accent",
+        "gradient": "Dégradé",
+        "tint": "Teinte",
+        "image": "Image",
+        "plain": "Aucun"
+      },
+      "heroGradientFrom": "Début du dégradé",
+      "heroGradientFromPicker": "Choisir la couleur de début du dégradé",
+      "heroGradientTo": "Fin du dégradé",
+      "heroGradientToPicker": "Choisir la couleur de fin du dégradé",
+      "gradientContrastWarning": "Ni le texte noir ni le texte blanc n'atteint 4.5:1 aux deux extrémités de ce dégradé (meilleur : {ratio}:1). Rendez les deux couleurs plus claires ou plus foncées.",
+      "heroGradientDirection": "Direction",
+      "heroGradientDirectionOptions": {
+        "diagonal": "Diagonale",
+        "right": "Horizontale",
+        "down": "Verticale"
+      },
+      "heroImage": "Image d'arrière-plan",
+      "heroImageAlt": "Image actuelle de la bannière",
+      "heroImageUpload": "Importer une image",
+      "heroImageReplace": "Remplacer",
+      "heroImageRemove": "Retirer",
+      "heroImageHint": "JPEG, PNG ou WebP, jusqu'à 5 Mo ; une photo large donne le meilleur résultat. L'image est enregistrée dès son import ; vos autres modifications, lors de l'enregistrement.",
+      "heroImageMissing": "Tant que vous n'avez pas importé d'image, la bannière affiche votre couleur d'accent.",
+      "heroImageTooLarge": "Cette image dépasse 5 Mo.",
+      "heroOverlay": "Assombrir l'image",
+      "heroOverlayOptions": {
+        "light": "Un peu",
+        "medium": "Moyennement",
+        "strong": "Beaucoup"
+      },
+      "heroOverlayHint": "Le texte de la bannière est blanc. Sur une photo claire, assombrissez-la davantage pour que le texte reste lisible.",
+      "heroAlign": "Alignement",
+      "heroAlignOptions": {
+        "center": "Centré",
+        "left": "À gauche"
+      }
+    },
+    "collection": {
+      "title": "Titre",
+      "titlePlaceholder": "Premiers pas",
+      "description": "Description",
+      "descriptionPlaceholder": "Ce que les visiteurs trouveront ici",
+      "icon": "Icône",
+      "iconSuggestions": "Icônes suggérées",
+      "iconPlaceholder": "N'importe quel emoji",
+      "iconHint": "Choisissez-en une ci-dessus ou saisissez n'importe quel emoji. Laissez vide pour ne pas afficher d'icône."
+    },
+    "picker": {
+      "search": "Rechercher des documents",
+      "searchPlaceholder": "Rechercher par titre",
+      "loadFailed": "Nous n'avons pas pu charger vos documents.",
+      "noMatches": "Aucun document ne correspond à votre recherche.",
+      "noDocuments": "Vous n'avez encore aucun document. Créez-en ou importez-en d'abord dans Documents.",
+      "alreadyHere": "Déjà dans cette collection",
+      "inCollection": "Dans {collection} (sera déplacé)",
+      "notPublished": "Non publié",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "pageOf": "Page {page} sur {total}"
+    },
+    "setup": {
+      "steps": {
+        "label": "Étapes de configuration",
+        "basics": "Informations de base",
+        "brand": "Marque",
+        "content": "Contenu"
+      },
+      "basics": {
+        "title": "Nommez votre centre d'aide",
+        "description": "Choisissez son nom et l'adresse où les gens le trouveront. Vous pourrez tout modifier plus tard."
+      },
+      "brand": {
+        "title": "Personnalisez-le",
+        "description": "Choisissez une couleur, une police et une mise en page. Vous pourrez les affiner ensuite avec un aperçu en direct."
+      },
+      "content": {
+        "title": "Ajoutez votre première collection",
+        "description": "Les collections regroupent des articles liés, comme Premiers pas ou Facturation. Vous pouvez passer cette étape et ajouter du contenu plus tard.",
+        "documents": "Documents à placer dans cette collection"
+      },
+      "back": "Retour",
+      "continue": "Continuer",
+      "skipContent": "Passer et créer",
+      "create": "Créer le centre d'aide",
+      "createFailed": "Impossible de créer votre centre d'aide",
+      "created": "Centre d'aide créé",
+      "createdNotLive": "Il n'est pas encore en ligne. Vérifiez-le, puis mettez-le en ligne lorsque vous êtes prêt.",
+      "createdPartly": "Votre centre d'aide a été créé, mais une partie de la configuration n'a pas abouti. Vérifiez les onglets Contenu et Apparence."
+    },
+    "articles": {
+      "publicNotice": "L'ajout rend ces documents publics. Une fois votre site en ligne, n'importe qui sur Internet peut lire ceux qui sont publiés.",
+      "addTitle": "Ajouter des articles à {collection}",
+      "addDescription": "Choisissez les documents à afficher dans cette collection. Un document ne peut appartenir qu'à une seule collection à la fois.",
+      "addConfirm": "Ajouter des articles | Ajouter 1 article | Ajouter {count} articles",
+      "added": "Articles ajoutés"
+    },
+    "overview": {
+      "statusTitle": "Votre site",
+      "liveDescription": "Votre centre d'aide est en ligne : n'importe qui sur Internet peut l'ouvrir.",
+      "offlineDescription": "Votre centre d'aide est hors ligne : les visiteurs voient une page « introuvable ».",
+      "copyAddress": "Copier l'adresse du site",
+      "liveArticles": "Aucun article n'est encore prêt à être affiché. | 1 article est prêt à être affiché. | {count} articles sont prêts à être affichés.",
+      "goLive": "Mettre en ligne",
+      "goOffline": "Mettre hors ligne",
+      "preview": "Aperçu",
+      "detailsTitle": "Détails",
+      "detailsDescription": "Le nom, l'adresse et la langue de votre centre d'aide.",
+      "addressChangeWarning": "Changer l'adresse casse les liens vers l'ancienne, y compris ceux que des personnes ont enregistrés ou partagés.",
+      "searchIndexing": "Les moteurs de recherche peuvent indexer ce site",
+      "searchIndexingHint": "Désactivez cette option pour demander aux moteurs de recherche comme Google de ne pas référencer votre centre d'aide.",
+      "goLiveTitle": "Mettre en ligne ?",
+      "goLiveDescription": "Votre centre d'aide sera public à l'adresse {url}. Il n'a encore aucun article prêt à être affiché : les visiteurs verront donc un site vide. | Votre centre d'aide sera public à l'adresse {url}. 1 article deviendra visible par n'importe qui sur Internet. | Votre centre d'aide sera public à l'adresse {url}. {count} articles deviendront visibles par n'importe qui sur Internet.",
+      "goOfflineTitle": "Mettre votre centre d'aide hors ligne ?",
+      "goOfflineDescription": "Les visiteurs verront une page « introuvable » et les liens vers vos articles ne fonctionneront plus jusqu'à ce que vous le remettiez en ligne. Rien n'est supprimé.",
+      "nowLive": "Votre centre d'aide est en ligne",
+      "nowOffline": "Votre centre d'aide est hors ligne"
+    },
+    "content": {
+      "intro": "Un article apparaît sur votre site lorsque son document est publié, public et placé dans une collection.",
+      "newCollection": "Nouvelle collection",
+      "loadFailed": "Nous n'avons pas pu charger vos collections.",
+      "emptyTitle": "Aucune collection pour le moment",
+      "emptyDescription": "Les collections regroupent des articles liés sur votre site. Créez-en une, puis ajoutez-y des documents.",
+      "articleCount": "Aucun article | 1 article | {count} articles",
+      "moveCollectionUp": "Monter {title}",
+      "moveCollectionDown": "Descendre {title}",
+      "editCollection": "Modifier {title}",
+      "deleteCollection": "Supprimer {title}",
+      "noArticles": "Cette collection n'a pas encore d'articles.",
+      "notLive": {
+        "draft": "Hors ligne : brouillon",
+        "unpublished": "Hors ligne : non publié",
+        "notPublic": "Hors ligne : non public"
+      },
+      "moveArticleUp": "Monter {title}",
+      "moveArticleDown": "Descendre {title}",
+      "removeArticle": "Retirer {title} de cette collection",
+      "addArticles": "Ajouter des articles",
+      "editCollectionTitle": "Modifier la collection",
+      "collectionDialogHint": "Les visiteurs voient le titre, la description et l'icône sur la page d'accueil de votre site.",
+      "create": "Créer la collection",
+      "deleteTitle": "Supprimer {title} ?",
+      "deleteDescription": "La collection et sa place sur votre site sont supprimées, et ses articles quittent le centre d'aide. Les documents eux-mêmes ne sont pas supprimés.",
+      "deleteConfirm": "Supprimer la collection",
+      "deleted": "Collection supprimée",
+      "articleRemoved": "Article retiré du centre d'aide",
+      "stillPublicHint": "Les documents sont toujours marqués comme publics. Vous pouvez modifier cela sur la page de chaque document."
+    },
+    "appearance": {
+      "title": "Apparence",
+      "description": "Les modifications s'affichent immédiatement dans l'aperçu. Les visiteurs les voient une fois que vous avez enregistré.",
+      "previewTitle": "Aperçu",
+      "previewWidth": "Largeur de l'aperçu",
+      "desktop": "Ordinateur",
+      "mobile": "Mobile",
+      "previewUnsaved": "Affichage de vos modifications non enregistrées.",
+      "previewSaved": "Affichage de votre site tel qu'enregistré.",
+      "previewFrameTitle": "Aperçu de votre centre d'aide",
+      "previewUnavailable": "L'aperçu n'est pas disponible pour le moment. Vous pouvez quand même modifier et enregistrer vos paramètres."
+    },
+    "domain": {
+      "title": "Domaine personnalisé",
+      "connected": "Connecté",
+      "pending": "En attente",
+      "description": "Diffusez votre centre d'aide depuis votre propre domaine. Votre adresse intégrée, {address}, continue de fonctionner dans tous les cas.",
+      "inputLabel": "Domaine",
+      "add": "Ajouter un domaine",
+      "addHint": "Utilisez un sous-domaine que vous contrôlez, comme help.yourcompany.com. Vous ajouterez un enregistrement DNS pour prouver qu'il vous appartient.",
+      "addFailed": "Impossible d'ajouter ce domaine.",
+      "pendingIntro": "Pour connecter {domain}, ajoutez l'un de ces enregistrements là où vous gérez son DNS, puis lancez la vérification.",
+      "recordType": "Type",
+      "recordName": "Nom",
+      "recordValue": "Valeur",
+      "recommended": "Recommandé",
+      "alternative": "Alternative",
+      "copyName": "Copier le nom {type}",
+      "copyValue": "Copier la valeur {type}",
+      "recordsHint": "Utilisez l'enregistrement CNAME si possible : il redirige aussi les visiteurs vers votre centre d'aide. Si votre fournisseur DNS masque les enregistrements CNAME, par exemple lorsque le domaine passe par le proxy de Cloudflare, ajoutez l'enregistrement TXT pour prouver que le domaine vous appartient.",
+      "checkNow": "Vérifier maintenant",
+      "checkedAt": "Dernière vérification le {date}.",
+      "verifyFailed": "Nous ne pouvons pas vérifier le domaine pour le moment. Réessayez dans un instant.",
+      "verified": "Domaine connecté",
+      "verifiedAt": "Vérifié le {date}.",
+      "httpsNote": "Après la vérification d'un nouveau domaine, le HTTPS peut mettre quelques minutes à fonctionner.",
+      "remove": "Retirer le domaine",
+      "removeTitle": "Retirer {domain} ?",
+      "removeDescription": "Votre centre d'aide ne répondra plus sur ce domaine, et les liens qui l'utilisent ne fonctionneront plus. Il reste disponible à l'adresse {address}.",
+      "removed": "Domaine retiré"
+    }
+  }
+}

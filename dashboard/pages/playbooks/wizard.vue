@@ -2,7 +2,7 @@
   <Page :title="t('wizard.title')" :description="t('wizard.description')">
     <template #header>
       <Button variant="ghost" @click="handleCancel">
-        <ArrowLeft class="h-4 w-4 mr-2" />
+        <ArrowLeft class="rtl:-scale-x-100 h-4 w-4 me-2" />
         {{ t("actions.backToList") }}
       </Button>
     </template>

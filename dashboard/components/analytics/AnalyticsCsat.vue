@@ -79,7 +79,7 @@
           <TableHeader>
             <TableRow>
               <TableHead>{{ $t("analytics.csat.columns.conversation") }}</TableHead>
-              <TableHead class="!text-right">{{ $t("analytics.csat.columns.rating") }}</TableHead>
+              <TableHead class="!text-end">{{ $t("analytics.csat.columns.rating") }}</TableHead>
               <TableHead>{{ $t("analytics.csat.columns.handledBy") }}</TableHead>
               <TableHead>{{ $t("analytics.csat.columns.ratedAt") }}</TableHead>
             </TableRow>
@@ -94,7 +94,7 @@
                   {{ row.title || $t("analytics.csat.untitled") }}
                 </NuxtLink>
               </TableCell>
-              <TableCell class="text-right tabular-nums">{{ row.rating }} / 5</TableCell>
+              <TableCell class="text-end tabular-nums">{{ row.rating }} / 5</TableCell>
               <TableCell>
                 {{ row.handedOff ? $t("analytics.csat.human") : $t("analytics.csat.ai") }}
               </TableCell>

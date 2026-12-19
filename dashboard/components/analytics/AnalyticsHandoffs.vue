@@ -44,10 +44,10 @@
               <TableRow>
                 <TableHead>{{ $t("analytics.handoffs.columns.reason") }}</TableHead>
                 <TableHead>{{ $t("analytics.handoffs.columns.category") }}</TableHead>
-                <TableHead class="!text-right">
+                <TableHead class="!text-end">
                   {{ $t("analytics.handoffs.columns.count") }}
                 </TableHead>
-                <TableHead class="!text-right">
+                <TableHead class="!text-end">
                   {{ $t("analytics.handoffs.columns.share") }}
                 </TableHead>
               </TableRow>
@@ -67,10 +67,10 @@
                     {{ $t(`analytics.handoffs.categories.${row.category}.label`) }}
                   </Badge>
                 </TableCell>
-                <TableCell class="text-right tabular-nums">
+                <TableCell class="text-end tabular-nums">
                   {{ row.count.toLocaleString() }}
                 </TableCell>
-                <TableCell class="text-right tabular-nums">{{ formatRate(row.share) }}</TableCell>
+                <TableCell class="text-end tabular-nums">{{ formatRate(row.share) }}</TableCell>
               </TableRow>
             </TableBody>
           </Table>

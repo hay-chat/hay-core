@@ -1,0 +1,60 @@
+{
+  "dashboard": {
+    "page": {
+      "title": "Dashboard",
+      "description": "Willkommen zurück! Das passiert gerade bei deinem KI-Assistenten.",
+      "seoTitle": "Dashboard - Hay.chat",
+      "seoDescription": "Verwalte deinen KI-Assistenten und sieh dir Leistungskennzahlen an"
+    },
+    "actions": {
+      "refresh": "Aktualisieren",
+      "viewAll": "Alle ansehen"
+    },
+    "metrics": {
+      "totalConversations": "Konversationen gesamt",
+      "resolved": "von der KI gelöst",
+      "resolutionRate": "KI-Lösungsrate",
+      "avgMessages": "Ø Nachrichten",
+      "messagesPer": "Nachrichten pro",
+      "conversation": "Konversation",
+      "avgResponseTime": "Ø Antwortzeit",
+      "medianResponseTime": "Median {value}",
+      "noRepliesYet": "Keine Antworten in diesem Zeitraum"
+    },
+    "quota": {
+      "title": "Lösungen in diesem Abrechnungszeitraum",
+      "period": "{start} bis {end}",
+      "viewUsage": "Nutzung",
+      "ofIncluded": "von {included} inklusive",
+      "daysLeft": "Noch {count} Tag | Noch {count} Tage",
+      "projected": "Prognose: {count}",
+      "noQuota": "Die inklusiven Lösungen deines Tarifs findest du auf deiner Abrechnungsseite."
+    },
+    "activity": {
+      "title": "Konversationsaktivität",
+      "description": "Tägliches Konversationsvolumen",
+      "empty": "Keine Konversationsaktivität in diesem Zeitraum"
+    },
+    "recentConversations": {
+      "title": "Letzte Konversationen",
+      "description": "Neueste Kundeninteraktionen",
+      "emptyTitle": "Noch keine Konversationen",
+      "emptyDescription": "Chatte mit deinem Assistenten, um hier Konversationen zu sehen"
+    },
+    "sentiment": {
+      "scoreTitle": "Kundenstimmungswert",
+      "scorePeriod": "Letzte 30 Tage",
+      "breakdownTitle": "Stimmungsverteilung",
+      "breakdownDescription": "Detaillierte Analyse nach Stimmungstyp",
+      "messages": "{count} Nachrichten",
+      "emptyTitle": "Noch keine Stimmungsdaten",
+      "emptyDescription": "Die Analyse erscheint, sobald Nachrichten verarbeitet werden"
+    },
+    "timeAgo": {
+      "justNow": "Gerade eben",
+      "minutesAgo": "vor {count} Min.",
+      "hoursAgo": "vor {count} Std.",
+      "daysAgo": "vor {count} T."
+    }
+  }
+}

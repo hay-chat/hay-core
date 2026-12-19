@@ -94,6 +94,12 @@ describe("auth.updateProfile languages", () => {
     );
   });
 
+  it.each(["ar", "es", "fr", "de"])("accepts %s as an interface language", async (language) => {
+    const result = await caller.updateProfile({ interfaceLanguage: language });
+
+    expect(result.user).toMatchObject({ interfaceLanguage: language });
+  });
+
   it("turns translation off with null and leaves the interface language alone", async () => {
     mockFindOne.mockResolvedValue(
       storedUser({ interfaceLanguage: "en", translationLanguage: "pt-PT" }),
@@ -115,7 +121,7 @@ describe("auth.updateProfile languages", () => {
   });
 
   it.each([
-    ["an interface language the dashboard has no translation for", { interfaceLanguage: "de" }],
+    ["an interface language the dashboard has no translation for", { interfaceLanguage: "ja" }],
     ["a bare Portuguese interface language", { interfaceLanguage: "pt" }],
     ["an unknown translation language", { translationLanguage: "xx" }],
     ["a translation language in the wrong case", { translationLanguage: "PT-pt" }],
@@ -138,7 +144,7 @@ describe("auth.me languages", () => {
   });
 
   it("answers null for unset languages and for an interface language no longer offered", async () => {
-    mockFindOne.mockResolvedValue(storedUser({ interfaceLanguage: "fr" }));
+    mockFindOne.mockResolvedValue(storedUser({ interfaceLanguage: "ja" }));
 
     await expect(caller.me()).resolves.toMatchObject({
       interfaceLanguage: null,

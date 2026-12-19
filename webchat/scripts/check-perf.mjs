@@ -40,7 +40,11 @@ const BUDGETS = {
   // views themselves load on demand and are not counted here: the home view
   // with "Your conversations" (3.2 KB), the sources/thumbs row (1.5 KB) and
   // the preview's sample content (1.3 KB, dashboard only).
-  chat: 58 * KB,
+  // 58 → 59 KB for Arabic and right-to-left layout: logical CSS properties
+  // (margin-inline-start, border-end-start-radius…) are longer than left/right,
+  // and the ar-sa entry in the lazy locale map. +0.1 KB; master sat 76 bytes
+  // under 58 KB, so this only buys back headroom for the next change.
+  chat: 59 * KB,
   locale: 2 * KB, // one locale chunk, loaded with the chat
 };
 

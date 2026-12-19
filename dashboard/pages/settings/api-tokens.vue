@@ -3,7 +3,7 @@
     <SettingsTabs />
     <template #header>
       <Button variant="default" size="sm" @click="openCreateDialog">
-        <Plus class="h-4 w-4 mr-2" />
+        <Plus class="h-4 w-4 me-2" />
         {{ $t("apiTokens.createToken") }}
       </Button>
     </template>
@@ -25,7 +25,7 @@
       </CardHeader>
       <CardContent class="flex flex-wrap items-center gap-3">
         <Button @click="completeConnect">
-          <Link2 class="h-4 w-4 mr-2" />
+          <Link2 class="h-4 w-4 me-2" />
           {{ $t("apiTokens.connect.confirm", { site: connectRequest.siteHost }) }}
         </Button>
         <span class="text-sm text-neutral-muted">
@@ -44,14 +44,14 @@
         <div>
           <Label>{{ $t("apiTokens.serverUrl") }}</Label>
           <div class="relative mt-1">
-            <Input :value="serverUrl" readonly class="font-mono pr-24" @click="selectOnClick" />
+            <Input :value="serverUrl" readonly class="font-mono pe-24" @click="selectOnClick" />
             <Button
               variant="ghost"
               size="sm"
-              class="absolute right-1 top-1"
+              class="absolute end-1 top-1"
               @click="copyValue(serverUrl, 'serverUrl')"
             >
-              <Copy class="h-4 w-4 mr-1" />
+              <Copy class="h-4 w-4 me-1" />
               {{ copiedKey === "serverUrl" ? $t("apiTokens.copied") : $t("apiTokens.copy") }}
             </Button>
           </div>
@@ -62,16 +62,16 @@
             <Input
               :value="organizationId"
               readonly
-              class="font-mono pr-24"
+              class="font-mono pe-24"
               @click="selectOnClick"
             />
             <Button
               variant="ghost"
               size="sm"
-              class="absolute right-1 top-1"
+              class="absolute end-1 top-1"
               @click="copyValue(organizationId, 'organizationId')"
             >
-              <Copy class="h-4 w-4 mr-1" />
+              <Copy class="h-4 w-4 me-1" />
               {{ copiedKey === "organizationId" ? $t("apiTokens.copied") : $t("apiTokens.copy") }}
             </Button>
           </div>
@@ -99,7 +99,7 @@
             {{ $t("apiTokens.noTokensDescription") }}
           </p>
           <Button @click="openCreateDialog">
-            <Plus class="h-4 w-4 mr-2" />
+            <Plus class="h-4 w-4 me-2" />
             {{ $t("apiTokens.createToken") }}
           </Button>
         </div>
@@ -227,11 +227,11 @@
             <div class="space-y-4">
               <div v-for="(scopes, group) in scopeGroups" :key="group" class="space-y-2">
                 <h4 class="font-medium text-sm">{{ group }}</h4>
-                <div class="grid grid-cols-2 gap-2 pl-4">
+                <div class="grid grid-cols-2 gap-2 ps-4">
                   <label
                     v-for="scope in scopes"
                     :key="scope.value"
-                    class="flex items-center space-x-2 cursor-pointer"
+                    class="flex items-center space-x-2 cursor-pointer rtl:space-x-reverse"
                   >
                     <Checkbox
                       :id="`scope-${scope.value}`"
@@ -281,10 +281,10 @@
               ref="tokenInput"
               :value="createdToken"
               readonly
-              class="font-mono pr-20"
+              class="font-mono pe-20"
               @click="selectToken"
             />
-            <Button variant="ghost" size="sm" class="absolute right-1 top-1" @click="copyToken">
+            <Button variant="ghost" size="sm" class="absolute end-1 top-1" @click="copyToken">
               <Copy class="h-4 w-4" />
               {{ copied ? $t("apiTokens.copied") : $t("apiTokens.copy") }}
             </Button>
@@ -331,11 +331,11 @@
             <div class="space-y-4 mt-2">
               <div v-for="(scopes, group) in scopeGroups" :key="group" class="space-y-2">
                 <h4 class="font-medium text-sm">{{ group }}</h4>
-                <div class="grid grid-cols-2 gap-2 pl-4">
+                <div class="grid grid-cols-2 gap-2 ps-4">
                   <label
                     v-for="scope in scopes"
                     :key="scope.value"
-                    class="flex items-center space-x-2 cursor-pointer"
+                    class="flex items-center space-x-2 cursor-pointer rtl:space-x-reverse"
                   >
                     <Checkbox
                       :id="`edit-scope-${scope.value}`"

@@ -49,7 +49,7 @@
             :href="previewUrl(previewLink)"
             target="_blank"
           >
-            <ExternalLink class="mr-2 h-4 w-4" />
+            <ExternalLink class="me-2 h-4 w-4" />
             {{ $t("helpCenter.overview.preview") }}
             <span class="sr-only">{{ $t("helpCenter.opensInNewTab") }}</span>
           </Button>

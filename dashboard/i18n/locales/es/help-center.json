@@ -1,0 +1,303 @@
+{
+  "helpCenter": {
+    "title": "Centro de ayuda",
+    "description": "Publica tus documentos como un sitio web público en el que tus clientes pueden buscar y leer.",
+    "loading": "Cargando tu centro de ayuda...",
+    "loadFailed": "No pudimos cargar tu centro de ayuda.",
+    "tryAgain": "Intentar de nuevo",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo tú.",
+    "untitled": "Sin título",
+    "live": "Publicado",
+    "offline": "Sin conexión",
+    "reset": "Restablecer",
+    "saveChanges": "Guardar cambios",
+    "saved": "Cambios guardados",
+    "saveFailed": "No se pudieron guardar tus cambios",
+    "cancel": "Cancelar",
+    "opensInNewTab": "(se abre en una pestaña nueva)",
+    "disabled": {
+      "title": "Los centros de ayuda no están configurados en este servidor",
+      "description": "Este servidor no tiene un dominio para centros de ayuda, así que no hay dónde publicar un sitio. Si alojas Hay por tu cuenta, define HELP_CENTER_DOMAIN en el entorno del servidor y reinícialo."
+    },
+    "notLive": {
+      "title": "Tu centro de ayuda aún no está publicado",
+      "description": "Nadie fuera de tu equipo puede verlo. Agrega tu contenido, revisa la vista previa y publícalo desde la pestaña Resumen."
+    },
+    "tabs": {
+      "overview": "Resumen",
+      "content": "Contenido",
+      "appearance": "Apariencia",
+      "domain": "Dominio"
+    },
+    "unsaved": {
+      "marker": "tiene cambios sin guardar",
+      "title": "¿Salir sin guardar?",
+      "description": "Tus cambios de apariencia no se guardaron. Si sales ahora, se perderán.",
+      "leave": "Salir de la página"
+    },
+    "basics": {
+      "name": "Nombre",
+      "namePlaceholder": "Centro de ayuda de Acme",
+      "nameHint": "Se muestra en la parte superior del sitio y en las pestañas del navegador.",
+      "address": "Dirección",
+      "addressCurrent": "{address} es tu dirección actual.",
+      "addressAvailable": "{address} está disponible.",
+      "addressChecking": "Comprobando esta dirección...",
+      "addressCheckFailed": "No pudimos comprobar esta dirección en este momento. Puedes continuar: se vuelve a comprobar al guardar.",
+      "addressTooShort": "Usa al menos 3 caracteres.",
+      "addressTooLong": "Usa 63 caracteres o menos.",
+      "addressInvalid": "Usa solo letras minúsculas, números y guiones, y empieza y termina con una letra o un número.",
+      "addressReserved": "Esa dirección está reservada. Elige otra.",
+      "addressTaken": "Esa dirección ya está en uso. Elige otra.",
+      "language": "Idioma",
+      "languageHint": "El idioma de las etiquetas propias del sitio, como el cuadro de búsqueda. Tus artículos se muestran tal como están escritos."
+    },
+    "theme": {
+      "accentColor": "Color de acento",
+      "accentColorPicker": "Elige un color de acento",
+      "colorInvalid": "Ingresa un color hexadecimal de 6 dígitos, como #2747d6.",
+      "contrastWarning": "Sobre una página blanca, este color tiene un contraste de {ratio}:1, por debajo del 4.5:1 que necesita el texto. Los enlaces se mostrarán con el color de texto normal en lugar de este; los botones siguen siendo legibles.",
+      "font": "Fuente",
+      "brandColors": "De tu sitio web",
+      "useBrandColor": "Usar {color}",
+      "fontSource": "Sans, Serif, Rounded y Mono se cargan desde Google Fonts. Sistema usa las fuentes de cada visitante y no carga nada.",
+      "fonts": {
+        "sans": "Sans",
+        "serif": "Serif",
+        "rounded": "Rounded",
+        "mono": "Mono",
+        "system": "Sistema"
+      },
+      "layout": "Diseño de la página de inicio",
+      "layouts": {
+        "cards": "Tarjetas",
+        "cardsHint": "Una tarjeta por colección.",
+        "list": "Lista",
+        "listHint": "Todos los artículos listados bajo su colección."
+      },
+      "heroTitle": "Título de la portada",
+      "heroTitlePlaceholder": "¿Cómo podemos ayudarte?",
+      "heroSubtitle": "Subtítulo de la portada",
+      "heroSubtitlePlaceholder": "Busca en nuestras guías o explora por tema.",
+      "showPoweredBy": "Mostrar \"Powered by Hay\"",
+      "presets": "Tema",
+      "presetsHint": "Parte de un estilo predefinido y luego cambia lo que quieras abajo.",
+      "presetCustomised": "Personalizado a partir de {name}.",
+      "presetSample": "Centro de ayuda",
+      "presetNames": {
+        "classic": "Clásico",
+        "aurora": "Aurora",
+        "minimal": "Minimalista",
+        "midnight": "Medianoche",
+        "editorial": "Editorial",
+        "playful": "Divertido"
+      },
+      "colorScheme": "Esquema de colores",
+      "colorSchemeOptions": {
+        "auto": "Automático",
+        "light": "Claro",
+        "dark": "Oscuro"
+      },
+      "corners": "Esquinas",
+      "cornersOptions": {
+        "sharp": "Rectas",
+        "rounded": "Redondeadas",
+        "pill": "Píldora"
+      },
+      "hero": "Portada",
+      "heroStyle": "Fondo",
+      "heroStyleOptions": {
+        "solid": "Acento",
+        "gradient": "Degradado",
+        "tint": "Tono suave",
+        "image": "Imagen",
+        "plain": "Ninguno"
+      },
+      "heroGradientFrom": "Inicio del degradado",
+      "heroGradientFromPicker": "Elige el color inicial del degradado",
+      "heroGradientTo": "Fin del degradado",
+      "heroGradientToPicker": "Elige el color final del degradado",
+      "gradientContrastWarning": "Ni el texto negro ni el blanco alcanzan 4.5:1 en ambos extremos de este degradado (mejor: {ratio}:1). Haz que ambos colores sean más claros o más oscuros.",
+      "heroGradientDirection": "Dirección",
+      "heroGradientDirectionOptions": {
+        "diagonal": "Diagonal",
+        "right": "Horizontal",
+        "down": "Vertical"
+      },
+      "heroImage": "Imagen de fondo",
+      "heroImageAlt": "Imagen de portada actual",
+      "heroImageUpload": "Subir imagen",
+      "heroImageReplace": "Reemplazar",
+      "heroImageRemove": "Quitar",
+      "heroImageHint": "JPEG, PNG o WebP, de hasta 5 MB; funciona mejor una foto ancha. La imagen se guarda en cuanto la subes; tus demás cambios, cuando guardes.",
+      "heroImageMissing": "Hasta que subas una imagen, la portada muestra tu color de acento.",
+      "heroImageTooLarge": "Esa imagen pesa más de 5 MB.",
+      "heroOverlay": "Oscurecer la imagen",
+      "heroOverlayOptions": {
+        "light": "Un poco",
+        "medium": "Medio",
+        "strong": "Mucho"
+      },
+      "heroOverlayHint": "El texto de la portada es blanco. Si la foto es clara, oscurécela más para que el texto se lea bien.",
+      "heroAlign": "Alineación",
+      "heroAlignOptions": {
+        "center": "Centrada",
+        "left": "Izquierda"
+      }
+    },
+    "collection": {
+      "title": "Título",
+      "titlePlaceholder": "Primeros pasos",
+      "description": "Descripción",
+      "descriptionPlaceholder": "Qué encontrarán aquí los visitantes",
+      "icon": "Ícono",
+      "iconSuggestions": "Íconos sugeridos",
+      "iconPlaceholder": "Cualquier emoji",
+      "iconHint": "Elige uno de arriba o escribe cualquier emoji. Déjalo vacío para no usar ícono."
+    },
+    "picker": {
+      "search": "Buscar documentos",
+      "searchPlaceholder": "Buscar por título",
+      "loadFailed": "No pudimos cargar tus documentos.",
+      "noMatches": "Ningún documento coincide con tu búsqueda.",
+      "noDocuments": "Aún no tienes documentos. Primero crea o importa algunos en Documentos.",
+      "alreadyHere": "Ya está en esta colección",
+      "inCollection": "En {collection} (se moverá)",
+      "notPublished": "Sin publicar",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "pageOf": "Página {page} de {total}"
+    },
+    "setup": {
+      "steps": {
+        "label": "Pasos de configuración",
+        "basics": "Datos básicos",
+        "brand": "Marca",
+        "content": "Contenido"
+      },
+      "basics": {
+        "title": "Ponle nombre a tu centro de ayuda",
+        "description": "Elige cómo se llama y dónde lo encontrará la gente. Puedes cambiar todo esto más adelante."
+      },
+      "brand": {
+        "title": "Hazlo tuyo",
+        "description": "Elige un color, una fuente y un diseño. Después puedes ajustarlos con una vista previa en vivo."
+      },
+      "content": {
+        "title": "Agrega tu primera colección",
+        "description": "Las colecciones agrupan artículos relacionados, como Primeros pasos o Facturación. Puedes omitir esto y agregar contenido más adelante.",
+        "documents": "Documentos para esta colección"
+      },
+      "back": "Volver",
+      "continue": "Continuar",
+      "skipContent": "Omitir y crear",
+      "create": "Crear centro de ayuda",
+      "createFailed": "No se pudo crear tu centro de ayuda",
+      "created": "Centro de ayuda creado",
+      "createdNotLive": "Aún no está publicado. Revísalo y publícalo cuando estés listo.",
+      "createdPartly": "Tu centro de ayuda se creó, pero parte de la configuración no terminó. Revisa las pestañas Contenido y Apariencia."
+    },
+    "articles": {
+      "publicNotice": "Al agregarlos, estos documentos se marcan como públicos. Una vez que tu sitio esté publicado, cualquier persona en internet podrá leer los publicados.",
+      "addTitle": "Agregar artículos a {collection}",
+      "addDescription": "Elige los documentos que se mostrarán en esta colección. Un documento solo puede estar en una colección a la vez.",
+      "addConfirm": "Agregar artículos | Agregar 1 artículo | Agregar {count} artículos",
+      "added": "Artículos agregados"
+    },
+    "overview": {
+      "statusTitle": "Tu sitio",
+      "liveDescription": "Tu centro de ayuda está publicado: cualquier persona en internet puede abrirlo.",
+      "offlineDescription": "Tu centro de ayuda está sin conexión: los visitantes ven una página de \"no encontrado\".",
+      "copyAddress": "Copiar la dirección del sitio",
+      "liveArticles": "Todavía no hay artículos listos para mostrarse. | 1 artículo está listo para mostrarse. | {count} artículos están listos para mostrarse.",
+      "goLive": "Publicar",
+      "goOffline": "Desconectar",
+      "preview": "Vista previa",
+      "detailsTitle": "Detalles",
+      "detailsDescription": "El nombre, la dirección y el idioma de tu centro de ayuda.",
+      "addressChangeWarning": "Cambiar la dirección rompe los enlaces a la anterior, incluidos los que la gente guardó o compartió.",
+      "searchIndexing": "Los buscadores pueden indexar este sitio",
+      "searchIndexingHint": "Desactiva esta opción para pedir a buscadores como Google que no muestren tu centro de ayuda.",
+      "goLiveTitle": "¿Publicar?",
+      "goLiveDescription": "Tu centro de ayuda será público en {url}. Todavía no tiene artículos listos para mostrarse, así que los visitantes verán un sitio vacío. | Tu centro de ayuda será público en {url}. 1 artículo quedará visible para cualquier persona en internet. | Tu centro de ayuda será público en {url}. {count} artículos quedarán visibles para cualquier persona en internet.",
+      "goOfflineTitle": "¿Desconectar tu centro de ayuda?",
+      "goOfflineDescription": "Los visitantes verán una página de \"no encontrado\" y los enlaces a tus artículos dejarán de funcionar hasta que vuelvas a publicarlo. No se elimina nada.",
+      "nowLive": "Tu centro de ayuda está publicado",
+      "nowOffline": "Tu centro de ayuda está sin conexión"
+    },
+    "content": {
+      "intro": "Un artículo aparece en tu sitio cuando su documento está publicado, es público y está en una colección.",
+      "newCollection": "Nueva colección",
+      "loadFailed": "No pudimos cargar tus colecciones.",
+      "emptyTitle": "Aún no hay colecciones",
+      "emptyDescription": "Las colecciones agrupan artículos relacionados en tu sitio. Crea una y luego agrégale documentos.",
+      "articleCount": "Sin artículos | 1 artículo | {count} artículos",
+      "moveCollectionUp": "Subir {title}",
+      "moveCollectionDown": "Bajar {title}",
+      "editCollection": "Editar {title}",
+      "deleteCollection": "Eliminar {title}",
+      "noArticles": "Esta colección aún no tiene artículos.",
+      "notLive": {
+        "draft": "No visible: borrador",
+        "unpublished": "No visible: sin publicar",
+        "notPublic": "No visible: no es público"
+      },
+      "moveArticleUp": "Subir {title}",
+      "moveArticleDown": "Bajar {title}",
+      "removeArticle": "Quitar {title} de esta colección",
+      "addArticles": "Agregar artículos",
+      "editCollectionTitle": "Editar colección",
+      "collectionDialogHint": "Los visitantes ven el título, la descripción y el ícono en la página de inicio de tu sitio.",
+      "create": "Crear colección",
+      "deleteTitle": "¿Eliminar {title}?",
+      "deleteDescription": "Se eliminan la colección y su lugar en tu sitio, y sus artículos salen del centro de ayuda. Los documentos en sí no se eliminan.",
+      "deleteConfirm": "Eliminar colección",
+      "deleted": "Colección eliminada",
+      "articleRemoved": "Artículo quitado del centro de ayuda",
+      "stillPublicHint": "Los documentos siguen marcados como públicos. Puedes cambiarlo en la página de cada documento."
+    },
+    "appearance": {
+      "title": "Apariencia",
+      "description": "Los cambios se ven en la vista previa de inmediato. Los visitantes los ven cuando guardas.",
+      "previewTitle": "Vista previa",
+      "previewWidth": "Ancho de la vista previa",
+      "desktop": "Escritorio",
+      "mobile": "Móvil",
+      "previewUnsaved": "Mostrando tus cambios sin guardar.",
+      "previewSaved": "Mostrando tu sitio tal como está guardado.",
+      "previewFrameTitle": "Vista previa de tu centro de ayuda",
+      "previewUnavailable": "La vista previa no está disponible en este momento. Aun así, puedes cambiar y guardar tu configuración."
+    },
+    "domain": {
+      "title": "Dominio personalizado",
+      "connected": "Conectado",
+      "pending": "Pendiente",
+      "description": "Sirve tu centro de ayuda desde tu propio dominio. Tu dirección integrada, {address}, sigue funcionando en cualquier caso.",
+      "inputLabel": "Dominio",
+      "add": "Agregar dominio",
+      "addHint": "Usa un subdominio que controles, como help.tuempresa.com. Agregarás un registro DNS para demostrar que es tuyo.",
+      "addFailed": "No se pudo agregar ese dominio.",
+      "pendingIntro": "Para conectar {domain}, agrega uno de estos registros donde gestionas su DNS y luego compruébalo.",
+      "recordType": "Tipo",
+      "recordName": "Nombre",
+      "recordValue": "Valor",
+      "recommended": "Recomendado",
+      "alternative": "Alternativo",
+      "copyName": "Copiar el nombre del registro {type}",
+      "copyValue": "Copiar el valor del registro {type}",
+      "recordsHint": "Usa el registro CNAME si puedes: además, dirige a los visitantes a tu centro de ayuda. Si tu proveedor de DNS oculta los registros CNAME, por ejemplo cuando el dominio pasa por el proxy de Cloudflare, agrega el registro TXT para demostrar que el dominio es tuyo.",
+      "checkNow": "Comprobar ahora",
+      "checkedAt": "Última comprobación: {date}.",
+      "verifyFailed": "No pudimos comprobar el dominio en este momento. Inténtalo de nuevo en un rato.",
+      "verified": "Dominio conectado",
+      "verifiedAt": "Verificado el {date}.",
+      "httpsNote": "Después de verificar un dominio nuevo, HTTPS puede tardar unos minutos en empezar a funcionar.",
+      "remove": "Quitar dominio",
+      "removeTitle": "¿Quitar {domain}?",
+      "removeDescription": "Tu centro de ayuda dejará de responder en este dominio y los enlaces que lo usan dejarán de funcionar. Seguirá disponible en {address}.",
+      "removed": "Dominio quitado"
+    }
+  }
+}

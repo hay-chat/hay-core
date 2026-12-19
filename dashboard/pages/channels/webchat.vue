@@ -5,7 +5,7 @@
         to="/channels"
         class="mb-2 flex w-fit items-center gap-1 font-sans text-sm font-medium text-neutral-500 hover:text-neutral-700"
       >
-        <ChevronLeft class="h-4 w-4" aria-hidden="true" />
+        <ChevronLeft class="rtl:-scale-x-100 h-4 w-4" aria-hidden="true" />
         {{ $t("nav.channels") }}
       </NuxtLink>
       {{ $t("webchat.title") }}

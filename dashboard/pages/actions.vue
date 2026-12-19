@@ -2,7 +2,7 @@
   <Page :title="$t('aiActions.log.title')" :description="$t('aiActions.log.description')">
     <template #header>
       <Button variant="outline" :disabled="loading" @click="load">
-        <RefreshCw class="mr-2 h-4 w-4" :class="{ 'animate-spin': loading }" />
+        <RefreshCw class="me-2 h-4 w-4" :class="{ 'animate-spin': loading }" />
         {{ $t("aiActions.log.refresh") }}
       </Button>
     </template>

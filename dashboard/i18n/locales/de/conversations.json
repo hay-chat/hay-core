@@ -1,0 +1,366 @@
+{
+  "conversations": {
+    "untitled": "Unbenannte Konversation",
+    "delivery": {
+      "failed": "Zustellung fehlgeschlagen",
+      "windowExpired": "Außerhalb des 24-Stunden-Fensters – der Kunde muss zuerst schreiben",
+      "codes": {
+        "retriedOut": "Der Kanal hat diese Antwort nicht angenommen. Hay.chat hat es 3-mal versucht und aufgegeben.",
+        "uncertain": "Der Kanal hat diese Antwort nicht bestätigt. Der Kunde hat sie möglicherweise nicht erhalten."
+      },
+      "alert": {
+        "title": "Eine Antwort konnte nicht zugestellt werden",
+        "body": "Hay.chat hat es 3-mal versucht und aufgegeben. Öffne die Konversation, um nachzufassen."
+      }
+    },
+    "attachment": {
+      "loadFailed": "Dieser Anhang konnte nicht geladen werden",
+      "attach": "Datei anhängen",
+      "remove": "{name} entfernen",
+      "uploading": "{name} wird hochgeladen…",
+      "uploadFailed": "{name} konnte nicht hochgeladen werden. Versuche es erneut oder wähle eine andere Datei.",
+      "tooLarge": "{name} ist größer als {size} MB.",
+      "tooMany": "Du kannst bis zu {count} Dateien gleichzeitig senden.",
+      "analysisPending": "KI liest diese Datei…",
+      "analysisRead": "KI hat gelesen: {description}",
+      "analysisFailed": "Die KI konnte diese Datei nicht lesen",
+      "reveal": "Zum Anzeigen klicken",
+      "withheldId": "Ausweisdokument: vor der KI verborgen",
+      "withheldCard": "Zahlungskarte: vor der KI verborgen",
+      "scanning": "Virenprüfung läuft…",
+      "scanBlocked": "Von der Virenprüfung blockiert"
+    },
+    "page": {
+      "title": "Konversationen",
+      "description": "Alle Kundenkonversationen überwachen und verwalten",
+      "headTitle": "Konversationen - Hay.chat",
+      "headDescription": "Alle Kundenkonversationen überwachen und verwalten"
+    },
+    "actions": {
+      "playground": "Konversations-Playground",
+      "refresh": "Aktualisieren",
+      "select": "Auswählen",
+      "exit": "Beenden",
+      "archive": "Archivieren ({count})",
+      "tryAgain": "Erneut versuchen",
+      "startPlayground": "Playground starten"
+    },
+    "stats": {
+      "totalConversations": "Konversationen gesamt",
+      "todayIncrease": "+{count} heute",
+      "activeNow": "Jetzt aktiv",
+      "realTimeConversations": "Konversationen in Echtzeit",
+      "avgResponseTime": "Ø Antwortzeit",
+      "last7Days": "Letzte 7 Tage",
+      "noRepliesLast7Days": "Keine Antworten in den letzten 7 Tagen"
+    },
+    "filters": {
+      "searchPlaceholder": "Konversationen suchen...",
+      "allStatus": "Alle Status",
+      "active": "Aktiv",
+      "resolved": "Gelöst",
+      "unresolved": "Ungelöst",
+      "escalated": "Übergeben",
+      "closed": "Geschlossen",
+      "today": "Heute",
+      "thisWeek": "Diese Woche",
+      "thisMonth": "Dieser Monat",
+      "allTime": "Gesamter Zeitraum"
+    },
+    "table": {
+      "conversation": "Konversation",
+      "channel": "Kanal",
+      "status": "Status",
+      "assignedTo": "Zugewiesen an",
+      "duration": "Dauer",
+      "satisfaction": "Zufriedenheit",
+      "updated": "Aktualisiert",
+      "newConversation": "Neue Konversation",
+      "waiting": "Wartet seit {time}",
+      "notRated": "Nicht bewertet"
+    },
+    "status": {
+      "open": "Offen",
+      "processing": "In Bearbeitung",
+      "pendingHuman": "Braucht Aufmerksamkeit",
+      "awaitingApproval": "Wartet auf Freigabe",
+      "humanTookOver": "Manuell",
+      "resolved": "Gelöst",
+      "unresolved": "Ungelöst",
+      "closed": "Geschlossen",
+      "unknown": "Unbekannt"
+    },
+    "error": {
+      "loadingConversations": "Fehler beim Laden der Konversationen",
+      "failedToLoad": "Konversationen konnten nicht geladen werden"
+    },
+    "empty": {
+      "noConversationsFound": "Keine Konversationen gefunden",
+      "noConversationsYet": "Noch keine Konversationen",
+      "adjustSearch": "Versuche, deine Suchbegriffe oder Filter anzupassen.",
+      "startFirst": "Klicke auf \"Neue Konversation\", um deine erste Konversation zu starten."
+    },
+    "detail": {
+      "moreActions": "Weitere Aktionen",
+      "details": "Details",
+      "exitPlayground": "Playground beenden",
+      "playgroundTitle": "Konversations-Playground",
+      "autoSends": "Sendet automatisch",
+      "playgroundDescription": "Konversationen mit der KI testen • Nachrichten werden automatisch gesendet • Nutze",
+      "rateQuality": "zum Bewerten der Qualität",
+      "newTest": "Neuer Test",
+      "backToConversations": "Zurück zu Konversationen",
+      "conversationNumber": "Konversation #{id}",
+      "loading": "Wird geladen...",
+      "testMode": "Testmodus: {state}",
+      "testModeOn": "AN",
+      "testModeOff": "AUS",
+      "export": "Exportieren",
+      "exportPdf": "Als PDF exportieren",
+      "exportCsv": "Als CSV exportieren",
+      "evidencePack": "Nachweispaket für eine Anfechtung",
+      "exportFailed": "Konversation konnte nicht exportiert werden. Bitte versuche es erneut.",
+      "exportTranslationIncomplete": "Export abgeschlossen, aber einige Nachrichten konnten nicht übersetzt werden. Ihr Originaltext ist enthalten.",
+      "takeOver": "Übernehmen",
+      "sendTestMessage": "Testnachricht eingeben...",
+      "sendMessage": "Nachricht eingeben...",
+      "sendMessageToStart": "Sende eine Nachricht, um mit dem Testen zu beginnen",
+      "noMessages": "Noch keine Nachrichten in dieser Konversation",
+      "conversationStarted": "Konversation begonnen {date}",
+      "youAreHandling": "Du bearbeitest diese Konversation",
+      "releaseConversation": "Konversation freigeben",
+      "closeConversation": "Konversation schließen",
+      "simulatedBadge": "Aktionen werden simuliert",
+      "liveStoreBadge": "Live-Shop",
+      "useLiveStore": "Live-Shop verwenden",
+      "useSimulatedActions": "Aktionen simulieren",
+      "liveStoreConfirmTitle": "Deinen Live-Shop verwenden?",
+      "liveStoreConfirmDescription": "Erstattungen, Stornierungen, Adressänderungen und andere Aktionen in dieser Testkonversation werden an deinen echten Shop gesendet. Du kannst jederzeit zurückwechseln.",
+      "liveStoreConfirm": "Live-Shop verwenden",
+      "actionModeFailed": "Der Aktionsmodus konnte nicht gewechselt werden. Versuche es erneut.",
+      "testingDraft": "Playbook-Entwurf wird getestet",
+      "testDraftFailed": "Der Test dieses Entwurfs konnte nicht gestartet werden. Er wurde möglicherweise veröffentlicht oder verworfen."
+    },
+    "pendingHuman": {
+      "needsHuman": "Diese Konversation wurde an einen Mitarbeiter übergeben",
+      "summaryPending": "Zusammenfassung der Konversation wird erstellt…",
+      "notConfident": "Hay.chat war sich bei der Antwort auf diese Frage nicht sicher",
+      "handedOff": "Hay.chat hat entschieden, diese Konversation an einen Mitarbeiter zu übergeben. Mehr Kontext in den Playbooks ist ein guter Ansatzpunkt, damit Hay.chat ähnliche Konversationen beim nächsten Mal selbst bearbeiten kann.",
+      "startNew": "Neue Konversation starten",
+      "editPlaybook": "Playbook bearbeiten",
+      "editPlaybooks": "Playbooks bearbeiten"
+    },
+    "orchestrator": {
+      "title": "Orchestrator-Status",
+      "status": "Status:",
+      "lastCheck": "Letzte Prüfung:",
+      "never": "Nie",
+      "messages": "Nachrichten:",
+      "needsProcessing": "Zu verarbeiten:"
+    },
+    "testScenarios": {
+      "title": "Testszenarien",
+      "askAboutHours": "Nach Öffnungszeiten fragen",
+      "requestSupport": "Support anfordern",
+      "cancelSubscription": "Abo kündigen",
+      "requestHuman": "Menschen anfordern"
+    },
+    "testingTips": {
+      "title": "Tipps zum Testen",
+      "tip1": "Teste verschiedene Nachrichtentypen, um die Antworten der KI zu sehen",
+      "tip2": "Wechsle Playbooks, um verschiedene Szenarien zu testen",
+      "tip3": "Nutze \"Neuer Test\", um mit einer neuen Konversation von vorn zu beginnen"
+    },
+    "customerInfo": {
+      "title": "Kundeninformationen",
+      "customer": "Kunde",
+      "conversationId": "Konversations-ID:",
+      "channel": "Kanal:",
+      "email": "E-Mail:",
+      "phone": "Telefon:",
+      "firstSeen": "Zuerst gesehen:",
+      "status": "Status:",
+      "created": "Erstellt:"
+    },
+    "conversationDetails": {
+      "title": "Konversationsdetails",
+      "status": "Status:",
+      "messages": "Nachrichten:",
+      "created": "Erstellt:",
+      "updated": "Aktualisiert:",
+      "legalHold": "Legal Hold:",
+      "legalHoldNotice": "Diese Konversation ist von der automatischen Anonymisierung durch die Datenaufbewahrung ausgenommen."
+    },
+    "previousConversations": {
+      "title": "Frühere Konversationen",
+      "none": "Keine früheren Konversationen"
+    },
+    "relatedDocuments": {
+      "title": "Zugehörige Dokumente",
+      "defaultCategory": "Allgemein"
+    },
+    "releaseDialog": {
+      "title": "Konversation freigeben",
+      "description": "Wie soll es mit dieser Konversation nach der Freigabe weitergehen?",
+      "returnToAi": "An die KI zurückgeben",
+      "returnToAiDescription": "Die KI bearbeitet diese Konversation automatisch weiter",
+      "returnToQueue": "Zurück in die Warteschlange",
+      "returnToQueueDescription": "Ein anderer Mitarbeiter kann diese Konversation übernehmen",
+      "release": "Freigeben"
+    },
+    "closeDialog": {
+      "title": "Konversation schließen",
+      "description": "Möchtest du diese Konversation wirklich schließen? Sie wird dann als gelöst und geschlossen markiert.",
+      "confirm": "Konversation schließen"
+    },
+    "toast": {
+      "takenOver": "Konversation übernommen",
+      "takenOverMessage": "Du bearbeitest jetzt diese Konversation",
+      "takeoverFailed": "Übernahme fehlgeschlagen",
+      "takeoverFailedMessage": "Konversation konnte nicht übernommen werden",
+      "released": "Konversation freigegeben",
+      "releasedToAi": "Konversation an die KI zurückgegeben",
+      "releasedToQueue": "Konversation zurück in der Warteschlange",
+      "releaseFailed": "Freigabe fehlgeschlagen",
+      "releaseFailedMessage": "Konversation konnte nicht freigegeben werden",
+      "closed": "Konversation geschlossen",
+      "closedMessage": "Diese Konversation wurde als geschlossen markiert",
+      "closeFailed": "Schließen fehlgeschlagen",
+      "legalHoldFailed": "Legal Hold konnte nicht aktualisiert werden"
+    },
+    "notifications": {
+      "humanAttentionNeeded": {
+        "title": "Mensch gefragt",
+        "bodyWithTitle": "Konversation \"{title}\" braucht menschliche Unterstützung",
+        "bodyDefault": "Neue Konversation braucht menschliche Unterstützung"
+      }
+    },
+    "agentNotice": {
+      "teamMember": "Ein Teammitglied",
+      "joined": "{name} ist dem Chat beigetreten",
+      "returnedToAi": "{name} hat den Chat verlassen. Der KI-Assistent antwortet wieder.",
+      "left": "{name} hat den Chat verlassen und ihn in die Warteschlange zurückgegeben"
+    },
+    "replyWindow": {
+      "open": "Antwortfenster schließt {relative}",
+      "closed": "Das Antwortfenster ist geschlossen. Bis der Kunde wieder schreibt, erreicht ihn nur eine genehmigte Vorlage.",
+      "sendTemplate": "Vorlage senden",
+      "composerClosed": "Antwortfenster geschlossen. Sende stattdessen eine Vorlage.",
+      "picker": {
+        "title": "Vorlage senden",
+        "description": "Wähle eine genehmigte Vorlage. Wenn der Kunde antwortet, öffnet sich das Fenster wieder.",
+        "loading": "Vorlagen werden geladen…",
+        "loadFailed": "Vorlagen konnten nicht geladen werden. Schließe das und versuche es erneut.",
+        "unsupported": "Dieser Kanal hat keine Vorlagen.",
+        "empty": "Noch keine genehmigten Vorlagen. Ein Admin kann sie in den Einstellungen des Kanals prüfen.",
+        "template": "Vorlage",
+        "variable": "Wert für Variable {name}",
+        "preview": "Vorschau",
+        "send": "Vorlage senden",
+        "sent": "Vorlage gesendet",
+        "failed": "Vorlage konnte nicht gesendet werden"
+      }
+    },
+    "toolStatus": {
+      "success": "Erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "running": "Läuft",
+      "simulated": "Simuliert",
+      "pendingApproval": "Wartet auf Freigabe",
+      "rejected": "Abgelehnt",
+      "expired": "Abgelaufen, nicht erledigt",
+      "needsConfirmation": "Kunde wird gefragt",
+      "unknown": "Unbekannt"
+    },
+    "pendingAction": {
+      "title": "Hay.chat möchte diese Aktion ausführen",
+      "description": "Sie wurde noch nicht ausgeführt. Gib sie frei, um sie jetzt auszuführen, oder lehne ab, dann informiert die KI den Kunden.",
+      "approve": "Freigeben",
+      "reject": "Ablehnen",
+      "confirmReject": "Aktion ablehnen",
+      "reasonLabel": "Grund (optional)",
+      "reasonPlaceholder": "Wird mit der KI geteilt, damit sie es dem Kunden erklären kann",
+      "replyMyself": "Ich antworte selbst",
+      "failed": "Deine Entscheidung konnte nicht gespeichert werden",
+      "takeoverFailed": "Deine Entscheidung wurde gespeichert, aber die Übernahme der Konversation ist fehlgeschlagen. Nutze Übernehmen, um sie selbst zu bearbeiten.",
+      "conversationClosed": "Diese Konversation ist geschlossen, daher wurde die Aktion nicht ausgeführt. Öffne die Konversation erneut, um sie freizugeben, oder lehne sie ab.",
+      "done": {
+        "approve": "Freigegeben",
+        "reject": "Abgelehnt",
+        "reply": "Du bearbeitest jetzt diese Konversation"
+      }
+    },
+    "debug": {
+      "aiProcessing": "KI-Verarbeitung",
+      "aiRegionEu": "EU-Rechenzentren",
+      "aiRegionDefault": "Beliebige Region (Standard-KI-Anbieter)"
+    },
+    "translation": {
+      "translating": "Wird übersetzt…",
+      "translatedFrom": "Übersetzt aus {language}",
+      "translated": "Übersetzt",
+      "sentIn": "Gesendet auf {language}",
+      "sentTranslated": "Übersetzt gesendet",
+      "showOriginal": "Original anzeigen",
+      "showSent": "Gesendete Version anzeigen",
+      "showTranslation": "Übersetzung anzeigen",
+      "customerLanguage": "Sprache des Kunden",
+      "replySentIn": "Deine Antwort wird auf {language} gesendet",
+      "changeLanguage": "Ändern",
+      "targetLanguage": "Antworten senden auf",
+      "sendWithoutTranslating": "Ohne Übersetzung senden",
+      "sendFailedTitle": "Antwort nicht gesendet",
+      "sendFailedMessage": "Wir konnten deine Antwort nicht übersetzen. Sie steht noch im Nachrichtenfeld.",
+      "sendUntranslated": "Unübersetzt senden",
+      "approvalTranslatedFrom": "Deine Übersetzung (aus {language})",
+      "approvalTranslated": "Deine Übersetzung",
+      "approvalEditsOriginal": "Änderungen gelten für die Originalantwort unten, die der Kunde erhält.",
+      "approvalOriginalLabel": "Originalantwort (wird an den Kunden gesendet)",
+      "approvalCustomerVersion": "Aktuelle Antwort in der Sprache des Kunden",
+      "approvalEditLabel": "Antwort auf {language} (wird beim Freigeben für den Kunden übersetzt)",
+      "approvalFailedTitle": "Antwort nicht gesendet",
+      "approvalFailedMessage": "Wir konnten deine Änderung nicht übersetzen, daher wartet die Antwort weiter auf Freigabe. Gib die Originalantwort frei oder bearbeite sie ohne Übersetzung.",
+      "approvalApproveOriginal": "Original freigeben",
+      "approvalEditUntranslated": "Ohne Übersetzung bearbeiten",
+      "offerTitle": "Diese Konversation ist auf {language}.",
+      "offerAction": "Auf {language} übersetzen",
+      "offerDismiss": "Ausblenden",
+      "automaticTitle": "Automatisch übersetzen?",
+      "automaticDescription": "Übersetze jede Konversation, die nicht in deiner Sprache ist. Deine Antworten werden für den Kunden zurückübersetzt. Du kannst das in deinem Profil ändern.",
+      "automaticLanguage": "Übersetzen auf",
+      "automaticEnable": "Einschalten",
+      "automaticNotNow": "Nicht jetzt",
+      "automaticSaved": "Automatische Übersetzung ist an",
+      "automaticSaveFailed": "Automatische Übersetzung konnte nicht eingeschaltet werden. Versuche es erneut über dein Profil."
+    },
+    "draftApproval": {
+      "queued": "Wartet auf Freigabe",
+      "approve": "Freigeben & senden",
+      "block": "Blockieren",
+      "dialogTitle": "KI-Antwort prüfen",
+      "dialogDescription": "Prüfe die Antwort und bearbeite sie bei Bedarf, bevor sie an den Kunden geht.",
+      "original": "Original-KI-Antwort:",
+      "content": "Antwort",
+      "placeholder": "Antwort bearbeiten...",
+      "characters": "{count} Zeichen",
+      "blockMessage": "Antwort blockieren",
+      "approveEdited": "Bearbeitet freigeben & senden"
+    },
+    "productCase": {
+      "title": "Produktproblemfall abgeschlossen",
+      "lot": "Charge {lot}",
+      "invoice": "Rechnung {invoice}",
+      "forwardPending": "Wird an die Fall-E-Mail des Shops gesendet…",
+      "forwardSent": "Per E-Mail an {to} gesendet",
+      "forwardSentToast": "Fall per E-Mail gesendet",
+      "forwardFailed": "Die Fall-E-Mail konnte nicht gesendet werden",
+      "forwardNotConfigured": "Keine Fall-E-Mail festgelegt (Einstellungen > Kundendatenschutz)",
+      "forwardAgain": "Erneut per E-Mail senden"
+    },
+    "seeReasoning": "Begründung ansehen",
+    "feedback": {
+      "good": "Gute Antwort",
+      "bad": "Schlechte Antwort"
+    }
+  }
+}
