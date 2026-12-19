@@ -28,6 +28,13 @@ import type {
   UsageRecord,
 } from "./provider.types";
 
+/**
+ * How long one embedding request may wait for an answer. The SDK's default is 10 minutes, and it
+ * retries a timeout twice: one unanswered request could hold the single sync worker, and every
+ * sync and audit behind it, for up to 30 minutes.
+ */
+export const EMBEDDING_TIMEOUT_MS = 60_000;
+
 /** Capabilities for genuine OpenAI. Other openai-compatible vendors pass their own. */
 export const OPENAI_CAPABILITIES: ProviderCapabilities = {
   strictJsonSchema: true,
@@ -269,7 +276,7 @@ export class OpenAICompatibleProvider implements ChatProvider, EmbeddingProvider
         input: req.input,
         ...(req.dimensions ? { dimensions: req.dimensions } : {}),
       },
-      { signal: req.signal },
+      { signal: req.signal, timeout: EMBEDDING_TIMEOUT_MS },
     );
 
     const sorted = [...response.data].sort((a, b) => a.index - b.index);
