@@ -1,3 +1,4 @@
+import { addPrivateContext } from "@/utils/privateContext";
 import type { HostCall, ModelContext, PageTool } from "@/types";
 
 /**
@@ -11,6 +12,8 @@ export function installHostApi(): HostCall[] {
   hayChat.addContext = (key, value) => {
     calls.push({ name: "addContext", args: [key, value] });
   };
+  // Not recorded: the chat reads the same object (utils/privateContext.ts).
+  hayChat.addPrivateContext = addPrivateContext;
   hayChat.grantConsent = () => {
     calls.push({ name: "grantConsent", args: [] });
   };

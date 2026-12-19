@@ -1,5 +1,6 @@
 import type { Attachment, HayChatConfig, ProductClickType } from "@/types";
 import type { FormResponse } from "@hay/form-schema";
+import { privateContextBody } from "./usePrivateContext";
 
 interface ConversationMetadata {
   source: string;
@@ -126,6 +127,7 @@ export function useConversation(config: HayChatConfig) {
         // organization's default language).
         language: config.locale ?? navigator.languages?.[0] ?? navigator.language,
         ...(context && Object.keys(context).length > 0 ? { context } : {}),
+        ...privateContextBody(),
         ...(customer?.externalId ? { customerExternalId: customer.externalId } : {}),
         ...(customer?.externalId && customer.signature
           ? { customerExternalIdSignature: customer.signature }
@@ -211,6 +213,7 @@ export function useConversation(config: HayChatConfig) {
         ...(window.location.href.length <= 2048 ? { pageUrl: window.location.href } : {}),
         ...(clientMessageId ? { clientMessageId } : {}),
         ...(context && Object.keys(context).length > 0 ? { context } : {}),
+        ...privateContextBody(),
       }),
     });
 
@@ -257,6 +260,7 @@ export function useConversation(config: HayChatConfig) {
         ...rest,
         ...(caption ? { caption } : {}),
         ...(context && Object.keys(context).length > 0 ? { context } : {}),
+        ...privateContextBody(),
       }),
     });
     if (!response.ok) {

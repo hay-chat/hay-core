@@ -11,6 +11,7 @@ import {
   type GateOutcome,
 } from "@server/services/webchat/webchat-extensions.service";
 import { z } from "zod";
+import { rememberPrivateContext } from "../../../services/private-context";
 import { boundedJsonRecord } from "@server/lib/validation/json-record";
 import { ConversationService } from "../../../services/conversation.service";
 import { MessageType, MessageDirection } from "../../../database/entities/message.entity";
@@ -106,6 +107,9 @@ const createPublicConversationSchema = z.object({
     .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/)
     .optional(),
   context: boundedJsonRecord(PUBLIC_JSON_MAX_BYTES).optional(),
+  // HayChat.addPrivateContext: usable by plugins, never shown to the AI. Any
+  // shape is accepted and sanitized (private-context.ts), so a bad value cannot fail the call.
+  privateContext: z.unknown().optional(),
   // The store's customer id, linked only when signed by the store's server
   // with the organization's identity secret (D1, webchat-identity.service).
   customerExternalId: z.string().max(255).optional(),
@@ -131,6 +135,9 @@ const sendMessageSchema = z.object({
   content: z.string().min(1).max(PUBLIC_WIDGET_LIMITS.maxMessageLength),
   proof: z.string(), // DPoP proof
   context: boundedJsonRecord(PUBLIC_JSON_MAX_BYTES).optional(),
+  // HayChat.addPrivateContext: usable by plugins, never shown to the AI. Any
+  // shape is accepted and sanitized (private-context.ts), so a bad value cannot fail the call.
+  privateContext: z.unknown().optional(),
   // The page the shopper is on now: the conversation follows them across pages.
   pageUrl: z.string().max(2048).optional(),
   clientMessageId: clientMessageIdSchema,
@@ -145,6 +152,9 @@ const sendAttachmentSchema = z.object({
   caption: z.string().max(PUBLIC_WIDGET_LIMITS.maxMessageLength).optional(),
   proof: z.string(), // DPoP proof
   context: boundedJsonRecord(PUBLIC_JSON_MAX_BYTES).optional(),
+  // HayChat.addPrivateContext: usable by plugins, never shown to the AI. Any
+  // shape is accepted and sanitized (private-context.ts), so a bad value cannot fail the call.
+  privateContext: z.unknown().optional(),
   clientMessageId: clientMessageIdSchema,
 });
 
@@ -382,6 +392,9 @@ export const publicConversationsRouter = t.router({
           },
         });
 
+        // Before any message below: adding one can start the AI's turn.
+        await rememberPrivateContext(conversation.id, input.privateContext);
+
         // The initial visitor context: the page's context, then the pre-chat
         // form answers (they win on conflict). Both come from the visitor, so
         // both are bounded and shown to the AI as unverified.
@@ -599,7 +612,9 @@ export const publicConversationsRouter = t.router({
         );
         if (gate.decision === "deny") throw verificationFailed();
 
-        // Before the message: adding it starts the AI's turn, which reads the page.
+        // Before the message: adding it starts the AI's turn, which reads the page
+        // and may call a tool that uses the visitor's private context.
+        await rememberPrivateContext(conversation.id, input.privateContext);
         if (input.pageUrl && input.pageUrl !== conversation.metadata?.url) {
           await conversationRepository.mergeMetadata(conversation.id, { url: input.pageUrl });
         }
@@ -727,6 +742,9 @@ export const publicConversationsRouter = t.router({
         logger.error({ err: error }, "Error storing widget attachment");
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to send file" });
       }
+
+      // Before the message: adding it starts the AI's turn.
+      await rememberPrivateContext(conversation.id, input.privateContext);
 
       const caption = input.caption?.trim();
       const message = await conversation.addMessage({
@@ -1032,6 +1050,8 @@ export const publicConversationsRouter = t.router({
         messageId: z.string().uuid(),
         response: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
         proof: z.string(),
+        // As on sendMessage: the form resumes the AI, which may call a tool.
+        privateContext: z.unknown().optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -1112,6 +1132,8 @@ export const publicConversationsRouter = t.router({
               },
             },
           } as never);
+
+          await rememberPrivateContext(conversation.id, input.privateContext);
 
           // Re-enqueue orchestrator so it resumes with the new context.
           const { orchestratorQueueService } =

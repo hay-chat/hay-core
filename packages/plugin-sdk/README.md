@@ -724,6 +724,90 @@ server.registerTool(
 Core reads them from the tool cache (refreshed when the worker starts), so a change
 shows after the plugin restarts.
 
+### Values the AI never sees (`x-hay-secret`, `x-hay-private-context`)
+
+A tool that calls the customer's own API on behalf of the signed-in user needs their token,
+and the AI must never see it. Mark an input property with the key of the stored value and
+core fills it when the tool runs:
+
+```json
+{
+  "type": "object",
+  "required": ["orderId", "bearerToken"],
+  "properties": {
+    "orderId": { "type": "string" },
+    "bearerToken": { "type": "string", "x-hay-private-context": "bearerToken" }
+  }
+}
+```
+
+| Marker | Filled from | Trust |
+| --- | --- | --- |
+| `"x-hay-secret": "<key>"` | Only what the customer's server set with `addSecrets` | The visitor cannot supply it |
+| `"x-hay-private-context": "<key>"` | `addSecrets`, or else `HayChat.addPrivateContext` on the page or the React Native `privateContext` prop | **Anyone can send any value: your API must validate it** |
+
+- Use `x-hay-private-context` only for something your API verifies itself, such as a signed
+  bearer token. Never use it for a plain user id.
+- The AI is not shown the property (`required` included) and any value it sends is dropped.
+- When nothing is stored under the key, the property is left out of the call. Handle that in
+  the tool, for example by saying the customer has to sign in.
+- Core removes exact copies of a filled value (8 characters or more) from the result and from
+  errors. Still, do not log, store or return it.
+
+### Files the customer sent (`x-hay-attachments`)
+
+A tool that creates a bug report or a ticket can receive what the customer attached in
+the chat, such as a screenshot. Mark one input property with `"x-hay-attachments": true`
+and core fills it when the tool runs:
+
+```json
+{
+  "type": "object",
+  "required": ["title"],
+  "properties": {
+    "title": { "type": "string" },
+    "screenshots": { "type": "array", "x-hay-attachments": true }
+  }
+}
+```
+
+With a Zod 4 schema in an MCP SDK server, add the keyword with `.meta`:
+`screenshots: z.array(z.any()).optional().meta({ "x-hay-attachments": true })`.
+
+The value is an array (empty when the customer sent nothing), newest file first, at most 5:
+
+```json
+[
+  {
+    "id": "…",
+    "name": "screen.png",
+    "type": "image/png",
+    "size": 48213,
+    "url": "https://…/v1/media/<id>?expires=…&sig=…"
+  }
+]
+```
+
+- Only files the **customer** sent in this conversation, stored in Hay. Images withheld
+  for privacy (ID documents, payment cards), files whose analysis or virus scan has not
+  finished, and anything from another conversation never appear. `type` is an image type
+  or `application/pdf`: filter on it if you only want images.
+- Core always sets the property; whatever the AI sends for it is discarded. The AI is
+  not shown the property (it is removed from the schema, `required` included) and its
+  description says the customer's files are attached automatically, so a marked property
+  may be `required` and the AI never has to fill it. Say in the tool description what
+  the files are used for.
+- `url` is a bearer link: anyone holding it can open the file until it expires in **one
+  hour**. Do not log it, store it, or return it in the tool result (core strips signatures
+  from results anyway). To keep a file, download it during the call and upload it to the
+  customer's system; do not store the link. An approved action that runs later gets fresh links.
+- Reaching the link: if you pass `url` to the customer's API and it fetches the file,
+  nothing else is needed. If your worker downloads it, an isolated worker has no route to
+  Hay's public address: fetch it through `HAY_API_URL` instead, keeping the path and
+  query (`${HAY_API_URL}/v1/media/<id>?expires=…&sig=…`; `attachmentSource` in
+  `plugins/core/email-channel/src/deliver.ts` does this). The download is allowed only for
+  that exact signed form. Your own host must be in `hay-plugin.network.egress` as usual.
+
 ## HTTP Routes
 
 Register custom API endpoints:

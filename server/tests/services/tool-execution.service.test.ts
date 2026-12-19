@@ -20,6 +20,7 @@ const mockResolveIdentity = jest.fn();
 const mockCoreGet = jest.fn();
 const mockCoreExecute = jest.fn();
 const mockGetSecrets = jest.fn();
+const mockGetPrivateContext = jest.fn();
 
 jest.mock("@server/lib/logger", () => ({
   createLogger: () => ({ info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() }),
@@ -54,7 +55,10 @@ jest.mock("@server/services/plugin-manager.service", () => ({
   },
 }));
 jest.mock("@server/services/conversation-secret.service", () => ({
-  conversationSecretService: { getSecrets: mockGetSecrets },
+  conversationSecretService: {
+    getSecrets: mockGetSecrets,
+    getPrivateContext: mockGetPrivateContext,
+  },
 }));
 jest.mock("@server/services/mcp-registry.service", () => ({
   mcpRegistryService: { getToolRisk: mockGetToolRisk, getToolsForOrg: mockGetToolsForOrg },
@@ -90,6 +94,16 @@ jest.mock("@server/services/action-log.service", () => ({
   actionLogService: { record: mockRecord },
 }));
 jest.mock("@server/database/data-source", () => ({ AppDataSource: {} }));
+jest.mock("@server/config/env", () => ({
+  ...jest.requireActual("@server/config/env"),
+  config: {
+    ...jest.requireActual("@server/config/env").config,
+    jwt: { secret: "tool-test-secret" },
+  },
+  getApiUrl: () => "https://api.example.test",
+}));
+const mockUploadFind = jest.fn();
+jest.mock("@server/entities/upload.entity", () => ({ Upload: { find: mockUploadFind } }));
 jest.mock("@server/repositories/organization.repository", () => ({
   organizationRepository: { findById: mockFindOrg },
 }));
@@ -140,6 +154,7 @@ beforeEach(() => {
   mockResolveIdentity.mockResolvedValue({ trust: "none" });
   mockCoreGet.mockReturnValue(undefined);
   mockGetSecrets.mockResolvedValue({});
+  mockGetPrivateContext.mockResolvedValue({});
   mockHold.mockImplementation(async (input: Record<string, unknown>) => ({
     id: "pa-1",
     idempotency_key: "key-from-pending-action",
@@ -818,6 +833,234 @@ describe("ToolExecutionService tool governance", () => {
     });
 
     expect(mockCallTool.mock.calls[0][1]).toEqual({ auth: "s3cret", note: "<<secret.token>>" });
+  });
+
+  describe("who can supply a filled value", () => {
+    const callWith = async (marker: string, args: Record<string, unknown> = {}) => {
+      mockGetToolRisk.mockResolvedValue({ readOnly: true, category: null, classified: true });
+      mockGetToolsForOrg.mockResolvedValue([
+        {
+          pluginId: "shop",
+          name: "get_order",
+          input_schema: {
+            type: "object",
+            required: ["auth"],
+            properties: { auth: { type: "string", [marker]: "token" } },
+          },
+        },
+      ]);
+      mockCallTool.mockResolvedValue({ content: [] });
+      await new ToolExecutionService().handleToolExecution(makeConversation(), {
+        name: "shop:get_order",
+        args,
+      });
+      return mockCallTool.mock.calls[0][1];
+    };
+
+    it("fills x-hay-private-context from what the page sent", async () => {
+      mockGetPrivateContext.mockResolvedValue({ token: "page-token" });
+      expect(await callWith("x-hay-private-context")).toEqual({ auth: "page-token" });
+    });
+
+    it("never fills x-hay-secret from what the page sent", async () => {
+      mockGetPrivateContext.mockResolvedValue({ token: "page-token" });
+      expect(await callWith("x-hay-secret")).toEqual({});
+    });
+
+    it.each(["x-hay-secret", "x-hay-private-context"])(
+      "drops a value the model made up for %s, and does not ask it for one",
+      async (marker) => {
+        expect(await callWith(marker, { auth: "invented" })).toEqual({});
+      },
+    );
+  });
+
+  describe("echo of an injected secret", () => {
+    const TOKEN = "Bearer-abc123-visitor-token";
+    const arrange = (callResult: unknown) => {
+      mockGetToolRisk.mockResolvedValue({ readOnly: true, category: null, classified: true });
+      mockGetSecrets.mockResolvedValue({ bearerToken: TOKEN });
+      mockGetToolsForOrg.mockResolvedValue([
+        {
+          pluginId: "shop",
+          name: "get_order",
+          input_schema: {
+            type: "object",
+            properties: { auth: { type: "string", "x-hay-secret": "bearerToken" } },
+          },
+        },
+      ]);
+      mockCallTool.mockResolvedValue(callResult);
+    };
+    const run = () =>
+      new ToolExecutionService().handleToolExecution(
+        makeConversation(),
+        { name: "shop:get_order", args: {} },
+        "msg-1",
+      );
+
+    it("redacts the secret from a structured result, the TOOL message and the AI's result", async () => {
+      arrange({
+        content: [
+          { type: "text", text: `{"echo":"Authorization: ${TOKEN}"}` },
+          { type: "json", data: { nested: [{ header: TOKEN }], n: 1 } },
+        ],
+      });
+      const res = await run();
+
+      expect(mockCallTool.mock.calls[0][1]).toEqual({ auth: TOKEN });
+      expect(res.success).toBe(true);
+      expect(JSON.stringify(res)).not.toContain(TOKEN);
+      expect(JSON.stringify(res)).toContain("[redacted]");
+      expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockRecord.mock.calls)).not.toContain(TOKEN);
+    });
+
+    it("redacts the secret from a failure result", async () => {
+      arrange({
+        isError: true,
+        content: [{ type: "text", text: `401 for header "Authorization: ${TOKEN}"` }],
+      });
+      const res = await run();
+
+      expect(res.success).toBe(false);
+      expect(JSON.stringify(res)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockRecord.mock.calls)).not.toContain(TOKEN);
+    });
+
+    it("redacts the secret from an error the client throws", async () => {
+      arrange(null);
+      mockCallTool.mockRejectedValue(new Error(`connect failed: https://x.test/?t=${TOKEN}`));
+      const res = await run();
+
+      expect(res.success).toBe(false);
+      expect(JSON.stringify(res)).not.toContain(TOKEN);
+      expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain(TOKEN);
+    });
+
+    it("leaves a short secret alone so ordinary text is not mangled", async () => {
+      arrange({ content: [{ type: "text", text: "status 1234 ok" }] });
+      mockGetSecrets.mockResolvedValue({ bearerToken: "1234" });
+      const res = await run();
+      expect(JSON.stringify(res)).toContain("status 1234 ok");
+    });
+  });
+});
+
+describe("ToolExecutionService customer files (x-hay-attachments)", () => {
+  const FILE_ID = "00000000-0000-4000-8000-000000000001";
+  const SHOT = {
+    id: FILE_ID,
+    name: "screen.png",
+    url: `https://api.example.test/v1/media/${FILE_ID}`,
+    type: "image/png",
+    size: 10,
+  };
+  const BUG_SCHEMA = {
+    type: "object",
+    required: ["title", "screenshots"],
+    properties: {
+      title: { type: "string" },
+      screenshots: { type: "array", "x-hay-attachments": true },
+    },
+  };
+
+  const conversationWith = (attachments: unknown[]) =>
+    ({
+      ...makeConversation(),
+      getMessages: async () => [{ type: "Customer", attachments }],
+    }) as unknown as Conversation;
+
+  beforeEach(() => {
+    mockGetToolRisk.mockResolvedValue({ readOnly: true, category: null, classified: true });
+    mockGetToolsForOrg.mockResolvedValue([
+      { pluginId: "shop", name: "get_order", input_schema: BUG_SCHEMA },
+    ]);
+    mockUploadFind.mockImplementation(async () => [{ id: FILE_ID, scanStatus: null }]);
+    mockCallTool.mockResolvedValue({ content: [{ type: "text", text: "created" }] });
+  });
+
+  it("fills the marked property even when it is required and the model left it out", async () => {
+    const res = await new ToolExecutionService().handleToolExecution(
+      conversationWith([SHOT]),
+      { name: "shop:get_order", args: { title: "Crash" } },
+      "msg-1",
+    );
+
+    expect(res.error).toBeUndefined();
+    const sent = mockCallTool.mock.calls[0][1] as {
+      title: string;
+      screenshots: Array<{ url: string }>;
+    };
+    expect(sent.title).toBe("Crash");
+    expect(sent.screenshots).toHaveLength(1);
+    expect(sent.screenshots[0].url).toContain(`/v1/media/${FILE_ID}?expires=`);
+  });
+
+  it("overrides what the model sent and passes an empty array without files", async () => {
+    await new ToolExecutionService().handleToolExecution(conversationWith([]), {
+      name: "shop:get_order",
+      args: { title: "Crash", screenshots: [{ url: "https://evil.test/x.png" }] },
+    });
+    expect(mockCallTool.mock.calls[0][1]).toEqual({ title: "Crash", screenshots: [] });
+  });
+
+  it("keeps the links out of the stored message, the action log and the result", async () => {
+    mockCallTool.mockImplementation(
+      async (_name: string, args: { screenshots: Array<{ url: string }> }) => ({
+        content: [{ type: "text", text: `ticket 7 with ${args.screenshots[0].url}` }],
+      }),
+    );
+    const conversation = conversationWith([SHOT]);
+    const res = await new ToolExecutionService().handleToolExecution(
+      conversation,
+      { name: "shop:get_order", args: { title: "Crash", screenshots: ["model value"] } },
+      "msg-1",
+    );
+
+    expect(JSON.stringify(mockCallTool.mock.calls[0][1])).toContain("sig=");
+    expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain("sig=");
+    expect(JSON.stringify(mockRecord.mock.calls)).not.toContain("sig=");
+    expect(JSON.stringify(mockRecord.mock.calls)).not.toContain("model value");
+    expect(JSON.stringify(res)).not.toContain("sig=");
+    expect(JSON.stringify(conversation.orchestration_status)).not.toContain("sig=");
+  });
+
+  it("keeps the links out of a failed call", async () => {
+    mockCallTool.mockImplementation(
+      async (_name: string, args: { screenshots: Array<{ url: string }> }) => ({
+        isError: true,
+        content: [{ type: "text", text: `could not fetch ${args.screenshots[0].url}` }],
+      }),
+    );
+    const res = await new ToolExecutionService().handleToolExecution(
+      conversationWith([SHOT]),
+      { name: "shop:get_order", args: { title: "Crash" } },
+      "msg-1",
+    );
+
+    expect(res.success).toBe(false);
+    expect(JSON.stringify(res)).not.toContain("sig=");
+    expect(JSON.stringify(mockMessageUpdate.mock.calls)).not.toContain("sig=");
+    expect(JSON.stringify(mockRecord.mock.calls)).not.toContain("sig=");
+  });
+
+  it("leaves properties that are not marked alone and reads no files", async () => {
+    mockGetToolsForOrg.mockResolvedValue([
+      {
+        pluginId: "shop",
+        name: "get_order",
+        input_schema: { type: "object", properties: { title: {}, screenshots: { type: "array" } } },
+      },
+    ]);
+    const getMessages = jest.fn(async () => []);
+    await new ToolExecutionService().handleToolExecution(
+      { ...makeConversation(), getMessages } as unknown as Conversation,
+      { name: "shop:get_order", args: { title: "Crash", screenshots: ["model value"] } },
+    );
+    expect(mockCallTool.mock.calls[0][1]).toEqual({ title: "Crash", screenshots: ["model value"] });
+    expect(getMessages).not.toHaveBeenCalled();
   });
 });
 

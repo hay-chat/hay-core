@@ -10,6 +10,7 @@ import {
   Index,
 } from "typeorm";
 import { renderToolDetail, renderToolReference } from "@server/services/core/prompt-data";
+import { forPlanner } from "@server/services/core/core-filled-args";
 import { Organization } from "../../entities/organization.entity";
 import { User } from "../../entities/user.entity";
 import { Message } from "./message.entity";
@@ -548,14 +549,17 @@ The following tools are available for you to use. You MUST return only valid JSO
           }
 
           // Get the actual input schema - check both 'input_schema' (plugin manifest format) and 'parameters' (alternative format)
-          const inputSchema = toResolvedInputSchema(toolSchema);
+          const { description, inputSchema } = forPlanner(
+            toolSchema.description,
+            toResolvedInputSchema(toolSchema),
+          );
           const required = inputSchema.required;
           const requiredFields =
             Array.isArray(required) && required.length > 0
               ? ` (Required: ${(required as string[]).join(", ")})`
               : "";
 
-          return renderToolDetail(actionName, toolSchema.description, requiredFields, inputSchema);
+          return renderToolDetail(actionName, description, requiredFields, inputSchema);
         } else {
           return `- **${actionName}**: ${UNAVAILABLE_ACTION_NOTE}`;
         }
@@ -817,14 +821,17 @@ The following tools are available for you to use. You MUST return only valid JSO
             enabledToolIds.push(toolNameToAdd);
           }
 
-          const inputSchema = toResolvedInputSchema(toolSchema);
+          const { description, inputSchema } = forPlanner(
+            toolSchema.description,
+            toResolvedInputSchema(toolSchema),
+          );
           const required = inputSchema.required;
           const requiredFields =
             Array.isArray(required) && required.length > 0
               ? ` (Required: ${(required as string[]).join(", ")})`
               : "";
 
-          return renderToolDetail(actionName, toolSchema.description, requiredFields, inputSchema);
+          return renderToolDetail(actionName, description, requiredFields, inputSchema);
         } else {
           return `- **${actionName}**: ${UNAVAILABLE_ACTION_NOTE}`;
         }

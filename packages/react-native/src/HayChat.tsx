@@ -6,6 +6,7 @@ import {
   conversationStartedDoneScript,
   opensOutsideChat,
   parseChatPageMessage,
+  privateContextScript,
   showChatScript,
   staysInChat,
 } from "./page";
@@ -28,6 +29,17 @@ export interface HayChatProps {
   customer?: { externalId: string; signature?: string };
   /** Non-sensitive context for the assistant (plan, screen, cart...). */
   context?: Record<string, unknown>;
+  /**
+   * Private values for your plugins, typically the signed-in user's bearer
+   * token: `privateContext={{ bearerToken: token }}`. A plugin can use them when
+   * it calls your API; the assistant never sees them. String values only.
+   * A changed token updates the running chat, it does not reload it. Values are
+   * kept in memory only. Removing a key does not clear it: pass a new value.
+   *
+   * Being present is not proof of identity: your API must validate the token,
+   * and a plain value such as a user id must not be trusted.
+   */
+  privateContext?: Record<string, string>;
   /** Locale for the chat's own text ("en-us", "pt-br"...). Defaults to the device's. */
   locale?: string;
   /** Overrides the colour set in Settings > Webchat ("#rrggbb"). */
@@ -105,6 +117,16 @@ export function HayChat(props: HayChatProps) {
     ],
   );
 
+  // Private values reach the running page by script, never through `html`: a
+  // refreshed token must not reload the chat. The page keeps them until widget.js is up.
+  const privateContextJson = JSON.stringify(props.privateContext ?? null);
+  const sendPrivateContext = () => {
+    const script = privateContextScript(latest.current.privateContext);
+    if (script) webView.current?.injectJavaScript(script);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(sendPrivateContext, [privateContextJson]);
+
   const visible = props.visible !== false;
   useEffect(() => {
     webView.current?.injectJavaScript(showChatScript(visible));
@@ -140,6 +162,8 @@ export function HayChat(props: HayChatProps) {
       originWhitelist={["*"]}
       style={[{ flex: 1, backgroundColor: "transparent" }, props.style]}
       onMessage={onMessage}
+      // A reloaded page starts empty: give it the values again.
+      onLoadEnd={sendPrivateContext}
       onShouldStartLoadWithRequest={(request) => {
         if (staysInChat(request, { origin, baseUrl })) return true;
         // Only web, mail and phone links leave the chat; anything else is dropped.

@@ -272,6 +272,8 @@ export interface ChatMountOptions {
   publicConfig: PublicConfig | null;
   launcher: LauncherBridge;
   hostCalls: HostCall[];
+  /** Live object: widget.js keeps adding to it (utils/privateContext.ts). */
+  privateContext: Record<string, string>;
   /** The visitor clicked the button while the chat was loading. */
   open: boolean;
 }
@@ -372,6 +374,15 @@ declare global {
     HayChat?: {
       config?: HayChatConfig;
       addContext?: (key: string, value: unknown) => void;
+      /**
+       * Hand Hay a private value, typically the signed-in user's bearer token:
+       * `addPrivateContext({ bearerToken: token })`. Plugins can use it when they
+       * call your API; the AI never sees it. String values only. Repeated calls
+       * merge by key (last one wins), so call it again when the token refreshes.
+       * Kept in memory only: call it again after a page reload. Being present is
+       * not proof of identity: your API must validate the token.
+       */
+      addPrivateContext?: (values: Record<string, string>) => void;
       /** Signal visitor consent (typically from a host-site cookie banner). Unlocks persistent storage. */
       grantConsent?: () => void;
       /** Withdraw visitor consent. Wipes persistent `hay-*` storage; session state stays until tab close. */

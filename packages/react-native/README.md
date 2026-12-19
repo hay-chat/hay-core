@@ -67,6 +67,7 @@ arrives after the app is closed shows the next time the chat is opened.
 | `organizationId`, `baseUrl`, `origin` | Required, see above. |
 | `customer` | `{ externalId, signature }` for a signed-in customer. |
 | `context` | Non-sensitive facts for the assistant (plan, current screen, cart). |
+| `privateContext` | Private values for your plugins, such as `{ bearerToken: token }`. See below. |
 | `locale` | The chat's language, e.g. `"pt-br"`. Defaults to the device's. |
 | `brandColor`, `themeMode` | Override the colour and light/dark theme from your settings. |
 | `consent` | `"strict"` keeps conversations out of device storage until you allow it. |
@@ -74,7 +75,29 @@ arrives after the app is closed shows the next time the chat is opened.
 | `onReady`, `onClose`, `onUnreadChange` | The chat is ready, was closed by the visitor, or has unread replies. |
 | `onConversationStarted` | Called with `{ id }` on the visitor's first message. Return a promise to hold that message (up to 15 s) while your server attaches data with `@hay-chat/server-sdk`. |
 
-Changing `customer`, `context`, `locale` or the appearance props reloads the chat.
+Changing `customer`, `context`, `locale` or the appearance props reloads the chat. Changing
+`privateContext` does not.
+
+### Private context (signed-in user's token)
+
+Pass a value your plugins need to call your own API, typically the signed-in user's bearer token:
+
+```tsx
+<HayChat ... privateContext={{ bearerToken: token }} />
+```
+
+A plugin can use it when it calls your API, in a tool property marked
+`"x-hay-private-context": "bearerToken"`. The assistant never sees it: it is not part of
+`context`, the prompt, the conversation or the logs, and the app keeps it in memory only (nothing
+is written to device storage). When the token refreshes, pass the new value: it replaces the old
+one in the running chat, which keeps its conversation and is not reloaded.
+
+- String values only, up to 32 keys of 8,192 characters each. Anything else is ignored.
+- Values you set on the server with `addSecrets` (`@hay-chat/server-sdk`) win over the same key
+  from the app, and the app can never overwrite them.
+- Removing a key from the prop does not clear it in the running chat. Pass a new value instead.
+- **Being present is not proof of identity.** Anyone can send any value, so your API must validate
+  the token itself. Never trust a plain value such as a user id.
 
 ## What it does not do yet
 

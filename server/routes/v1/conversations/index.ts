@@ -4,6 +4,7 @@ import { t, scopedProcedure } from "@server/trpc";
 import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { auditLogService } from "@server/services/audit-log.service";
+import { MAX_SECRETS, MAX_SECRET_VALUE_LENGTH } from "../../../services/private-context";
 import { conversationSecretService } from "../../../services/conversation-secret.service";
 import { randomUUID } from "crypto";
 import { z } from "zod";
@@ -239,8 +240,6 @@ function translationContext(messages: Message[], first: Message): string {
 const STAFF_ATTACHMENT_MAX_BASE64_LENGTH =
   Math.ceil(config.storage.limits.conversationMediaMaxFileSize / 3) * 4;
 
-const MAX_SECRETS = 32;
-const MAX_SECRET_VALUE_LENGTH = 8192;
 const CONVERSATION_CONTEXT_MAX_BYTES = 64 * 1024;
 
 export const conversationsRouter = t.router({
