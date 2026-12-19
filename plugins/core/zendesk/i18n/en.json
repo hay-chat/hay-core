@@ -208,6 +208,10 @@
     "apiToken": {
       "label": "API Token",
       "description": "Zendesk API token (generated in Admin Center > APIs > API Tokens)"
+    },
+    "channelMode": {
+      "label": "Answer tickets with the AI",
+      "description": "Make Zendesk a channel: Hay.chat adds a webhook and a trigger to your Zendesk account, answers new tickets and customer replies as a public comment, and stops when an agent replies. Off: the AI only looks things up in Zendesk."
     }
   }
 }

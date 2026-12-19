@@ -573,8 +573,12 @@ export const disablePlugin = pluginManageProcedure
         const abortController = new AbortController();
         const timeoutId = setTimeout(() => abortController.abort(), 5000);
 
+        // `reason: "disabled"` tells the plugin this is a real disable, not a
+        // restart, so it may remove what it registered at the provider.
         await workerFetch(worker.port, "/disable", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "disabled" }),
           signal: abortController.signal,
         });
 

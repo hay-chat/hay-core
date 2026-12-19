@@ -599,7 +599,7 @@ export class PluginHttpServer {
     });
 
     // POST /disable
-    this.app.post("/disable", async (_req: Request, res: Response): Promise<void> => {
+    this.app.post("/disable", async (req: Request, res: Response): Promise<void> => {
       try {
         if (!this.plugin) {
           res.status(500).json({
@@ -618,8 +618,11 @@ export class PluginHttpServer {
         }
 
         // Build disable context
+        // Core sends `{ reason: "disabled" }` only when the org disables the
+        // plugin; every other stop (restart, eviction) sends no body.
         const disableCtx = {
           org: { id: this.orgId },
+          reason: req.body?.reason === "disabled" ? "disabled" : "stopped",
           logger: this.logger,
         };
 

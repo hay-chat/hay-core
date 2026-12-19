@@ -51,6 +51,24 @@
           class="step-image"
         />
       </div>
+
+      <div class="step">
+        <div class="step-header">
+          <span class="step-number">4</span>
+          <h4>Optional: let the AI answer tickets</h4>
+        </div>
+        <p>
+          Turn on "Answer tickets with the AI" to make Zendesk a channel. When you save, Hay.chat adds
+          a webhook named "Hay.chat channel" and a trigger to your Zendesk account. New tickets and
+          customer replies then reach the AI, and its answers go back as public comments, written by
+          the user whose API token you entered. Use a dedicated Zendesk user for this, so the AI's
+          comments are not mixed up with a person's.
+        </p>
+        <p>
+          When an agent replies on the ticket, the AI stops answering it. Turning the setting off, or
+          disabling the plugin, removes the webhook and the trigger.
+        </p>
+      </div>
     </div>
 
     <div class="tutorial-footer">

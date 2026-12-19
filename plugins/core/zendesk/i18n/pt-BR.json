@@ -208,6 +208,10 @@
     "apiToken": {
       "label": "Token da API",
       "description": "Token da API do Zendesk (gerado em Centro de Administra\u00e7\u00e3o > APIs > Tokens de API)"
+    },
+    "channelMode": {
+      "label": "Responder tickets com a IA",
+      "description": "Transforma o Zendesk em um canal: o Hay.chat cria um webhook e um gatilho na sua conta do Zendesk, responde novos tickets e respostas de clientes com um coment\u00e1rio p\u00fablico e para quando um agente responde. Desligado: a IA s\u00f3 consulta dados no Zendesk."
     }
   }
 }
