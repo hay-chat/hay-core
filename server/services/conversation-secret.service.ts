@@ -67,7 +67,7 @@ export class ConversationSecretService {
     if (!client) throw new Error("Redis client not available");
     const merged = decode(await client.get(visitorKey(conversationId)));
     for (const [name, value] of Object.entries(incoming)) {
-      if (name in merged || Object.keys(merged).length < maxKeys) merged[name] = value;
+      if (Object.prototype.hasOwnProperty.call(merged, name) || Object.keys(merged).length < maxKeys) merged[name] = value;
     }
     await client.set(
       visitorKey(conversationId),

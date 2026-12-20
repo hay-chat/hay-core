@@ -67,17 +67,35 @@ export async function rememberPrivateContext(
 function variantsOf(value: string): string[] {
   const forms = new Set([value]);
   // The same text inside a JSON string, and inside a URL.
-  forms.add(JSON.stringify(value).slice(1, -1));
-  forms.add(encodeURIComponent(value));
+  const json = JSON.stringify(value).slice(1, -1);
+  forms.add(json);
+  // Some encoders (PHP's json_encode) also escape the slash.
+  forms.add(json.replace(/\//g, "\\/"));
+  const urlEncoded = encodeURIComponent(value);
+  forms.add(urlEncoded);
+  forms.add(urlEncoded.replace(/%[0-9A-F]{2}/g, (hex) => hex.toLowerCase()));
+  // Inside HTML or XML text.
+  forms.add(
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;"),
+  );
+  // The whole value encoded on its own.
+  const bytes = Buffer.from(value, "utf8");
+  forms.add(bytes.toString("base64"));
+  forms.add(bytes.toString("base64url"));
   return [...forms].filter((form) => form.length >= MIN_REDACTED_SECRET_LENGTH);
 }
 
 /**
  * Build a function that replaces exact occurrences of the injected secret
- * values (plain, JSON-escaped and URL-encoded forms) in any string inside a
+ * values (plain, JSON-escaped, URL-encoded, HTML-escaped and base64 forms) in any string inside a
  * value: strings, arrays and objects, to any depth. Values under
  * MIN_REDACTED_SECRET_LENGTH characters are left alone so ordinary text is not
- * mangled. Base64 or otherwise transformed copies are not detected.
+ * mangled. Partial or otherwise transformed copies are not detected.
  */
 export function createSecretRedactor(secretValues: string[]): <T>(value: T) => T {
   const needles = [...new Set(secretValues.flatMap(variantsOf))].sort(
