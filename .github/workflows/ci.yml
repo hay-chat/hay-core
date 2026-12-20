@@ -159,6 +159,13 @@ jobs:
         run: node scripts/audit-check.mjs webchat
       - name: Audit monorepo
         run: node scripts/audit-check.mjs .
+      - name: Audit the React Native SDK and plugin MCP servers
+        run: |
+          for dir in packages/react-native plugins/core/*/mcp; do
+            if [ -f "$dir/package-lock.json" ]; then
+              node scripts/audit-check.mjs "$dir"
+            fi
+          done
 
   # Builds the production image (which compiles every workspace) and fails on a
   # critical vulnerability that has a fix available.
