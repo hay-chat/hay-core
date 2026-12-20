@@ -338,6 +338,8 @@ export class ConversationRepository extends BaseRepository<Conversation> {
 
     // Broadcast conversation deleted event
     if (deleted) {
+      const { forgetConversationSecrets } = await import("../services/conversation-anonymizer");
+      await forgetConversationSecrets([id]);
       const { conversationEventsService } = await import("../services/conversation-events.service");
       await conversationEventsService.broadcastConversationDeleted(id, organizationId);
     }

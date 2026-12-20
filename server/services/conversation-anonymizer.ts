@@ -34,6 +34,17 @@ const CONVERSATION_RECORD_TABLES = [
  * passes. Media files are the caller's job and must be deleted first, since
  * finding them reads the messages this removes.
  */
+/**
+ * Drop the short-lived values held for these conversations outside the
+ * database (they would expire on their own within a day). Never throws.
+ */
+export async function forgetConversationSecrets(conversationIds: string[]): Promise<void> {
+  const { conversationSecretService } = await import("./conversation-secret.service");
+  await Promise.all(
+    conversationIds.map((id) => conversationSecretService.deleteSecrets(id).catch(() => undefined)),
+  );
+}
+
 export async function anonymizeConversations(
   manager: EntityManager,
   organizationId: string,
@@ -97,6 +108,8 @@ export async function anonymizeConversations(
      WHERE id = ANY($1)`,
     [ownedIds, options.title],
   );
+
+  await forgetConversationSecrets(ownedIds);
 
   return {
     conversationsAnonymized: ownedIds.length,
