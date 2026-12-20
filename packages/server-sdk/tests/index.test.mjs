@@ -62,3 +62,10 @@ test("requires apiKey, organizationId and baseUrl", () => {
     assert.throws(() => new Hay({ ...config, [key]: undefined }), /are required/);
   }
 });
+
+test("refuses a base URL that would send the API key in the clear", () => {
+  assert.throws(() => new Hay({ ...config, baseUrl: "http://hay.example.com" }), /https/);
+  assert.throws(() => new Hay({ ...config, baseUrl: "not a url" }), /valid URL/);
+  assert.doesNotThrow(() => new Hay({ ...config, baseUrl: "http://localhost:3001" }));
+  assert.doesNotThrow(() => new Hay({ ...config, baseUrl: "https://hay.example.com" }));
+});
