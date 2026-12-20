@@ -24,6 +24,7 @@ import {
 } from "@server/types/organization-settings.types";
 import type { DeepPartial } from "typeorm";
 import { AppDataSource } from "@server/database/data-source";
+import { ApiKey } from "@server/entities/apikey.entity";
 import { Organization } from "@server/entities/organization.entity";
 import { llmProviderFactory } from "@server/services/llm/llm-provider.factory";
 import { encryptValue } from "@server/lib/auth/utils/encryption";
@@ -1215,6 +1216,12 @@ export const organizationsRouter = t.router({
       const removedUserRole = userOrg.role;
 
       await userOrgRepository.remove(userOrg);
+
+      // API tokens they created here stop working with their membership.
+      await AppDataSource.getRepository(ApiKey).update(
+        { organizationId: ctx.organizationId!, createdByUserId: input.userId, isActive: true },
+        { isActive: false },
+      );
 
       // Their devices stop receiving this organization's alerts on their own:
       // alerts fan out only to active members.
