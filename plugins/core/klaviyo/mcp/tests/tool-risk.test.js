@@ -70,7 +70,20 @@ describe("tool risk classification", () => {
     }
   });
   it("marks lookups of personal details as customer data", () => {
-    expect(toolRisk.customerData).toEqual(["get_profiles", "get_profile", "get_events"]);
+    expect(toolRisk.customerData).toEqual([
+      "get_profiles",
+      "get_profile",
+      "get_events",
+      "get_account_details",
+      "get_campaign_report",
+      "get_flow_report",
+      "get_lists",
+      "get_list",
+      "get_segments",
+      "get_segment",
+      "get_metrics",
+      "get_metric",
+    ]);
     for (const tool of tools) {
       expect(tool._meta?.["chat.hay/customerData"] === true).toBe(
         toolRisk.customerData.includes(tool.name),
