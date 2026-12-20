@@ -31,11 +31,12 @@ export default {
     create_ticket: "note",
     update_ticket: "note",
     delete_ticket: "destructive",
-    create_user: "customer_update",
-    update_user: "customer_update",
+    // User and organization records are the helpdesk's directory: held for approval.
+    create_user: "destructive",
+    update_user: "destructive",
     delete_user: "destructive",
-    create_organization: "customer_update",
-    update_organization: "customer_update",
+    create_organization: "destructive",
+    update_organization: "destructive",
     delete_organization: "destructive",
     // Deletes and helpdesk configuration are always held for approval.
     create_group: "destructive",
@@ -53,8 +54,9 @@ export default {
     create_automation: "destructive",
     update_automation: "destructive",
     delete_automation: "destructive",
-    create_article: "other_write",
-    update_article: "other_write",
+    // Help centre articles are public once saved.
+    create_article: "destructive",
+    update_article: "destructive",
     delete_article: "destructive",
   },
   // Return people's personal details: core runs them only when the customer in
@@ -68,5 +70,17 @@ export default {
     "get_organization",
     "search",
     "list_chats",
+    // Helpdesk set-up and staff details, not for an anonymous visitor.
+    "list_groups",
+    "get_group",
+    "list_macros",
+    "get_macro",
+    "list_views",
+    "get_view",
+    "list_triggers",
+    "get_trigger",
+    "list_automations",
+    "get_automation",
+    "get_talk_stats",
   ],
 };

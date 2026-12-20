@@ -181,6 +181,8 @@ export async function handleWebhook(req: WebhookRequest, deps: WebhookDeps): Pro
     if (!content) continue;
     const role = byId(users, comment.author_id)?.role;
     if (role !== "end-user" && role !== "agent" && role !== "admin") continue;
+    // The conversation is the requester's: someone else copied on the ticket does not speak as them.
+    if (role === "end-user" && comment.author_id !== ticket.requester_id) continue;
 
     await deps.receive({
       from,

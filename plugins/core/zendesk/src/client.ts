@@ -9,6 +9,9 @@ export interface ZendeskCredentials {
   apiToken: string;
 }
 
+const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+const REQUEST_TIMEOUT_MS = 15_000;
+
 export type Fetch = typeof fetch;
 export type Json = Record<string, unknown>;
 
@@ -30,9 +33,12 @@ export async function zendesk(
   path: string,
   body?: unknown,
 ): Promise<Json> {
+  // The subdomain is one DNS label; anything else would change the host.
+  if (!SUBDOMAIN.test(creds.subdomain)) throw new ZendeskError(400, "Zendesk subdomain is not valid");
   const auth = Buffer.from(`${creds.email}/token:${creds.apiToken}`).toString("base64");
   const response = await fetchImpl(`https://${creds.subdomain}.zendesk.com/api/v2${path}`, {
     method,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

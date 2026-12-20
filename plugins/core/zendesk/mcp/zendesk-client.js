@@ -12,6 +12,10 @@ import axios from 'axios';
       }
 
       getBaseUrl() {
+        // The subdomain is one DNS label; anything else would change the host.
+        if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(String(this.subdomain))) {
+          throw new Error('Zendesk subdomain is not valid.');
+        }
         return `https://${this.subdomain}.zendesk.com/api/v2`;
       }
 
