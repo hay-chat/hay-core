@@ -31,7 +31,7 @@ const gitInstallProcedure = gitManageProcedure.use(requireSignedInUser).use(requ
 /**
  * Get the GitHub App installation URL (or null if not configured).
  */
-export const getInstallUrl = gitManageProcedure.query(async ({ ctx }) => {
+export const getInstallUrl = gitManageProcedure.use(requireSignedInUser).query(async ({ ctx }) => {
   const url = await gitConnectionService.initiateInstall(ctx.organizationId!, ctx.user!.id);
   return { url, configured: gitConnectionService.isGitHubConfigured() };
 });
@@ -93,7 +93,7 @@ export const listConnections = gitManageProcedure.query(async ({ ctx }) => {
 /**
  * Remove a git connection.
  */
-export const removeConnection = gitManageProcedure
+export const removeConnection = gitManageProcedure.use(requireSignedInUser)
   .input(
     z.object({
       connectionId: z.string().uuid(),
