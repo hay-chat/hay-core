@@ -781,6 +781,24 @@ describe("ToolExecutionService tool governance", () => {
     expect(mockCallTool).not.toHaveBeenCalled();
   });
 
+  it("refuses a call when the tool's input schema cannot be checked", async () => {
+    mockFindOrg.mockResolvedValue(APPROVAL_DEFAULTS);
+    mockGetToolsForOrg.mockResolvedValue([
+      {
+        pluginId: "shop",
+        name: "create_refund",
+        input_schema: { type: "not-a-type", properties: { order_id: { type: "string" } } },
+      },
+    ]);
+    const res = await new ToolExecutionService().handleToolExecution(makeConversation(), {
+      name: "shop:create_refund",
+      args: { order_id: "1" },
+    });
+
+    expect(res).toMatchObject({ success: false, result: { status: "invalid_arguments" } });
+    expect(mockCallTool).not.toHaveBeenCalled();
+  });
+
   it("simulates a core tool with a side effect in a dry-run conversation", async () => {
     mockCoreGet.mockImplementation((name: string) =>
       name === "send_attachment"
