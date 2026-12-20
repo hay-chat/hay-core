@@ -973,11 +973,12 @@ export class PluginHttpServer {
             });
 
             if (!response.ok) {
+              // The body may repeat the call's arguments: log its size, not its text.
               const errorText = await response.text();
               this.logger.error(`External MCP server ${targetServer.id} returned error`, {
                 status: response.status,
                 statusText: response.statusText,
-                body: errorText,
+                bodyLength: errorText.length,
               });
               res.status(500).json({
                 error: `External MCP server error: HTTP ${response.status}`,
@@ -993,7 +994,8 @@ export class PluginHttpServer {
 
             // Check for JSON-RPC error
             if (rpcResponse.error) {
-              this.logger.error("MCP RPC error", { error: rpcResponse.error });
+              // The error may repeat the call's arguments: log its code only.
+              this.logger.error("MCP RPC error", { code: rpcResponse.error.code });
               res.status(500).json({
                 error: `MCP RPC error: ${rpcResponse.error.message || JSON.stringify(rpcResponse.error)}`,
               });
