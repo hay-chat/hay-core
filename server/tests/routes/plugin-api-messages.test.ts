@@ -164,6 +164,21 @@ describe("pluginApi.messages.receive attachments", () => {
     );
   });
 
+  it("gives the provider message id back when the message could not be stored", async () => {
+    mockMessageRepo.create.mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(
+      caller()["messages.receive"]({
+        from: "5511999999999",
+        content: "hello",
+        channel: "whatsapp",
+        metadata: { mid: "wamid.FAIL.1" },
+      }),
+    ).rejects.toThrow();
+    const keys = [...mockRedisClient.ttls.keys()].filter((key) => key.endsWith("wamid.FAIL.1"));
+    expect(keys).toHaveLength(1);
+    expect(await mockRedisClient.exists(keys[0])).toBe(0);
+  });
+
   it("assigns an id to attachments that arrive without one", async () => {
     await caller()["messages.receive"]({
       from: "5511999999999",
