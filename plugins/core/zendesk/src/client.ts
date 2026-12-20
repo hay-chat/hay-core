@@ -34,7 +34,8 @@ export async function zendesk(
   body?: unknown,
 ): Promise<Json> {
   // The subdomain is one DNS label; anything else would change the host.
-  if (!SUBDOMAIN.test(creds.subdomain)) throw new ZendeskError(400, "Zendesk subdomain is not valid");
+  if (!SUBDOMAIN.test(creds.subdomain))
+    throw new ZendeskError(400, "Zendesk subdomain is not valid");
   const auth = Buffer.from(`${creds.email}/token:${creds.apiToken}`).toString("base64");
   const response = await fetchImpl(`https://${creds.subdomain}.zendesk.com/api/v2${path}`, {
     method,

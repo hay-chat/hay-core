@@ -93,7 +93,8 @@ export const listConnections = gitManageProcedure.query(async ({ ctx }) => {
 /**
  * Remove a git connection.
  */
-export const removeConnection = gitManageProcedure.use(requireSignedInUser)
+export const removeConnection = gitManageProcedure
+  .use(requireSignedInUser)
   .input(
     z.object({
       connectionId: z.string().uuid(),
