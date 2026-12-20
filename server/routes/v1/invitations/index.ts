@@ -149,8 +149,8 @@ export const invitationsRouter = t.router({
         role: z
           .enum(["owner", "admin", "member", "viewer", "contributor", "agent"])
           .default("member"),
-        permissions: z.array(z.string()).optional(),
-        message: z.string().optional(),
+        permissions: z.array(z.string().max(100)).max(100).optional(),
+        message: z.string().max(1000).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
