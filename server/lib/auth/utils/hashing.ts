@@ -53,17 +53,6 @@ export function generateSecureToken(bytes: number = 32): string {
 }
 
 /**
- * Constant-time string comparison to prevent timing attacks
- */
-export function secureCompare(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
-
-/**
  * Extract API key from Authorization header
  */
 export function extractApiKeyFromHeader(authHeader?: string): string | null {
