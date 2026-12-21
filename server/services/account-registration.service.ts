@@ -10,6 +10,7 @@ import { emailService } from "@server/services/email.service";
 import { getDashboardUrl } from "@server/config/env";
 import { DEFAULT_LANGUAGE } from "@server/types/language.types";
 import { DEFAULT_NEW_ORG_RETENTION_DAYS } from "@server/types/organization-settings.types";
+import type { FirstTouchAttribution } from "@server/types/attribution.types";
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -21,6 +22,8 @@ export interface NewAccountInput {
   /** Creates an organization owned by the new user when set. */
   organizationName?: string;
   emailVerified?: boolean;
+  /** Where the signup came from; stored on the new organization. */
+  attribution?: FirstTouchAttribution;
 }
 
 /**
@@ -46,6 +49,8 @@ export async function createAccount(
         maxStorageGb: 1,
       },
       settings: { retentionDays: DEFAULT_NEW_ORG_RETENTION_DAYS },
+      firstTouchAttribution:
+        input.attribution && Object.keys(input.attribution).length > 0 ? input.attribution : null,
     });
     await organizationRepository.save(organization);
   }

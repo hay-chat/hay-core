@@ -10,6 +10,8 @@ import type { AuthUser } from "@server/lib/auth/AuthUser";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import type { ActionApprovalConfig } from "@server/types/organization-settings.types";
 import { createLogger } from "@server/lib/logger";
+import { isTestConversation } from "@server/services/close-classification/outcome-rules";
+import { reportTrialActivation } from "@server/services/trial-activation.service";
 import { In, MoreThan, type QueryDeepPartialEntity } from "typeorm";
 import {
   GRADUATION_CATEGORIES,
@@ -294,7 +296,10 @@ export class PendingActionService {
       },
       true,
     );
-    if (moved) await this.publish("action_approved", moved, { ...decider });
+    if (moved) {
+      await this.publish("action_approved", moved, { ...decider });
+      await this.reportActivation(moved, decider.userId);
+    }
     return { action: moved ?? (await this.findById(id, organizationId)), transitioned: !!moved };
   }
 
@@ -354,6 +359,23 @@ export class PendingActionService {
     const rows = (result.raw ?? []) as PendingAction[];
     for (const row of rows) await this.publish("action_expired", row);
     return rows;
+  }
+
+  /**
+   * An approved action in a conversation with a real shopper activates the workspace
+   * (`trial_activated`, once per organization). Never throws.
+   */
+  private async reportActivation(action: PendingAction, approverId?: string | null): Promise<void> {
+    try {
+      const conversation = await AppDataSource.getRepository(Conversation).findOne({
+        where: { id: action.conversation_id, organization_id: action.organization_id },
+        select: { id: true, metadata: true },
+      });
+      if (!conversation || isTestConversation(conversation.metadata)) return;
+      await reportTrialActivation(action.organization_id, "action_approved", approverId);
+    } catch (error) {
+      logger.warn({ err: error, pendingActionId: action.id }, "Could not report activation");
+    }
   }
 
   /**
