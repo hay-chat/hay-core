@@ -55,6 +55,8 @@ const channelNameSchema = z
 
 const logger = createLogger("plugin-api-trpc");
 
+/** Upper bound on one inbound message's text (a long email fits many times over). */
+const MAX_INBOUND_CONTENT_LENGTH = 1_000_000;
 const CUSTOMER_METADATA_MAX_BYTES = 65_536;
 
 // How a provider names the data subject of a privacy request (privacy.*).
@@ -169,8 +171,8 @@ export const pluginApiTrpcRouter = router({
   "messages.receive": pluginApiProcedure("messages.receive")
     .input(
       z.object({
-        from: z.string().min(1, "from is required"),
-        content: z.string(),
+        from: z.string().min(1, "from is required").max(512),
+        content: z.string().max(MAX_INBOUND_CONTENT_LENGTH),
         channel: channelNameSchema,
         metadata: z.record(z.string(), z.any()).optional(),
         // Optional sender type — defaults to customer. "human_agent" is used when
@@ -223,6 +225,8 @@ export const pluginApiTrpcRouter = router({
       }));
       const senderType = input.senderType ?? "customer";
       const organizationId = ctx.pluginAuth.organizationId;
+      // Set once this call holds the provider message id, so a failure can give it back.
+      let claimedMessageId: string | undefined;
 
       try {
         // An echo of a message Hay.chat itself sent (the provider id was stored
@@ -405,6 +409,7 @@ export const pluginApiTrpcRouter = router({
               deduped: true,
             };
           }
+          claimedMessageId = providerMessageId;
         }
 
         if (input.replyWindowExpiresAt && senderType === "customer") {
@@ -460,6 +465,10 @@ export const pluginApiTrpcRouter = router({
           deduped: false,
         };
       } catch (error) {
+        // Not stored: let the provider's retry through instead of dropping it as a duplicate.
+        if (claimedMessageId) {
+          await releaseProviderMessage(organizationId, channel, claimedMessageId);
+        }
         logger.error({ err: error }, "messages.receive error");
         throw toClientError(error, "INTERNAL_SERVER_ERROR", "Failed to process message");
       }
@@ -1559,6 +1568,21 @@ async function claimProviderMessage(
   } catch (error) {
     logger.error({ err: error, organizationId, channel, mid }, "Inbound dedupe check failed");
     return true;
+  }
+}
+
+/** Give back a claim taken by `claimProviderMessage`. Never throws. */
+async function releaseProviderMessage(
+  organizationId: string,
+  channel: string,
+  mid: string,
+): Promise<void> {
+  const client = redisService.isConnected() ? redisService.getClient() : null;
+  if (!client) return;
+  try {
+    await client.del(`dedupe:msg:${organizationId}:${channel}:${mid}`);
+  } catch (error) {
+    logger.error({ err: error, organizationId, channel, mid }, "Inbound dedupe release failed");
   }
 }
 

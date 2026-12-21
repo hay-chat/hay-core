@@ -75,6 +75,11 @@ describe("tool risk classification", () => {
       "find_tasks",
       "list_records",
       "get_record",
+      "find_company_by_domain",
+      "find_company_by_name",
+      "get_company",
+      "search_companies",
+      "list_companies",
     ]);
     for (const tool of tools) {
       expect(tool._meta?.["chat.hay/customerData"] === true).toBe(

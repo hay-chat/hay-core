@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { pushNotificationService } from "@server/services/push-notification.service";
 import { AppDataSource } from "@server/database/data-source";
 import { User } from "@server/entities/user.entity";
+import { validateUrlForSSRF } from "@server/utils/ssrf";
 
 /**
  * Notifications router: Web Push opt-in per device.
@@ -19,6 +20,16 @@ const subscriptionInput = z.object({
   }),
   userAgent: z.string().max(255).optional(),
 });
+
+/** A push service is a public https host: the server later posts each alert to this address. */
+export async function assertPushEndpoint(endpoint: string): Promise<void> {
+  try {
+    if (new URL(endpoint).protocol !== "https:") throw new Error("not https");
+    await validateUrlForSSRF(endpoint);
+  } catch {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid push subscription endpoint" });
+  }
+}
 
 function assertConfigured(): void {
   if (!pushNotificationService.isConfigured()) {
@@ -38,6 +49,7 @@ export const notificationsRouter = t.router({
     .input(subscriptionInput)
     .mutation(async ({ ctx, input }) => {
       assertConfigured();
+      await assertPushEndpoint(input.endpoint);
       await pushNotificationService.subscribe(ctx.user!.id, input);
       return { subscribed: true };
     }),
@@ -57,6 +69,7 @@ export const notificationsRouter = t.router({
     )
     .mutation(async ({ input }) => {
       const { oldEndpoint, oldAuth, ...subscription } = input;
+      await assertPushEndpoint(subscription.endpoint);
       const rotated = await pushNotificationService.rotate(oldEndpoint, oldAuth, subscription);
       return { rotated };
     }),

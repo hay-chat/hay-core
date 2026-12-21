@@ -72,8 +72,9 @@ function schemaErrors(schema: Record<string, unknown>, args: Record<string, unkn
     try {
       validate = ajv.compile(schema);
     } catch (err) {
-      logger.warn({ err }, "Tool input schema does not compile; skipping argument validation");
-      return [];
+      // Unchecked arguments must not reach the tool.
+      logger.warn({ err }, "Tool input schema does not compile; refusing the call");
+      return ["this tool's input schema is not valid"];
     }
     validators.set(schema, validate);
   }

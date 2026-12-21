@@ -24,10 +24,14 @@ jobs:
         working-directory: packages/react-native
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24" # trusted publishing needs npm 11.5.1 or newer
           registry-url: "https://registry.npmjs.org"
+      - name: Check the tagged commit is on master
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master
       - name: Check the tag matches the package version
         run: test "react-native-v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - name: Install dependencies

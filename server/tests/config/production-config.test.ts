@@ -19,6 +19,7 @@ const VALID_ENV = {
   DB_HOST: "localhost",
   REDIS_HOST: "localhost",
   TRUST_PROXY: "1",
+  CLAMAV_HOST: "clamav",
 };
 
 const originalEnv = { ...process.env };
@@ -57,6 +58,11 @@ describe("validateProductionConfig", () => {
     ["a short INTERNAL_API_SECRET", { INTERNAL_API_SECRET: "short" }, "INTERNAL_API_SECRET"],
   ])("refuses to start with %s", (_label, overrides, variable) => {
     expect(() => load(overrides).validateProductionConfig()).toThrow(variable);
+  });
+
+  it("warns when conversation documents are not scanned", () => {
+    const warnings = load({ CLAMAV_HOST: undefined }).validateProductionConfig();
+    expect(warnings.join("\n")).toMatch(/CLAMAV_HOST/);
   });
 
   it("warns when the proxy hop count is left to its default", () => {

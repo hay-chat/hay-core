@@ -102,6 +102,21 @@ describe("createSecretRedactor", () => {
     expect(out).not.toContain("chars-12345");
   });
 
+  it("also catches slash-escaped JSON, lower-case URL, HTML-escaped and base64 forms", () => {
+    const secret = "tok/en+a&b=<c>";
+    const redact = createSecretRedactor([secret]);
+    const forms = [
+      "tok\\/en+a&b=<c>",
+      encodeURIComponent(secret).toLowerCase(),
+      "tok/en+a&amp;b=&lt;c&gt;",
+      Buffer.from(secret).toString("base64"),
+      Buffer.from(secret).toString("base64url"),
+    ];
+    for (const form of forms) {
+      expect(redact(`echo ${form} end`)).toBe("echo [redacted] end");
+    }
+  });
+
   it("skips values under the threshold", () => {
     const redact = createSecretRedactor(["short", "1234567"]);
     expect(redact({ t: "short 1234567" })).toEqual({ t: "short 1234567" });

@@ -58,15 +58,20 @@ export const STRIPE_TOOL_RISK: ToolRiskSpec = {
     cancel_subscription: "cancel",
     create_coupon: "discount",
     create_customer: "customer_update",
-    create_product: "other_write",
-    create_price: "other_write",
-    create_payment_link: "other_write",
+    // Catalogue and payment links are the business's to make: held for approval.
+    create_product: "destructive",
+    create_price: "destructive",
+    create_payment_link: "destructive",
     // Submitting dispute evidence cannot be taken back: always held for approval.
     update_dispute: "destructive",
   },
   // Return customers' names, emails and billing records. A hosted server is not
   // told who the customer is, so core does not run these in a conversation.
   customerData: [
+    // Account figures and unpublished discount codes are not for a conversation either.
+    "get_stripe_account_info",
+    "retrieve_balance",
+    "list_coupons",
     "list_customers",
     "list_payment_intents",
     "list_invoices",

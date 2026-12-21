@@ -354,7 +354,8 @@ export interface ActionApprovalConfig {
 
 /**
  * Write categories the owner can switch approval on or off for. Not
- * "destructive" or "other_write": those are always held while approval is on.
+ * "destructive" (always held while approval is on) or "other_write" (runs
+ * unless a playbook holds it).
  */
 export const APPROVAL_CATEGORIES = [
   "refund",

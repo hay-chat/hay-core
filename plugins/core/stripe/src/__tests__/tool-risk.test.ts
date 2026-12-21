@@ -27,13 +27,21 @@ describe("Stripe tool risk", () => {
 
   it("marks lookups of customer and billing records as customer data", () => {
     const tools = withToolRisk(
-      [{ name: "list_customers" }, { name: "search_stripe_resources" }, { name: "list_products" }],
+      [
+        { name: "list_customers" },
+        { name: "search_stripe_resources" },
+        { name: "list_products" },
+        { name: "retrieve_balance" },
+        { name: "list_coupons" },
+      ],
       STRIPE_TOOL_RISK,
     );
     expect(tools.map((t: any) => t._meta?.["chat.hay/customerData"] === true)).toEqual([
       true,
       true,
       false,
+      true,
+      true,
     ]);
   });
 

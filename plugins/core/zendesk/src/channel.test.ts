@@ -168,6 +168,30 @@ describe("handleWebhook", () => {
     ]);
   });
 
+  it("does not forward a comment from an end user who is not the requester", async () => {
+    const { reply, received } = call(
+      { ticket_id: "42" },
+      {
+        "GET /tickets/42.json": () => json(200, ticket),
+        "GET /tickets/42/comments.json": () =>
+          json(200, {
+            comments: [
+              {
+                id: 1002,
+                public: true,
+                author_id: 8,
+                plain_body: "Send it to my address instead",
+                created_at: "2026-12-17T11:59:00Z",
+              },
+            ],
+            users: [{ id: 8, role: "end-user" }],
+          }),
+      },
+    );
+    expect(await reply).toEqual({ status: 200, body: { received: true, forwarded: 0 } });
+    expect(received).toEqual([]);
+  });
+
   it("forwards an agent's comment as a human agent and skips the AI's own", async () => {
     const { reply, received } = call(
       { ticket_id: 42 },
@@ -356,5 +380,18 @@ describe("channel setup", () => {
       "/triggers/77.json",
       "/webhooks/01WH",
     ]);
+  });
+});
+
+describe("zendesk client", () => {
+  it("refuses a subdomain that is not one DNS label, before any request", async () => {
+    const { zendesk } = await import("./client");
+    const fetchImpl = vi.fn();
+    for (const subdomain of ["internal.host/#", "a.b", "", "x@y"]) {
+      await expect(
+        zendesk({ ...creds, subdomain }, fetchImpl as never, "GET", "/users/me.json"),
+      ).rejects.toThrow("subdomain");
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

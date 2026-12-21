@@ -31,7 +31,9 @@ await hay.customers.addContext("ext_usr_456", { name: "Sarah Chen" });
 ```
 
 `organizationId` and `baseUrl` are the two values in the snippet under Channels > Webchat > Install
-in the dashboard. Keep the API key on your server: never put it in a web page or an app.
+in the dashboard. `baseUrl` must be `https` (plain `http` is accepted for `localhost` only), and a
+call that gets no answer within 30 seconds fails. Keep the API key on your server: never put it in
+a web page or an app.
 
 Each call throws if the API refuses it, with the status and the response in the message.
 

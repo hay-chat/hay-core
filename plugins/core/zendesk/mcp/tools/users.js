@@ -57,18 +57,18 @@ import { z } from 'zod';
         schema: {
           name: z.string().describe("User's full name"),
           email: z.string().email().describe("User's email address"),
-          role: z.enum(["end-user", "agent", "admin"]).optional().describe("User's role"),
           phone: z.string().optional().describe("User's phone number"),
           organization_id: z.number().optional().describe("ID of the user's organization"),
           tags: z.array(z.string()).optional().describe("Tags for the user"),
           notes: z.string().optional().describe("Notes about the user")
         },
-        handler: async ({ name, email, role, phone, organization_id, tags, notes }) => {
+        handler: async ({ name, email, phone, organization_id, tags, notes }) => {
           try {
+            // Staff accounts are managed in Zendesk itself: this tool only makes customers.
             const userData = {
               name,
               email,
-              role,
+              role: "end-user",
               phone,
               organization_id,
               tags,
@@ -97,19 +97,25 @@ import { z } from 'zod';
           id: z.number().describe("User ID to update"),
           name: z.string().optional().describe("Updated user's name"),
           email: z.string().email().optional().describe("Updated email address"),
-          role: z.enum(["end-user", "agent", "admin"]).optional().describe("Updated user's role"),
           phone: z.string().optional().describe("Updated phone number"),
           organization_id: z.number().optional().describe("Updated organization ID"),
           tags: z.array(z.string()).optional().describe("Updated tags for the user"),
           notes: z.string().optional().describe("Updated notes about the user")
         },
-        handler: async ({ id, name, email, role, phone, organization_id, tags, notes }) => {
+        handler: async ({ id, name, email, phone, organization_id, tags, notes }) => {
           try {
+            // Staff accounts are managed in Zendesk itself: this tool only edits customers.
+            const current = await zendeskClient.getUser(id);
+            if (current?.user?.role !== "end-user") {
+              return {
+                content: [{ type: "text", text: "Error updating user: only customer (end-user) records can be updated here." }],
+                isError: true
+              };
+            }
             const userData = {};
             
             if (name !== undefined) userData.name = name;
             if (email !== undefined) userData.email = email;
-            if (role !== undefined) userData.role = role;
             if (phone !== undefined) userData.phone = phone;
             if (organization_id !== undefined) userData.organization_id = organization_id;
             if (tags !== undefined) userData.tags = tags;
