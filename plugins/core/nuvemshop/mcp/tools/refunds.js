@@ -43,6 +43,75 @@ function refundEvents(transactions) {
   return rows;
 }
 
+/**
+ * Check a refund request against the order (paid, not already refunded, amount
+ * capped at what is left) and write it on the order for the merchant. Moves no
+ * money. Throws a tool error when there is nothing to request.
+ */
+async function recordRefundRequest(order, { amount: amountArg, reason }) {
+  const ref = `#${order.number}`;
+  if (!PAID_STATUSES.has(order.payment_status)) {
+    throw toolError(
+      "PRECONDITION",
+      `Order ${ref} has no captured payment (payment_status "${order.payment_status}"); ` +
+        "there is nothing to refund." +
+        (order.payment_status === "authorized"
+          ? " The card hold is released by cancelling in the payment provider."
+          : ""),
+    );
+  }
+  if (order.payment_status === "refunded") {
+    throw toolError(
+      "PRECONDITION",
+      `Order ${ref} is already fully refunded (${order.total} ${order.currency}).`,
+    );
+  }
+  const total = num(order.total);
+  const transactions = await getTransactions(order);
+  const refunded = transactionRefunded(transactions);
+  const remaining = refunded === null ? total : round2(Math.max(0, total - refunded));
+  if (remaining <= 0) {
+    throw toolError("PRECONDITION", `Order ${ref} has nothing left to refund.`);
+  }
+  const amount = amountArg !== undefined ? Number(String(amountArg).replace(",", ".")) : remaining;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw toolError("BAD_INPUT", `Invalid refund amount "${amountArg}".`);
+  }
+  if (amount > remaining + 0.001) {
+    throw toolError(
+      "PRECONDITION",
+      `Refund of ${amount.toFixed(2)} exceeds the ${refunded === null ? "order total" : "remaining balance"} ` +
+        `of ${remaining.toFixed(2)} ${order.currency} for order ${ref}.`,
+    );
+  }
+  const provider = order.gateway_name || order.gateway || "the payment provider";
+  const partialUnknown = order.payment_status === "partially_refunded" && refunded === null;
+  const ownerNote = await appendOwnerNote(
+    order,
+    `REFUND REQUESTED: ${amount.toFixed(2)} ${order.currency} via ${provider}. ` +
+      `Reason: ${reason}. Not refunded yet — refund in the payment provider.`,
+  );
+  return {
+    refundRequested: true,
+    moneyMoved: false,
+    id: order.id,
+    number: order.number,
+    amount: { amount: amount.toFixed(2), currency: order.currency },
+    paymentMethod: order.payment_details?.method || null,
+    paymentProvider: provider,
+    ownerNote,
+    warning: partialUnknown
+      ? "The order was already partially refunded and the store does not expose how much; " +
+        "the merchant must check the provider before refunding."
+      : null,
+    howToRefund: HOW_TO_REFUND,
+    tellCustomer:
+      "Your refund request is recorded on the order and the store team will process it " +
+      "with the payment provider. Do not promise a date or say the money was returned.",
+    handoff: true,
+  };
+}
+
 function registerRefundTools(server) {
   server.registerTool(
     "nuvemshop_check_refund_status",
@@ -111,68 +180,7 @@ function registerRefundTools(server) {
     async (args, extra) => {
       try {
         const order = await resolveOrderFor(args, extra);
-        const ref = `#${order.number}`;
-        if (!PAID_STATUSES.has(order.payment_status)) {
-          throw toolError(
-            "PRECONDITION",
-            `Order ${ref} has no captured payment (payment_status "${order.payment_status}"); ` +
-              "there is nothing to refund." +
-              (order.payment_status === "authorized"
-                ? " The card hold is released by cancelling in the payment provider."
-                : ""),
-          );
-        }
-        if (order.payment_status === "refunded") {
-          throw toolError(
-            "PRECONDITION",
-            `Order ${ref} is already fully refunded (${order.total} ${order.currency}).`,
-          );
-        }
-        const total = num(order.total);
-        const transactions = await getTransactions(order);
-        const refunded = transactionRefunded(transactions);
-        const remaining = refunded === null ? total : round2(Math.max(0, total - refunded));
-        if (remaining <= 0) {
-          throw toolError("PRECONDITION", `Order ${ref} has nothing left to refund.`);
-        }
-        const amount =
-          args.amount !== undefined ? Number(String(args.amount).replace(",", ".")) : remaining;
-        if (!Number.isFinite(amount) || amount <= 0) {
-          throw toolError("BAD_INPUT", `Invalid refund amount "${args.amount}".`);
-        }
-        if (amount > remaining + 0.001) {
-          throw toolError(
-            "PRECONDITION",
-            `Refund of ${amount.toFixed(2)} exceeds the ${refunded === null ? "order total" : "remaining balance"} ` +
-              `of ${remaining.toFixed(2)} ${order.currency} for order ${ref}.`,
-          );
-        }
-        const provider = order.gateway_name || order.gateway || "the payment provider";
-        const partialUnknown = order.payment_status === "partially_refunded" && refunded === null;
-        const ownerNote = await appendOwnerNote(
-          order,
-          `REFUND REQUESTED: ${amount.toFixed(2)} ${order.currency} via ${provider}. ` +
-            `Reason: ${args.reason}. Not refunded yet — refund in the payment provider.`,
-        );
-        return ok({
-          refundRequested: true,
-          moneyMoved: false,
-          id: order.id,
-          number: order.number,
-          amount: { amount: amount.toFixed(2), currency: order.currency },
-          paymentMethod: order.payment_details?.method || null,
-          paymentProvider: provider,
-          ownerNote,
-          warning: partialUnknown
-            ? "The order was already partially refunded and the store does not expose how much; " +
-              "the merchant must check the provider before refunding."
-            : null,
-          howToRefund: HOW_TO_REFUND,
-          tellCustomer:
-            "Your refund request is recorded on the order and the store team will process it " +
-            "with the payment provider. Do not promise a date or say the money was returned.",
-          handoff: true,
-        });
+        return ok(await recordRefundRequest(order, { amount: args.amount, reason: args.reason }));
       } catch (err) {
         return fail(err);
       }
@@ -180,4 +188,4 @@ function registerRefundTools(server) {
   );
 }
 
-module.exports = { registerRefundTools, refundEvents };
+module.exports = { registerRefundTools, refundEvents, recordRefundRequest };

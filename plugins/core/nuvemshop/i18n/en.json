@@ -29,7 +29,7 @@
     },
     "nuvemshop_cancel_order": {
       "label": "Cancel Order",
-      "description": "Cancel an order that has not been dispatched. Does not move money."
+      "description": "Cancel an order that has not been dispatched. Can record the refund request in the same step. Does not move money."
     },
     "nuvemshop_update_order_shipping_address": {
       "label": "Update Order Shipping Address",

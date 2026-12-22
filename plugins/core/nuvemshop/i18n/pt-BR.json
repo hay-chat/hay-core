@@ -29,7 +29,7 @@
     },
     "nuvemshop_cancel_order": {
       "label": "Cancelar Pedido",
-      "description": "Cancela um pedido que ainda não foi despachado. Não movimenta dinheiro."
+      "description": "Cancela um pedido que ainda não foi despachado. Pode registrar o pedido de reembolso na mesma etapa. Não movimenta dinheiro."
     },
     "nuvemshop_update_order_shipping_address": {
       "label": "Alterar Endereço de Entrega",
