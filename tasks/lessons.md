@@ -52,3 +52,16 @@
 - Failure mode: several `git fetch origin <branch> && git worktree add ... FETCH_HEAD` run in parallel all checked out the same commit, because every fetch overwrites the one `FETCH_HEAD`. The wrong dependency versions were then inspected for four Dependabot branches.
 - Detection signal: `git log -1` in each worktree shows the same subject; an installed package is at the old version on a branch that bumps it.
 - Prevention rule: fetch into a named ref (`git fetch origin <branch>:refs/remotes/origin/<name>`) and check out that ref; confirm each worktree's HEAD against `git ls-remote` before trusting it.
+
+## A required scope in the 401 challenge caps what OAuth clients ask for
+
+- Failure mode: the MCP endpoint's bearer check named `hay:read` as its required scope, so its `WWW-Authenticate` header carried `scope="hay:read"`. MCP clients request the scopes in that challenge when there are any, so a real client asked for read access only and never got the write tools. The integration test passed because it called the authorize endpoint itself, with no scope.
+- Detection signal: a real client's authorize URL has a narrower `scope=` than the metadata's `scopes_supported`; write tools missing from `tools/list` after a normal sign-in.
+- Prevention rule: put a scope in the challenge only when it is everything a client should request. Test OAuth servers with a real client library (the SDK's `StreamableHTTPClientTransport` with an `authProvider`), not only with hand-built requests.
+
+## Unbounded repetition in a tokenizer run on tenant text
+
+- Failure mode: the playbook markdown converter matched `<<action:[^>\s]+>>` on text sent by an MCP client. A line of unclosed `<<action:` made every match attempt scan to the end of the line: 1.5 s for 90 KB on the request thread.
+- Detection signal: a "stays fast on hostile input" test with repeated unclosed tokens.
+- Prevention rule: bound every repetition in a pattern applied to tenant text (`{1,300}`), and keep a timing test with the worst input next to it.
+
