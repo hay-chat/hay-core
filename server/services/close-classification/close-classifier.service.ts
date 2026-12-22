@@ -33,6 +33,7 @@ import type { UsageRecord } from "@server/services/llm/provider.types";
 import { PromptService } from "@server/services/prompt.service";
 import { redactString } from "@server/lib/logger/redaction";
 import { createLogger } from "@server/lib/logger";
+import { reportTrialActivation } from "@server/services/trial-activation.service";
 import { insightRunsService } from "@server/services/insights/insight-runs.service";
 import {
   INSIGHT_ACTION_TYPES,
@@ -208,6 +209,10 @@ export class CloseClassifierService {
         })
         .orIgnore()
         .execute();
+      // A billable close is never a test conversation (those get the "test" outcome).
+      if (decision.billable) {
+        await reportTrialActivation(conversation.organization_id, "resolution");
+      }
     } catch (error) {
       logger.error(
         {
@@ -524,6 +529,9 @@ export class CloseClassifierService {
     if ((result.affected ?? 0) > 0 && conversation) {
       await this.settleStatus(row, conversation, decision?.billable ?? row.billable);
     }
+    if ((result.affected ?? 0) > 0 && decision?.billable) {
+      await reportTrialActivation(row.organization_id, "resolution");
+    }
   }
 
   private async writeClassification(
@@ -604,6 +612,9 @@ export class CloseClassifierService {
     });
 
     if (written) await this.settleStatus(row, conversation, decision.billable);
+    if (written && decision.billable) {
+      await reportTrialActivation(row.organization_id, "resolution");
+    }
   }
 
   /**
