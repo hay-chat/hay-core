@@ -1088,5 +1088,48 @@
     "saveSuccess": "Schließzeiten gespeichert",
     "saveFailed": "Schließzeiten konnten nicht gespeichert werden",
     "loadFailed": "Schließzeiten konnten nicht geladen werden"
+  },
+  "mcp": {
+    "title": "Claude und MCP",
+    "description": "Verbinde Claude oder eine andere KI-App über den MCP-Server von Hay.chat mit dieser Organisation.",
+    "serverTitle": "MCP-Server",
+    "serverDescription": "Füge diese Adresse als benutzerdefinierten Connector in Claude oder einer anderen App mit MCP-Unterstützung hinzu. Du meldest dich an und erlaubst den Zugriff; es gibt kein Token zu kopieren.",
+    "serverUrl": "Server-URL",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "steps": {
+      "add": "Füge die Adresse in der App als benutzerdefinierten Connector hinzu.",
+      "signIn": "Melde dich bei Hay.chat an und erlaube den Zugriff auf diese Organisation.",
+      "ask": "Bitte die App, Gespräche zu lesen, ein Playbook zu verbessern, ein Dokument hinzuzufügen oder ein Testgespräch zu führen."
+    },
+    "connectionsTitle": "Verbundene Apps",
+    "connectionsDescription": "Apps, die du mit dieser Organisation verbunden hast. Jede handelt in deinem Namen und mit deiner Rolle.",
+    "noConnections": "Noch keine Apps verbunden",
+    "access": {
+      "readWrite": "Lesen und Schreiben",
+      "readOnly": "Nur Lesen"
+    },
+    "connected": "Verbunden am {date}",
+    "lastUsed": "Zuletzt verwendet am {date}",
+    "neverUsed": "Noch nicht verwendet",
+    "disconnect": "Trennen",
+    "disconnectConfirm": "{name} trennen? Die App verliert sofort den Zugriff.",
+    "disconnected": "App getrennt",
+    "consent": {
+      "pageTitle": "Mit Hay.chat verbinden",
+      "title": "{client} mit Hay.chat verbinden",
+      "description": "{client} möchte in {organization} in deinem Namen ({email}) arbeiten.",
+      "organization": "Organisation",
+      "canRead": "Gespräche, Playbooks und Dokumente der Wissensdatenbank lesen",
+      "allowWrite": "Auch Änderungen vornehmen",
+      "allowWriteHint": "Playbooks erstellen und bearbeiten, Dokumente hinzufügen und Testgespräche führen.",
+      "redirectNotice": "Nach dem Erlauben wirst du zu {host} zurückgeleitet.",
+      "allow": "Erlauben",
+      "cancel": "Abbrechen",
+      "expiredTitle": "Diese Anfrage ist abgelaufen",
+      "expired": "Geh zurück zur App und starte die Verbindung erneut.",
+      "goToDashboard": "Zum Dashboard",
+      "failed": "Die Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut."
+    }
   }
 }

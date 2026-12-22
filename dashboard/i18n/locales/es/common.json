@@ -39,7 +39,8 @@
     "billingUsage": "Facturación y uso",
     "knowledge": "Conocimiento",
     "quality": "Calidad",
-    "compliance": "Cumplimiento"
+    "compliance": "Cumplimiento",
+    "mcp": "Claude y MCP"
   },
   "user": {
     "status": "Estado",

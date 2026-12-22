@@ -1088,5 +1088,48 @@
     "saveSuccess": "Délais de fermeture enregistrés",
     "saveFailed": "Impossible d'enregistrer les délais de fermeture",
     "loadFailed": "Impossible de charger les délais de fermeture"
+  },
+  "mcp": {
+    "title": "Claude et MCP",
+    "description": "Connectez Claude, ou une autre application d'IA, à cette organisation via le serveur MCP de Hay.chat.",
+    "serverTitle": "Serveur MCP",
+    "serverDescription": "Ajoutez cette adresse comme connecteur personnalisé dans Claude ou toute application compatible MCP. Vous vous connectez et autorisez l'accès ; il n'y a aucun jeton à copier.",
+    "serverUrl": "URL du serveur",
+    "copy": "Copier",
+    "copied": "Copié",
+    "steps": {
+      "add": "Ajoutez l'adresse comme connecteur personnalisé dans l'application.",
+      "signIn": "Connectez-vous à Hay.chat et autorisez l'accès à cette organisation.",
+      "ask": "Demandez-lui de lire des conversations, d'améliorer un playbook, d'ajouter un document ou de lancer une conversation de test."
+    },
+    "connectionsTitle": "Applications connectées",
+    "connectionsDescription": "Les applications que vous avez connectées à cette organisation. Chacune agit en votre nom, avec votre rôle.",
+    "noConnections": "Aucune application connectée pour l'instant",
+    "access": {
+      "readWrite": "Lecture et écriture",
+      "readOnly": "Lecture seule"
+    },
+    "connected": "Connectée le {date}",
+    "lastUsed": "Dernière utilisation le {date}",
+    "neverUsed": "Pas encore utilisée",
+    "disconnect": "Déconnecter",
+    "disconnectConfirm": "Déconnecter {name} ? L'application perd l'accès immédiatement.",
+    "disconnected": "Application déconnectée",
+    "consent": {
+      "pageTitle": "Connexion à Hay.chat",
+      "title": "Connecter {client} à Hay.chat",
+      "description": "{client} demande à travailler dans {organization} en votre nom ({email}).",
+      "organization": "Organisation",
+      "canRead": "Lire les conversations, les playbooks et les documents de la base de connaissances",
+      "allowWrite": "Autoriser aussi les modifications",
+      "allowWriteHint": "Créer et modifier des playbooks, ajouter des documents et lancer des conversations de test.",
+      "redirectNotice": "Après avoir autorisé, vous serez renvoyé vers {host}.",
+      "allow": "Autoriser",
+      "cancel": "Annuler",
+      "expiredTitle": "Cette demande a expiré",
+      "expired": "Retournez dans l'application et relancez la connexion.",
+      "goToDashboard": "Aller au tableau de bord",
+      "failed": "Nous n'avons pas pu établir la connexion. Veuillez réessayer."
+    }
   }
 }

@@ -39,7 +39,8 @@
     "billingUsage": "الفوترة والاستخدام",
     "knowledge": "المعرفة",
     "quality": "الجودة",
-    "compliance": "الامتثال"
+    "compliance": "الامتثال",
+    "mcp": "Claude و MCP"
   },
   "user": {
     "status": "الحالة",

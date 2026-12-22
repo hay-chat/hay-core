@@ -24,6 +24,7 @@ const SETTINGS_SECTIONS = [
   "usage",
   "webchat",
   "git-connections",
+  "mcp",
 ] as const;
 
 const text = (value: string) => ({ content: [{ type: "text", text: value }] });
