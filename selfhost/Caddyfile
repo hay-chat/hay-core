@@ -20,7 +20,7 @@
 		respond 404
 	}
 
-	@api path /v1 /v1/* /ws /ws/* /plugins/* /uploads/* /github/* /oauth/callback* /.well-known/oauth-client* /health
+	@api path /v1 /v1/* /ws /ws/* /plugins/* /uploads/* /github/* /oauth/callback* /.well-known/oauth-client* /.well-known/oauth-protected-resource* /.well-known/oauth-authorization-server* /health
 	handle @api {
 		reverse_proxy server:3001
 	}
