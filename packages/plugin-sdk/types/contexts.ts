@@ -15,6 +15,7 @@ import type { HayOrg } from "./org";
 import type { HayProductSourceRuntimeAPI } from "./products";
 import type { HayPluginStateAPI } from "./state";
 import type { HayDisputeSourceRuntimeAPI } from "./disputes";
+import type { HayStorefrontRuntimeAPI } from "./storefront";
 
 /**
  * Global context provided to onInitialize hook.
@@ -195,6 +196,15 @@ export interface HayStartContext {
    * can attach the evidence pack as a draft.
    */
   disputes?: HayDisputeSourceRuntimeAPI;
+
+  /**
+   * Storefront runtime API.
+   *
+   * Only populated when the plugin declares the `storefront` capability. Used
+   * to tell Hay which addresses the connected store is served from, so the
+   * chat widget is allowed there without an allowed-domain entry.
+   */
+  storefront?: HayStorefrontRuntimeAPI;
 
   /**
    * Logger for plugin messages.

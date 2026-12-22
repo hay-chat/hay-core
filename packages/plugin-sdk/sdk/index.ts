@@ -136,6 +136,7 @@ export type {
   DisputeStatusName,
   CanonicalDispute,
   HayDisputeSourceRuntimeAPI,
+  HayStorefrontRuntimeAPI,
   DisputeEvidenceRequest,
   DisputeEvidenceErrorCode,
   DisputeEvidenceResponse,

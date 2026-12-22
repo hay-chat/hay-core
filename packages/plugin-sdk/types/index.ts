@@ -110,6 +110,7 @@ export type { HayRegisterAPI, RouteOptions, UIRegistrationAPI } from "./register
 // ============================================================================
 
 export type { HayPluginStateAPI, HayPluginStateSetOptions } from "./state";
+export type { HayStorefrontRuntimeAPI } from "./storefront";
 
 // ============================================================================
 // Webhook Routing (shared-app fan-out)

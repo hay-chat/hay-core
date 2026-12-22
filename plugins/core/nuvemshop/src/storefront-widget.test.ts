@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
-import { parseScriptId, syncStorefrontWidget, widgetParams } from "./storefront-widget.js";
+import {
+  parseScriptId,
+  storeHostnames,
+  syncStorefrontWidget,
+  widgetParams,
+} from "./storefront-widget.js";
 
 const ORG = "2c8c66a2-eb11-412a-8d9d-487f95222281";
 const PARAMS = { hayOrg: ORG, hayUrl: "https://api.hay.example" };
@@ -27,6 +32,25 @@ describe("parseScriptId", () => {
     for (const value of [undefined, "", "abc", "0", "-3", "1.5"]) {
       expect(parseScriptId(value)).toBeNull();
     }
+  });
+});
+
+describe("storeHostnames", () => {
+  it("lists the Nuvemshop address and custom domains once each", () => {
+    expect(
+      storeHostnames({
+        original_domain: "Loja.lojavirtualnuvem.com.br",
+        domains: ["www.loja.com.br", "loja.lojavirtualnuvem.com.br"],
+        url_with_protocol: "https://www.loja.com.br",
+      }),
+    ).toEqual(["loja.lojavirtualnuvem.com.br", "www.loja.com.br"]);
+  });
+
+  it("skips what is not a hostname", () => {
+    expect(storeHostnames({ original_domain: "", domains: ["localhost", "not a host"] })).toEqual(
+      [],
+    );
+    expect(storeHostnames({})).toEqual([]);
   });
 });
 

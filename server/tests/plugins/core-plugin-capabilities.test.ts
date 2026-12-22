@@ -79,6 +79,7 @@ function usedApiCapabilities(plugin: BundledPlugin): Map<string, string> {
   if (/\bstate\??\.(get|set|delete)\s*[<(]/.test(plugin.source)) used.set("state", "ctx.state");
   if (/\bctx\.productSource\b/.test(plugin.source)) used.set("products", "ctx.productSource");
   if (/\bctx\.disputes\b/.test(plugin.source)) used.set("disputes", "ctx.disputes");
+  if (/\bctx\.storefront\b/.test(plugin.source)) used.set("storefront", "ctx.storefront");
   if (plugin.source.includes("/v1/plugin-api/send-email")) used.set("email", "send-email");
   return used;
 }

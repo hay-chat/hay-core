@@ -87,3 +87,27 @@ export async function syncStorefrontWidget(
   await api.put(`/scripts/${scriptId}`, body);
   return "updated";
 }
+
+/**
+ * Hostnames a store is served from: its Nuvemshop address and any custom
+ * domains. Hay allows the chat on these (ctx.storefront.setDomains).
+ */
+export function storeHostnames(store: {
+  original_domain?: string;
+  domains?: string[];
+  url_with_protocol?: string;
+}): string[] {
+  const candidates = [store.original_domain, ...(store.domains ?? []), store.url_with_protocol];
+  const hostnames = new Set<string>();
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string" || !candidate.trim()) continue;
+    try {
+      const value = candidate.trim();
+      const { hostname } = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+      if (hostname.includes(".")) hostnames.add(hostname.toLowerCase());
+    } catch {
+      continue;
+    }
+  }
+  return [...hostnames].slice(0, 20);
+}

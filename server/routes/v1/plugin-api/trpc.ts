@@ -55,6 +55,14 @@ const channelNameSchema = z
 
 const logger = createLogger("plugin-api-trpc");
 
+// One exact hostname: no scheme, port, path or wildcard.
+const storefrontDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Not a hostname");
+
 /** Upper bound on one inbound message's text (a long email fits many times over). */
 const MAX_INBOUND_CONTENT_LENGTH = 1_000_000;
 const CUSTOMER_METADATA_MAX_BYTES = 65_536;
@@ -1471,6 +1479,27 @@ export const pluginApiTrpcRouter = router({
     .mutation(async ({ input, ctx }) => {
       const { organizationId, pluginId } = ctx.pluginAuth;
       return productSyncService.pruneProducts(organizationId, pluginId, input.keepExternalIds);
+    }),
+
+  /**
+   * Storefront Capability - the addresses of the store this plugin connected.
+   *
+   * The chat widget is allowed on these while the plugin is enabled, so a store
+   * that gets the widget from its platform needs no allowed-domain entry. Each
+   * call replaces the list; an empty list clears it.
+   */
+  "storefront.setDomains": pluginApiProcedure("storefront.setDomains")
+    .input(z.object({ domains: z.array(storefrontDomainSchema).max(20) }))
+    .mutation(async ({ input, ctx }) => {
+      const { organizationId, pluginId } = ctx.pluginAuth;
+      const instance = await pluginInstanceRepository.findByOrgAndPlugin(organizationId, pluginId);
+      if (!instance) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Plugin instance not found" });
+      }
+      const domains = [...new Set(input.domains)];
+      await pluginInstanceRepository.setStorefrontDomains(instance.id, domains);
+      logger.info({ organizationId, pluginId, domains }, "Plugin set its store addresses");
+      return { domainCount: domains.length };
     }),
 
   /**

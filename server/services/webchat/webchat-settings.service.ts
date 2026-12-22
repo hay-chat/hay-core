@@ -392,7 +392,9 @@ export class WebchatSettingsService {
       allowed = domainsForWebsite(await siteIndexService.resolveWebsite(organizationId));
     }
     return (
-      matchesAllowedDomains(allowed, hostname) || isOwnHelpCenterHost(organizationId, hostname)
+      matchesAllowedDomains(allowed, hostname) ||
+      (await isOwnHelpCenterHost(organizationId, hostname)) ||
+      isConnectedStoreHost(organizationId, hostname)
     );
   }
 }
@@ -414,6 +416,29 @@ async function isOwnHelpCenterHost(
     return helpCenter !== null && servedHostnames(helpCenter).includes(host);
   } catch {
     // The help center tables may not exist yet: code deploys before its migration runs.
+    return false;
+  }
+}
+
+/**
+ * A store connected through a plugin carries the chat on its own address
+ * without the merchant listing it: the plugin reports the store's addresses
+ * (storefront.setDomains) and they count while the plugin is enabled.
+ */
+async function isConnectedStoreHost(
+  organizationId: string,
+  hostname: string | null,
+): Promise<boolean> {
+  if (!hostname) return false;
+  try {
+    const { pluginInstanceRepository } =
+      await import("@server/repositories/plugin-instance.repository");
+    return matchesAllowedDomains(
+      await pluginInstanceRepository.findStorefrontDomains(organizationId),
+      hostname,
+    );
+  } catch (error) {
+    logger.warn({ err: error, organizationId }, "Could not read connected store addresses");
     return false;
   }
 }

@@ -32,6 +32,9 @@ function toUpdatePayload(fields: DeepPartial<PluginInstance>): PluginInstanceUpd
   return fields as PluginInstanceUpdate;
 }
 
+/** Config key holding the store addresses a plugin reported (storefront.setDomains). */
+const STOREFRONT_DOMAINS_KEY = "storefrontDomains";
+
 export class PluginInstanceRepository extends BaseRepository<PluginInstance> {
   constructor() {
     super(PluginInstance);
@@ -181,6 +184,38 @@ export class PluginInstanceRepository extends BaseRepository<PluginInstance> {
     await this.getRepository().update(id, {
       channelHealth,
     } as QueryDeepPartialEntity<PluginInstance>);
+  }
+
+  /**
+   * Replace the addresses of the store this instance is connected to. Kept in
+   * the instance config next to the MCP servers core also manages there, and
+   * written in one statement so a config save at the same time loses nothing.
+   */
+  async setStorefrontDomains(id: string, domains: string[]): Promise<void> {
+    await this.getRepository()
+      .createQueryBuilder()
+      .update(PluginInstance)
+      .set({
+        config: () =>
+          `jsonb_set(COALESCE(config, '{}'::jsonb), '{${STOREFRONT_DOMAINS_KEY}}', CAST(:domains AS jsonb))`,
+      })
+      .where("id = :id", { id })
+      .setParameter("domains", JSON.stringify(domains))
+      .execute();
+  }
+
+  /** Store addresses reported by the organization's enabled plugins. */
+  async findStorefrontDomains(organizationId: string): Promise<string[]> {
+    const instances = await this.getRepository().find({
+      where: { organizationId, enabled: true },
+      select: { id: true, config: true },
+    });
+    return instances.flatMap((instance) => {
+      const domains = instance.config?.[STOREFRONT_DOMAINS_KEY];
+      return Array.isArray(domains)
+        ? domains.filter((d): d is string => typeof d === "string" && !d.includes("*"))
+        : [];
+    });
   }
 
   async upsertInstance(
