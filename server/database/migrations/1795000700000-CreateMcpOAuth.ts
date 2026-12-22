@@ -5,8 +5,8 @@ import { MigrationInterface, QueryRunner } from "typeorm";
  * authorizations (consent request, then code) and grants (one connection of a
  * person, a client and an organization, with its current token hashes).
  */
-export class CreateMcpOAuth1795000600000 implements MigrationInterface {
-  name = "CreateMcpOAuth1795000600000";
+export class CreateMcpOAuth1795000700000 implements MigrationInterface {
+  name = "CreateMcpOAuth1795000700000";
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
