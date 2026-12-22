@@ -22,6 +22,18 @@ Two modes, picked with `authMode` (`src/connection.ts`):
 
 Tokens never expire in either mode; they end on uninstall or re-issue, so there is no refresh cron.
 
+### Server environment
+
+Set on the Hay server, once for all organizations (listed in `.env.example`):
+
+| Variable                        | Needed for                                         | Value                                                                                                                                |
+| ------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `NUVEMSHOP_OAUTH_CLIENT_ID`     | "Connect with Nuvemshop"                           | The partner app's App ID                                                                                                             |
+| `NUVEMSHOP_OAUTH_CLIENT_SECRET` | "Connect with Nuvemshop", webhook signatures       | The partner app's Client Secret                                                                                                      |
+| `NUVEMSHOP_WIDGET_SCRIPT_ID`    | Chat widget on the storefront, with no pasted code | Id of the partner app's storefront script (see [Storefront widget](#oauth-partner-app)). Unset: stores connect as before, no widget. |
+
+None of them is needed for the custom app token mode.
+
 ### Settings
 
 | Field              | Default   | Meaning                                                     |
@@ -68,6 +80,7 @@ badges (`dashboard/utils/toolClassification.ts`).
 
 Deliberately absent: store-wide order browsing (a data-exposure vector under prompt injection),
 product/customer CRUD, webhooks, scripts, shipping carriers, and any tool that claims to move money.
+(The plugin itself attaches one storefront script on connect, see "Storefront widget"; the agent has no tool for it.)
 
 ### Money: what the API cannot do
 
@@ -150,8 +163,28 @@ only changes status, stock and the customer email. So:
   HTTPS `API_URL`). When it arrives the plugin checks the stored token against `GET /store` and
   disconnects only on a 401, so a late retry cannot disconnect a store that was reinstalled.
 
+- **Storefront widget** (`src/storefront-widget.ts`, `storefront/widget-loader.js`): with
+  `NUVEMSHOP_WIDGET_SCRIPT_ID` set, every start of a connected store's worker makes sure the
+  app's script is associated with the store (`GET /scripts`, then `POST /scripts` with
+  `{ script_id, query_params: "{\"hayOrg\":…,\"hayUrl\":…}" }`, or `PUT /scripts/{id}` when the
+  params point at another organization). Nuvemshop then loads the script on the storefront with
+  those params in its URL; the loader reads them, sets `window.HayChat.config` and loads
+  `<hay>/v1/webchat/widget.js`. The merchant setting "Show the chat on my store" (on by default)
+  and disabling the plugin both remove the association (`DELETE /scripts/{id}`); uninstalling the
+  app stops the script on Nuvemshop's side. Partner app only: a custom app's token cannot attach
+  the partner app's script. A snippet already pasted into the theme wins over the loader.
+
+  Portal setup (once per app): in Configuração tick the "Write Scripts" permission; in the
+  Scripts tab create one with location `store`, event `onfirstinteraction` and **Instalação
+  automática off**; add `storefront/widget-loader.js` as a version (the portal only accepts a
+  file sent as `text/javascript`), choose "Instalar na loja demo" on it, and activate it for all
+  stores once it works on the demo store; put the script's id (the number after `#` in the list)
+  in `NUVEMSHOP_WIDGET_SCRIPT_ID`. The Hay.chat app's script is #14142, handle `widget`. Stores that installed the app before the
+  permission was added must uninstall and reinstall to grant it. A change to the loader is a new
+  version uploaded in the portal; stores need no new association unless the params change.
+
 Partner-portal registration: scopes `read_products, write_orders, write_customers, write_coupons,
-write_fulfillment_orders` (write implies read), redirect URL
+write_fulfillment_orders, write_scripts` (write implies read), redirect URL
 `https://<hay>/oauth/callback/hay-plugin-nuvemshop` (the plugin id in the path is what lets core
 recognise an install started from Nuvemshop; the manifest sets `oauthProviderInstall`, so core sends
 this same URL as `redirect_uri`, which Nuvemshop compares with the registered one and answers
@@ -170,5 +203,6 @@ npm test      --workspace=plugins/core/nuvemshop   # vitest: mocked-fetch unit t
 
 Not yet verified against a live store: fulfillment-order PATCH (merge vs replace of `destination`),
 whether a merchant token may read `/transactions`, the exact shape of `refunded_amount`, whether
-`POST /coupons` accepts `max_uses`, whether `app/uninstalled` can be registered without an extra scope, and what creating the same
-webhook twice returns.
+`POST /coupons` accepts `max_uses`, whether `app/uninstalled` can be registered without an extra scope, what creating the same
+webhook twice returns, and the storefront-widget path after the portal setup (the `GET /scripts` shape
+for an associated script, `POST /scripts` with the partner-app token, and the widget loading on a store).
