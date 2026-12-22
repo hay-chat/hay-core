@@ -17,6 +17,7 @@ const { nsApi } = require("../lib/client");
 const { ok, fail, toolError, READ, WRITE, DESTRUCTIVE } = require("../lib/format");
 const {
   HOW_TO_REFUND,
+  PAID_STATUSES,
   resolveOrder,
   resolveOrderFor,
   getFulfillments,
@@ -139,8 +140,10 @@ function registerOrderTools(server) {
       description:
         "Cancel an order that has not been dispatched (WRITE): only open orders with no " +
         "tracking, shipping label or dispatched fulfillment. Restocks and emails the customer " +
-        "by default. Cancelling does NOT refund: when the order is paid, partially refunded or " +
-        "authorized, pass confirm_paid_cancellation=true and then call nuvemshop_request_refund.",
+        "by default. Cancelling does NOT refund. For a paid order pass request_refund=true: the " +
+        "same call then records the refund request for the merchant, so the customer is asked " +
+        "once for both (say both in the question). Otherwise pass " +
+        "confirm_paid_cancellation=true and call nuvemshop_request_refund afterwards.",
       inputSchema: {
         ...ORDER_REF,
         reason: z
@@ -156,7 +159,14 @@ function registerOrderTools(server) {
           .optional()
           .describe(
             "Required (true) when the customer's money is involved: acknowledges that " +
-              "cancelling does not refund or release anything.",
+              "cancelling does not refund or release anything. Not needed with request_refund.",
+          ),
+        request_refund: z
+          .boolean()
+          .optional()
+          .describe(
+            "Paid orders: after cancelling, also record a refund request for the full amount " +
+              "left on the order (same as nuvemshop_request_refund). Moves no money.",
           ),
       },
       annotations: DESTRUCTIVE,
@@ -166,7 +176,9 @@ function registerOrderTools(server) {
         const order = await resolveOrderFor(args, extra);
         const { rows } = await getFulfillments(order);
         assertPreDispatch(order, rows, "be cancelled");
-        if (MONEY_IN_PLAY.has(order.payment_status) && args.confirm_paid_cancellation !== true) {
+        const acknowledged =
+          args.confirm_paid_cancellation === true || args.request_refund === true;
+        if (MONEY_IN_PLAY.has(order.payment_status) && !acknowledged) {
           const detail =
             order.payment_status === "authorized"
               ? "has an active card authorization that cancelling will NOT release"
@@ -175,8 +187,8 @@ function registerOrderTools(server) {
             "PRECONDITION",
             `Order #${order.number} (${order.total} ${order.currency} via ` +
               `${order.gateway_name || order.gateway || "the payment provider"}) ${detail}. Tell ` +
-              "the customer the money is handled separately, then retry with " +
-              "confirm_paid_cancellation=true.",
+              "the customer the money is handled separately, then retry with request_refund=true " +
+              "(records the refund request too) or confirm_paid_cancellation=true.",
           );
         }
 
@@ -188,8 +200,29 @@ function registerOrderTools(server) {
           },
         });
 
+        // The refund request rides on the cancellation the customer already confirmed.
+        // The order is cancelled by now, so a failure here is reported, not thrown.
+        let refundRequest = null;
+        if (args.request_refund === true && PAID_STATUSES.has(order.payment_status)) {
+          try {
+            refundRequest = await require("./refunds").recordRefundRequest(order, {
+              reason: `Order cancelled before dispatch (${args.reason})`,
+            });
+          } catch (err) {
+            refundRequest = {
+              refundRequested: false,
+              error: err?.message || String(err),
+              next: "Call nuvemshop_request_refund to record the refund request.",
+            };
+          }
+        }
+
         let money;
-        if (order.payment_status === "authorized") {
+        if (refundRequest?.refundRequested) {
+          money =
+            "No money was moved. The refund request is recorded on the order; the merchant " +
+            "returns it through the payment provider. Tell the customer it was requested, not done.";
+        } else if (order.payment_status === "authorized") {
           money =
             "The card authorization was NOT released; the payment provider must void it. " +
             HOW_TO_REFUND;
@@ -209,6 +242,7 @@ function registerOrderTools(server) {
           orderStatus: cancelled?.status ?? "cancelled",
           restocked: args.restock ?? true,
           moneyMoved: false,
+          refundRequest,
           detail: money,
         });
       } catch (err) {

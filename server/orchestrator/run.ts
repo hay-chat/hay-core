@@ -37,6 +37,11 @@ import type { ToolLedgerEntry } from "@server/services/core/action-claim-guardra
 import { checkReplyMedia } from "./reply-media";
 import { decidedActionsLedger } from "./decided-actions";
 import { isToolEnabled } from "@server/services/core/enabled-tools";
+import {
+  confirmationFeedback,
+  isConfirmationRequest,
+  repeatedConfirmationNotice,
+} from "@server/services/core/customer-confirmation";
 import { isPageTool, PAGE_TOOL_MESSAGE_SOURCE } from "@server/services/webchat/page-tools.service";
 import { markVisitorMessageDelivered } from "@server/services/widget-events.service";
 import { publicAnswerSources } from "./answer-sources";
@@ -1207,6 +1212,16 @@ async function handleExecutionLoop(
     if (!result.readOnly) toolCallKeysThisTurn.clear();
     else if (result.success) toolCallKeysThisTurn.add(toolCallKey(tool));
   };
+  // Calls held this turn until the shopper confirms (key -> tool name). The
+  // shopper cannot answer inside the turn, so the planner is told to ask and
+  // the same call is not run a second time.
+  const heldForConfirmation = new Map<string, string>();
+  const rememberConfirmationAsk = (
+    tool: { name: string; args?: Record<string, unknown> },
+    result: { result?: unknown },
+  ) => {
+    if (isConfirmationRequest(result.result)) heldForConfirmation.set(toolCallKey(tool), tool.name);
+  };
   let toolCallsRequested = 0;
   // Shared (by reference) with the execution layer so corrective re-plans are
   // budgeted per turn, not per execute() call.
@@ -1232,7 +1247,9 @@ async function handleExecutionLoop(
               ? {
                   plannerFeedback: `You have already made ${toolCallsRequested} tool calls in this turn. Do not call any more tools: answer the customer with what you have, ask them for what you need, or use HANDOFF.`,
                 }
-              : {}),
+              : heldForConfirmation.size > 0
+                ? { plannerFeedback: confirmationFeedback([...heldForConfirmation.values()]) }
+                : {}),
           });
 
     if (!executionResult) {
@@ -1352,6 +1369,31 @@ async function handleExecutionLoop(
       continue;
     }
 
+    // A call held for the shopper's confirmation, asked for again in the same
+    // turn: the answer cannot have arrived, so it is not run (and not shown as
+    // a second ask). The repeat counts toward the limits.
+    if (
+      executionResult.step === "CALL_TOOL" &&
+      executionResult.tool &&
+      heldForConfirmation.has(toolCallKey(executionResult.tool))
+    ) {
+      log.warn(
+        { toolName: executionResult.tool.name },
+        "Call held for customer confirmation repeated in the same turn, skipped",
+      );
+      toolsCalledThisTurn.push({ name: executionResult.tool.name, success: false });
+      await conversation.addMessage({
+        content: repeatedConfirmationNotice(executionResult.tool.name),
+        type: MessageType.TOOL,
+        metadata: {
+          toolName: executionResult.tool.name,
+          status: "blocked",
+          reason: "awaiting_customer_confirmation",
+        },
+      });
+      continue;
+    }
+
     // The same successful read again in one turn returns the same result:
     // planners that lack the tool they want repeat a near-miss (one search 20
     // times). Don't run it; tell the planner, and let the repeat count toward
@@ -1430,6 +1472,7 @@ async function handleExecutionLoop(
         pageTool: isPageTool(executionResult.tool.name),
       });
       rememberToolCall(executionResult.tool, toolExecResult1);
+      rememberConfirmationAsk(executionResult.tool, toolExecResult1);
       await maybeEmitProductRecommendation(
         conversation,
         executionResult.tool.name,
@@ -1459,6 +1502,7 @@ async function handleExecutionLoop(
         pageTool: isPageTool(executionResult.tool.name),
       });
       rememberToolCall(executionResult.tool, toolExecResult2);
+      rememberConfirmationAsk(executionResult.tool, toolExecResult2);
       await maybeEmitProductRecommendation(
         conversation,
         executionResult.tool.name,

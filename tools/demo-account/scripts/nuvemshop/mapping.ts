@@ -45,6 +45,38 @@ export function productHtml(product: Product, locale: "en" | "pt-BR"): string {
 export const variantPrice = (product: Product, variant: ProductVariant) =>
   variant.price?.BRL ?? product.price.BRL;
 
+/**
+ * Option values in Brazilian Portuguese, as the pt-BR knowledge base names them.
+ * The catalogue keeps one (English) value per variant, so the pt store gets its
+ * names here. Sizes with digits ("150 × 150 cm") are the same in both.
+ */
+export const OPTION_VALUES_PT: Record<string, string> = {
+  Sandalwood: "Sândalo",
+  Fig: "Figo",
+  "Orange Blossom": "Flor de Laranjeira",
+  Eucalyptus: "Eucalipto",
+  Terracotta: "Terracota",
+  Whitewash: "Caiado",
+  Medium: "Médio",
+  Large: "Grande",
+  White: "Branco",
+  Sand: "Areia",
+  "Sea Blue": "Azul Mar",
+  Clear: "Transparente",
+  Slate: "Ardósia",
+  Sage: "Sálvia",
+  Natural: "Natural",
+  Charcoal: "Grafite",
+};
+
+/** A variant option value in a store language. Fails on a value with no pt name. */
+export function optionValue(value: string, language: StoreLanguage): string {
+  if (language === "en" || /\d/.test(value)) return value;
+  const pt = OPTION_VALUES_PT[value];
+  if (!pt) throw new Error(`No pt-BR name for option value "${value}": add it to OPTION_VALUES_PT`);
+  return pt;
+}
+
 /** Nuvemshop: `price` is the list ("de") price, `promotional_price` the selling ("por") price. */
 export function variantPayload(
   product: Product,
@@ -61,8 +93,9 @@ export function variantPayload(
     stock_management: true,
     stock: variant.stock,
     weight: (product.weightGrams / 1000).toFixed(3),
-    // Option values are English in every store (catalogue rule), under each store language.
-    values: variant.options.map((value) => Object.fromEntries(languages.map((l) => [l, value]))),
+    values: variant.options.map((value) =>
+      Object.fromEntries(languages.map((l) => [l, optionValue(value, l)])),
+    ),
   };
 }
 

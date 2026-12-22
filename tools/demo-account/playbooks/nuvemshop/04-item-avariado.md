@@ -20,8 +20,8 @@ Pergunte o que o cliente prefere: um **novo item igual** (reenvio) ou o **reembo
 ### Reembolso
 
 1. Veja a situação com {{action:nuvemshop_check_refund_status}}.
-2. Diga ao cliente qual item será reembolsado (uma caneca quebrada de quatro = uma caneca) e confirme.
-3. Registre com {{action:nuvemshop_request_refund}} o valor desse item. Isso não devolve dinheiro: anota o pedido para a equipe fazer o estorno no Mercado Pago.
+2. Registre com {{action:nuvemshop_request_refund}} o valor do item avariado (uma caneca quebrada de quatro = uma caneca). Isso não devolve dinheiro: anota o pedido para a equipe fazer o estorno no Mercado Pago.
+3. A ferramenta pede a confirmação do cliente. Pergunte **uma vez só**, dizendo qual item e qual valor, e chame de novo com os mesmos dados depois do sim.
 4. Diga que o reembolso foi pedido, que **ainda não foi feito** e que a equipe confirma aqui. Prazos depois do estorno: Pix no mesmo dia; cartão 5 a 10 dias úteis; boleto por transferência em 3 a 5 dias úteis.
 5. Transfira para a equipe.
 

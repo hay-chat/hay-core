@@ -503,6 +503,42 @@ describe("planner that keeps calling tools", () => {
     expect(botMessages().map((m) => m.content)).toEqual(["I can't see orders here."]);
   });
 
+  it("runs a call held for the customer's confirmation once and tells the planner to ask", async () => {
+    const cancel = {
+      step: "CALL_TOOL",
+      tool: { name: "recommend_products", args: { query: "order 117" } },
+    };
+    mockExecute
+      .mockResolvedValueOnce(cancel)
+      .mockResolvedValueOnce(cancel)
+      .mockResolvedValueOnce({ step: "RESPOND", userMessage: "Shall I cancel order #117?" });
+    mockHandleTool.mockResolvedValueOnce({
+      success: false,
+      result: { status: "needs_customer_confirmation", tool: "recommend_products" },
+    });
+    given({}, 0);
+
+    await runConversation(CONVERSATION_ID);
+
+    expect(mockHandleTool).toHaveBeenCalledTimes(1);
+    expect(mockExecute.mock.calls[0][2]).not.toHaveProperty("plannerFeedback");
+    expect(mockExecute.mock.calls[1][2]).toEqual(
+      expect.objectContaining({
+        plannerFeedback: expect.stringContaining('"recommend_products" did not run'),
+      }),
+    );
+    expect(conversation.addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "Tool",
+        metadata: expect.objectContaining({
+          status: "blocked",
+          reason: "awaiting_customer_confirmation",
+        }),
+      }),
+    );
+    expect(botMessages().map((m) => m.content)).toEqual(["Shall I cancel order #117?"]);
+  });
+
   it("runs a failed call again: the retry may succeed", async () => {
     const lookup = { step: "CALL_TOOL", tool: { name: "get_order", args: { orderId: "1001" } } };
     mockExecute

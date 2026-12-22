@@ -174,7 +174,19 @@ describe("Nuvemshop product and customer mapping", () => {
     const candle = products.find((p) => p.handle === "aurora-soy-candle")!;
     const c = productPayload(candle, 3, ["pt"]);
     expect(c.attributes).toEqual([{ pt: "Aroma" }]);
-    expect((c.variants as Array<{ values: unknown }>)[1].values).toEqual([{ pt: "Fig" }]);
+    expect((c.variants as Array<{ values: unknown }>)[1].values).toEqual([{ pt: "Figo" }]);
+    const both = productPayload(candle, 3, ["pt", "en"]);
+    expect((both.variants as Array<{ values: unknown }>)[1].values).toEqual([
+      { pt: "Figo", en: "Fig" },
+    ]);
+    // Every option value of the catalogue has a pt-BR name; sizes pass through.
+    for (const product of products) {
+      expect(() => productPayload(product, 3, ["pt"])).not.toThrow();
+    }
+    const cloth = products.find((p) => p.handle === "linen-tablecloth")!;
+    expect(
+      (productPayload(cloth, 3, ["pt"]).variants as Array<{ values: unknown }>)[0].values,
+    ).toEqual([{ pt: "150 × 150 cm" }]);
   });
 
   it("customer with CPF digits, split street number and no invite email", () => {
@@ -277,6 +289,38 @@ describe("seedNuvemshop against a mocked store", () => {
     expect(rows.map((r) => [r.key, r.result, r.status])).toEqual([
       ["delivered", "created", "closed/paid/delivered"],
       ["pending-payment", "existing", "open"],
+    ]);
+  });
+
+  it("renames the option values of products already in the store to pt-BR", async () => {
+    const candle = products.find((p) => p.handle === "aurora-soy-candle")!;
+    mockStore((method, path) => {
+      if (method !== "GET" || !path.startsWith("/products/sku/CA-CND-001-")) return undefined;
+      return new Response(
+        JSON.stringify({
+          id: 10,
+          variants: candle.variants.map((v, i) => ({
+            id: 3000 + i,
+            sku: v.sku,
+            // Sandalwood is still English in the store; Fig was already renamed.
+            values: [{ pt: v.options[0] === "Fig" ? "Figo" : v.options[0] }],
+          })),
+        }),
+        { status: 200 },
+      );
+    });
+    await seedNuvemshop({
+      flags: flags({ only: new Set(["products"]) }),
+      products: [candle],
+      config: { storeId: "123", accessToken: "tok" },
+      now: NOW,
+      retryDelayMs: 0,
+    });
+    const puts = calls.filter((c) => c.method === "PUT");
+    expect(puts.map((c) => [c.path, c.body])).toEqual([
+      ["/products/10/variants/3000", { values: [{ pt: "Sândalo" }] }],
+      ["/products/10/variants/3002", { values: [{ pt: "Flor de Laranjeira" }] }],
+      ["/products/10/variants/3003", { values: [{ pt: "Eucalipto" }] }],
     ]);
   });
 

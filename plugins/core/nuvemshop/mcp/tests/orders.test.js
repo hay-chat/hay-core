@@ -217,6 +217,91 @@ describe("nuvemshop_cancel_order", () => {
     expect(post.body).toEqual({ reason: "customer", email: true, restock: false });
   });
 
+  it("cancels and records the refund request in one call with request_refund", async () => {
+    const order = makeOrder();
+    const { calls } = mockFetch(
+      orderRoutes(order, {
+        extra: [
+          {
+            method: "POST",
+            path: `${BASE}/orders/900/cancel`,
+            reply: () => ({ ...order, status: "cancelled" }),
+          },
+          {
+            method: "PUT",
+            path: `${BASE}/orders/900`,
+            reply: ({ body }) => ({ ...order, ...body }),
+          },
+        ],
+      }),
+    );
+    const res = await server.call("nuvemshop_cancel_order", {
+      order_id: "900",
+      reason: "customer",
+      request_refund: true,
+    });
+    expect(res.isError).toBe(false);
+    expect(res.data).toMatchObject({ status: "CANCELLED", moneyMoved: false });
+    expect(res.data.refundRequest).toMatchObject({
+      refundRequested: true,
+      moneyMoved: false,
+      amount: { amount: "120.00", currency: "BRL" },
+    });
+    expect(res.data.detail).toMatch(/refund request is recorded/);
+    const methods = calls.map((c) => c.method);
+    expect(methods.indexOf("POST")).toBeLessThan(methods.indexOf("PUT"));
+    expect(calls.find((c) => c.method === "PUT").body.owner_note).toMatch(
+      /REFUND REQUESTED: 120\.00 BRL/,
+    );
+  });
+
+  it("stays cancelled and says so when the refund request could not be written", async () => {
+    const order = makeOrder();
+    mockFetch(
+      orderRoutes(order, {
+        extra: [
+          {
+            method: "POST",
+            path: `${BASE}/orders/900/cancel`,
+            reply: () => ({ ...order, status: "cancelled" }),
+          },
+          { method: "PUT", path: `${BASE}/orders/900`, reply: () => ({ status: 500, body: {} }) },
+        ],
+      }),
+    );
+    const res = await server.call("nuvemshop_cancel_order", {
+      order_id: "900",
+      reason: "customer",
+      request_refund: true,
+    });
+    expect(res.isError).toBe(false);
+    expect(res.data.status).toBe("CANCELLED");
+    expect(res.data.refundRequest).toMatchObject({ refundRequested: false });
+    expect(res.data.detail).toMatch(/nuvemshop_request_refund/);
+  });
+
+  it("records no refund request for an unpaid order", async () => {
+    const order = makeOrder({ payment_status: "pending" });
+    const { calls } = mockFetch(
+      orderRoutes(order, {
+        extra: [
+          {
+            method: "POST",
+            path: `${BASE}/orders/900/cancel`,
+            reply: () => ({ ...order, status: "cancelled" }),
+          },
+        ],
+      }),
+    );
+    const res = await server.call("nuvemshop_cancel_order", {
+      order_id: "900",
+      reason: "customer",
+      request_refund: true,
+    });
+    expect(res.data.refundRequest).toBeNull();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
   it("refuses an already-cancelled order", async () => {
     mockFetch(orderRoutes(makeOrder({ status: "cancelled" })));
     const res = await server.call("nuvemshop_cancel_order", { order_id: "900", reason: "other" });
