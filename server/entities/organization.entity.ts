@@ -9,6 +9,7 @@ import { Upload } from "./upload.entity";
 import { type LanguageCode, DEFAULT_LANGUAGE } from "../types/language.types";
 import type { TiptapDoc } from "../types/tiptap.types";
 import type { HandoffTicketConfig } from "../types/handoff-ticket.types";
+import type { FirstTouchAttribution } from "../types/attribution.types";
 import {
   DateFormat,
   TimeFormat,
@@ -85,6 +86,20 @@ export class Organization extends BaseEntity {
 
   @Column({ type: "varchar", length: 255, nullable: true })
   website?: string | null;
+
+  /**
+   * The campaign the signup came from (utm_* and, with marketing consent, ad click IDs).
+   * Set once at account creation by the operator's onboarding service; never overwritten.
+   */
+  @Column({ type: "jsonb", nullable: true })
+  firstTouchAttribution?: FirstTouchAttribution | null;
+
+  /**
+   * When the workspace first did real work for a shopper: the first approved action or
+   * billable resolution outside test conversations (services/trial-activation.service.ts).
+   */
+  @Column({ type: "timestamptz", nullable: true })
+  trialActivatedAt?: Date | null;
 
   // Logo upload relationship
   @OneToOne(() => Upload, { nullable: true, eager: true, onDelete: "SET NULL" })

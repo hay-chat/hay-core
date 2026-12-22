@@ -5,6 +5,7 @@ import { internalProcedure } from "@server/trpc/middleware/internal";
 import { AppDataSource } from "@server/database/data-source";
 import { User } from "@server/entities/user.entity";
 import { authSessionService } from "@server/services/auth-session.service";
+import { attributionSchema } from "@server/types/attribution.types";
 import { enableDefaultPlugins } from "@server/services/default-plugins.service";
 import {
   createAccount,
@@ -27,6 +28,8 @@ export const internalUsersRouter = router({
         lastName: z.string().max(255).optional(),
         organizationName: z.string().min(1).max(255),
         emailVerified: z.boolean().default(false),
+        // First-touch ad attribution from the operator's website (utm_*, click IDs).
+        attribution: attributionSchema.optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
