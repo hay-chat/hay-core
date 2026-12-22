@@ -43,6 +43,7 @@ import { ensureUninstallWebhook, uninstallWebhookUrl } from "./uninstall-webhook
 import { pluginApiMutation } from "./plugin-api.js";
 import {
   parseScriptId,
+  storeHostnames,
   syncStorefrontWidget,
   widgetParams,
   type ScriptsApi,
@@ -200,6 +201,8 @@ interface NuvemshopStore {
   main_language?: string;
   main_currency?: string;
   url_with_protocol?: string;
+  original_domain?: string;
+  domains?: string[];
 }
 
 // ============================================================================
@@ -471,6 +474,7 @@ export default defineHayPlugin((globalCtx) => {
         authMode: {
           type: "string",
           label: "Connection mode",
+          advanced: true,
           description:
             "Connect with Nuvemshop: approve Hay.chat in your store in one click. " +
             "Custom app token: paste a token from a custom app you created.",
@@ -512,7 +516,6 @@ export default defineHayPlugin((globalCtx) => {
             "Adds the Hay.chat widget to your storefront, with no code to paste. Turn it off " +
             "to remove it.",
           default: true,
-          showWhen: { field: "authMode", equals: "oauth" },
         },
         storeId: {
           type: "string",
@@ -541,6 +544,7 @@ export default defineHayPlugin((globalCtx) => {
           label: "API version",
           description: "Nuvemshop API version to use.",
           default: DEFAULT_API_VERSION,
+          advanced: true,
         },
         couponsEnabled: {
           type: "boolean",
@@ -775,10 +779,12 @@ export default defineHayPlugin((globalCtx) => {
       // ({es, pt, en} objects) for the agent, and main currency stamps the catalog.
       let mainLanguage = "pt";
       let currency: string | undefined;
+      let storeDomains: string[] = [];
       try {
         const store = await nuvemshopFetch<NuvemshopStore>(creds, apiVersion, "/store");
         if (store.main_language) mainLanguage = store.main_language;
         currency = store.main_currency;
+        storeDomains = storeHostnames(store);
       } catch (error) {
         ctx.logger.warn("Nuvemshop: could not fetch store info — using defaults", {
           error: error instanceof Error ? error.message : String(error),
@@ -805,6 +811,19 @@ export default defineHayPlugin((globalCtx) => {
       } catch (error) {
         ctx.logger.error("Failed to start Nuvemshop MCP server", error);
         throw error;
+      }
+
+      // The chat is allowed on the store's own addresses without the merchant
+      // listing them, whether the script below or a pasted snippet loads it.
+      if (ctx.storefront && storeDomains.length > 0) {
+        void ctx.storefront
+          .setDomains(storeDomains)
+          .then(() => ctx.logger.info("Nuvemshop store addresses reported", { storeDomains }))
+          .catch((error) =>
+            ctx.logger.warn("Nuvemshop: could not report the store addresses", {
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          );
       }
 
       // Storefront widget (partner app only: a custom app's token cannot attach

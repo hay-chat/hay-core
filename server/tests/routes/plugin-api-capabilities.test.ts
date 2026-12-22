@@ -122,6 +122,7 @@ const EXPECTED: Record<string, string[]> = {
   "products.delete": ["products"],
   "products.prune": ["products"],
   "disputes.report": ["disputes"],
+  "storefront.setDomains": ["storefront"],
 };
 
 type AnyCaller = Record<string, (input?: unknown) => Promise<unknown>>;

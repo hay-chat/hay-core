@@ -46,6 +46,8 @@ export type PluginMarketplaceCategory =
  *   below) from core; required whenever any are declared.
  * - `state`: plugin keeps a small key/value store in core (`ctx.state`) that
  *   survives restarts.
+ * - `storefront`: plugin reports the addresses of the store it connected
+ *   (`ctx.storefront.setDomains`), so the chat widget is allowed on them.
  * - `tickets`: plugin raises helpdesk tickets when a hand-off finds nobody
  *   available. It answers core's `POST /tickets/form` and `POST /tickets/create`.
  */
@@ -66,7 +68,8 @@ export type PluginCapability =
   | "credentials"
   | "cron"
   | "email"
-  | "webchat";
+  | "webchat"
+  | "storefront";
 
 /**
  * Hay plugin manifest structure.

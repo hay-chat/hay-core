@@ -183,6 +183,14 @@ only changes status, stock and the customer email. So:
   permission was added must uninstall and reinstall to grant it. A change to the loader is a new
   version uploaded in the portal; stores need no new association unless the params change.
 
+  Allowed addresses: on every start the plugin reports the store's hostnames (`original_domain`,
+  `domains` and `url_with_protocol` from `GET /store`) with `ctx.storefront.setDomains`. Core allows
+  the chat on them while the plugin is enabled, so the merchant adds nothing under the webchat's
+  allowed domains. This runs in both connection modes.
+
+  `authMode` and `apiVersion` are Advanced settings; "Show the chat on my store" always shows, and
+  does nothing in token mode, where no script is attached.
+
 Partner-portal registration: scopes `read_products, write_orders, write_customers, write_coupons,
 write_fulfillment_orders, write_scripts` (write implies read), redirect URL
 `https://<hay>/oauth/callback/hay-plugin-nuvemshop` (the plugin id in the path is what lets core
@@ -203,6 +211,5 @@ npm test      --workspace=plugins/core/nuvemshop   # vitest: mocked-fetch unit t
 
 Not yet verified against a live store: fulfillment-order PATCH (merge vs replace of `destination`),
 whether a merchant token may read `/transactions`, the exact shape of `refunded_amount`, whether
-`POST /coupons` accepts `max_uses`, whether `app/uninstalled` can be registered without an extra scope, what creating the same
-webhook twice returns, and the storefront-widget path after the portal setup (the `GET /scripts` shape
-for an associated script, `POST /scripts` with the partner-app token, and the widget loading on a store).
+`POST /coupons` accepts `max_uses`, whether `app/uninstalled` can be registered without an extra scope, and what creating the same
+webhook twice returns.

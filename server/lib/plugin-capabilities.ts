@@ -30,6 +30,7 @@ export const PLUGIN_API_CAPABILITIES = [
   "auth",
   "state",
   "credentials",
+  "storefront",
 ] as const;
 
 export type PluginApiCapability = (typeof PLUGIN_API_CAPABILITIES)[number];
@@ -94,6 +95,7 @@ export const PLUGIN_API_PROCEDURE_CAPABILITIES = {
   "products.delete": ["products"],
   "products.prune": ["products"],
   "disputes.report": ["disputes"],
+  "storefront.setDomains": ["storefront"],
 } as const satisfies Record<string, readonly PluginApiCapability[]>;
 
 export type PluginApiProcedureName = keyof typeof PLUGIN_API_PROCEDURE_CAPABILITIES;

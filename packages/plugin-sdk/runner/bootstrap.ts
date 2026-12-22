@@ -210,6 +210,7 @@ export function loadManifest(pluginPath: string): ValidatedManifest {
     "privacy",
     "state",
     "credentials",
+    "storefront",
   ];
   for (const cap of manifest.capabilities) {
     if (!validCapabilities.includes(cap)) {

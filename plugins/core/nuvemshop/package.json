@@ -16,7 +16,8 @@
       "auth",
       "products",
       "privacy",
-      "credentials"
+      "credentials",
+      "storefront"
     ],
     "setup": {
       "businessTypes": [

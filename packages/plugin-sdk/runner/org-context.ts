@@ -20,6 +20,7 @@ import { createAuthRuntimeAPI } from "../sdk/auth-runtime.js";
 import { createMcpRuntimeAPI } from "../sdk/mcp-runtime.js";
 import { createProductSourceRuntime } from "../sdk/product-source-runtime.js";
 import { createDisputeSourceRuntime } from "../sdk/dispute-source-runtime.js";
+import { createStorefrontRuntime } from "../sdk/storefront-runtime.js";
 import { CredentialStore } from "../sdk/credential-store.js";
 import type { HayLogger } from "../types/index.js";
 import type { HayPluginManifest } from "../types/index.js";
@@ -116,6 +117,16 @@ export function createStartContext(
         })
       : undefined;
 
+  const declaresStorefront =
+    Array.isArray(manifest.capabilities) && manifest.capabilities.includes("storefront");
+  const storefrontAPI =
+    declaresStorefront && process.env.HAY_API_URL && process.env.HAY_API_TOKEN
+      ? createStorefrontRuntime({
+          apiUrl: process.env.HAY_API_URL,
+          apiToken: process.env.HAY_API_TOKEN,
+        })
+      : undefined;
+
   return {
     org: orgData.org,
     config: configAPI,
@@ -123,6 +134,7 @@ export function createStartContext(
     mcp: mcpAPI,
     productSource: productSourceAPI,
     disputes: disputesAPI,
+    storefront: storefrontAPI,
     logger,
   };
 }
