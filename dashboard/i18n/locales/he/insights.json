@@ -1,0 +1,204 @@
+{
+  "insights": {
+    "feedback": {
+      "title": "משוב",
+      "description": "דירוגים שהצוות שלכם נתן לתשובות ה-AI. פתחו דירוג כלשהו כדי לראות את התשובה בתוך השיחה שלה.",
+      "seoTitle": "משוב - Hay.chat",
+      "refresh": "רענון",
+      "exportCsv": "ייצוא CSV",
+      "unknownSource": "לא ידוע",
+      "stats": {
+        "total": "סך כל המשובים",
+        "positive": "חיובי",
+        "negative": "שלילי",
+        "positiveRate": "שיעור החיוביים"
+      },
+      "ratings": {
+        "good": "טוב",
+        "bad": "רע",
+        "neutral": "ניטרלי"
+      },
+      "filters": {
+        "title": "סינון",
+        "rating": "דירוג",
+        "allRatings": "כל הדירוגים",
+        "source": "מקור",
+        "allSources": "כל המקורות",
+        "startDate": "תאריך התחלה",
+        "endDate": "תאריך סיום"
+      },
+      "list": {
+        "title": "היסטוריית משוב",
+        "count": "משוב אחד | {count} משובים",
+        "loading": "טוען משוב...",
+        "empty": "אין משוב שתואם לסינון הזה",
+        "reviewer": "דורג על ידי {email}",
+        "openConversation": "פתיחת השיחה",
+        "showing": "מוצגים {from}-{to} מתוך {total}",
+        "previous": "הקודם",
+        "next": "הבא"
+      }
+    },
+    "page": {
+      "title": "תובנות",
+      "description": "דפוסים שעולים מהשיחות שלכם ומהדירוגים של הצוות: איפה ה-AI טועה, מה עובד ומה כדאי לשנות. מתעדכן כל לילה.",
+      "seoTitle": "תובנות - Hay.chat",
+      "refresh": "רענון",
+      "settings": "הגדרות",
+      "counts": {
+        "open": "פתוחות",
+        "new": "חדשות",
+        "positive": "חיוביות",
+        "addressed": "טופלו",
+        "fixedRate": "נפתרו אחרי הטיפול",
+        "fixedRateValue": "{fixed} מתוך {measured}",
+        "fixedRateNone": "עדיין לא נמדד"
+      },
+      "filters": {
+        "polarity": "סוג",
+        "state": "מצב",
+        "actionType": "פעולה מוצעת",
+        "window": "תקופה",
+        "minSize": "מינימום שיחות",
+        "all": "הכול",
+        "open": "פתוחות (חדשות, נרשמו, בטיפול)",
+        "allStates": "כל המצבים",
+        "days": "{days} הימים האחרונים"
+      },
+      "polarity": {
+        "negative": "בעיה",
+        "positive": "עובד טוב",
+        "neutral": "ניטרלי"
+      },
+      "states": {
+        "new": "חדשה",
+        "acknowledged": "נרשמה",
+        "in_progress": "בטיפול",
+        "addressed": "טופלה",
+        "rejected": "נדחתה",
+        "archived": "בארכיון"
+      },
+      "actionTypes": {
+        "playbook_edit": "עריכת פלייבוק",
+        "new_playbook": "פלייבוק חדש",
+        "knowledge_edit": "תיקון ידע",
+        "knowledge_add": "הוספת ידע",
+        "setup": "הגדרה ראשונית",
+        "policy_ambiguity": "מדיניות לא ברורה",
+        "product_bug": "באג במוצר",
+        "ux_confusion": "בלבול באתר",
+        "support_training": "הדרכת צוות",
+        "none": "ללא פעולה"
+      },
+      "sources": {
+        "ai_review": "סקירת שיחה",
+        "user_feedback": "דירוג של הצוות",
+        "docs_audit": "ביקורת מסמכים"
+      },
+      "list": {
+        "count": "תובנה אחת | {count} תובנות",
+        "empty": "אין תובנות שתואמות לסינון הזה",
+        "emptyDescription": "תובנות מופיעות אחרי הניתוח הלילי, ברגע שדפוס מופיע בלפחות {min} שיחות. גם דפוסים חיוביים מופיעים כאן.",
+        "periodSize": "{count} בתקופה הזו",
+        "conversations": "{count} שיחות",
+        "lastSeen": "נראה לאחרונה {date}",
+        "untitled": "דפוס ללא שם",
+        "recurring": "חזר",
+        "archiveSuggested": "אין שיחות חדשות כבר 45 יום",
+        "docsAudit": "ביקורת מסמכים",
+        "backfilling": "סוקר את השיחות שלכם מ-30 הימים האחרונים. תובנות חדשות יופיעו כאן אחרי הניתוח.",
+        "loadError": "לא הצלחנו לטעון את התובנות"
+      },
+      "detail": {
+        "back": "כל התובנות",
+        "loadError": "לא הצלחנו לטעון את התובנה הזו",
+        "hypothesis": "הסיבה הסבירה",
+        "stats": {
+          "periodSize": "ב-30 הימים האחרונים",
+          "total": "מאז ומתמיד",
+          "conversations": "שיחות",
+          "takeovers": "הועברו לצוות",
+          "firstSeen": "נראה לראשונה",
+          "lastSeen": "נראה לאחרונה"
+        },
+        "breakdown": {
+          "channels": "ערוצים",
+          "sources": "מקורות",
+          "polarity": "סנטימנט"
+        },
+        "evidence": "ראיות",
+        "evidenceHint": "קטעים קצרים שהמידע האישי הוסר מהם. הקישורים פותחים את השיחה כל עוד היא נשמרת.",
+        "paraphrases": "מה שהקונים שאלו, במילים אחרות",
+        "openConversation": "פתיחת השיחה",
+        "conversationGone": "השיחה כבר לא נשמרת",
+        "recent": "שיחות אחרונות",
+        "untitledConversation": "שיחה",
+        "audit": "היסטוריה",
+        "auditEmpty": "עדיין אין שינויים",
+        "auditSystem": "Hay.chat",
+        "auditRecurred": "הדפוס חזר אחרי שטופל",
+        "auditMerged": "מוזגה לתובנה דומה",
+        "lifecycle": "סטטוס",
+        "suggestedAction": "פעולה מוצעת",
+        "actions": {
+          "acknowledged": "רישום",
+          "in_progress": "התחלת טיפול",
+          "addressed": "סימון כטופלה",
+          "rejected": "דחייה",
+          "archived": "העברה לארכיון",
+          "new": "פתיחה מחדש"
+        },
+        "stateChanged": "התובנה עודכנה",
+        "stateError": "לא הצלחנו לעדכן את התובנה הזו",
+        "rejectTitle": "לדחות את התובנה הזו?",
+        "rejectDescription": "ספרו לנו למה, כדי שהסיבה תישמר בהיסטוריה. שום דבר לא משתנה ב-AI שלכם.",
+        "rejectReason": "סיבה (לא חובה)",
+        "rejectConfirm": "דחייה",
+        "fixed": {
+          "title": "אחרי הטיפול",
+          "watching": "במעקב: אנחנו משווים את {days} הימים הבאים ל-30 הימים שלפני.",
+          "fixed": "נפתר: {after} בשבוע כעת, ירידה מ-{before}.",
+          "improved": "השתפר: {after} בשבוע כעת, ירידה מ-{before}.",
+          "notFixed": "עדיין לא נפתר: {after} בשבוע כעת, {before} קודם."
+        },
+        "archiveSuggestion": "אין שיחות חדשות כבר 45 יום. אפשר להעביר את התובנה הזו לארכיון.",
+        "approve": {
+          "playbook_edit": "הצעת עריכה לפלייבוק",
+          "knowledge": "הצעת תיקון לידע",
+          "task": "יצירת משימה",
+          "hintPlaybook": "פותח עריכה מוצעת של הפלייבוק לבדיקה שלכם. שמירה שלה יוצרת טיוטה; היא מגיעה לשיחות חדשות רק אחרי שתפרסמו אותה.",
+          "hintKnowledge": "פותח שינוי מוצע בידע שלכם לבדיקה, לפני שמשהו נשמר.",
+          "hintTask": "זה דורש שינוי מחוץ ל-AI. אנחנו שומרים את זה כאן כמשימה כדי שתוכלו לעקוב אחריה.",
+          "error": "לא הצלחנו להכין את ההצעה",
+          "draftSaved": "הטיוטה נשמרה. פרסמו את הפלייבוק כדי להשתמש בה בשיחות חדשות.",
+          "openPlaybook": "פתיחת הפלייבוק",
+          "knowledgeSaved": "הידע נשמר והתובנה סומנה כטופלה",
+          "taskTitle": "משימה",
+          "taskDescription": "העתיקו את זה למערכת ניהול המשימות שלכם, או השאירו את זה כאן. סמנו את התובנה כטופלה כשהמשימה תושלם.",
+          "copy": "העתקה",
+          "copied": "הועתק",
+          "newPlaybook": "יצירת פלייבוק"
+        },
+        "auditApproved": "אושרה; נפתחה הצעה לבדיקה"
+      },
+      "settingsDialog": {
+        "title": "הגדרות תובנות",
+        "description": "ערכי ההתחלה מתאימים לרוב החנויות. השינויים חלים החל מהניתוח הלילי הבא.",
+        "minClusterSize": "מינימום שיחות לפני שתובנה מופיעה",
+        "digestEnabled": "אימייל סיכום שבועי לבעלים ולאדמינים",
+        "advanced": "מתקדם: דמיון",
+        "joinThreshold": "דמיון לצירוף (0.70 עד 0.98)",
+        "mergeThreshold": "דמיון למיזוג (0.75 עד 0.99)",
+        "tuning": "ב-30 הימים האחרונים: {issues} שיחות ודירוגים שנסקרו, {clusters} דפוסים, {promoted} הוצגו, {singletons} נראו רק פעם אחת.",
+        "save": "שמירה",
+        "saved": "הגדרות התובנות נשמרו",
+        "error": "לא הצלחנו לשמור את ההגדרות"
+      },
+      "fixedBadge": {
+        "fixed": "נפתר",
+        "improved": "השתפר",
+        "not_fixed": "לא נפתר"
+      }
+    }
+  }
+}

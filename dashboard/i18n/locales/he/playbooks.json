@@ -1,0 +1,320 @@
+{
+  "page": {
+    "title": "פלייבוקים",
+    "description": "תהליכי שיחה ותשובות אוטומטיים עבור העוזר שלכם",
+    "headTitle": "פלייבוקים - Hay.chat"
+  },
+  "actions": {
+    "generatePlaybook": "יצירת פלייבוק עם AI",
+    "createPlaybook": "יצירת פלייבוק",
+    "createFirstPlaybook": "יצירת הפלייבוק הראשון",
+    "createPlaybookOpenEditor": "יצירת פלייבוק ופתיחת העורך",
+    "deletePlaybook": "מחיקת הפלייבוק",
+    "saveChanges": "שמירת שינויים",
+    "viewAllPlaybooks": "הצגת כל הפלייבוקים",
+    "continueEditing": "המשך עריכה",
+    "backToList": "חזרה לרשימה",
+    "previous": "הקודם",
+    "continue": "המשך",
+    "confirmLeave": "יציאה מהדף",
+    "leave": "יציאה",
+    "moreActions": "פעולות נוספות",
+    "showCards": "הצגה ככרטיסים",
+    "showTable": "הצגה כטבלה",
+    "edit": "עריכה",
+    "duplicate": "שכפול",
+    "copyTitle": "{name} (עותק)",
+    "archive": "העברה לארכיון",
+    "restoreAsDraft": "שחזור כטיוטה"
+  },
+  "stats": {
+    "totalPlaybooks": "סך כל הפלייבוקים",
+    "active": "פעילים",
+    "totalTriggers": "סך כל הטריגרים",
+    "newThisMonth": "+{count} החודש",
+    "percentOfTotal": "{percent}% מהסך הכול",
+    "last30Days": "30 הימים האחרונים"
+  },
+  "filters": {
+    "searchPlaceholder": "חיפוש פלייבוקים...",
+    "allCategories": "כל הקטגוריות",
+    "customerSupport": "תמיכת לקוחות",
+    "sales": "מכירות",
+    "technical": "טכני",
+    "custom": "מותאם אישית",
+    "allStatus": "כל הסטטוסים",
+    "statusActive": "פעיל",
+    "statusArchived": "בארכיון",
+    "statusDraft": "טיוטה"
+  },
+  "table": {
+    "playbooks": "פלייבוקים",
+    "name": "שם",
+    "status": "סטטוס",
+    "created": "נוצר",
+    "actions": "פעולות"
+  },
+  "empty": {
+    "noPlaybooksFound": "לא נמצאו פלייבוקים",
+    "noPlaybooksCreated": "עדיין לא נוצרו פלייבוקים",
+    "adjustSearch": "נסו לשנות את מונחי החיפוש.",
+    "createFirst": "צרו את הפלייבוק הראשון שלכם כדי להפוך שיחות לאוטומטיות."
+  },
+  "form": {
+    "titleLabel": "כותרת",
+    "titlePlaceholder": "לדוגמה: אוטומציה של תמיכת לקוחות",
+    "triggerLabel": "טריגר",
+    "triggerPlaceholder": "הפלייבוק הזה יופעל כשהלקוח אומר:\n - אני צריך עזרה עם החשבון שלי...",
+    "triggerHint": "הגדירו מתי הפלייבוק הזה יופעל",
+    "descriptionLabel": "תיאור",
+    "descriptionPlaceholder": "תארו מה הפלייבוק הזה עושה...",
+    "instructionsLabel": "הנחיות",
+    "instructionsHint": "כתבו הנחיות ממוספרות, שלב אחר שלב, שהעוזר יפעל לפיהן כשהוא מבצע את הפלייבוק הזה",
+    "editorHintMention": "לפעולות/מסמכים",
+    "editorHintBlocks": "לבלוקים",
+    "editorHintUndo": "לביטול",
+    "statusLabel": "סטטוס",
+    "createdDate": "נוצר: {date}",
+    "lastUpdated": "עודכן לאחרונה: {date}"
+  },
+  "edit": {
+    "title": "עריכת {name}",
+    "description": "עדכון הגדרות הפלייבוק",
+    "headTitle": "עריכת פלייבוק - Hay.chat"
+  },
+  "create": {
+    "title": "יצירת פלייבוק חדש",
+    "description": "הגדירו תהליכי שיחה אוטומטיים עבור העוזר שלכם",
+    "headTitle": "יצירת פלייבוק - Hay.chat",
+    "headDescription": "יצירת פלייבוק חדש לשיחות אוטומטיות",
+    "editHeadDescription": "עריכת הפלייבוק לשיחות אוטומטיות"
+  },
+  "validation": {
+    "titleRequired": "חובה להזין כותרת לפלייבוק",
+    "titleMaxLength": "כותרת הפלייבוק צריכה להיות קצרה מ-255 תווים",
+    "triggerRequired": "חובה להזין טריגר",
+    "triggerMaxLength": "הטריגר צריך להיות קצר מ-255 תווים"
+  },
+  "toast": {
+    "deleteSuccess": "הפלייבוק נמחק בהצלחה",
+    "deleteFailed": "לא הצלחנו למחוק את הפלייבוק",
+    "updateSuccess": "הפלייבוק עודכן בהצלחה",
+    "createSuccess": "הפלייבוק נוצר בהצלחה",
+    "updateFailed": "לא הצלחנו לעדכן את הפלייבוק. נסו שוב.",
+    "createFailed": "לא הצלחנו ליצור את הפלייבוק. נסו שוב.",
+    "loadFailed": "לא הצלחנו לטעון את הפלייבוקים",
+    "playbookNotFound": "הפלייבוק לא נמצא",
+    "generateFailed": "לא הצלחנו ליצור הנחיות. נסו שוב.",
+    "duplicateSuccess": "הפלייבוק שוכפל",
+    "duplicateFailed": "לא הצלחנו לשכפל את הפלייבוק",
+    "archiveSuccess": "הפלייבוק הועבר לארכיון",
+    "restoreSuccess": "הפלייבוק שוחזר כטיוטה",
+    "statusFailed": "לא הצלחנו לעדכן את סטטוס הפלייבוק"
+  },
+  "delete": {
+    "title": "מחיקת הפלייבוק",
+    "confirmMessage": "למחוק את \"{name}\"? לא ניתן לבטל פעולה זו."
+  },
+  "versioning": {
+    "unsavedChanges": "שינויים שלא נשמרו",
+    "saving": "שומר...",
+    "saved": "כל השינויים נשמרו",
+    "saveError": "לא הצלחנו לשמור",
+    "retry": "ניסיון חוזר",
+    "publish": "פרסום",
+    "publishTitle": "פרסום הפלייבוק",
+    "publishDescription": "הפעולה תעדכן את ההתנהגות של העוזר הפעיל. הטיוטה הנוכחית תהפוך לגרסה הפעילה.",
+    "publishConfirm": "פרסום עכשיו",
+    "publishNoteLabel": "מה השתנה? (לא חובה)",
+    "publishNotePlaceholder": "לדוגמה: עודכנו שלבי מדיניות ההחזרים...",
+    "publishSuccess": "הפלייבוק פורסם בהצלחה",
+    "publishFailed": "לא הצלחנו לפרסם את הפלייבוק",
+    "history": {
+      "button": "היסטוריית גרסאות",
+      "title": "היסטוריית גרסאות",
+      "description": "הצגת כל הגרסאות של הפלייבוק הזה",
+      "empty": "עדיין אין גרסאות",
+      "loadFailed": "לא הצלחנו לטעון את היסטוריית הגרסאות",
+      "status": {
+        "active": "פעילה",
+        "draft": "טיוטה",
+        "archived": "בארכיון"
+      },
+      "rollback": "שחזור",
+      "rollbackTitle": "שחזור גרסה",
+      "rollbackDescription": "תיווצר גרסה פעילה חדשה על בסיס v{version}. הגרסה הפעילה הנוכחית תועבר לארכיון.",
+      "rollbackConfirm": "שחזור הגרסה",
+      "rollbackReasonLabel": "סיבה (לא חובה)",
+      "rollbackReasonPlaceholder": "לדוגמה: חזרה לגרסה קודמת בגלל הנחיות שגויות...",
+      "restoring": "משחזר גרסה...",
+      "rollbackSuccess": "הגרסה שוחזרה בהצלחה",
+      "rollbackFailed": "לא הצלחנו לשחזר את הגרסה",
+      "discard": "מחיקת הטיוטה",
+      "discardTitle": "מחיקת הטיוטה",
+      "discardDescription": "הטיוטה הנוכחית תימחק לצמיתות והעורך יחזור לגרסה הפעילה. לא ניתן לבטל פעולה זו.",
+      "discardConfirm": "מחיקת הטיוטה",
+      "discardSuccess": "הטיוטה נמחקה",
+      "discardFailed": "לא הצלחנו למחוק את הטיוטה"
+    },
+    "testDraft": "בדיקת הטיוטה",
+    "replayDraft": "הרצה חוזרת של שיחות קודמות",
+    "diff": {
+      "compareWithActive": "השוואה לגרסה הפעילה",
+      "hide": "הסתרת השינויים",
+      "against": "שינויים בהשוואה לגרסה הפעילה (v{version})",
+      "neverPublished": "לא פורסם מעולם: כל מה שלמטה חדש",
+      "noChanges": "ההנחיות זהות לגרסה הפעילה",
+      "loadFailed": "לא הצלחנו לטעון את השינויים"
+    }
+  },
+  "loading": {
+    "loadingPlaybook": "טוען פלייבוק...",
+    "playbookNotFound": "הפלייבוק לא נמצא"
+  },
+  "wizard": {
+    "title": "יצירת פלייבוק",
+    "description": "עקבו אחר השלבים כדי ליצור פלייבוק חדש",
+    "headTitle": "יצירת פלייבוק - Hay.chat",
+    "steps": {
+      "purpose": "מטרה",
+      "actions": "פעולות",
+      "documents": "מסמכים",
+      "boundaries": "גבולות",
+      "generate": "יצירה"
+    },
+    "cancelDialog": {
+      "title": "לצאת מהאשף?",
+      "description": "ההתקדמות שלכם תאבד. לצאת בכל זאת?"
+    },
+    "successDialog": {
+      "title": "הפלייבוק נוצר",
+      "description": "הפלייבוק שלכם נוצר בהצלחה. מה תרצו לעשות עכשיו?"
+    },
+    "purpose": {
+      "label": "למה מיועד הפלייבוק הזה?",
+      "placeholder": "לדוגמה: טיפול בבקשות להחזר כספי על הזמנות שבוצעו ב-30 הימים האחרונים",
+      "helperText": "תארו מה הפלייבוק הזה אמור לעזור לפתור או להפוך לאוטומטי. מומלץ 1–3 משפטים.",
+      "tipsTitle": "טיפים לתיאור טוב",
+      "tipsFocus": "התמקדו בבעיה או במשימה הספציפית שהפלייבוק אמור לטפל בה",
+      "tipsMention": "ציינו מי בדרך כלל צריך עזרה בנושא (למשל לקוחות, צוות פנימי)",
+      "tipsOutcomes": "כללו תוצאות מרכזיות שאתם מצפים להן (למשל ביצוע החזר כספי, העברה למנהל)"
+    },
+    "actions": {
+      "label": "אילו פעולות הפלייבוק הזה יכול לבצע?",
+      "helperText": "בחרו את הכלים שהפלייבוק הזה רשאי להשתמש בהם. אם לא ייבחר אף כלי, הפלייבוק רק יענה על שאלות.",
+      "errorLoadTools": "לא הצלחנו לטעון את הכלים הזמינים. נסו שוב מאוחר יותר.",
+      "noTools": "עדיין לא חוברו אינטגרציות. הפלייבוק הזה רק יענה על שאלות, אלא אם תחברו אינטגרציות בהגדרות."
+    },
+    "documents": {
+      "label": "באילו מסמכים הפלייבוק הזה ישתמש?",
+      "helperText": "בחרו מסמכים כדי לבסס את הפלייבוק על מאגר הידע שלכם. אם אין צורך במסמכים, אפשר לדלג על השלב הזה.",
+      "errorLoad": "לא הצלחנו לטעון את המסמכים. נסו שוב מאוחר יותר.",
+      "noDocuments": "לא נמצאו מסמכים. אפשר להמשיך בלי מסמכים — הפלייבוק יסתמך רק על ההנחיות שתספקו.",
+      "suggestedTitle": "מוצעים עבורכם",
+      "suggestedHint": "על סמך תיאור הפלייבוק שלכם",
+      "allDocumentsTitle": "כל המסמכים",
+      "filterPlaceholder": "סינון מסמכים...",
+      "documentsSelected": "מסמך אחד נבחר | {count} מסמכים נבחרו"
+    },
+    "boundaries": {
+      "label": "הגדירו גבולות וכללי העברה לנציג אנושי",
+      "helperText": "הגדירו מתי הפלייבוק צריך להעביר את השיחה לנציג אנושי ומאילו נושאים עליו להימנע.",
+      "whyMatters": "למה זה חשוב",
+      "warningText": "כללי העברה ברורים מונעים מהפלייבוק לטפל במצבים רגישים שהוא לא אמור לטפל בהם. גבולות שומרים על תשובות ממוקדות ובטוחות.",
+      "escalationLabel": "תמיד להעביר לנציג אנושי כש...",
+      "escalationPlaceholder": "לדוגמה: הלקוח מזכיר צעדים משפטיים, מבקש החזר כספי של יותר מ-$500...",
+      "boundariesLabel": "אף פעם לא לענות על שאלות בנושא...",
+      "boundariesPlaceholder": "לדוגמה: נהלים פנימיים של החברה, מחירים של מתחרים...",
+      "acknowledgment": "עברתי על כללי ההעברה לנציג ועל הגבולות",
+      "escalationExamples": {
+        "legal": "איומים משפטיים",
+        "refund": "בקשות להחזר כספי של יותר מ-$500",
+        "safety": "חששות בטיחות",
+        "manager": "הלקוח מבקש מנהל"
+      },
+      "boundaryExamples": {
+        "policies": "נהלים פנימיים",
+        "competitor": "השוואות למתחרים",
+        "medical": "ייעוץ רפואי/משפטי",
+        "employee": "מידע על עובדים"
+      }
+    },
+    "generate": {
+      "summaryTitle": "סיכום",
+      "purposeLabel": "מטרה",
+      "actionsLabel": "פעולות",
+      "actionsNone": "ללא (מענה בלבד)",
+      "actionsSelected": "{count} נבחרו",
+      "documentsLabel": "מסמכים",
+      "documentsNone": "ללא",
+      "documentsSelected": "{count} נבחרו",
+      "boundariesLabel": "גבולות",
+      "boundariesConfigured": "הוגדרו",
+      "boundariesNone": "לא הוגדרו",
+      "readyText": "הכול מוכן ליצירת הנחיות הפלייבוק על סמך המידע שסיפקתם.",
+      "generateButton": "יצירת הנחיות",
+      "generatingText": "יוצר הנחיות...",
+      "generatingHint": "זה עשוי לקחת כמה שניות.",
+      "titleLabel": "כותרת",
+      "triggerLabel": "טריגר",
+      "descriptionLabel": "תיאור",
+      "instructionsLabel": "הנחיות",
+      "startingPointText": "זו נקודת התחלה. תוכלו ללטש הכול בעורך.",
+      "regenerateButton": "יצירה מחדש"
+    }
+  },
+  "editor": {
+    "titlePlaceholder": "פלייבוק ללא כותרת",
+    "documentLabel": "גוף הפלייבוק",
+    "detailsSection": "פרטים",
+    "actionsSection": "פעולות זמינות",
+    "actionsHint": "הקלידו {'@'} בגוף הפלייבוק כדי להוסיף פעולה או מסמך.",
+    "actionsLoading": "טוען פעולות...",
+    "actionsEmpty": "עדיין אין פעולות זמינות. חברו תוסף כדי להוסיף פעולות.",
+    "actionsCount": "{count} פעולות",
+    "actionsAdd": "הוספה לפלייבוק",
+    "actionsNoDescription": "אין תיאור זמין.",
+    "metadataSection": "מידע",
+    "dangerSection": "אזור מסוכן"
+  },
+  "suggest": {
+    "title": "שיפור הפלייבוק עם AI",
+    "descriptionConversation": "ניתוח השיחה הזו והצעת שיפורים לפלייבוק. אפשר להוסיף משוב כדי לכוון את ההצעה.",
+    "descriptionFeedback": "תארו מה אתם רוצים לשנות, וה-AI יציע גרסה מתוקנת של ההנחיות.",
+    "feedbackLabel": "משוב",
+    "feedbackPlaceholderOptional": "לא חובה: משהו מסוים שתרצו לשפר…",
+    "feedbackPlaceholderRequired": "תארו מה אתם רוצים לשנות…",
+    "selectionLabel": "טקסט מסומן (השינויים יוגבלו אליו)",
+    "loadingConversation": "מנתח את השיחה ומנסח שיפורים…",
+    "loadingFeedback": "כותב מחדש את ההנחיות…",
+    "analysisLabel": "ניתוח",
+    "changesLabel": "שינויים מוצעים",
+    "changeType": {
+      "added": "נוסף",
+      "modified": "שונה",
+      "removed": "הוסר"
+    },
+    "noChangesTitle": "אין שינויים מומלצים",
+    "noChangesText": "ההנחיות הנוכחיות כבר מכסות היטב את התרחיש הזה.",
+    "staleWarning": "הטיוטה השתנתה מאז שההצעה הזו נוצרה. החלת ההצעה תדרוס את הטיוטה הנוכחית — לחצו שוב על החלה כדי לאשר.",
+    "generate": "יצירת הצעה",
+    "regenerate": "יצירה מחדש",
+    "discard": "ביטול ההצעה",
+    "applyToDraft": "החלה על הטיוטה",
+    "appliedToast": "ההצעה הוחלה על הטיוטה",
+    "generateError": "לא הצלחנו ליצור הצעה. נסו שוב.",
+    "applyError": "לא הצלחנו להחיל את ההצעה.",
+    "improveButton": "שיפור עם AI",
+    "improveFromConversation": "שיפור הפלייבוק",
+    "openPlaybook": "פתיחת הפלייבוק",
+    "diff": {
+      "showHidden": "הצגת {count} שורות מוסתרות"
+    }
+  },
+  "templates": {
+    "button": "מתבנית",
+    "loadFailed": "לא הצלחנו לטעון את התבניות",
+    "created": "נוצרה טיוטת פלייבוק מהתבנית. עברו עליה, ואז הפעילו אותה.",
+    "createFailed": "לא הצלחנו ליצור את הפלייבוק מהתבנית"
+  }
+}
