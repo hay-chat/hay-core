@@ -11,8 +11,8 @@ const locales = Object.entries(modules).map(([path, mod]) => [
 ]) as [string, Record<string, string>][];
 
 describe("widget locales", () => {
-  it("ships all 14 locales", () => {
-    expect(locales).toHaveLength(14);
+  it("ships all 15 locales", () => {
+    expect(locales).toHaveLength(15);
   });
 
   it.each(locales)("%s defines every key en-us defines", (_name, messages) => {
@@ -44,6 +44,14 @@ describe("resolveLocale and localeDir", () => {
     expect(resolveLocale("ar-AE")).toBe("ar-sa");
   });
 
+  it("maps any Hebrew tag to he-il, including the retired iw code", async () => {
+    const { resolveLocale } = await import("../resolve");
+    expect(resolveLocale("he")).toBe("he-il");
+    expect(resolveLocale("he-IL")).toBe("he-il");
+    expect(resolveLocale("iw")).toBe("he-il");
+    expect(resolveLocale("iw-IL")).toBe("he-il");
+  });
+
   it("is right to left for Arabic, Hebrew, Persian and Urdu only", async () => {
     const { localeDir } = await import("../resolve");
     for (const tag of ["ar-sa", "AR", "he-IL", "fa", "ur-PK"]) expect(localeDir(tag)).toBe("rtl");
@@ -58,6 +66,7 @@ describe("loadTranslations (one locale chunk per visitor)", () => {
     expect((await loadTranslations("pt-PT"))["input.placeholder"]).toBe(
       (await import("../locales/pt-pt")).default["input.placeholder"],
     );
+    expect((await loadTranslations("he-IL"))["chat.open"]).toBe("פתיחת הצ'אט");
   });
 
   it("falls back to English for an unknown locale", async () => {
@@ -79,5 +88,17 @@ describe("intlLocale", () => {
     }).format(date);
     expect(text).toBe("8");
     expect(intlLocale("en-us")).toBe("en-us");
+  });
+
+  it("leaves Hebrew alone: it already uses Western digits and the Gregorian calendar", async () => {
+    const { intlLocale } = await import("../resolve");
+    expect(intlLocale("he-il")).toBe("he-il");
+    const text = new Intl.DateTimeFormat(intlLocale("he-il"), {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date("2026-12-08T12:00:00Z"));
+    expect(text).toBe("8 בדצמבר 2026");
   });
 });

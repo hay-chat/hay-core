@@ -1,0 +1,528 @@
+{
+  "channels": {
+    "title": "ערוצים",
+    "description": "המקומות שבהם הלקוחות יכולים לפנות אליכם. כל ערוץ מביא את השיחות שלו לאותה תיבת פניות.",
+    "headTitle": "ערוצים - Hay.chat",
+    "browseMarketplace": "מעבר למרקטפלייס",
+    "add": {
+      "title": "הוספת ערוץ",
+      "description": "WhatsApp, Instagram, אימייל ועוד"
+    },
+    "webchat": {
+      "description": "הצ'אט של האתר שלכם.",
+      "liveOn": "הצ'אט באתר שלכם, {host}.",
+      "notInstalled": "הצ'אט של האתר שלכם. הוסיפו שורת קוד אחת כדי לעלות לאוויר.",
+      "off": "הצ'אט של האתר שלכם. הוא כבוי."
+    }
+  },
+  "marketplace": {
+    "title": "מרקטפלייס",
+    "description": "חברו את הכלים שאתם כבר עובדים איתם, כדי שהסוכן יענה לפי הזמנות, תשלומים ותורים אמיתיים במקום לנחש.",
+    "headTitle": "מרקטפלייס - Hay.chat",
+    "uploadPlugin": "העלאת תוסף",
+    "manageCustom": "ניהול אינטגרציות מותאמות ({count})",
+    "requestIntegration": "בקשת אינטגרציה",
+    "custom": "מותאם אישית",
+    "search": {
+      "label": "חיפוש אינטגרציות",
+      "placeholder": "חפשו לפי שם או לפי מה שאתם צריכים, למשל החזרים כספיים"
+    },
+    "categories": {
+      "label": "קטגוריות",
+      "all": "הכול"
+    },
+    "sections": {
+      "channels": {
+        "label": "ערוצים",
+        "blurb": "המקומות שבהם הלקוחות פונים אליכם."
+      },
+      "commerce": {
+        "label": "מסחר מקוון",
+        "blurb": "הזמנות, מוצרים ומלאי מהחנות שלכם."
+      },
+      "payments": {
+        "label": "תשלומים",
+        "blurb": "סטטוס תשלום, החזרים כספיים ומחלוקות."
+      },
+      "shipping": {
+        "label": "משלוחים",
+        "blurb": "הצעות מחיר למשלוח ומעקב אחר חבילות."
+      },
+      "crm": {
+        "label": "CRM ותמיכה",
+        "blurb": "רשומות לקוחות וטיקטים."
+      },
+      "knowledge": {
+        "label": "ידע",
+        "blurb": "מסמכים, אתרי ויקי וגיליונות שאפשר ללמוד מהם."
+      },
+      "booking": {
+        "label": "קביעת תורים",
+        "blurb": "יומנים והזמנות מקום שאפשר לבדוק ולקבוע."
+      },
+      "security": {
+        "label": "אבטחה",
+        "blurb": "הגנה על הצ'אט באתר."
+      },
+      "other": {
+        "label": "אחר",
+        "blurb": "כל השאר, כולל תוספים שהעליתם."
+      }
+    },
+    "tags": {
+      "channel": "ערוץ",
+      "knowledge": "מקור ידע",
+      "tools": "כלים לסוכן",
+      "catalog": "סנכרון קטלוג",
+      "disputes": "מחלוקות",
+      "tickets": "טיקטים",
+      "webchat": "צ'אט באתר"
+    },
+    "status": {
+      "connected": "מחובר",
+      "needsSetup": "נדרשת הגדרה",
+      "finishSetup": "השלמת ההגדרה"
+    },
+    "connected": {
+      "title": "מחוברים",
+      "configure": "הגדרה",
+      "configureNamed": "הגדרת {name}"
+    },
+    "empty": {
+      "title": "לא מצאנו תוצאות לחיפוש הזה",
+      "description": "נסו שם של כלי או משימה כמו \"מעקב\". אם עדיין אין לנו את זה, ספרו לנו ונבדוק אם אפשר לבנות.",
+      "clear": "ניקוי החיפוש"
+    },
+    "footer": {
+      "title": "עובדים עם משהו שלא מופיע כאן?",
+      "description": "בנו תוסף עם ה-SDK של Hay.chat, או עטפו כל שרת MCP, והעלו אותו לארגון שלכם בלבד.",
+      "docs": "לתיעוד התוספים"
+    }
+  },
+  "manage": {
+    "title": "ניהול אינטגרציות מותאמות",
+    "description": "הצגה וניהול של האינטגרציות המותאמות של הארגון שלכם",
+    "headTitle": "ניהול אינטגרציות מותאמות - Hay.chat",
+    "uploadPlugin": "העלאת אינטגרציה",
+    "refresh": "רענון",
+    "stats": {
+      "customPlugins": "אינטגרציות מותאמות",
+      "uploadedByOrg": "הועלו על ידי הארגון שלכם",
+      "enabled": "מופעלות",
+      "currentlyActive": "פעילות כרגע",
+      "totalSize": "גודל כולל",
+      "storageUsed": "אחסון בשימוש"
+    },
+    "loading": "טוען אינטגרציות...",
+    "empty": {
+      "title": "אין אינטגרציות מותאמות",
+      "description": "העלו את האינטגרציה המותאמת הראשונה שלכם כדי להתחיל"
+    },
+    "table": {
+      "title": "אינטגרציות מותאמות",
+      "version": "גרסה: {version}",
+      "id": "מזהה: {id}",
+      "uploaded": "הועלה: {date}"
+    },
+    "actions": {
+      "enable": "הפעלה",
+      "enabling": "מפעיל...",
+      "disable": "השבתה",
+      "disabling": "משבית...",
+      "settings": "הגדרות",
+      "update": "עדכון",
+      "delete": "מחיקה",
+      "deleting": "מוחק..."
+    },
+    "confirmDelete": "למחוק את האינטגרציה הזו? לא ניתן לבטל פעולה זו.",
+    "updateComingSoon": "אפשרות העדכון תגיע בקרוב",
+    "toast": {
+      "enabledSuccess": "האינטגרציה הופעלה בהצלחה",
+      "disabledSuccess": "האינטגרציה הושבתה בהצלחה",
+      "deletedSuccess": "האינטגרציה נמחקה בהצלחה",
+      "enableFailed": "לא הצלחנו להפעיל את האינטגרציה",
+      "disableFailed": "לא הצלחנו להשבית את האינטגרציה",
+      "deleteFailed": "לא הצלחנו למחוק את האינטגרציה"
+    }
+  },
+  "upload": {
+    "title": "העלאת אינטגרציה מותאמת",
+    "description": "העלו אינטגרציה מותאמת כדי להרחיב את הפלטפורמה שלכם",
+    "headTitle": "העלאת אינטגרציה - Hay.chat",
+    "backToMarketplace": "חזרה למרקטפלייס",
+    "card": {
+      "title": "העלאת קובץ ZIP של אינטגרציה",
+      "description": "העלו את קובץ ה-ZIP שהפקודה \"hay plugin pack\" בונה. הוא אורז את התוסף שלכם יחד עם התלויות שלו ועם קובץ hay-pack.json שמפרט כל קובץ עם סכום הביקורת (checksum) שלו."
+    },
+    "file": {
+      "label": "קובץ האינטגרציה",
+      "dropHint": "גררו לכאן את קובץ ה-ZIP של האינטגרציה או לחצו כדי לבחור קובץ",
+      "maxSize": "גודל קובץ מרבי: 50MB",
+      "selectFile": "בחירת קובץ",
+      "remove": "הסרה"
+    },
+    "success": {
+      "message": "האינטגרציה הועלתה בהצלחה!",
+      "uploadAnother": "העלאת אינטגרציה נוספת",
+      "viewMarketplace": "מעבר למרקטפלייס"
+    },
+    "progress": {
+      "uploading": "מעלה...",
+      "uploadPlugin": "העלאת אינטגרציה"
+    },
+    "errors": {
+      "title": "ההעלאה נכשלה",
+      "zipOnly": "אפשר להעלות קובצי ZIP בלבד",
+      "tooLarge": "גודל הקובץ חורג מהמגבלה של 50MB",
+      "uploadFailed": "לא הצלחנו להעלות את האינטגרציה"
+    },
+    "requirements": {
+      "title": "דרישות האינטגרציה",
+      "manifest": {
+        "title": "קובץ package.json תקין עם השדה hay-plugin",
+        "description": "חייב לכלול קובץ package.json עם שדה 'hay-plugin' שמכיל לפחות 'entry' שמצביע על שרת ה-MCP"
+      },
+      "pluginId": {
+        "title": "מזהה אינטגרציה תקין",
+        "description": "שם החבילה ב-package.json חייב להיות שם npm תקין (אותיות קטנות, ספרות, מקפים, scope אופציונלי)"
+      },
+      "zipFormat": {
+        "title": "נארז באמצעות hay plugin pack",
+        "description": "קובץ ה-ZIP חייב להכיל את hay-pack.json. מערכת Hay.chat לא מתקינה דבר: כל קובץ חייב להופיע שם עם ה-sha256 שלו וללא שינוי."
+      },
+      "noPathTraversal": {
+        "title": "ללא path traversal",
+        "description": "קובץ ה-ZIP לא יכול להכיל קבצים עם נתיבים מוחלטים או עם .."
+      }
+    },
+    "toast": {
+      "uploadedSuccess": "האינטגרציה {name} הועלתה בהצלחה!"
+    }
+  },
+  "pluginSettings": {
+    "backToMarketplace": "חזרה למרקטפלייס",
+    "backToSetup": "חזרה להגדרה הראשונית",
+    "headTitle": "הגדרות אינטגרציה - Hay.chat",
+    "headTitleWithName": "הגדרות {name} - Hay.chat",
+    "restartWorker": "הפעלה מחדש",
+    "restarting": "מפעיל מחדש...",
+    "disablePlugin": "ניתוק והסרה",
+    "disableConfirm": {
+      "title": "לנתק ולהסיר?",
+      "description": "{name} יפסיק לפעול בסביבת העבודה שלכם, וההגדרות שלו יישמרו למקרה שתחברו אותו שוב.",
+      "confirm": "ניתוק"
+    },
+    "deletePlugin": "מחיקת התוסף",
+    "deleteConfirm": {
+      "title": "למחוק את התוסף הזה?",
+      "description": "{name} יוסר מהארגון שלכם. לא ניתן לבטל פעולה זו.",
+      "confirm": "מחיקה"
+    },
+    "error": {
+      "loadFailed": "לא הצלחנו לטעון את האינטגרציה",
+      "returnToMarketplace": "חזרה למרקטפלייס"
+    },
+    "connection": {
+      "connectionFailed": "החיבור נכשל",
+      "oauthUnavailableTitle": "החיבור עדיין לא זמין",
+      "oauthUnavailable": "אי אפשר לחבר את {name} עד שאפליקציית ה-OAuth שלו תוגדר בשרת Hay.chat הזה. אדמין צריך להוסיף את ה-Client ID וה-Client Secret של האינטגרציה הזו."
+    },
+    "capabilities": {
+      "title": "יכולות",
+      "description": "מה האינטגרציה הזו יכולה לעשות",
+      "items": {
+        "messages": {
+          "title": "שיחות עם לקוחות",
+          "description": "מקבלת את ההודעות של הלקוחות שלכם ושולחת את התשובות של Hay.chat."
+        },
+        "customers": {
+          "title": "פרופילי לקוחות",
+          "description": "מקשרת כל שיחה ללקוח שפתח אותה."
+        },
+        "mcp": {
+          "title": "פעולות לסוכן ה-AI שלכם",
+          "description": "מאפשרת לסוכן לחפש מידע ולפעול עבור הלקוחות שלכם, למשל לבדוק הזמנה."
+        },
+        "products": {
+          "title": "קטלוג מוצרים",
+          "description": "שומרת על המוצרים שלכם מסונכרנים כדי שהסוכן יוכל לענות על שאלות לגביהם."
+        },
+        "disputes": {
+          "title": "ראיות לחיוב חוזר (chargeback)",
+          "description": "אוספת את היסטוריית ההזמנות והשיחות שדרושה לכם כדי להשיב לחיוב חוזר."
+        },
+        "tickets": {
+          "title": "טיקטים במערכת התמיכה (Helpdesk)",
+          "description": "פותחת טיקט לצוות שלכם כשלקוח צריך נציג אנושי ואף אחד לא זמין."
+        },
+        "documents": {
+          "title": "ייבוא ידע",
+          "description": "מייבאת דפים ומסמכים אל מאגר הידע שלכם."
+        },
+        "webchat": {
+          "title": "צ'אט באתר",
+          "description": "מוסיפה יכולות לווידג'ט הצ'אט באתר שלכם."
+        }
+      },
+      "empty": "האינטגרציה הזו פועלת ברקע ולא מוסיפה פעולות משלה."
+    },
+    "availableActions": {
+      "title": "פעולות זמינות",
+      "toolsAvailable": "{count} כלים זמינים",
+      "showAll": "הצגת הכול ({count})",
+      "hide": "הסתרה",
+      "classification": {
+        "read": "קריאה",
+        "write": "כתיבה",
+        "destructive": "הרסנית"
+      },
+      "parameters": "פרמטרים"
+    },
+    "connectionTest": {
+      "title": "בדיקת החיבור",
+      "description": "ודאו ש-Hay.chat מצליח להגיע אל {name} עם הפרטים האלה.",
+      "testConnection": "בדיקת חיבור",
+      "success": "החיבור הצליח!",
+      "configRequired": "נדרשת הגדרה",
+      "failed": "החיבור נכשל"
+    },
+    "tabs": {
+      "label": "חלקי האינטגרציה",
+      "setup": "הגדרה",
+      "capabilities": "מה היא יכולה לעשות",
+      "advanced": "מתקדם"
+    },
+    "toast": {
+      "configSaved": "ההגדרות נשמרו בהצלחה",
+      "configSaveFailed": "לא הצלחנו לשמור את ההגדרות",
+      "enableFailed": "לא הצלחנו להפעיל את האינטגרציה",
+      "disabledSuccess": "האינטגרציה הושבתה בהצלחה",
+      "disableFailed": "לא הצלחנו להשבית את האינטגרציה",
+      "restartedSuccess": "האינטגרציה הופעלה מחדש בהצלחה",
+      "restartFailed": "לא הצלחנו להפעיל מחדש את האינטגרציה",
+      "resetToEnv": "חזרנו לערך המנוהל",
+      "resetToEnvFailed": "לא הצלחנו לחזור לערך המנוהל",
+      "oauthSuccess": "חיבור ה-OAuth נוצר בהצלחה",
+      "oauthFailed": "חיבור ה-OAuth נכשל. נסו שוב.",
+      "connectionEstablished": "החיבור נוצר בהצלחה",
+      "connectionCheckFailed": "לא הצלחנו ליצור חיבור. בדקו את ההגדרות שלכם.",
+      "oauthConnectFailed": "לא הצלחנו להתחבר אל {name}",
+      "oauthConnectedTo": "החיבור אל {name} הצליח!",
+      "oauthDisconnectedFrom": "החיבור אל {name} נותק",
+      "oauthDisconnectFailed": "לא הצלחנו לנתק",
+      "deletedSuccess": "התוסף נמחק",
+      "deleteFailed": "לא הצלחנו למחוק את התוסף"
+    },
+    "channelHealth": {
+      "failingTitle": "הערוץ הזה לא עובד כראוי",
+      "expiringTitle": "החיבור של הערוץ הזה עומד לפוג",
+      "since": "מאז {time}",
+      "reasons": {
+        "delivery_failures": "{detail} תשובות לא נמסרו בשעה האחרונה. ייתכן שלקוחות בערוץ הזה לא מקבלים מענה.",
+        "token_revoked": "החיבור בוטל או שתוקפו פג. חברו אותו מחדש כדי לחזור לקבל ולשלוח הודעות.",
+        "token_expiring": "תוקף החיבור יפוג ב-{detail} ולא הצלחנו לחדש אותו אוטומטית. חברו אותו מחדש לפני כן כדי להמשיך לקבל ולשלוח הודעות.",
+        "quality_drop": "הספק הוריד את דירוג האיכות של הערוץ הזה ({detail}). אם הדירוג ימשיך לרדת, מגבלות שליחת ההודעות עלולות לקטון."
+      },
+      "alerted": "הבעלים והאדמינים קיבלו התראה באימייל ובהתראת פוש."
+    },
+    "advanced": {
+      "title": "הגדרות מתקדמות",
+      "description": "ערכים טכניים שרוב סביבות העבודה אף פעם לא משנות. ערכים שמסומנים \"מנוהל על ידי Hay.chat\" מוגדרים עבורכם.",
+      "readOnlyDescription": "Hay.chat מגדיר את הערכים האלה עבורכם. הם מוצגים כאן לעיון בלבד."
+    },
+    "form": {
+      "managedValue": "מוגדר על ידי Hay.chat",
+      "override": "החלפת הערך",
+      "managedHint": "Hay.chat מגדיר את הערך הזה עבורכם. החליפו אותו רק אם אתם רוצים להשתמש בערך משלכם בסביבת העבודה הזו.",
+      "overridingHint": "אתם מחליפים את הערך ש-Hay.chat מגדיר. בטלו כדי לחזור אליו.",
+      "cancelOverride": "ביטול ההחלפה",
+      "encryptedValue": "נשמר ומוסתר",
+      "edit": "עריכה",
+      "cancelEdit": "ביטול העריכה",
+      "resetToManaged": "איפוס לערך המנוהל",
+      "encryptedHint": "נשמר בהצפנה. ערכו כדי להחליף אותו.",
+      "encryptedResetHint": "נשמר בהצפנה. איפוס יחזיר את הערך ש-Hay.chat מגדיר.",
+      "overrideResetHint": "החלפתם את הערך ש-Hay.chat מגדיר. איפוס יחזיר אותו.",
+      "willEncrypt": "נשמר בהצפנה.",
+      "selectPlaceholder": "בחרו אפשרות",
+      "discard": "ביטול השינויים",
+      "save": "שמירה",
+      "managedReadOnlyHint": "Hay.chat מגדיר את הערך הזה עבורכם.",
+      "badgeManaged": "מנוהל על ידי Hay.chat",
+      "badgeSetByYou": "הוגדר על ידיכם"
+    },
+    "oauth": {
+      "title": "חיבור חשבון ה-{name} שלכם",
+      "description": "התחברו אל {name} כדי לתת ל-Hay.chat גישה. אפשר לנתק בכל רגע.",
+      "notConnected": "לא מחובר",
+      "expired": "תוקף החיבור פג",
+      "connectedAs": "מחובר בתור {account}",
+      "connected": "מחובר",
+      "connectedAt": "חובר ב-{date}",
+      "expiredAt": "התוקף פג ב-{date}. חברו מחדש כדי שימשיך לעבוד.",
+      "expiredHint": "חברו מחדש כדי שימשיך לעבוד.",
+      "expiresAt": "תוקף הגישה יפוג ב-{date}",
+      "connect": "חיבור {name}",
+      "reconnect": "חיבור מחדש",
+      "disconnect": "ניתוק",
+      "statusFailed": "לא הצלחנו לבדוק את החיבור. רעננו את הדף כדי לנסות שוב."
+    },
+    "status": {
+      "not_set_up": "לא הוגדר",
+      "needs_action": "נדרשת פעולה",
+      "connected": "מחובר",
+      "error": "לא עובד"
+    },
+    "actions": {
+      "finishSetup": "השלמת ההגדרה",
+      "reviewSetup": "בדיקת ההגדרה",
+      "more": "אפשרויות נוספות",
+      "advancedMode": "מצב מתקדם",
+      "version": "גרסה {version}"
+    },
+    "setup": {
+      "fieldsTitle": "הפרטים שלכם",
+      "fieldsDescription": "מה ש-{name} צריך מכם כדי להתחבר.",
+      "optional": "אופציונלי",
+      "stepDone": "בוצע",
+      "stepsLabel": "שלבי ההגדרה",
+      "openExternal": "פתיחה בלשונית חדשה"
+    },
+    "connect": {
+      "title": "מחבר את {name} אל Hay.chat",
+      "saving": "שומר את פרטי החנות שלכם…",
+      "redirecting": "פותח את החנות שלכם כדי לאשר גישה. תחזרו לכאן, ואחר כך לממשק הניהול של החנות.",
+      "failedTitle": "לא הצלחנו להתחיל את החיבור",
+      "networkError": "Hay.chat לא ענה בזמן. בדקו את החיבור שלכם ונסו שוב.",
+      "retry": "ניסיון חוזר"
+    },
+    "preConnect": {
+      "breadcrumb": "נתיב ניווט",
+      "tags": "קטגוריה ויכולות",
+      "connect": "חיבור {name}",
+      "setupGuide": "למדריך ההגדרה",
+      "note": "אפשר להסיר בכל רגע.",
+      "noteOAuth": "את הגישה מאשרים ב-{name}. אפשר להסיר בכל רגע.",
+      "abilities": {
+        "title": "מה הסוכן שלכם יכול לעשות",
+        "handles": {
+          "orders": {
+            "title": "מענה על שאלות לגבי הזמנות",
+            "description": "מאתר את ההזמנות של הלקוח ומעדכן אותו מה מצבן."
+          },
+          "refunds": {
+            "title": "טיפול בהחזרים כספיים",
+            "description": "מבצע עבור הלקוח החזר כספי על הזמנה או על תשלום."
+          },
+          "order_changes": {
+            "title": "שינוי הזמנות",
+            "description": "מבטל הזמנה או מעדכן אותה לפני שהיא נשלחת."
+          },
+          "billing": {
+            "title": "מענה על שאלות חיוב",
+            "description": "מאתר את החשבוניות והתשלומים של הלקוח."
+          },
+          "subscriptions": {
+            "title": "ניהול מינויים",
+            "description": "בודק, משנה או מבטל את המינוי של הלקוח."
+          },
+          "bookings": {
+            "title": "קביעת תורים",
+            "description": "מוצא מועדים פנויים וקובע, מזיז או מבטל תור עבור הלקוח."
+          }
+        }
+      },
+      "how": {
+        "title": "איך החיבור עובד",
+        "steps": {
+          "connect": {
+            "title": "לוחצים על חיבור",
+            "description": "Hay.chat מוסיף את {name} לסביבת העבודה שלכם ופותח את ההגדרה שלו."
+          },
+          "approve": {
+            "title": "מאשרים גישה ב-{name}",
+            "description": "התחברו אל {name} ואשרו במה Hay.chat יכול להשתמש."
+          },
+          "details": {
+            "title": "מוסיפים את פרטי ה-{name} שלכם",
+            "description": "ההגדרה מסבירה מה נדרש ואיפה למצוא את זה."
+          },
+          "setup": {
+            "title": "משלימים את ההגדרה",
+            "description": "עקבו אחרי השלבים ש-Hay.chat מציג. הוא מסביר מה נדרש ואיפה למצוא את זה."
+          },
+          "verify": {
+            "title": "בודקים את החיבור",
+            "description": "Hay.chat בודק שהוא מצליח להגיע אל {name} לפני שהסוכן שלכם משתמש בו."
+          }
+        }
+      },
+      "details": {
+        "title": "פרטים",
+        "builtBy": "נבנה על ידי",
+        "builtByHay": "Hay.chat",
+        "builtByCustom": "הארגון שלכם",
+        "category": "קטגוריה",
+        "signIn": "התחברות",
+        "signInMethods": {
+          "oauth": "OAuth",
+          "apiKey": "מפתח API"
+        },
+        "version": "גרסה",
+        "documentation": "תיעוד"
+      },
+      "data": {
+        "title": "הנתונים שהיא עובדת איתם",
+        "noteOAuth": "{name} מציג את ההרשאות המדויקות לפני שמאשרים.",
+        "items": {
+          "messages": "הודעות של לקוחות",
+          "customers": "פרופילי לקוחות",
+          "orders": "הזמנות",
+          "products": "מוצרים ומלאי",
+          "payments": "תשלומים והחזרים כספיים",
+          "disputes": "מחלוקות",
+          "bookings": "תורים",
+          "tickets": "טיקטים",
+          "documents": "דפים ומסמכים"
+        }
+      }
+    }
+  },
+  "pluginConnect": {
+    "title": "מחבר את {name}",
+    "subtitle": "מכינים אותו לשימוש בפעם הראשונה. זה עשוי להימשך עד דקה.",
+    "readyTitle": "{name} מוכן",
+    "readySubtitle": "עכשיו נשאר להשלים את ההגדרה.",
+    "failedTitle": "לא הצלחנו לחבר את {name}",
+    "failedSubtitle": "שום דבר לא הופעל, כך שאפשר לנסות שוב בבטחה.",
+    "runningNote": "בחיבור הראשון התוסף נבנה. בפעם הבאה זה יהיה מהיר יותר.",
+    "ready": "מוכן",
+    "continue": "המשך להגדרה",
+    "close": "סגירה",
+    "tryAgain": "ניסיון חוזר",
+    "countdown": "ממשיכים בעוד {seconds} שניות",
+    "seconds": "{value} שנ׳",
+    "skipped": "כבר בוצע",
+    "failed": "נכשל",
+    "unknownError": "משהו השתבש במהלך החיבור. נסו שוב בעוד רגע.",
+    "steps": {
+      "install": {
+        "label": "הורדת תלויות",
+        "detail": "מתקין חבילות"
+      },
+      "build": {
+        "label": "בניית התוסף",
+        "detail": "מקמפל את {name}"
+      },
+      "enable": {
+        "label": "הפעלה עבור הארגון שלכם",
+        "detail": "שומר הגדרות"
+      },
+      "start": {
+        "label": "הפעלה",
+        "detail": "מפעיל את {name} וטוען את הכלים שלו"
+      }
+    },
+    "continueGeneric": "המשך"
+  }
+}

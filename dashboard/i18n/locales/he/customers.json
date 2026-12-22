@@ -1,0 +1,56 @@
+{
+  "customers": {
+    "title": "לקוחות",
+    "description": "אנשים שפנו אליכם בערוצים שלכם",
+    "refresh": "רענון",
+    "search": {
+      "label": "חיפוש",
+      "placeholder": "חיפוש לפי שם, אימייל או מזהה",
+      "apply": "חיפוש"
+    },
+    "summary": "{total} לקוחות",
+    "columns": {
+      "customer": "לקוח",
+      "channels": "ערוצים",
+      "email": "אימייל",
+      "phone": "טלפון",
+      "created": "נוצר"
+    },
+    "empty": {
+      "title": "עדיין אין לקוחות",
+      "description": "לקוחות מופיעים כאן אחרי שהם שולחים לכם הודעה בערוץ מחובר."
+    },
+    "pagination": "עמוד {page} מתוך {totalPages}",
+    "fields": {
+      "email": "אימייל",
+      "phone": "טלפון",
+      "externalId": "מזהה חיצוני",
+      "created": "נוצר",
+      "notes": "הערות"
+    },
+    "profile": {
+      "description": "פרופיל הלקוח והיסטוריית השיחות",
+      "back": "חזרה ללקוחות",
+      "evidencePack": "חבילת ראיות",
+      "notFound": "הלקוח לא נמצא"
+    },
+    "conversations": {
+      "title": "שיחות",
+      "none": "עדיין אין שיחות",
+      "messageCount": "{count} הודעות"
+    },
+    "merge": {
+      "title": "ייתכן שזה אותו אדם",
+      "description": "ללקוחות האלה יש אותו אימייל או אותו מספר טלפון, ולרוב מדובר באותו קונה בשני ערוצים. המיזוג מעביר את כל השיחות ללקוח אחד, והתשובות ממשיכות להישלח בערוץ שבו כל שיחה התחילה.",
+      "sameEmail": "אותו אימייל: {value}",
+      "samePhone": "אותו טלפון: {value}",
+      "merge": "מיזוג",
+      "dismiss": "לא אותו אדם",
+      "confirmTitle": "למזג את הלקוחות האלה?",
+      "confirmDescription": "{source} ימוזג לתוך {target}. השיחות שלו יעברו אל {target}, ו-{source} יוסר. לא ניתן לבטל פעולה זו.",
+      "confirm": "מיזוג הלקוחות",
+      "merged": "הלקוחות מוזגו",
+      "failed": "משהו השתבש. נסו שוב."
+    }
+  }
+}

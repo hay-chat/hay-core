@@ -16,6 +16,7 @@ export const SUPPORTED_LOCALES = [
   "ko-kr",
   "tr-tr",
   "ar-sa",
+  "he-il",
 ] as const;
 
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
@@ -35,6 +36,9 @@ const languageFallbacks: Record<string, Locale> = {
   ko: "ko-kr",
   tr: "tr-tr",
   ar: "ar-sa",
+  he: "he-il",
+  // "iw" is the retired code for Hebrew that some browsers and platforms still send.
+  iw: "he-il",
 };
 
 function match(value: string | undefined): Locale | null {

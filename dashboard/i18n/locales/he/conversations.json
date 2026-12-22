@@ -1,0 +1,366 @@
+{
+  "conversations": {
+    "untitled": "שיחה ללא כותרת",
+    "delivery": {
+      "failed": "המסירה נכשלה",
+      "windowExpired": "מחוץ לחלון 24 השעות — הלקוח צריך לשלוח הודעה קודם",
+      "codes": {
+        "retriedOut": "הערוץ לא קיבל את התשובה הזו. Hay.chat ניסה 3 פעמים וויתר.",
+        "uncertain": "הערוץ לא אישר את התשובה הזו. ייתכן שהלקוח לא קיבל אותה."
+      },
+      "alert": {
+        "title": "לא הצלחנו למסור תשובה",
+        "body": "Hay.chat ניסה 3 פעמים וויתר. פתחו את השיחה כדי להמשיך את הטיפול."
+      }
+    },
+    "attachment": {
+      "loadFailed": "לא הצלחנו לטעון את הקובץ המצורף",
+      "attach": "צירוף קובץ",
+      "remove": "הסרת {name}",
+      "uploading": "מעלה את {name}…",
+      "uploadFailed": "לא הצלחנו להעלות את {name}. נסו שוב או בחרו קובץ אחר.",
+      "tooLarge": "{name} גדול מ-{size} MB.",
+      "tooMany": "אפשר לשלוח עד {count} קבצים בבת אחת.",
+      "analysisPending": "ה-AI קורא את הקובץ…",
+      "analysisRead": "ה-AI קרא: {description}",
+      "analysisFailed": "ה-AI לא הצליח לקרוא את הקובץ",
+      "reveal": "לחצו כדי להציג",
+      "withheldId": "מסמך מזהה: מוסתר מה-AI",
+      "withheldCard": "כרטיס תשלום: מוסתר מה-AI",
+      "scanning": "סורק לאיתור וירוסים…",
+      "scanBlocked": "נחסם בסריקת הווירוסים"
+    },
+    "page": {
+      "title": "שיחות",
+      "description": "מעקב וניהול של כל השיחות עם הלקוחות",
+      "headTitle": "שיחות - Hay.chat",
+      "headDescription": "מעקב וניהול של כל השיחות עם הלקוחות"
+    },
+    "actions": {
+      "playground": "סביבת התנסות בשיחות",
+      "refresh": "רענון",
+      "select": "בחירה",
+      "exit": "יציאה",
+      "archive": "העברה לארכיון ({count})",
+      "tryAgain": "ניסיון חוזר",
+      "startPlayground": "פתיחת סביבת ההתנסות"
+    },
+    "stats": {
+      "totalConversations": "סך כל השיחות",
+      "todayIncrease": "+{count} היום",
+      "activeNow": "פעילות עכשיו",
+      "realTimeConversations": "שיחות בזמן אמת",
+      "avgResponseTime": "זמן תגובה ממוצע",
+      "last7Days": "7 הימים האחרונים",
+      "noRepliesLast7Days": "אין תשובות ב-7 הימים האחרונים"
+    },
+    "filters": {
+      "searchPlaceholder": "חיפוש שיחות...",
+      "allStatus": "כל הסטטוסים",
+      "active": "פעילה",
+      "resolved": "נפתרה",
+      "unresolved": "לא נפתרה",
+      "escalated": "הועברה לנציג",
+      "closed": "סגורה",
+      "today": "היום",
+      "thisWeek": "השבוע",
+      "thisMonth": "החודש",
+      "allTime": "כל הזמן"
+    },
+    "table": {
+      "conversation": "שיחה",
+      "channel": "ערוץ",
+      "status": "סטטוס",
+      "assignedTo": "בטיפול של",
+      "duration": "משך",
+      "satisfaction": "שביעות רצון",
+      "updated": "עודכנה",
+      "newConversation": "שיחה חדשה",
+      "waiting": "בהמתנה {time}",
+      "notRated": "לא דורגה"
+    },
+    "status": {
+      "open": "פתוחה",
+      "processing": "בעיבוד",
+      "pendingHuman": "דורשת טיפול",
+      "awaitingApproval": "ממתינה לאישור",
+      "humanTookOver": "שליטה ידנית",
+      "resolved": "נפתרה",
+      "unresolved": "לא נפתרה",
+      "closed": "סגורה",
+      "unknown": "לא ידוע"
+    },
+    "error": {
+      "loadingConversations": "שגיאה בטעינת השיחות",
+      "failedToLoad": "לא הצלחנו לטעון את השיחות"
+    },
+    "empty": {
+      "noConversationsFound": "לא נמצאו שיחות",
+      "noConversationsYet": "עדיין אין שיחות",
+      "adjustSearch": "נסו לשנות את מונחי החיפוש או את הסינון.",
+      "startFirst": "לחצו על 'שיחה חדשה' כדי להתחיל את השיחה הראשונה."
+    },
+    "detail": {
+      "moreActions": "פעולות נוספות",
+      "details": "פרטים",
+      "exitPlayground": "יציאה מסביבת ההתנסות",
+      "playgroundTitle": "סביבת התנסות בשיחות",
+      "autoSends": "שליחה אוטומטית",
+      "playgroundDescription": "בדקו שיחות עם ה-AI • ההודעות נשלחות אוטומטית • השתמשו ב-",
+      "rateQuality": "כדי לדרג את האיכות",
+      "newTest": "בדיקה חדשה",
+      "backToConversations": "חזרה לשיחות",
+      "conversationNumber": "שיחה מס' {id}",
+      "loading": "טוען...",
+      "testMode": "מצב בדיקה: {state}",
+      "testModeOn": "פועל",
+      "testModeOff": "כבוי",
+      "export": "ייצוא",
+      "exportPdf": "ייצוא כ-PDF",
+      "exportCsv": "ייצוא כ-CSV",
+      "evidencePack": "חבילת ראיות למחלוקת",
+      "exportFailed": "לא הצלחנו לייצא את השיחה. נסו שוב.",
+      "exportTranslationIncomplete": "הייצוא הושלם, אבל חלק מההודעות לא תורגמו. הטקסט המקורי שלהן נכלל.",
+      "takeOver": "לקיחת שליטה",
+      "sendTestMessage": "הקלידו הודעת בדיקה...",
+      "sendMessage": "הקלידו הודעה...",
+      "sendMessageToStart": "שלחו הודעה כדי להתחיל לבדוק",
+      "noMessages": "עדיין אין הודעות בשיחה הזו",
+      "conversationStarted": "השיחה התחילה {date}",
+      "youAreHandling": "אתם מטפלים בשיחה הזו",
+      "releaseConversation": "שחרור השיחה",
+      "closeConversation": "סגירת השיחה",
+      "simulatedBadge": "הפעולות מדומות",
+      "liveStoreBadge": "חנות אמיתית",
+      "useLiveStore": "שימוש בחנות האמיתית",
+      "useSimulatedActions": "הדמיית פעולות",
+      "liveStoreConfirmTitle": "להשתמש בחנות האמיתית שלכם?",
+      "liveStoreConfirmDescription": "החזרים כספיים, ביטולים, שינויי כתובת ופעולות אחרות בשיחת הבדיקה הזו יישלחו לחנות האמיתית שלכם. אפשר לחזור למצב הקודם בכל רגע.",
+      "liveStoreConfirm": "שימוש בחנות האמיתית",
+      "actionModeFailed": "לא הצלחנו להחליף את מצב הפעולות. נסו שוב.",
+      "testingDraft": "בדיקת טיוטת פלייבוק",
+      "testDraftFailed": "לא הצלחנו להתחיל בדיקה של הטיוטה הזו. ייתכן שהיא פורסמה או נמחקה."
+    },
+    "pendingHuman": {
+      "needsHuman": "השיחה הזו הועברה לנציג אנושי",
+      "summaryPending": "יוצר סיכום שיחה…",
+      "notConfident": "Hay.chat לא היה בטוח מספיק כדי לענות על השאלה הזו",
+      "handedOff": "Hay.chat החליט להעביר את השיחה הזו לנציג אנושי. הוספת הקשר לפלייבוקים היא נקודת התחלה טובה: כך ל-Hay.chat יהיה יותר מידע, והוא יוכל לטפל בשיחות דומות בפעם הבאה.",
+      "startNew": "התחלת שיחה חדשה",
+      "editPlaybook": "עריכת הפלייבוק",
+      "editPlaybooks": "עריכת הפלייבוקים"
+    },
+    "orchestrator": {
+      "title": "סטטוס האורקסטרטור",
+      "status": "סטטוס:",
+      "lastCheck": "בדיקה אחרונה:",
+      "never": "אף פעם",
+      "messages": "הודעות:",
+      "needsProcessing": "נדרש עיבוד:"
+    },
+    "testScenarios": {
+      "title": "תרחישי בדיקה",
+      "askAboutHours": "שאלה על שעות הפעילות",
+      "requestSupport": "בקשת תמיכה",
+      "cancelSubscription": "ביטול מינוי",
+      "requestHuman": "בקשה לנציג אנושי"
+    },
+    "testingTips": {
+      "title": "טיפים לבדיקה",
+      "tip1": "בדקו סוגים שונים של הודעות כדי לראות איך ה-AI עונה",
+      "tip2": "נסו להחליף פלייבוקים כדי לבדוק תרחישים שונים",
+      "tip3": "השתמשו ב\"בדיקה חדשה\" כדי להתחיל מחדש בשיחה חדשה"
+    },
+    "customerInfo": {
+      "title": "פרטי הלקוח",
+      "customer": "לקוח",
+      "conversationId": "מזהה שיחה:",
+      "channel": "ערוץ:",
+      "email": "אימייל:",
+      "phone": "טלפון:",
+      "firstSeen": "נראה לראשונה:",
+      "status": "סטטוס:",
+      "created": "נוצר:"
+    },
+    "conversationDetails": {
+      "title": "פרטי השיחה",
+      "status": "סטטוס:",
+      "messages": "הודעות:",
+      "created": "נוצרה:",
+      "updated": "עודכנה:",
+      "legalHold": "שימור משפטי:",
+      "legalHoldNotice": "השיחה הזו פטורה מהאנונימיזציה האוטומטית של מדיניות שמירת הנתונים."
+    },
+    "previousConversations": {
+      "title": "שיחות קודמות",
+      "none": "אין שיחות קודמות"
+    },
+    "relatedDocuments": {
+      "title": "מסמכים קשורים",
+      "defaultCategory": "כללי"
+    },
+    "releaseDialog": {
+      "title": "שחרור השיחה",
+      "description": "מה לעשות עם השיחה הזו אחרי השחרור?",
+      "returnToAi": "החזרה ל-AI",
+      "returnToAiDescription": "ה-AI ימשיך לטפל בשיחה הזו באופן אוטומטי",
+      "returnToQueue": "החזרה לתור",
+      "returnToQueueDescription": "נציג אחר יוכל לקחת את השיחה הזו",
+      "release": "שחרור"
+    },
+    "closeDialog": {
+      "title": "סגירת השיחה",
+      "description": "לסגור את השיחה הזו? היא תסומן כנפתרה וסגורה.",
+      "confirm": "סגירת השיחה"
+    },
+    "toast": {
+      "takenOver": "השיחה עברה לטיפולכם",
+      "takenOverMessage": "מעכשיו אתם מטפלים בשיחה הזו",
+      "takeoverFailed": "לקיחת השליטה נכשלה",
+      "takeoverFailedMessage": "לא הצלחנו להעביר את השיחה לטיפולכם",
+      "released": "השיחה שוחררה",
+      "releasedToAi": "השיחה הוחזרה ל-AI",
+      "releasedToQueue": "השיחה הוחזרה לתור",
+      "releaseFailed": "השחרור נכשל",
+      "releaseFailedMessage": "לא הצלחנו לשחרר את השיחה",
+      "closed": "השיחה נסגרה",
+      "closedMessage": "השיחה הזו סומנה כסגורה",
+      "closeFailed": "הסגירה נכשלה",
+      "legalHoldFailed": "לא הצלחנו לעדכן את השימור המשפטי"
+    },
+    "notifications": {
+      "humanAttentionNeeded": {
+        "title": "נדרש טיפול אנושי",
+        "bodyWithTitle": "השיחה \"{title}\" דורשת סיוע של נציג אנושי",
+        "bodyDefault": "שיחה חדשה דורשת סיוע של נציג אנושי"
+      }
+    },
+    "agentNotice": {
+      "teamMember": "חבר צוות",
+      "joined": "{name} הצטרף/ה לצ'אט",
+      "returnedToAi": "{name} עזב/ה את הצ'אט. עוזר ה-AI חזר לענות.",
+      "left": "{name} עזב/ה את הצ'אט והחזיר/ה אותו לתור"
+    },
+    "replyWindow": {
+      "open": "חלון המענה ייסגר {relative}",
+      "closed": "חלון המענה נסגר. עד שהלקוח יכתוב שוב, רק תבנית מאושרת תגיע אליו.",
+      "sendTemplate": "שליחת תבנית",
+      "composerClosed": "חלון המענה נסגר. אפשר לשלוח תבנית במקום.",
+      "picker": {
+        "title": "שליחת תבנית",
+        "description": "בחרו תבנית מאושרת. כשהלקוח יענה, החלון ייפתח שוב.",
+        "loading": "טוען תבניות…",
+        "loadFailed": "לא הצלחנו לטעון את התבניות. סגרו את החלון ונסו שוב.",
+        "unsupported": "לערוץ הזה אין תבניות.",
+        "empty": "עדיין אין תבניות מאושרות. אדמין יכול לבדוק אותן בהגדרות הערוץ.",
+        "template": "תבנית",
+        "variable": "ערך למשתנה {name}",
+        "preview": "תצוגה מקדימה",
+        "send": "שליחת התבנית",
+        "sent": "התבנית נשלחה",
+        "failed": "לא הצלחנו לשלוח את התבנית"
+      }
+    },
+    "toolStatus": {
+      "success": "הצליח",
+      "failed": "נכשל",
+      "running": "פועל",
+      "simulated": "מדומה",
+      "pendingApproval": "ממתין לאישור",
+      "rejected": "נדחה",
+      "expired": "פג תוקף, לא בוצע",
+      "needsConfirmation": "שואל את הלקוח",
+      "unknown": "לא ידוע"
+    },
+    "pendingAction": {
+      "title": "Hay.chat רוצה לבצע את הפעולה הזו",
+      "description": "הפעולה עוד לא בוצעה. אשרו כדי לבצע אותה עכשיו, או דחו אותה וה-AI יעדכן את הלקוח.",
+      "approve": "אישור",
+      "reject": "דחייה",
+      "confirmReject": "דחיית הפעולה",
+      "reasonLabel": "סיבה (לא חובה)",
+      "reasonPlaceholder": "הסיבה תועבר ל-AI כדי שיוכל להסביר ללקוח",
+      "replyMyself": "אענה בעצמי",
+      "failed": "לא הצלחנו לשמור את ההחלטה שלכם",
+      "takeoverFailed": "ההחלטה שלכם נשמרה, אבל לא הצלחנו להעביר את השיחה לטיפולכם. השתמשו ב\"לקיחת שליטה\" כדי לטפל בה בעצמכם.",
+      "conversationClosed": "השיחה הזו סגורה, ולכן הפעולה לא בוצעה. פתחו מחדש את השיחה כדי לאשר אותה, או דחו אותה.",
+      "done": {
+        "approve": "אושרה",
+        "reject": "נדחתה",
+        "reply": "מעכשיו אתם מטפלים בשיחה הזו"
+      }
+    },
+    "debug": {
+      "aiProcessing": "עיבוד AI",
+      "aiRegionEu": "מרכזי נתונים באיחוד האירופי",
+      "aiRegionDefault": "כל אזור (ספק ה-AI שבברירת המחדל)"
+    },
+    "translation": {
+      "translating": "מתרגם…",
+      "translatedFrom": "תורגם מ{language}",
+      "translated": "תורגם",
+      "sentIn": "נשלח ב{language}",
+      "sentTranslated": "נשלח מתורגם",
+      "showOriginal": "הצגת המקור",
+      "showSent": "הצגת הגרסה שנשלחה",
+      "showTranslation": "הצגת התרגום",
+      "customerLanguage": "שפת הלקוח",
+      "replySentIn": "התשובה שלכם תישלח ב{language}",
+      "changeLanguage": "שינוי",
+      "targetLanguage": "שליחת תשובות בשפה",
+      "sendWithoutTranslating": "שליחה בלי תרגום",
+      "sendFailedTitle": "התשובה לא נשלחה",
+      "sendFailedMessage": "לא הצלחנו לתרגם את התשובה שלכם. היא עדיין בתיבת ההודעה.",
+      "sendUntranslated": "שליחה ללא תרגום",
+      "approvalTranslatedFrom": "התרגום שלכם (מ{language})",
+      "approvalTranslated": "התרגום שלכם",
+      "approvalEditsOriginal": "העריכות חלות על התשובה המקורית שלמטה, והיא זו שהלקוח מקבל.",
+      "approvalOriginalLabel": "התשובה המקורית (נשלחת ללקוח)",
+      "approvalCustomerVersion": "התשובה הנוכחית, בשפת הלקוח",
+      "approvalEditLabel": "תשובה ב{language} (תתורגם עבור הלקוח כשתאשרו)",
+      "approvalFailedTitle": "התשובה לא נשלחה",
+      "approvalFailedMessage": "לא הצלחנו לתרגם את העריכה שלכם, ולכן התשובה עדיין ממתינה לאישור. אשרו את התשובה המקורית, או ערכו אותה בלי תרגום.",
+      "approvalApproveOriginal": "אישור המקור",
+      "approvalEditUntranslated": "עריכה בלי תרגום",
+      "offerTitle": "השיחה הזו מתנהלת ב{language}.",
+      "offerAction": "תרגום ל{language}",
+      "offerDismiss": "סגירה",
+      "automaticTitle": "לתרגם אוטומטית?",
+      "automaticDescription": "כל שיחה שאינה בשפה שלכם תתורגם. התשובות שלכם יתורגמו בחזרה עבור הלקוח. אפשר לשנות את זה בפרופיל.",
+      "automaticLanguage": "תרגום לשפה",
+      "automaticEnable": "הפעלה",
+      "automaticNotNow": "לא עכשיו",
+      "automaticSaved": "התרגום האוטומטי מופעל",
+      "automaticSaveFailed": "לא הצלחנו להפעיל את התרגום האוטומטי. נסו שוב מהפרופיל."
+    },
+    "draftApproval": {
+      "queued": "ממתין לאישור",
+      "approve": "אישור ושליחה",
+      "block": "חסימה",
+      "dialogTitle": "בדיקת תשובת ה-AI",
+      "dialogDescription": "עברו על התשובה וערכו אותה אם צריך, לפני שהיא נשלחת ללקוח.",
+      "original": "תשובת ה-AI המקורית:",
+      "content": "תשובה",
+      "placeholder": "עריכת התשובה...",
+      "characters": "{count} תווים",
+      "blockMessage": "חסימת התשובה",
+      "approveEdited": "אישור ושליחת הגרסה הערוכה"
+    },
+    "productCase": {
+      "title": "פניית בעיה במוצר הושלמה",
+      "lot": "אצווה {lot}",
+      "invoice": "חשבונית {invoice}",
+      "forwardPending": "שולח לאימייל הפניות של החנות…",
+      "forwardSent": "נשלח באימייל אל {to}",
+      "forwardSentToast": "הפנייה נשלחה באימייל",
+      "forwardFailed": "לא הצלחנו לשלוח את אימייל הפנייה",
+      "forwardNotConfigured": "לא הוגדר אימייל לפניות (הגדרות > פרטיות לקוחות)",
+      "forwardAgain": "שליחה חוזרת באימייל"
+    },
+    "seeReasoning": "הצגת הנימוק",
+    "feedback": {
+      "good": "תשובה טובה",
+      "bad": "תשובה לא טובה"
+    }
+  }
+}

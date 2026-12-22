@@ -27,4 +27,5 @@ export const launcherLabels: Record<Locale, LauncherLabels> = {
   "ko-kr": { open: "채팅 열기", dismissTeaser: "메시지 닫기" },
   "tr-tr": { open: "Sohbeti aç", dismissTeaser: "Mesajı kapat" },
   "ar-sa": { open: "فتح المحادثة", dismissTeaser: "إخفاء الرسالة" },
+  "he-il": { open: "פתיחת הצ'אט", dismissTeaser: "סגירת ההודעה" },
 };

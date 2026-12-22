@@ -1,0 +1,60 @@
+{
+  "dashboard": {
+    "page": {
+      "title": "לוח בקרה",
+      "description": "טוב שחזרתם! הנה מה שקורה עם עוזר ה-AI שלכם.",
+      "seoTitle": "לוח בקרה - Hay.chat",
+      "seoDescription": "ניהול עוזר ה-AI שלכם והצגת מדדי ביצועים"
+    },
+    "actions": {
+      "refresh": "רענון",
+      "viewAll": "הצגת הכול"
+    },
+    "metrics": {
+      "totalConversations": "סך כל השיחות",
+      "resolved": "נפתרו על ידי ה-AI",
+      "resolutionRate": "שיעור הפתרון של ה-AI",
+      "avgMessages": "ממוצע הודעות",
+      "messagesPer": "הודעות לכל",
+      "conversation": "שיחה",
+      "avgResponseTime": "זמן תגובה ממוצע",
+      "medianResponseTime": "חציון {value}",
+      "noRepliesYet": "אין תשובות בתקופה הזו"
+    },
+    "quota": {
+      "title": "פתרונות בתקופת החיוב הנוכחית",
+      "period": "{start} עד {end}",
+      "viewUsage": "שימוש",
+      "ofIncluded": "מתוך {included} הכלולים",
+      "daysLeft": "נותר יום אחד | נותרו {count} ימים",
+      "projected": "בקצב של {count}",
+      "noQuota": "הפתרונות הכלולים בתוכנית שלכם מופיעים בדף החיוב."
+    },
+    "activity": {
+      "title": "פעילות השיחות",
+      "description": "היקף השיחות היומי",
+      "empty": "אין פעילות שיחות בתקופה הזו"
+    },
+    "recentConversations": {
+      "title": "שיחות אחרונות",
+      "description": "הפניות האחרונות של לקוחות",
+      "emptyTitle": "עדיין אין שיחות",
+      "emptyDescription": "התחילו לשוחח עם העוזר שלכם כדי לראות כאן שיחות"
+    },
+    "sentiment": {
+      "scoreTitle": "ציון הסנטימנט של הלקוחות",
+      "scorePeriod": "30 הימים האחרונים",
+      "breakdownTitle": "פירוט הסנטימנט",
+      "breakdownDescription": "ניתוח מפורט לפי סוג הסנטימנט",
+      "messages": "{count} הודעות",
+      "emptyTitle": "עדיין אין נתוני סנטימנט",
+      "emptyDescription": "הניתוח יופיע ככל שיעובדו הודעות"
+    },
+    "timeAgo": {
+      "justNow": "הרגע",
+      "minutesAgo": "לפני {count} דק׳",
+      "hoursAgo": "לפני {count} שע׳",
+      "daysAgo": "לפני {count} ימים"
+    }
+  }
+}

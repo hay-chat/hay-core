@@ -1,0 +1,27 @@
+{
+  "products": {
+    "title": "מוצרים",
+    "description": "קטלוג שמשוכפל מפלטפורמות המסחר המקוון שלכם. הסוכן ממליץ מתוכו בשיחות קנייה.",
+    "browseMarketplace": "לעיון במרקטפלייס",
+    "loading": "טוען מוצרים…",
+    "loadMore": "טעינת עוד",
+    "inStock": "במלאי",
+    "outOfStock": "אזל מהמלאי",
+    "summary": "{total} מוצרים · {embeddings} embeddings",
+    "search": {
+      "label": "חיפוש בקטלוג",
+      "placeholder": "חיפוש לפי כותרת או handle",
+      "apply": "החלה"
+    },
+    "filters": {
+      "source": "מקור",
+      "availability": "זמינות",
+      "allSources": "כל המקורות",
+      "any": "הכול"
+    },
+    "empty": {
+      "title": "עדיין אין מוצרים",
+      "description": "הפעילו תוסף של מקור מוצרים (לדוגמה Shopify) או שלחו POST ל-API הציבורי לקליטת נתונים כדי לשכפל את הקטלוג שלכם."
+    }
+  }
+}

@@ -352,6 +352,16 @@ describe("widget loader", () => {
     expect(document.documentElement.hasAttribute("dir")).toBe(false);
   });
 
+  it("lays the widget out right to left for Hebrew, with Hebrew labels", () => {
+    mockPublicConfig({ enabled: true });
+    boot({ ...config, locale: "he-IL", loading: "interaction" }, fakeChunk().loadChat);
+    const root = document.getElementById("hay-webchat-root")!;
+    expect(root.getAttribute("dir")).toBe("rtl");
+    expect(root.getAttribute("lang")).toBe("he-il");
+    expect(button()!.getAttribute("aria-label")).toBe("פתיחת הצ'אט");
+    expect(document.documentElement.hasAttribute("dir")).toBe(false);
+  });
+
   it("stays left to right for English, even on a right-to-left page", () => {
     mockPublicConfig({ enabled: true });
     document.documentElement.dir = "rtl";

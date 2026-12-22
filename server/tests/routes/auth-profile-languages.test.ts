@@ -94,11 +94,14 @@ describe("auth.updateProfile languages", () => {
     );
   });
 
-  it.each(["ar", "es", "fr", "de"])("accepts %s as an interface language", async (language) => {
-    const result = await caller.updateProfile({ interfaceLanguage: language });
+  it.each(["ar", "he", "es", "fr", "de"])(
+    "accepts %s as an interface language",
+    async (language) => {
+      const result = await caller.updateProfile({ interfaceLanguage: language });
 
-    expect(result.user).toMatchObject({ interfaceLanguage: language });
-  });
+      expect(result.user).toMatchObject({ interfaceLanguage: language });
+    },
+  );
 
   it("turns translation off with null and leaves the interface language alone", async () => {
     mockFindOne.mockResolvedValue(
