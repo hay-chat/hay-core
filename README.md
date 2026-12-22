@@ -62,7 +62,8 @@ Teams comparing Chatwoot, Zammad or Dify for self-hosted AI support use Hay.chat
 │   └── custom/         # User-created plugins
 ├── packages/
 │   ├── plugin-sdk/     # @hay/plugin-sdk
-│   └── server-sdk/     # @hay-chat/server-sdk
+│   ├── server-sdk/     # @hay-chat/server-sdk
+│   └── web/            # @hay-chat/web
 ├── docs/               # Technical and user documentation
 ├── tests/              # Playwright E2E tests
 └── docker-compose.yml  # PostgreSQL + Redis

@@ -1,0 +1,47 @@
+{
+  "name": "@hay-chat/web",
+  "version": "0.1.0",
+  "description": "Add the Hay chat to a website or web app, with types",
+  "license": "MIT",
+  "author": "Hay",
+  "homepage": "https://hay.chat/docs/technical/web-sdk/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hay-chat/hay-core.git",
+    "directory": "packages/web"
+  },
+  "keywords": [
+    "hay",
+    "chat",
+    "customer-support",
+    "sdk",
+    "widget"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepublishOnly": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
