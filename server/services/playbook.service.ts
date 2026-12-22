@@ -6,6 +6,8 @@ import {
   PlaybookVersionStatus,
 } from "../database/entities/playbook-version.entity";
 import type { PlaybookInstructions } from "../database/entities/playbook.entity";
+import type { PlaybookListInput } from "../types/entity-list-inputs";
+import type { PaginatedResponse } from "../types/list-input";
 import { AppDataSource } from "../database/data-source";
 import { analyzeTiptapInstructions } from "../utils/tiptap-formatter";
 import { createLogger } from "@server/lib/logger";
@@ -174,12 +176,15 @@ export class PlaybookService {
     });
   }
 
-  async getPlaybooks(organizationId: string): Promise<Playbook[]> {
-    return await this.playbookRepository.findByOrganization(organizationId);
+  async listPlaybooks(
+    organizationId: string,
+    input: PlaybookListInput,
+  ): Promise<PaginatedResponse<Playbook>> {
+    return await this.playbookRepository.list(organizationId, input);
   }
 
-  async getPlaybooksByStatus(organizationId: string, status: PlaybookStatus): Promise<Playbook[]> {
-    return await this.playbookRepository.findByStatus(organizationId, status);
+  async countPlaybooksByStatus(organizationId: string): Promise<Record<PlaybookStatus, number>> {
+    return await this.playbookRepository.countByStatus(organizationId);
   }
 
   async getPlaybook(organizationId: string, playbookId: string): Promise<Playbook | null> {

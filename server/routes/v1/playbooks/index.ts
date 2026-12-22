@@ -15,6 +15,7 @@ import { PlaybookSuggestionService } from "../../../services/playbook-suggestion
 import { documentRepository } from "../../../repositories/document.repository";
 import { In } from "typeorm";
 import { fitsInBytes } from "@server/lib/validation/json-record";
+import { playbookListInputSchema } from "@server/types/entity-list-inputs";
 import { listPlaybookTemplates, TEMPLATE_LOCALES } from "../../../services/playbook-templates";
 
 const playbookService = new PlaybookService();
@@ -112,24 +113,14 @@ export const playbooksRouter = t.router({
     .input(z.object({ locale: z.enum(TEMPLATE_LOCALES).default("en") }))
     .query(({ input }) => listPlaybookTemplates(input.locale)),
 
-  list: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.READ).query(async ({ ctx }) => {
-    const playbooks = await playbookService.getPlaybooks(ctx.organizationId!);
-    return playbooks;
-  }),
+  list: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.READ)
+    .input(playbookListInputSchema)
+    .query(({ ctx, input }) => playbookService.listPlaybooks(ctx.organizationId!, input)),
 
-  listByStatus: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.READ)
-    .input(
-      z.object({
-        status: playbookStatusEnum,
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const playbooks = await playbookService.getPlaybooksByStatus(
-        ctx.organizationId!,
-        input.status,
-      );
-      return playbooks;
-    }),
+  // Totals for the list page's summary cards, which a single page of results cannot give.
+  counts: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.READ).query(({ ctx }) =>
+    playbookService.countPlaybooksByStatus(ctx.organizationId!),
+  ),
 
   get: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.READ)
     .input(

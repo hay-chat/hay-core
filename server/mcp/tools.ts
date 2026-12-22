@@ -299,7 +299,12 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       input: {},
     },
     async () => {
-      const playbooks = await ctx.caller.playbooks.list();
+      const playbooks = [];
+      for (let page = 1; ; page++) {
+        const result = await ctx.caller.playbooks.list({ pagination: { page, limit: 100 } });
+        playbooks.push(...result.items);
+        if (!result.pagination.hasNext) break;
+      }
       return playbooks.map((playbook) => ({
         id: playbook.id,
         title: playbook.title,
