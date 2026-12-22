@@ -825,6 +825,11 @@ export function validateProductionConfig(): string[] {
       "CHROME_DISABLE_SANDBOX is on without CHROME_REMOTE_URL; pages are rendered by an unsandboxed browser inside the server. Run the browser as its own service.",
     );
   }
+  if (!config.storage.clamav.host) {
+    warnings.push(
+      "CLAMAV_HOST is not set; documents customers send in conversations are not virus-scanned before staff or plugins receive them.",
+    );
+  }
   if (config.jev.enabled) {
     warnings.push(
       "JEV_ENABLED is on; conversation text of organizations on the default AI setting is sent to the Jev service. Keep your list of processors up to date.",

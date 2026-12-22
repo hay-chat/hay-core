@@ -503,12 +503,15 @@ class ConversationAlertService {
             variables: {
               notificationTitle: copy.emailTitle,
               notificationMessage: copy.emailMessage(who),
-              quotes: [
-                ...(question.customerMessage && question.customerMessage !== question.question
-                  ? [{ label: copy.customerMessageLabel, value: question.customerMessage }]
-                  : []),
-                { label: copy.questionLabel, value: question.question },
-              ],
+              // Someone who hides customer details in their alerts gets none of what was said.
+              quotes: recipient.hideAlertPreview
+                ? []
+                : [
+                    ...(question.customerMessage && question.customerMessage !== question.question
+                      ? [{ label: copy.customerMessageLabel, value: question.customerMessage }]
+                      : []),
+                    { label: copy.questionLabel, value: question.question },
+                  ],
               actionButton: { url: options.answerLink(recipient.id), text: copy.emailButton },
               additionalInfo: copy.emailFooter,
             },

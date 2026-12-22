@@ -14,5 +14,8 @@ export function createFakeRedisClient() {
     async exists(key: string): Promise<number> {
       return keys.has(key) ? 1 : 0;
     },
+    async del(...names: string[]): Promise<number> {
+      return names.filter((name) => keys.delete(name)).length;
+    },
   };
 }

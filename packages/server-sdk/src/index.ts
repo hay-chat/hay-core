@@ -16,6 +16,22 @@ export interface HayConfig {
   baseUrl: string;
 }
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
+/** The API key travels with every call, so the server must be https (plain http only on this machine). */
+function assertSecureBaseUrl(baseUrl: string): void {
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new Error("[Hay SDK] baseUrl is not a valid URL");
+  }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
+    throw new Error("[Hay SDK] baseUrl must use https");
+  }
+}
+
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 async function callEndpoint(
@@ -27,6 +43,7 @@ async function callEndpoint(
 ): Promise<void> {
   const res = await fetch(`${baseUrl}/v1/${path}`, {
     method: "POST",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
@@ -50,6 +67,7 @@ export class Hay {
     if (!apiKey || !organizationId || !baseUrl) {
       throw new Error("[Hay SDK] apiKey, organizationId and baseUrl are required");
     }
+    assertSecureBaseUrl(baseUrl);
     this.apiKey = apiKey;
     this.organizationId = organizationId;
     this.baseUrl = baseUrl.replace(/\/$/, "");

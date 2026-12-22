@@ -17,3 +17,17 @@
 /server/services/webhook-router.service.ts @rgrjnr
 /packages/plugin-sdk/identity/ @rgrjnr
 /packages/plugin-sdk/runner/ @rgrjnr
+/server/routes/v1/plugin-api/ @rgrjnr
+/server/services/core/      @rgrjnr
+/server/middleware/         @rgrjnr
+/server/services/auth-session.service.ts @rgrjnr
+/server/services/sso.service.ts @rgrjnr
+/server/services/oauth.service.ts @rgrjnr
+/server/services/privacy.service.ts @rgrjnr
+/packages/plugin-sdk/sdk/   @rgrjnr
+/packages/server-sdk/       @rgrjnr
+/packages/react-native/     @rgrjnr
+/webchat/src/               @rgrjnr
+/scripts/                   @rgrjnr
+/package-lock.json          @rgrjnr
+/docker-compose.yml         @rgrjnr

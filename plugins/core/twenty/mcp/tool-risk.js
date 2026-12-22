@@ -31,8 +31,8 @@ module.exports = {
     create_task: "note",
     update_task: "note",
     // Generic records can be any object (custom ones included).
-    create_record: "other_write",
-    update_record: "other_write",
+    create_record: "destructive",
+    update_record: "destructive",
     delete_record: "destructive",
   },
   // Return people's personal details: core runs them only when the customer in
@@ -47,5 +47,11 @@ module.exports = {
     "find_tasks",
     "list_records",
     "get_record",
+    // The company list is the business's own account book, not for an anonymous visitor.
+    "find_company_by_domain",
+    "find_company_by_name",
+    "get_company",
+    "search_companies",
+    "list_companies",
   ],
 };

@@ -22,6 +22,11 @@ function sanitizeDisplayName(name: string): string {
   return name.replace(/["\\\r\n]/g, "").trim() || "Support";
 }
 
+/** A header value stays on one line, whatever a name or title it was built from holds. */
+export function singleLine(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
+}
+
 export class EmailService {
   private transporter: Transporter | null = null;
   private templateService: TemplateService;
@@ -139,7 +144,7 @@ export class EmailService {
 
     // Build the 'from' address with fallback
     const fromAddress = options.from
-      ? `"${sanitizeDisplayName(options.from.name || options.from.email)}" <${options.from.email}>`
+      ? `"${sanitizeDisplayName(options.from.name || options.from.email)}" <${options.from.email.replace(/[\r\n<>]/g, "")}>`
       : `"${config.smtp.from.name}" <${config.smtp.from.email}>`;
 
     logger.debug(
@@ -153,7 +158,7 @@ export class EmailService {
     const mailOptions = {
       from: fromAddress,
       to: Array.isArray(options.to) ? options.to.join(", ") : options.to,
-      subject: options.subject,
+      subject: singleLine(options.subject),
       html: options.html,
       text: options.text,
       cc: options.cc ? (Array.isArray(options.cc) ? options.cc.join(", ") : options.cc) : undefined,
@@ -253,8 +258,7 @@ export class EmailService {
           this.templateService.getTranslatedSubject(options.template, options.locale) ?? undefined;
         if (subject && options.variables) {
           for (const [key, value] of Object.entries(options.variables)) {
-            subject = subject!.replace(
-              new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, "g"),
+            subject = subject!.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, "g"), () =>
               String(value),
             );
           }

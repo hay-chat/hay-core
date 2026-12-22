@@ -10,6 +10,7 @@ import { rateLimitService } from "@server/services/rate-limit.service";
 const HTTP_IP_LIMITS: Array<{ prefix: string; bucket: string; max: number }> = [
   { prefix: "/v1/publicConversations", bucket: "public-conversations", max: 600 },
   { prefix: "/v1/webchat.getPublicConfig", bucket: "webchat-config", max: 600 },
+  { prefix: "/v1/webchat.getAvailability", bucket: "webchat-config", max: 600 },
   { prefix: "/v1/media", bucket: "media", max: 600 },
   // Includes provider webhooks (/v1/plugins/<id>/webhook), which arrive from a
   // few addresses in bursts; keep this high.
@@ -23,6 +24,10 @@ const HTTP_IP_LIMITS: Array<{ prefix: string; bucket: string; max: number }> = [
   { prefix: "/v1/teamQuestions.byToken", bucket: "link-tokens", max: 120 },
   { prefix: "/v1/teamQuestions.answerByToken", bucket: "link-tokens", max: 120 },
   { prefix: "/v1/notifications.rotatePush", bucket: "link-tokens", max: 120 },
+  { prefix: "/v1/privacy.confirmExport", bucket: "link-tokens", max: 120 },
+  { prefix: "/v1/privacy.confirmDeletion", bucket: "link-tokens", max: 120 },
+  { prefix: "/v1/privacy.getStatus", bucket: "link-tokens", max: 120 },
+  { prefix: "/v1/privacy.cancelRequest", bucket: "link-tokens", max: 120 },
   { prefix: "/oauth/callback", bucket: "oauth-callback", max: 60 },
   { prefix: "/github/callback", bucket: "oauth-callback", max: 60 },
 ];
