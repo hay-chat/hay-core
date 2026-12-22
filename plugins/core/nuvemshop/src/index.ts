@@ -41,6 +41,12 @@ import {
 import { handleLgpdWebhook } from "./lgpd.js";
 import { ensureUninstallWebhook, uninstallWebhookUrl } from "./uninstall-webhook.js";
 import { pluginApiMutation } from "./plugin-api.js";
+import {
+  parseScriptId,
+  syncStorefrontWidget,
+  widgetParams,
+  type ScriptsApi,
+} from "./storefront-widget.js";
 import type {
   CanonicalProduct,
   CanonicalVariant,
@@ -103,11 +109,11 @@ async function nuvemshopFetch<T>(
   creds: NuvemshopCredentials,
   apiVersion: string,
   path: string,
-  /** A JSON body makes this a POST. */
+  /** A JSON body makes this a POST unless `method` says otherwise. */
   body?: unknown,
+  method: "GET" | "POST" | "PUT" | "DELETE" = body === undefined ? "GET" : "POST",
 ): Promise<T> {
   const url = `${API_HOST}/${apiVersion}/${creds.storeId}${path}`;
-  const method = body === undefined ? "GET" : "POST";
   const res = await fetch(url, {
     method,
     headers: {
@@ -128,6 +134,15 @@ async function nuvemshopFetch<T>(
     );
   }
   return (await res.json()) as T;
+}
+
+function scriptsApi(creds: NuvemshopCredentials, apiVersion: string): ScriptsApi {
+  return {
+    get: (path) => nuvemshopFetch(creds, apiVersion, path),
+    post: (path, body) => nuvemshopFetch(creds, apiVersion, path, body),
+    put: (path, body) => nuvemshopFetch(creds, apiVersion, path, body, "PUT"),
+    delete: (path) => nuvemshopFetch(creds, apiVersion, path, undefined, "DELETE"),
+  };
 }
 
 /** Coupon cap → MCP env. Invalid or negative numbers fall back to the safe defaults. */
@@ -443,6 +458,8 @@ export default defineHayPlugin((globalCtx) => {
   /** This org's connected store id, set by onStart (read by the LGPD webhook). */
   let connectedStoreId: string | undefined;
   let connected: { creds: NuvemshopCredentials; apiVersion: string } | undefined;
+  /** Set by onStart when this org's store can carry the storefront widget. */
+  let widgetScriptId: number | undefined;
 
   return {
     name: "Nuvemshop",
@@ -478,6 +495,23 @@ export default defineHayPlugin((globalCtx) => {
           encrypted: true,
           serverOnly: true,
           env: "NUVEMSHOP_OAUTH_CLIENT_SECRET",
+          showWhen: { field: "authMode", equals: "oauth" },
+        },
+        widgetScriptId: {
+          type: "string",
+          label: "Storefront script ID",
+          description: "Set by the Hay.chat server (NUVEMSHOP_WIDGET_SCRIPT_ID). Leave empty.",
+          required: false,
+          env: "NUVEMSHOP_WIDGET_SCRIPT_ID",
+          showWhen: { field: "authMode", equals: "oauth" },
+        },
+        storefrontWidget: {
+          type: "boolean",
+          label: "Show the chat on my store",
+          description:
+            "Adds the Hay.chat widget to your storefront, with no code to paste. Turn it off " +
+            "to remove it.",
+          default: true,
           showWhen: { field: "authMode", equals: "oauth" },
         },
         storeId: {
@@ -773,6 +807,29 @@ export default defineHayPlugin((globalCtx) => {
         throw error;
       }
 
+      // Storefront widget (partner app only: a custom app's token cannot attach
+      // the partner app's script). Never blocks the tools.
+      const scriptId = parseScriptId(ctx.config.getOptional<string | number>("widgetScriptId"));
+      if (mode === "oauth" && scriptId) {
+        widgetScriptId = scriptId;
+        const enabled = ctx.config.getOptional<boolean | string>("storefrontWidget");
+        const wanted =
+          enabled === false || enabled === "false"
+            ? null
+            : widgetParams(ctx.org.id, process.env.HAY_PUBLIC_URL);
+        if (enabled !== false && enabled !== "false" && !wanted) {
+          ctx.logger.warn("Nuvemshop: no public HTTPS URL; storefront widget not installed");
+        } else {
+          void syncStorefrontWidget(scriptsApi(creds, apiVersion), scriptId, wanted)
+            .then((result) => ctx.logger.info("Nuvemshop storefront widget synced", { result }))
+            .catch((error) =>
+              ctx.logger.warn("Nuvemshop: could not sync the storefront widget", {
+                error: error instanceof Error ? error.message : String(error),
+              }),
+            );
+        }
+      }
+
       // Products capability: mirror the catalog into core for `recommend_products`.
       if (ctx.productSource) {
         const productSource = ctx.productSource;
@@ -795,6 +852,20 @@ export default defineHayPlugin((globalCtx) => {
 
     async onDisable(ctx) {
       ctx.logger.info("Nuvemshop plugin disabled for org", { orgId: ctx.org.id });
+      // Disabling the plugin takes the chat off the storefront; a plain restart does not.
+      if (ctx.reason !== "disabled" || !connected || !widgetScriptId) return;
+      try {
+        const result = await syncStorefrontWidget(
+          scriptsApi(connected.creds, connected.apiVersion),
+          widgetScriptId,
+          null,
+        );
+        ctx.logger.info("Nuvemshop storefront widget removed on disable", { result });
+      } catch (error) {
+        ctx.logger.warn("Nuvemshop: could not remove the storefront widget", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     },
   };
 });

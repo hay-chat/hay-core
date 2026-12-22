@@ -30,7 +30,8 @@
     },
     "env": [
       "NUVEMSHOP_OAUTH_CLIENT_ID",
-      "NUVEMSHOP_OAUTH_CLIENT_SECRET"
+      "NUVEMSHOP_OAUTH_CLIENT_SECRET",
+      "NUVEMSHOP_WIDGET_SCRIPT_ID"
     ],
     "network": {
       "egress": [

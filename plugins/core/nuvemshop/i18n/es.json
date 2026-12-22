@@ -93,6 +93,14 @@
       "label": "Secreto de cliente OAuth",
       "description": "Lo define el servidor de Hay.chat. Déjalo vacío."
     },
+    "widgetScriptId": {
+      "label": "ID del script de la tienda",
+      "description": "Lo define el servidor de Hay.chat. Déjalo vacío."
+    },
+    "storefrontWidget": {
+      "label": "Mostrar el chat en mi tienda",
+      "description": "Agrega el widget de Hay.chat a tu tienda, sin pegar código. Desactívalo para quitarlo."
+    },
     "storeId": {
       "label": "ID de la tienda",
       "description": "El ID numérico de tu tienda (el user_id, que se muestra al crear la aplicación a medida)."

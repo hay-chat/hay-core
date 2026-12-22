@@ -93,6 +93,14 @@
       "label": "OAuth client secret",
       "description": "Set by the Hay.chat server. Leave empty."
     },
+    "widgetScriptId": {
+      "label": "Storefront script ID",
+      "description": "Set by the Hay.chat server. Leave empty."
+    },
+    "storefrontWidget": {
+      "label": "Show the chat on my store",
+      "description": "Adds the Hay.chat widget to your storefront, with no code to paste. Turn it off to remove it."
+    },
     "storeId": {
       "label": "Store ID",
       "description": "Your numeric store ID (the store's user_id, shown when creating the custom app)."
