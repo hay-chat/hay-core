@@ -26,6 +26,7 @@
 /server/services/privacy.service.ts @rgrjnr
 /packages/plugin-sdk/sdk/   @rgrjnr
 /packages/server-sdk/       @rgrjnr
+/packages/web/              @rgrjnr
 /packages/react-native/     @rgrjnr
 /webchat/src/               @rgrjnr
 /scripts/                   @rgrjnr
