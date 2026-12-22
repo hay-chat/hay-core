@@ -27,8 +27,11 @@ import { Hay } from "@/utils/api";
 import { isDefinitiveAuthFailure } from "@/utils/session-refresh";
 
 const authStore = useAuthStore();
-const route = useRoute();
 const router = useRouter();
+// Not useRoute(): above <NuxtPage> that only catches up once the next page has
+// rendered. This component hides the page while signed out, so after a logout it
+// would never see the move to /login and would stay on the loading screen.
+const route = router.currentRoute;
 const showRefreshMessage = ref(false);
 const refreshTimer = ref<number | null>(null);
 
@@ -41,7 +44,7 @@ const refresh = (e: Event) => {
 };
 
 // Helper function to check if current route is public
-const isPublicPath = computed(() => route.meta.public === true);
+const isPublicPath = computed(() => route.value.meta.public === true);
 
 // Signed out on a protected page: never render the app around it.
 const awaitingLogin = computed(() => !authStore.isAuthenticated && !isPublicPath.value);
@@ -115,7 +118,7 @@ const initializeAuth = async () => {
   } else {
     // The route middleware skips the first load of a page, and "initialized"
     // survives logout in storage, so a reload after signing out lands here.
-    await router.push({ path: "/login", query: { redirect: route.fullPath } });
+    await router.push({ path: "/login", query: { redirect: route.value.fullPath } });
   }
 };
 
