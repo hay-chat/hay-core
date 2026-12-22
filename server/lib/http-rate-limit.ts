@@ -30,6 +30,13 @@ const HTTP_IP_LIMITS: Array<{ prefix: string; bucket: string; max: number }> = [
   { prefix: "/v1/privacy.cancelRequest", bucket: "link-tokens", max: 120 },
   { prefix: "/oauth/callback", bucket: "oauth-callback", max: 60 },
   { prefix: "/github/callback", bucket: "oauth-callback", max: 60 },
+  // The MCP server and its sign-in. Hosted MCP apps reach Hay from a few
+  // shared addresses, so these stay high; each connection has its own quota
+  // in routes/mcp.ts. The first prefix also covers the dashboard's
+  // mcpConnections procedures, which is harmless at this ceiling.
+  { prefix: "/v1/mcp", bucket: "mcp", max: 3000 },
+  { prefix: "/v1/oauth/", bucket: "mcp-oauth", max: 600 },
+  { prefix: "/.well-known/oauth-", bucket: "mcp-oauth", max: 600 },
 ];
 const WINDOW_SECONDS = 60;
 

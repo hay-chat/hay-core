@@ -10,6 +10,7 @@ import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { createLogger } from "@server/lib/logger";
 import { resolveMcpUser } from "@server/mcp/auth";
 import { handleMcpRequest } from "@server/mcp/server";
+import { rateLimitService } from "@server/services/rate-limit.service";
 import {
   MCP_OAUTH_PATH,
   MCP_PATH,
@@ -37,6 +38,9 @@ import {
  */
 
 const logger = createLogger("mcp");
+
+/** Requests one connection may make per minute, on top of the per-address cap in lib/http-rate-limit.ts. */
+const GRANT_REQUESTS_PER_MINUTE = 300;
 const router = Router();
 
 const PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource";
@@ -117,6 +121,21 @@ router.post(MCP_PATH, bearerAuth, (req: Request, res: Response) => {
     if (!auth || !grant) return unauthorized(res, "Missing access token");
 
     try {
+      const quota = await rateLimitService.checkKeyRateLimit(
+        `mcp:${grant.grantId}`,
+        GRANT_REQUESTS_PER_MINUTE,
+        60,
+      );
+      if (quota.limited) {
+        res.setHeader("Retry-After", "60");
+        res.status(429).json({
+          jsonrpc: "2.0",
+          error: { code: -32000, message: "Too many requests" },
+          id: null,
+        });
+        return;
+      }
+
       const user = await resolveMcpUser(grant);
       await handleMcpRequest(req, res, user, {
         canWrite: auth.scopes.includes(MCP_SCOPES.WRITE),

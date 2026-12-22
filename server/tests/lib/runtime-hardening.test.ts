@@ -92,6 +92,18 @@ describe("httpIpRateLimit", () => {
     checkKeyRateLimit.mockReset();
   });
 
+  it("counts MCP and its sign-in per client IP", async () => {
+    checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
+    for (const path of ["/v1/mcp", "/v1/oauth/token", "/.well-known/oauth-protected-resource"]) {
+      await run(path);
+    }
+    expect(checkKeyRateLimit.mock.calls.map((call) => call[0])).toEqual([
+      "http:mcp:ip:203.0.113.7",
+      "http:mcp-oauth:ip:203.0.113.7",
+      "http:mcp-oauth:ip:203.0.113.7",
+    ]);
+  });
+
   it("counts public widget requests per client IP", async () => {
     checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
     const { next } = await run("/v1/publicConversations.create");
