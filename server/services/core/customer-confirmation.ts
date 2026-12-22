@@ -104,6 +104,38 @@ export function findConfirmation(
   return null;
 }
 
+/** True for the result of a call that was not run because the shopper has to be asked first. */
+export function isConfirmationRequest(result: unknown): boolean {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    (result as { status?: unknown }).status === NEEDS_CONFIRMATION_RESULT_STATUS
+  );
+}
+
+/**
+ * Planner feedback for the rest of a turn in which a call was held for the
+ * shopper's answer. The shopper cannot answer inside the turn, so calling the
+ * same thing again only repeats the refusal.
+ */
+export function confirmationFeedback(toolNames: readonly string[]): string {
+  const names = [...new Set(toolNames)].map((name) => `"${name}"`).join(", ");
+  return (
+    `${names} did not run: the customer has to confirm first, and they cannot answer inside ` +
+    "this turn. A yes they gave earlier does not count. Do not call it again now. Reply to the " +
+    "customer: say exactly what you are about to do (order, items, amount) and ask, once, " +
+    "whether to go ahead."
+  );
+}
+
+/** Tool message for a held call the planner asked for again in the same turn. */
+export function repeatedConfirmationNotice(toolName: string): string {
+  return (
+    `"${toolName}" is waiting for the customer's confirmation and was not run again. ` +
+    "Ask the customer now and end your turn."
+  );
+}
+
 /** What the AI gets back instead of running the action. */
 export function confirmationRequest(toolName: string): Record<string, unknown> {
   return {
@@ -112,8 +144,9 @@ export function confirmationRequest(toolName: string): Record<string, unknown> {
     message:
       "NOT DONE. Before this action, ask the customer to confirm. Say plainly what " +
       "will be done (or requested) with the key details (order, items, amount) and " +
-      "ask if they want you to go ahead. Call this tool again with the same " +
-      "arguments only after the customer clearly says yes. If they say no or are " +
-      "unsure, do not call it.",
+      "ask if they want you to go ahead. Do not call this tool again in this turn: " +
+      "a yes the customer gave before this question does not count. Call it again " +
+      "with the same arguments only after the customer answers this question with " +
+      "a clear yes. If they say no or are unsure, do not call it.",
   };
 }

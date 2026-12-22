@@ -1,5 +1,8 @@
 import {
+  confirmationFeedback,
+  confirmationRequest,
   findConfirmation,
+  isConfirmationRequest,
   needsCustomerConfirmation,
   sameRequest,
 } from "@server/services/core/customer-confirmation";
@@ -68,5 +71,20 @@ describe("findConfirmation", () => {
     expect(findConfirmation([bot, customer, bot, ask("x")], "t", { a: 1 })?.id).toBe("x");
     // The shopper answered, the AI replied, the chat moved on: not a yes any more.
     expect(findConfirmation([customer, bot, customer, bot, ask("x")], "t", { a: 1 })).toBeNull();
+  });
+});
+
+describe("a call held for the shopper's confirmation", () => {
+  it("is recognised from the result the AI gets back, and nothing else is", () => {
+    expect(isConfirmationRequest(confirmationRequest("t"))).toBe(true);
+    expect(isConfirmationRequest({ status: "pending_approval" })).toBe(false);
+    expect(isConfirmationRequest(null)).toBe(false);
+    expect(isConfirmationRequest("needs_customer_confirmation")).toBe(false);
+  });
+
+  it("tells the planner to ask once instead of calling again, naming each tool once", () => {
+    const feedback = confirmationFeedback(["a:cancel", "a:cancel", "a:refund"]);
+    expect(feedback).toContain('"a:cancel", "a:refund" did not run');
+    expect(feedback).toContain("Do not call it again now");
   });
 });
