@@ -50,7 +50,7 @@ export function init(config: HayChatConfig): Promise<void> {
   }
 
   host().HayChat = { ...host().HayChat, config };
-  const src = `${config.baseUrl.replace(/\/+$/, "")}/v1/webchat/widget.js`;
+  const src = `${withoutTrailingSlashes(config.baseUrl)}/v1/webchat/widget.js`;
   loading = new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = src;
@@ -67,6 +67,12 @@ export function init(config: HayChatConfig): Promise<void> {
     document.head.appendChild(script);
   });
   return loading;
+}
+
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
 }
 
 /**
