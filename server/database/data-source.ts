@@ -36,6 +36,9 @@ import { ConversationOutcome } from "./entities/conversation-outcome.entity";
 import { OperatorEventRecord } from "./entities/operator-event.entity";
 import { SitePage } from "./entities/site-page.entity";
 import { ShoppingEvent } from "./entities/shopping-event.entity";
+import { McpOAuthClient } from "./entities/mcp-oauth-client.entity";
+import { McpOAuthAuthorization } from "./entities/mcp-oauth-authorization.entity";
+import { McpOAuthGrant } from "./entities/mcp-oauth-grant.entity";
 import { UserMfa } from "./entities/user-mfa.entity";
 import { UserWebauthnCredential } from "./entities/user-webauthn-credential.entity";
 import { SsoConnection } from "./entities/sso-connection.entity";
@@ -199,6 +202,9 @@ export const AppDataSource = new DataSource({
     OperatorEventRecord,
     SitePage,
     ShoppingEvent,
+    McpOAuthClient,
+    McpOAuthAuthorization,
+    McpOAuthGrant,
     UserMfa,
     UserWebauthnCredential,
     SsoConnection,

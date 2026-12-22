@@ -1088,5 +1088,48 @@
     "saveSuccess": "Tiempos de cierre guardados",
     "saveFailed": "No se pudieron guardar los tiempos de cierre",
     "loadFailed": "No se pudieron cargar los tiempos de cierre"
+  },
+  "mcp": {
+    "title": "Claude y MCP",
+    "description": "Conecta Claude, u otra aplicación de IA, a esta organización mediante el servidor MCP de Hay.chat.",
+    "serverTitle": "Servidor MCP",
+    "serverDescription": "Añade esta dirección como conector personalizado en Claude o en cualquier aplicación compatible con MCP. Inicias sesión y apruebas el acceso; no hay ningún token que copiar.",
+    "serverUrl": "URL del servidor",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "steps": {
+      "add": "Añade la dirección como conector personalizado en la aplicación.",
+      "signIn": "Inicia sesión en Hay.chat y permite el acceso a esta organización.",
+      "ask": "Pídele que lea conversaciones, mejore un playbook, añada un documento o haga una conversación de prueba."
+    },
+    "connectionsTitle": "Aplicaciones conectadas",
+    "connectionsDescription": "Aplicaciones que has conectado a esta organización. Cada una actúa en tu nombre, con tu rol.",
+    "noConnections": "Aún no hay aplicaciones conectadas",
+    "access": {
+      "readWrite": "Lectura y escritura",
+      "readOnly": "Solo lectura"
+    },
+    "connected": "Conectada el {date}",
+    "lastUsed": "Último uso el {date}",
+    "neverUsed": "Aún sin usar",
+    "disconnect": "Desconectar",
+    "disconnectConfirm": "¿Desconectar {name}? Pierde el acceso de inmediato.",
+    "disconnected": "Aplicación desconectada",
+    "consent": {
+      "pageTitle": "Conectar con Hay.chat",
+      "title": "Conectar {client} con Hay.chat",
+      "description": "{client} pide trabajar en {organization} en tu nombre ({email}).",
+      "organization": "Organización",
+      "canRead": "Leer conversaciones, playbooks y documentos de la base de conocimiento",
+      "allowWrite": "Hacer cambios también",
+      "allowWriteHint": "Crear y editar playbooks, añadir documentos y hacer conversaciones de prueba.",
+      "redirectNotice": "Después de permitirlo, volverás a {host}.",
+      "allow": "Permitir",
+      "cancel": "Cancelar",
+      "expiredTitle": "Esta solicitud ha caducado",
+      "expired": "Vuelve a la aplicación e inicia la conexión de nuevo.",
+      "goToDashboard": "Ir al panel",
+      "failed": "No pudimos completar la conexión. Inténtalo de nuevo."
+    }
   }
 }

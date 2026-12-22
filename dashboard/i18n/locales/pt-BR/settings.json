@@ -1088,5 +1088,48 @@
     "saveSuccess": "Tempos de encerramento salvos",
     "saveFailed": "Falha ao salvar os tempos de encerramento",
     "loadFailed": "Falha ao carregar os tempos de encerramento"
+  },
+  "mcp": {
+    "title": "Claude e MCP",
+    "description": "Conecte o Claude, ou outro aplicativo de IA, a esta organização pelo servidor MCP da Hay.chat.",
+    "serverTitle": "Servidor MCP",
+    "serverDescription": "Adicione este endereço como conector personalizado no Claude ou em qualquer aplicativo compatível com MCP. Você entra e aprova o acesso; não há token para copiar.",
+    "serverUrl": "URL do servidor",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "steps": {
+      "add": "Adicione o endereço como conector personalizado no aplicativo.",
+      "signIn": "Entre na Hay.chat e permita o acesso a esta organização.",
+      "ask": "Peça para ler conversas, melhorar um playbook, adicionar um documento ou fazer uma conversa de teste."
+    },
+    "connectionsTitle": "Aplicativos conectados",
+    "connectionsDescription": "Aplicativos que você conectou a esta organização. Cada um age em seu nome, com a sua função.",
+    "noConnections": "Nenhum aplicativo conectado ainda",
+    "access": {
+      "readWrite": "Leitura e escrita",
+      "readOnly": "Somente leitura"
+    },
+    "connected": "Conectado em {date}",
+    "lastUsed": "Último uso em {date}",
+    "neverUsed": "Ainda não usado",
+    "disconnect": "Desconectar",
+    "disconnectConfirm": "Desconectar {name}? O aplicativo perde o acesso na hora.",
+    "disconnected": "Aplicativo desconectado",
+    "consent": {
+      "pageTitle": "Conectar à Hay.chat",
+      "title": "Conectar {client} à Hay.chat",
+      "description": "{client} está pedindo para trabalhar em {organization} em seu nome ({email}).",
+      "organization": "Organização",
+      "canRead": "Ler conversas, playbooks e documentos da base de conhecimento",
+      "allowWrite": "Também fazer alterações",
+      "allowWriteHint": "Criar e editar playbooks, adicionar documentos e fazer conversas de teste.",
+      "redirectNotice": "Depois de permitir, você volta para {host}.",
+      "allow": "Permitir",
+      "cancel": "Cancelar",
+      "expiredTitle": "Esta solicitação expirou",
+      "expired": "Volte ao aplicativo e inicie a conexão de novo.",
+      "goToDashboard": "Ir para o painel",
+      "failed": "Não foi possível concluir a conexão. Tente de novo."
+    }
   }
 }

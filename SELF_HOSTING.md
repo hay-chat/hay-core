@@ -357,7 +357,9 @@ failure can be found with `docker compose logs server | grep <id>`.
   (port 3001) and `dashboard` (port 3000) containers, and route these paths to
   the server, everything else to the dashboard: `/v1`, `/ws`, `/plugins`,
   `/uploads`, `/github`, `/oauth/callback`, `/.well-known/oauth-client`,
-  `/health`. Forward WebSocket upgrades on `/ws` and `/v1/ws`. `selfhost/Caddyfile`
+  `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`
+  (both with anything after them; apps that connect to the MCP server at
+  `/v1/mcp` read them to find the sign-in), `/health`. Forward WebSocket upgrades on `/ws` and `/v1/ws`. `selfhost/Caddyfile`
   is the reference. Hay assumes HTTPS in production. Never route `/internal/*`
   to the server from outside: those endpoints are for the proxy itself.
 - **Help centers behind your own proxy:** send every request for a subdomain of

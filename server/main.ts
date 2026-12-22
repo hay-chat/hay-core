@@ -545,6 +545,10 @@ async function startServer() {
   const wellKnownRouter = await import("@server/routes/well-known");
   server.use(wellKnownRouter.default);
 
+  // MCP server and its OAuth sign-in; before tRPC, which owns the rest of /v1.
+  const mcpRouter = await import("@server/routes/mcp");
+  server.use(mcpRouter.default);
+
   // Initialize plugin system BEFORE creating the router
   try {
     await runAsSystem("plugin manager startup", () => pluginManagerService.initialize());

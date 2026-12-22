@@ -39,7 +39,8 @@
     "billingUsage": "Facturering en gebruik",
     "knowledge": "Kennisbank",
     "quality": "Kwaliteit",
-    "compliance": "Compliance"
+    "compliance": "Compliance",
+    "mcp": "Claude en MCP"
   },
   "user": {
     "status": "Status",

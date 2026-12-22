@@ -1088,5 +1088,48 @@
     "saveSuccess": "Close times saved",
     "saveFailed": "Failed to save the close times",
     "loadFailed": "Failed to load the close times"
+  },
+  "mcp": {
+    "title": "Claude and MCP",
+    "description": "Connect Claude, or another AI app, to this organization through the Hay.chat MCP server.",
+    "serverTitle": "MCP server",
+    "serverDescription": "Add this address as a custom connector in Claude or any app that supports MCP. You sign in and approve access; there is no token to copy.",
+    "serverUrl": "Server URL",
+    "copy": "Copy",
+    "copied": "Copied",
+    "steps": {
+      "add": "Add the address as a custom connector in the app.",
+      "signIn": "Sign in to Hay.chat and allow access for this organization.",
+      "ask": "Ask it to read conversations, improve a playbook, add a document or run a test conversation."
+    },
+    "connectionsTitle": "Connected apps",
+    "connectionsDescription": "Apps you have connected to this organization. Each one acts as you, with your role.",
+    "noConnections": "No apps connected yet",
+    "access": {
+      "readWrite": "Read and write",
+      "readOnly": "Read only"
+    },
+    "connected": "Connected {date}",
+    "lastUsed": "Last used {date}",
+    "neverUsed": "Not used yet",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect {name}? It loses access right away.",
+    "disconnected": "App disconnected",
+    "consent": {
+      "pageTitle": "Connect to Hay.chat",
+      "title": "Connect {client} to Hay.chat",
+      "description": "{client} is asking to work in {organization} as you ({email}).",
+      "organization": "Organization",
+      "canRead": "Read conversations, playbooks and knowledge base documents",
+      "allowWrite": "Also make changes",
+      "allowWriteHint": "Create and edit playbooks, add documents and run test conversations.",
+      "redirectNotice": "After you allow, you are sent back to {host}.",
+      "allow": "Allow",
+      "cancel": "Cancel",
+      "expiredTitle": "This request has expired",
+      "expired": "Go back to the app and start the connection again.",
+      "goToDashboard": "Go to dashboard",
+      "failed": "We couldn't complete the connection. Please try again."
+    }
   }
 }

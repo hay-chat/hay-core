@@ -1088,5 +1088,48 @@
     "saveSuccess": "Sluittijden opgeslagen",
     "saveFailed": "Sluittijden opslaan mislukt",
     "loadFailed": "Sluittijden laden mislukt"
+  },
+  "mcp": {
+    "title": "Claude en MCP",
+    "description": "Koppel Claude, of een andere AI-app, aan deze organisatie via de MCP-server van Hay.chat.",
+    "serverTitle": "MCP-server",
+    "serverDescription": "Voeg dit adres toe als aangepaste connector in Claude of een andere app die MCP ondersteunt. Je logt in en geeft toegang; er is geen token om te kopiëren.",
+    "serverUrl": "Server-URL",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd",
+    "steps": {
+      "add": "Voeg het adres toe als aangepaste connector in de app.",
+      "signIn": "Log in bij Hay.chat en geef toegang tot deze organisatie.",
+      "ask": "Vraag de app om gesprekken te lezen, een playbook te verbeteren, een document toe te voegen of een testgesprek te voeren."
+    },
+    "connectionsTitle": "Gekoppelde apps",
+    "connectionsDescription": "Apps die je aan deze organisatie hebt gekoppeld. Elke app handelt namens jou, met jouw rol.",
+    "noConnections": "Nog geen apps gekoppeld",
+    "access": {
+      "readWrite": "Lezen en schrijven",
+      "readOnly": "Alleen lezen"
+    },
+    "connected": "Gekoppeld op {date}",
+    "lastUsed": "Laatst gebruikt op {date}",
+    "neverUsed": "Nog niet gebruikt",
+    "disconnect": "Ontkoppelen",
+    "disconnectConfirm": "{name} ontkoppelen? De app verliest direct de toegang.",
+    "disconnected": "App ontkoppeld",
+    "consent": {
+      "pageTitle": "Koppelen met Hay.chat",
+      "title": "{client} koppelen aan Hay.chat",
+      "description": "{client} vraagt om namens jou ({email}) te werken in {organization}.",
+      "organization": "Organisatie",
+      "canRead": "Gesprekken, playbooks en kennisbankdocumenten lezen",
+      "allowWrite": "Ook wijzigingen maken",
+      "allowWriteHint": "Playbooks maken en bewerken, documenten toevoegen en testgesprekken voeren.",
+      "redirectNotice": "Nadat je toestemming geeft, ga je terug naar {host}.",
+      "allow": "Toestaan",
+      "cancel": "Annuleren",
+      "expiredTitle": "Dit verzoek is verlopen",
+      "expired": "Ga terug naar de app en start de koppeling opnieuw.",
+      "goToDashboard": "Naar het dashboard",
+      "failed": "De koppeling is niet gelukt. Probeer het opnieuw."
+    }
   }
 }

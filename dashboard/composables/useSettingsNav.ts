@@ -52,6 +52,7 @@ export const SETTINGS_NAV: SettingsSection[] = [
     tabs: [
       { labelKey: "nav.apiTokens", path: "/settings/api-tokens", adminOnly: true },
       { labelKey: "nav.gitConnections", path: "/settings/git-connections", adminOnly: true },
+      { labelKey: "nav.mcp", path: "/settings/mcp" },
     ],
   },
   {

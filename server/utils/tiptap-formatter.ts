@@ -28,7 +28,7 @@ interface InstructionAnalysis {
 export const HANDOFF_MENTION_TYPE = "handoff";
 
 /** Instruction line the handoff step renders into for the planner. */
-const HANDOFF_INSTRUCTION = "**Hand off to a human teammate at this point in the process.**";
+export const HANDOFF_INSTRUCTION = "**Hand off to a human teammate at this point in the process.**";
 
 /** True when the document contains a handoff mention node anywhere in its tree. */
 function containsHandoffMention(node: TiptapNode): boolean {
