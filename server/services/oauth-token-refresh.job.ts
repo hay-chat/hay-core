@@ -12,6 +12,10 @@ const logger = createLogger("oauth-refresh");
  * server outage still leaves many retries before it dies. Tokens stored
  * before `issuedAt` was recorded fall back to the last 15 minutes.
  *
+ * Connections on application-only access (`authState.appGrant`) have no refresh
+ * token to lose, so they are renewed in their last 15 minutes or at any time
+ * after, and connections still waiting to move to it are moved here.
+ *
  * If refreshing still fails within EXPIRY_WARNING of expiry, the instance is
  * marked `token_expiring` so owners and admins are asked to reconnect before
  * the token dies; the next successful refresh clears it.
@@ -36,6 +40,29 @@ export function shouldRefresh(
   const refreshAt = issuedAt + (expiresAt - issuedAt) * REFRESH_AT_LIFETIME_SHARE;
   return now >= refreshAt || expiresAt - now < FALLBACK_THRESHOLD_SECONDS;
 }
+/** Renew an application-only token, expired or not; warn once it has run out. */
+async function renewApplicationToken(organizationId: string, pluginId: string, expiresAt?: number) {
+  try {
+    const renewed = await oauthService.refreshToken(organizationId, pluginId, {
+      onlyIfExpiringWithinSeconds: FALLBACK_THRESHOLD_SECONDS,
+    });
+    if (renewed) {
+      await channelHealthService.markOk(organizationId, pluginId, ["token_expiring"]);
+    }
+  } catch (error) {
+    logger.error({ err: error, organizationId }, `Token renewal failed for plugin ${pluginId}`);
+    // One failed attempt with time left is not worth an email.
+    if (expiresAt !== undefined && expiresAt <= Math.floor(Date.now() / 1000)) {
+      await channelHealthService.markFailing(
+        organizationId,
+        pluginId,
+        "token_expiring",
+        new Date(expiresAt * 1000).toISOString(),
+      );
+    }
+  }
+}
+
 export async function refreshOAuthTokens(): Promise<void> {
   try {
     // Get all plugin instances with OAuth auth_method
@@ -55,6 +82,20 @@ export async function refreshOAuthTokens(): Promise<void> {
         const rawIssuedAt = instance.authState?.credentials?.issuedAt;
         const issuedAt = typeof rawIssuedAt === "number" ? rawIssuedAt : undefined;
         const hasRefreshToken = !!instance.authState?.credentials?.refreshToken;
+
+        if (
+          instance.authState?.appGrant ||
+          oauthService.awaitsApplicationToken(instance.plugin, instance)
+        ) {
+          if (expiresAt === undefined || expiresAt - now < FALLBACK_THRESHOLD_SECONDS) {
+            await renewApplicationToken(
+              instance.organizationId,
+              instance.plugin.pluginId,
+              expiresAt,
+            );
+          }
+          continue;
+        }
         // Plugins can declare a custom refresh strategy (e.g. Instagram's
         // ig_refresh_token) that re-issues from the access token without a
         // refresh_token. Those must still be refreshed before expiry.
