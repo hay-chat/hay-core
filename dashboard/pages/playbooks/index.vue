@@ -136,18 +136,18 @@
 
     <!-- Empty State -->
     <EmptyState
-      v-else-if="filteredPlaybooks.length === 0"
-      :title="searchQuery ? t('empty.noPlaybooksFound') : t('empty.noPlaybooksCreated')"
-      :description="searchQuery ? t('empty.adjustSearch') : t('empty.createFirst')"
+      v-else-if="playbooks.length === 0"
+      :title="isFiltered ? t('empty.noPlaybooksFound') : t('empty.noPlaybooksCreated')"
+      :description="isFiltered ? t('empty.adjustSearch') : t('empty.createFirst')"
       illustration="/bale/playbook.svg"
-      :action="searchQuery ? undefined : t('actions.createFirstPlaybook')"
+      :action="isFiltered ? undefined : t('actions.createFirstPlaybook')"
       @click="router.push('/playbooks/new')"
     />
 
     <!-- Playbooks Grid View -->
     <div v-else-if="viewMode === 'grid'" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       <Card
-        v-for="playbook in paginatedPlaybooks"
+        v-for="playbook in playbooks"
         :key="playbook.id"
         class="hover:shadow-md transition-shadow cursor-pointer"
         :class="{ 'data-settle': isNewPlaybook(playbook.id) }"
@@ -243,7 +243,7 @@
             </thead>
             <tbody>
               <tr
-                v-for="playbook in paginatedPlaybooks"
+                v-for="playbook in playbooks"
                 :key="playbook.id"
                 class="border-b hover:bg-background-secondary cursor-pointer"
                 :class="{ 'data-settle': isNewPlaybook(playbook.id) }"
@@ -296,11 +296,11 @@
 
     <!-- Pagination -->
     <DataPagination
-      v-if="!loading && filteredPlaybooks.length > 0"
+      v-if="!loading && totalPlaybooks > 0"
       :current-page="currentPage"
       :total-pages="totalPages"
       :items-per-page="pageSize"
-      :total-items="filteredPlaybooks.length"
+      :total-items="totalPlaybooks"
       @page-change="handlePageChange"
       @items-per-page-change="handleItemsPerPageChange"
     />
@@ -337,6 +337,7 @@ import {
 } from "lucide-vue-next";
 
 import { useRouter } from "vue-router";
+import { refDebounced } from "@vueuse/core";
 import { useToast } from "~/composables/useToast";
 import type { Playbook } from "~/types/playbook";
 import { HayApi } from "@/utils/api";
@@ -397,31 +398,62 @@ const selectedStatus = ref("");
 const viewMode = ref<"grid" | "table">("grid");
 const { page: currentPage, pageSize, setPage, setPageSize } = usePagination();
 
-// Data from API
+// The list is searched, filtered and paged on the server.
+const debouncedSearch = refDebounced(searchQuery, 300);
+watch([debouncedSearch, selectedStatus], () => {
+  if (currentPage.value !== 1) setPage(1);
+});
+
 const {
-  data: playbooksData,
+  data: listData,
   loading,
   refreshing,
   error: playbooksError,
   keyHash,
-  setData: setPlaybooks,
+  setData: setListData,
 } = useCachedQuery(
-  () => ["playbooks", "list"] as const,
-  async () => (await HayApi.playbooks.list.query()) as Playbook[],
+  () =>
+    [
+      "playbooks",
+      "list",
+      {
+        page: currentPage.value,
+        limit: pageSize.value,
+        search: debouncedSearch.value.trim(),
+        status: selectedStatus.value,
+      },
+    ] as const,
+  async ([, , params]) => {
+    const result = await HayApi.playbooks.list.query({
+      pagination: { page: params.page, limit: params.limit },
+      ...(params.search && { search: { query: params.search } }),
+      ...(params.status && { filters: { status: params.status as PlaybookStatus } }),
+    });
+    return { items: result.items as Playbook[], total: result.pagination.total };
+  },
 );
-const playbooks = computed(() => playbooksData.value ?? []);
-const isNewPlaybook = useNewRows(playbooksData, keyHash);
+const playbooks = computed(() => listData.value?.items ?? []);
+const totalPlaybooks = computed(() => listData.value?.total ?? 0);
+const isNewPlaybook = useNewRows(playbooks, keyHash);
+const isFiltered = computed(() => !!debouncedSearch.value.trim() || !!selectedStatus.value);
+
+const setPlaybooks = (update: (items: Playbook[]) => Playbook[]) =>
+  setListData((list) => ({ ...list, items: update(list.items) }));
 
 watch(playbooksError, (failure) => {
   // With playbooks on screen a failed background refresh stays quiet.
-  if (failure && !playbooksData.value) toast.error(t("toast.loadFailed"));
+  if (failure && !listData.value) toast.error(t("toast.loadFailed"));
 });
 
-// Stats computed from playbooks
+// Counts across every page, for the summary cards.
+const { data: counts, refresh: refreshCounts } = useCachedQuery(
+  () => ["playbooks", "counts"] as const,
+  () => HayApi.playbooks.counts.query(),
+);
+
 const stats = computed(() => {
-  const total = playbooks.value.length;
-  const active = playbooks.value.filter((p) => p.status === "active").length;
-  const _draft = playbooks.value.filter((p) => p.status === "draft").length;
+  const active = counts.value?.active ?? 0;
+  const total = active + (counts.value?.draft ?? 0) + (counts.value?.archived ?? 0);
 
   return {
     total,
@@ -432,32 +464,8 @@ const stats = computed(() => {
   };
 });
 
-// Computed properties
-const filteredPlaybooks = computed(() => {
-  return playbooks.value.filter((playbook) => {
-    const matchesSearch =
-      !searchQuery.value ||
-      playbook.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      (playbook.description &&
-        playbook.description.toLowerCase().includes(searchQuery.value.toLowerCase())) ||
-      (playbook.trigger &&
-        playbook.trigger.toLowerCase().includes(searchQuery.value.toLowerCase()));
-
-    const matchesStatus = !selectedStatus.value || playbook.status === selectedStatus.value;
-
-    return matchesSearch && matchesStatus;
-  });
-});
-
-// Paginated playbooks
-const paginatedPlaybooks = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value;
-  const end = start + pageSize.value;
-  return filteredPlaybooks.value.slice(start, end);
-});
-
 // Total pages
-const totalPages = computed(() => Math.ceil(filteredPlaybooks.value.length / pageSize.value));
+const totalPages = computed(() => Math.ceil(totalPlaybooks.value / pageSize.value));
 
 // Methods
 const _getCategoryLabel = (category: string) => {
@@ -516,6 +524,7 @@ const setPlaybookStatus = async (id: string, status: PlaybookStatus, successMess
   try {
     await HayApi.playbooks.update.mutate({ id, data: { status } });
     setPlaybooks((list) => list.map((p) => (p.id === id ? { ...p, status } : p)));
+    void refreshCounts();
     toast.success(successMessage);
   } catch (error) {
     console.error("Failed to update playbook status:", error);
@@ -554,6 +563,7 @@ const confirmDelete = async () => {
 
     // Remove from local list
     setPlaybooks((list) => list.filter((p) => p.id !== deletedId));
+    void refreshCounts();
 
     toast.success(t("toast.deleteSuccess"));
   } catch (error) {

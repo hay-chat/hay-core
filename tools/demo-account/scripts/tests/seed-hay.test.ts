@@ -199,7 +199,7 @@ function fakeApi(
       calls.push({ kind: "query", path, input });
       const results: Record<string, unknown> = {
         "documents.list": { items: state.documents ?? [], pagination: { hasNext: false } },
-        "playbooks.list": state.playbooks ?? [],
+        "playbooks.list": { items: state.playbooks ?? [], pagination: { hasNext: false } },
         "businessHours.list": [],
         "teamQuestions.getSettings": {
           enabled: false,

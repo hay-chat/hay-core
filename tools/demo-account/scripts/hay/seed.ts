@@ -103,12 +103,11 @@ interface SavedPlaybook {
   actionWarnings?: string[];
 }
 
-async function listAllDocuments(api: TrpcClient): Promise<RemoteDocument[]> {
-  const all: RemoteDocument[] = [];
+/** Every row of a paginated list procedure, read 100 at a time. */
+async function listAll<T>(api: TrpcClient, path: string): Promise<T[]> {
+  const all: T[] = [];
   for (let page = 1; ; page++) {
-    const result = await api.query<ListPage<RemoteDocument>>("documents.list", {
-      pagination: { page, limit: 100 },
-    });
+    const result = await api.query<ListPage<T>>(path, { pagination: { page, limit: 100 } });
     all.push(...result.items);
     if (!result.pagination.hasNext) return all;
   }
@@ -233,7 +232,7 @@ export async function applySeed(
   // ---- knowledge documents
   if (options.steps.has("docs")) {
     log(`Knowledge (${docs.length} documents, ${locale})`);
-    const existing = dryRun ? [] : await listAllDocuments(client);
+    const existing = dryRun ? [] : await listAll<RemoteDocument>(client, "documents.list");
     for (const doc of docs) {
       const match = existing.find((d) => d.title === doc.title);
       if (match && match.content === doc.content && match.status === "published") {
@@ -264,7 +263,7 @@ export async function applySeed(
   // ---- playbooks
   if (options.steps.has("playbooks")) {
     log(`Playbooks (${playbooks.length}, ${options.playbookStatus})`);
-    const existing = dryRun ? [] : await client.query<RemotePlaybook[]>("playbooks.list");
+    const existing = dryRun ? [] : await listAll<RemotePlaybook>(client, "playbooks.list");
     for (const playbook of playbooks) {
       const match = existing.find((p) => p.title === playbook.title);
       const fields = {

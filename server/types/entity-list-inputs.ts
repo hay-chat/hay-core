@@ -5,6 +5,7 @@ import {
   DocumentationStatus,
   DocumentVisibility,
 } from "../entities/document.entity";
+import { PlaybookStatus } from "../database/entities/playbook.entity";
 
 // Document-specific filters
 export const documentFiltersSchema = z
@@ -85,29 +86,32 @@ export const conversationListInputSchema = baseListInputSchema.extend({
 // Playbook-specific filters
 export const playbookFiltersSchema = z
   .object({
-    status: z.enum(["active", "inactive", "draft"]).optional(),
+    status: z.nativeEnum(PlaybookStatus).optional(),
   })
   .optional();
 
-// Playbook list input schema
-export const playbookListInputSchema = baseListInputSchema.extend({
-  filters: playbookFiltersSchema,
-  sorting: z
-    .object({
-      orderBy: z.enum(["created_at", "updated_at", "name", "status"]).default("created_at"),
-      orderDirection: z.enum(["asc", "desc"]).default("desc"),
-    })
-    .prefault({}),
-  search: z
-    .object({
-      query: z.string().optional(),
-      searchFields: z
-        .array(z.enum(["name", "description", "prompt_template"]))
-        .optional()
-        .default(["name", "description"]),
-    })
-    .optional(),
-});
+// Playbook list input schema. Every part has a default, so the input may be left out.
+export const playbookListInputSchema = baseListInputSchema
+  .omit({ include: true, select: true })
+  .extend({
+    filters: playbookFiltersSchema,
+    sorting: z
+      .object({
+        orderBy: z.enum(["created_at", "updated_at", "title", "status"]).default("created_at"),
+        orderDirection: z.enum(["asc", "desc"]).default("desc"),
+      })
+      .prefault({}),
+    search: z
+      .object({
+        query: z.string().max(500).optional(),
+        searchFields: z
+          .array(z.enum(["title", "trigger", "description"]))
+          .min(1)
+          .default(["title", "trigger", "description"]),
+      })
+      .optional(),
+  })
+  .prefault({});
 
 // Message-specific filters
 export const messageFiltersSchema = z
