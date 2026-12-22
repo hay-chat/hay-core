@@ -65,3 +65,9 @@
 - Detection signal: a "stays fast on hostile input" test with repeated unclosed tokens.
 - Prevention rule: bound every repetition in a pattern applied to tenant text (`{1,300}`), and keep a timing test with the worst input next to it.
 
+
+## `useRoute()` above `<NuxtPage>` goes stale when the page is hidden
+
+- Failure mode: `AuthProvider` wraps `<NuxtPage>` and hid it while signed out on a protected page, deciding "protected" from `useRoute().meta`. Above `<NuxtPage>`, Nuxt updates that route only when the next page renders. After a logout the router reached `/login`, the page stayed hidden, the route never caught up, and the app sat on "Loading..." until a refresh.
+- Detection signal: the address bar shows the new page while a wrapper still shows the old state; `router.currentRoute.value.path` differs from `$nuxt._route.path`.
+- Prevention rule: a component that decides whether to render `<NuxtPage>` reads `useRouter().currentRoute`, never `useRoute()`.
