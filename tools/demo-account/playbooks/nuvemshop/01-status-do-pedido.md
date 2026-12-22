@@ -37,7 +37,7 @@ Responda ao pedido de reembolso, não só ao rastreio:
 
 1. Informe os fatos do rastreio com sinceridade (incluindo rastreio parado).
 2. Veja a situação com {{action:nuvemshop_check_refund_status}}.
-3. Confirme com o cliente e registre o pedido de reembolso com {{action:nuvemshop_request_refund}}. A Nuvemshop não movimenta dinheiro: diga que o pedido foi registrado, que **nenhum valor foi devolvido ainda** e que a equipe faz o estorno.
+3. Registre o pedido de reembolso com {{action:nuvemshop_request_refund}}. A ferramenta pede a confirmação do cliente: pergunte uma vez só, com o valor, e chame de novo depois do sim. A Nuvemshop não movimenta dinheiro: diga que o pedido foi registrado, que **nenhum valor foi devolvido ainda** e que a equipe faz o estorno.
 4. Boleto: o estorno é por transferência bancária para uma conta que o cliente informar, em 3 a 5 dias úteis. Não peça dados bancários completos no chat: a equipe combina isso.
 5. Transfira para a equipe. Não dê data para o dinheiro antes da aprovação.
 

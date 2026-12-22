@@ -11,8 +11,8 @@ description: Oferece um cupom de desculpas de uso único de até 10 % para pacot
 
 ## Crie o cupom
 
-1. Ofereça: "Desculpe por isso. Posso te dar um cupom de 10 % para a próxima compra."
-2. Depois do sim, chame {{action:nuvemshop_create_coupon}} com 10 % para o e-mail do cliente.
+1. Chame {{action:nuvemshop_create_coupon}} com 10 % para o e-mail do cliente, sem oferecer antes com as suas palavras.
+2. A ferramenta pede a confirmação do cliente. Ofereça **uma vez só**: "Desculpe por isso. Posso te dar um cupom de 10 % para a próxima compra?" Depois do sim, chame de novo com os mesmos dados.
 3. Passe o código e a validade exatamente como vieram. O cupom vale uma vez e não soma com outros descontos.
 
 ## Acima do limite ou segundo cupom

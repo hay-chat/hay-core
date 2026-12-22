@@ -37,7 +37,7 @@ sabe e oferece passar para a equipe.
 - **Par de Xícaras de Café com Borda Dourada:** porcelana, xícaras de 90 ml com pires. Lavar só à mão,
   não vai ao micro-ondas.
 - **Vaso de Terracota com Prato:** 14 × 13 cm, cabe um vaso de muda de 12 cm, prato incluso.
-  Terracota ou Caiado (Whitewash).
+  Terracota ou Caiado.
 - **Vaso de Grês Pontilhado:** Médio 22 × 20 cm (3,4 kg) ou Grande 30 × 27 cm (5,2 kg). Sem prato.
 - **Trio de Minivasos para Suculentas:** 7, 8 e 9 cm de largura, em sálvia, areia e argila. Encaixam
   um dentro do outro.

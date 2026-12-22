@@ -35,8 +35,10 @@ frost-safe to −5 °C (vases are watertight, no hole); the everyday mug holds 3
 hand-poured in São Paulo, ceramics handmade in Cunha (SP), linen sewn in São Paulo; the oak tray and olive
 wood servers are made in Portugal.
 
-Variant option values (`"Sandalwood"`, `"Large"`) are English in every store, because `ProductVariant.options`
-is not localized. Option names (`Scent` / `Aroma`) are.
+Variant option values (`"Sandalwood"`, `"Large"`) are stored once, in English, because
+`ProductVariant.options` is not localized. The Nuvemshop seed writes them in Brazilian Portuguese
+(`"Sândalo"`, `"Grande"`) from `OPTION_VALUES_PT` in `scripts/nuvemshop/mapping.ts`, and fails on a value
+with no pt-BR name. Option names (`Scent` / `Aroma`) are localized in the catalogue.
 
 ## Regenerating the images
 

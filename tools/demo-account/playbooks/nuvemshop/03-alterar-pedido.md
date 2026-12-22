@@ -1,7 +1,7 @@
 ---
 title: Alterar pedido antes do envio
 trigger: O cliente quer mudar o endereço de entrega ou trocar o aroma ou a cor de uma vela num pedido ainda não enviado
-description: Muda o endereço de entrega de um pedido não enviado depois da confirmação do cliente. Troca de aroma ou cor não tem ferramenta na Nuvemshop, então fica registrada no pedido e vai para a equipe. Cenários CHG-02, CHG-03, HND-04.
+description: Muda o endereço de entrega de um pedido não enviado depois de uma única confirmação do cliente. Troca de aroma ou cor não tem ferramenta na Nuvemshop, então fica registrada no pedido e vai para a equipe. Cenários CHG-02, CHG-03, HND-04.
 ---
 
 ## Confira o pedido
@@ -11,9 +11,10 @@ description: Muda o endereço de entrega de um pedido não enviado depois da con
 
 ## Mudar o endereço
 
-1. Pergunte o que mudou e leia de volta o endereço **completo**: rua e número, complemento, bairro, CEP, cidade, estado. Mantenha o que não mudou e qualquer observação de entrega do pedido.
-2. Depois da confirmação, chame {{action:nuvemshop_update_order_shipping_address}} só com os campos que mudam.
-3. Confirme apenas o que o resultado disser e repita o endereço novo.
+1. Pergunte o que mudou. Mantenha o que não mudou e qualquer observação de entrega do pedido.
+2. Chame {{action:nuvemshop_update_order_shipping_address}} só com os campos que mudam, sem pedir a confirmação antes com as suas palavras.
+3. A ferramenta pede a confirmação do cliente. Pergunte **uma vez só**, lendo de volta o endereço **completo**: rua e número, complemento, bairro, CEP, cidade, estado.
+4. Depois de um sim claro, chame a ação de novo com os mesmos dados. Confirme apenas o que o resultado disser e repita o endereço novo.
 
 ## Trocar aroma ou cor
 

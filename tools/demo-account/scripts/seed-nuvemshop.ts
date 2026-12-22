@@ -72,6 +72,7 @@ export interface SeedOptions {
 interface NsVariant {
   id: number;
   sku?: string | null;
+  values?: Array<Record<string, string>>;
 }
 interface NsProduct {
   id: number;
@@ -163,6 +164,20 @@ export async function seedNuvemshop(options: SeedOptions): Promise<SeededOrder[]
     if (found) {
       log(`  = ${product.handle} (#${found.id})`);
       for (const v of found.variants ?? []) if (v.sku) variantIds.set(v.sku, v.id);
+      // Option values follow the catalogue (e.g. renamed to pt-BR): fix the ones that differ.
+      for (const existing of found.variants ?? []) {
+        const variant = product.variants.find((v) => v.sku === existing.sku);
+        if (!variant || !existing.values) continue;
+        const { values } = variantPayload(product, variant, languages) as {
+          values: Array<Record<string, string>>;
+        };
+        const same = values.every((value, i) =>
+          languages.every((l) => existing.values?.[i]?.[l] === value[l]),
+        );
+        if (same) continue;
+        await ns.write("PUT", `/products/${found.id}/variants/${existing.id}`, { values }, {});
+        log(`  ~ ${variant.sku} option values`);
+      }
       for (const variant of product.variants.filter((v) => !variantIds.has(v.sku))) {
         const created = await ns.write<NsVariant>(
           "POST",
