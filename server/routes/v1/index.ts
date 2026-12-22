@@ -17,6 +17,7 @@ import { setupRouter } from "./setup";
 import { privacyRouter } from "./privacy";
 import { customerPrivacyRouter } from "./customer-privacy";
 import { apiTokensRouter } from "./api-tokens";
+import { mcpConnectionsRouter } from "./mcp-connections";
 import { auditLogsRouter } from "./audit-logs";
 import { webchatRouter } from "./webchat";
 import { pluginApiTrpcRouter } from "./plugin-api/trpc";
@@ -64,6 +65,7 @@ const coreRouters = {
   privacy: privacyRouter,
   customerPrivacy: customerPrivacyRouter,
   apiTokens: apiTokensRouter,
+  mcpConnections: mcpConnectionsRouter,
   auditLogs: auditLogsRouter,
   webchat: webchatRouter,
   pluginApi: pluginApiTrpcRouter,

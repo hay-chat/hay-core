@@ -62,6 +62,8 @@ export type AuditAction =
   | "apikey.create"
   | "apikey.revoke"
   | "apikey.update"
+  | "mcp.connection.create"
+  | "mcp.connection.revoke"
   | "assistant.update"
   | "audit_log.export"
   | "message_feedback.export"
