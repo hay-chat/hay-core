@@ -18,6 +18,10 @@ interface ToolRiskHelper {
   withExternalToolRisk<T extends { name: string }>(tools: T[], spec: ToolRiskSpec | undefined): T[];
 }
 
+interface IdentityHelper {
+  callerIdentity(extra: { _meta?: unknown } | undefined): { trust: string };
+}
+
 interface ToolErrorHelper {
   toolError(code: string, message: string): Error;
   toolErrorResult(err: Error): object;
@@ -26,6 +30,7 @@ interface ToolErrorHelper {
 const requireFromHere = createRequire(import.meta.url);
 const helper = requireFromHere("@hay/plugin-sdk/tool-risk") as ToolRiskHelper;
 const errors = requireFromHere("@hay/plugin-sdk/tool-errors") as ToolErrorHelper;
+const identity = requireFromHere("@hay/plugin-sdk/identity") as IdentityHelper;
 
 /** Throws when a declared category is unknown or the spec is malformed. */
 export function validateToolRiskSpec(spec: ToolRiskSpec | undefined): void {
@@ -50,13 +55,18 @@ export function withExternalToolRisk<T extends { name: string }>(
 
 /**
  * The tool error to answer with, instead of calling a hosted server, when the
- * tool returns customer records; null for any other tool.
+ * tool returns customer records and the caller is not the org's own staff
+ * (`meta` is core's call context); null when the call may go ahead. A hosted
+ * server is never told who the customer is, so only staff, who may see any
+ * record, get its customer lookups.
  */
 export function externalCustomerDataRefusal(
   toolName: string,
   spec: ToolRiskSpec | undefined,
+  meta: unknown,
 ): object | null {
   if (!helper.normalizeToolRiskSpec(spec).customerData.includes(toolName)) return null;
+  if (identity.callerIdentity({ _meta: meta }).trust === "staff") return null;
   return errors.toolErrorResult(
     errors.toolError(
       "PRECONDITION",

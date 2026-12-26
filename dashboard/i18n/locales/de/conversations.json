@@ -189,7 +189,8 @@
       "created": "Erstellt:",
       "updated": "Aktualisiert:",
       "legalHold": "Legal Hold:",
-      "legalHoldNotice": "Diese Konversation ist von der automatischen Anonymisierung durch die Datenaufbewahrung ausgenommen."
+      "legalHoldNotice": "Diese Konversation ist von der automatischen Anonymisierung durch die Datenaufbewahrung ausgenommen.",
+      "legalHoldAdminOnly": "Nur Admins oder Inhaber können einen Legal Hold aufheben."
     },
     "previousConversations": {
       "title": "Frühere Konversationen",

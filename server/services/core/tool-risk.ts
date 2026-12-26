@@ -27,7 +27,8 @@ export const TOOL_CUSTOMER_DATA_META_KEY = "chat.hay/customerData";
 
 /**
  * A tool served by a hosted third-party MCP server. That server is never told
- * who the customer is, so it cannot limit records to them.
+ * who the customer is, so it cannot limit records to them: its customer-data
+ * reads run only for the org's own staff.
  */
 export const TOOL_EXTERNAL_META_KEY = "chat.hay/external";
 

@@ -63,6 +63,7 @@ describe("Stripe tool risk", () => {
       auth: { get: () => ({ methodId: "apiKey", credentials: {} }) },
       config: { get: () => "sk_test_x" },
       mcp: {
+        startLocal: async () => {},
         startExternal: async (opts: any) => {
           options = opts;
         },

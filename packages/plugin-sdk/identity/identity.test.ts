@@ -42,6 +42,41 @@ describe("identity", () => {
   });
 });
 
+describe("Brazilian mobiles stored without the ninth digit", () => {
+  it.each([
+    ["+55 11 98765-4321", "+55 11 8765-4321"],
+    ["+55 11 98765-4321", "(11) 8765-4321"],
+    ["(11) 98765-4321", "+55 11 8765-4321"],
+    ["(11) 98765-4321", "(11) 8765-4321"],
+    ["5511987654321", "551187654321"],
+    ["+55 21 96123-4567", "21 6123-4567"],
+    ["+55 31 97123-4567", "31 7123-4567"],
+    ["+55 41 99123-4567", "41 9123-4567"],
+    // 55 is also an area code.
+    ["+55 55 98765-4321", "(55) 8765-4321"],
+    ["(55) 98765-4321", "+55 55 8765-4321"],
+  ])("matches %s with %s", (a, b) => {
+    expect(samePhone(a, b)).toBe(true);
+    expect(samePhone(b, a)).toBe(true);
+  });
+
+  it.each([
+    ["another area code", "+55 11 98765-4321", "+55 21 8765-4321"],
+    ["another area code, no country code", "(11) 98765-4321", "(21) 8765-4321"],
+    ["no area code on the new form", "98765-4321", "(11) 8765-4321"],
+    ["an inserted digit other than 9", "+55 11 88765-4321", "+55 11 8765-4321"],
+    ["a landline", "+55 11 93765-4321", "+55 11 3765-4321"],
+    ["another line", "+55 11 98765-4321", "+55 11 8765-4320"],
+    ["another country code", "+44 11 98765-4321", "+44 11 8765-4321"],
+    ["another country code on one side", "+45 61 23 45 67", "45 96123-4567"],
+    ["a plus sign without country code 55", "+55 8765-4321", "(55) 98765-4321"],
+    ["an area code containing 0", "10 98765-4321", "10 8765-4321"],
+  ])("does not match %s", (_case, a, b) => {
+    expect(samePhone(a, b)).toBe(false);
+    expect(samePhone(b, a)).toBe(false);
+  });
+});
+
 describe("the verified customer core sends with a tool call", () => {
   const ana = {
     trust: "verified",

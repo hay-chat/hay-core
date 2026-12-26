@@ -77,11 +77,12 @@ function guestContacts(guest) {
 
 /**
  * True when `given` is the guest's whole last name or its final word (accents,
- * case and spacing ignored). Shorter parts such as "da" or "de" do not count.
+ * case and spacing ignored), at least two characters long. Other parts of the
+ * name, such as the "da" in "da Silva", do not count.
  */
 function lastNameMatches(guest, given) {
   const want = normalize(given);
-  if (want.length < 3) return false;
+  if (want.length < 2) return false;
   const last = normalize(guest?.lastName);
   if (last && (last === want || last.split(" ").at(-1) === want)) return true;
   const full = normalize(guest?.fullName).split(" ").filter(Boolean);

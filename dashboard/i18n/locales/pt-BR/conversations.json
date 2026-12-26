@@ -189,7 +189,8 @@
       "created": "Criada em:",
       "updated": "Atualizada em:",
       "legalHold": "Retenção Legal:",
-      "legalHoldNotice": "Esta conversa está isenta da anonimização automática de retenção de dados."
+      "legalHoldNotice": "Esta conversa está isenta da anonimização automática de retenção de dados.",
+      "legalHoldAdminOnly": "Somente um administrador ou proprietário pode remover uma retenção legal."
     },
     "previousConversations": {
       "title": "Conversas Anteriores",

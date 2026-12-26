@@ -106,6 +106,18 @@
     "stripe_api_read": {
       "label": "Look up in Stripe",
       "description": "Read data from the Stripe API"
+    },
+    "stripe_customer_payments": {
+      "label": "Customer's own payments",
+      "description": "Recent payments of the verified customer in the conversation"
+    },
+    "stripe_customer_subscriptions": {
+      "label": "Customer's own subscriptions",
+      "description": "Subscriptions of the verified customer in the conversation"
+    },
+    "stripe_customer_invoices": {
+      "label": "Customer's own invoices",
+      "description": "Recent invoices of the verified customer in the conversation"
     }
   },
   "config": {

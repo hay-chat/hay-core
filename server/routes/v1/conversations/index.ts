@@ -316,13 +316,20 @@ export const conversationsRouter = t.router({
       return listSpam(ctx.organizationId!, input?.limit ?? 100);
     }),
 
-  /** Flag a conversation as spam: never billed, held from the AI. */
+  /**
+   * Flag a conversation as spam: held from the AI and not billed. `chargeKept`
+   * says a resolution that was already billed stays billed (allowance used up).
+   */
   markSpam: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.UPDATE)
     .input(z.object({ conversationId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const { markSpam } = await import("@server/services/spam/spam-review.service");
-      await markSpam(ctx.organizationId!, input.conversationId, ctx.user!.id);
-      return { success: true };
+      const { chargeKept } = await markSpam(
+        ctx.organizationId!,
+        input.conversationId,
+        ctx.user!.id,
+      );
+      return { success: true, chargeKept };
     }),
 
   /** Clear a spam flag; the AI answers again if the shopper is still waiting. */
@@ -1576,6 +1583,8 @@ export const conversationsRouter = t.router({
   /**
    * Set or remove legal hold on a conversation
    * Conversations with legal hold are exempt from automatic data retention anonymization
+   * Anyone who can manage conversations may apply a hold; only a signed-in
+   * admin or owner may remove one.
    */
   setLegalHold: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.MANAGE)
     .input(
@@ -1585,6 +1594,16 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (!input.legalHold) {
+        const role = ctx.user?.getRole();
+        if (ctx.user?.authMethod !== "jwt" || (role !== "admin" && role !== "owner")) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only an organization admin or owner can remove a legal hold",
+          });
+        }
+      }
+
       const { dataRetentionService } = await import("../../../services/data-retention.service");
 
       const conversation = await dataRetentionService.setLegalHold(

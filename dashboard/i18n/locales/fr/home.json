@@ -130,6 +130,7 @@
       "notSpamReengaged": "Retirée du spam. L'IA de Hay.chat y répond maintenant.",
       "markSpam": "Marquer comme spam",
       "markSpamDone": "Marquée comme spam. L'IA de Hay.chat n'y répondra pas.",
+      "markSpamChargeKept": "Marquée comme spam. L'IA de Hay.chat n'y répondra pas. Elle avait déjà été facturée et les exclusions en libre-service de cette période sont épuisées : elle reste comptée jusqu'à l'examen par Hay.chat.",
       "actionFailed": "Impossible de mettre à jour la conversation",
       "sources": {
         "detector": "Détecteur de spam",

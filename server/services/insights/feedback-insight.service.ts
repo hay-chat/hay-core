@@ -166,10 +166,9 @@ export class FeedbackInsightService {
   async enrichPending(limit = 5): Promise<EnrichmentRunResult[]> {
     const [rows]: [Array<{ id: string; enrich_attempts: number }>, number] =
       await AppDataSource.query(
-        `UPDATE insight_issues
-         SET enrich_claimed_until = now() + ($2 || ' milliseconds')::interval,
-             enrich_attempts = enrich_attempts + 1
-         WHERE id IN (
+        // The picked rows are materialized first: as a plain subquery the planner may run
+        // the LIMIT more than once and lease more rows than asked for.
+        `WITH picked AS MATERIALIZED (
            SELECT o.id FROM insight_issues o
            JOIN (
              SELECT id, row_number() OVER (PARTITION BY organization_id ORDER BY created_at) AS rn
@@ -186,7 +185,12 @@ export class FeedbackInsightService {
            LIMIT $1
            FOR UPDATE OF o SKIP LOCKED
          )
-         RETURNING id, enrich_attempts`,
+         UPDATE insight_issues i
+         SET enrich_claimed_until = now() + ($2 || ' milliseconds')::interval,
+             enrich_attempts = i.enrich_attempts + 1
+         FROM picked
+         WHERE i.id = picked.id
+         RETURNING i.id, i.enrich_attempts`,
         [limit, String(LEASE_MS)],
       );
     if (!rows || rows.length === 0) return [];

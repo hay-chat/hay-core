@@ -109,6 +109,7 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
   let baseUrl: string;
   let remote: HttpServer;
   const remoteMethods: string[] = [];
+  const remoteCalls: string[] = [];
 
   beforeAll(async () => {
     // A hosted MCP server that annotates reads itself and leaves writes bare.
@@ -117,6 +118,7 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
       req.on("data", (chunk) => (body += chunk));
       req.on("end", () => {
         remoteMethods.push((JSON.parse(body) as { method: string }).method);
+        remoteCalls.push(body);
         res.setHeader("Content-Type", "application/json");
         res.end(
           JSON.stringify({
@@ -201,6 +203,38 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
     expect(result.isError).toBe(true);
     expect(JSON.parse(result.content[0].text).code).toBe("PRECONDITION");
     expect(remoteMethods).not.toContain("tools/call");
+  });
+
+  const callListCustomers = (customer: unknown) =>
+    fetch(`${baseUrl}/mcp/call-tool`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        toolName: "list_customers",
+        arguments: {},
+        meta: { "chat.hay/customer": customer },
+      }),
+    });
+
+  it.each([
+    ["a verified customer", { trust: "verified", source: "channel", email: "ana@example.com" }],
+    ["an unverified visitor", { trust: "none" }],
+    ["a malformed identity", "staff"],
+  ])("does not call a hosted customer-data tool for %s", async (_who, customer) => {
+    remoteMethods.length = 0;
+    const response = await callListCustomers(customer);
+    const result = (await response.json()) as { isError: boolean; content: [{ text: string }] };
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text).code).toBe("PRECONDITION");
+    expect(remoteMethods).not.toContain("tools/call");
+  });
+
+  it("calls a hosted customer-data tool for the org's own staff, without the identity", async () => {
+    remoteMethods.length = 0;
+    remoteCalls.length = 0;
+    await callListCustomers({ trust: "staff" });
+    expect(remoteMethods).toContain("tools/call");
+    expect(JSON.stringify(remoteCalls)).not.toContain("chat.hay/customer");
   });
 });
 

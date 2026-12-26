@@ -5,7 +5,43 @@
  * tickets, and other CRM objects through HubSpot's Model Context Protocol server.
  */
 
-import { defineHayPlugin } from "@hay/plugin-sdk";
+import { defineHayPlugin, type ToolRiskSpec } from "@hay/plugin-sdk";
+
+const LOOKUPS = [
+  "hubspot_search_contacts",
+  "hubspot_search_companies",
+  "hubspot_get_active_contacts",
+  "hubspot_get_active_companies",
+  "hubspot_get_company_activity",
+  "hubspot_get_recent_engagements",
+  "hubspot_get_deals",
+  "hubspot_get_tickets",
+  "hubspot_get_products",
+  "hubspot_get_quotes",
+  "hubspot_get_invoices",
+];
+
+/**
+ * Risk class of the hosted HubSpot MCP tools this plugin lists (i18n/en.json).
+ * Only this declaration classifies them; a tool it does not name is held as an
+ * unclassified write.
+ *
+ * Every lookup returns CRM records of any contact or company, and a hosted
+ * server is not told who the customer is, so all of them are customer data:
+ * core runs them only for the org's own staff (the playground and test runs),
+ * never in a customer conversation. Writes change any CRM record by id, so
+ * they are always held for approval.
+ */
+export const HUBSPOT_TOOL_RISK: ToolRiskSpec = {
+  read: LOOKUPS,
+  customerData: LOOKUPS,
+  write: {
+    hubspot_create_contact: "destructive",
+    hubspot_create_company: "destructive",
+    hubspot_update_contact: "destructive",
+    hubspot_update_company: "destructive",
+  },
+};
 
 export default defineHayPlugin((globalCtx) => ({
   name: "HubSpot",
@@ -137,6 +173,7 @@ export default defineHayPlugin((globalCtx) => ({
           const token = ctx.auth.get()?.credentials.accessToken;
           return typeof token === "string" && token ? { Authorization: `Bearer ${token}` } : {};
         },
+        toolRisk: HUBSPOT_TOOL_RISK,
       });
 
       ctx.logger.info("HubSpot MCP server connected successfully");

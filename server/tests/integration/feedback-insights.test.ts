@@ -283,6 +283,7 @@ describe("feedback → insight issues (D3-9)", () => {
 
   it("shares each enrichment batch between organizations, oldest first within one", async () => {
     const enrich = jest.spyOn(feedbackInsightService, "enrich").mockResolvedValue(null);
+    const created: string[] = [];
     try {
       // Dated far back so rows left by other suites cannot come first.
       const pending = async (organization_id: string, minute: number) => {
@@ -300,6 +301,7 @@ describe("feedback → insight issues (D3-9)", () => {
           }),
         );
         await issues().update({ id }, { created_at: new Date(Date.UTC(2000, 0, 1, 0, minute)) });
+        created.push(id);
         return id;
       };
       const busy: string[] = [];
@@ -316,6 +318,8 @@ describe("feedback → insight issues (D3-9)", () => {
       expect(enrich.mock.calls.map(([id]) => id).sort()).toEqual(busy.slice(4, 9).sort());
     } finally {
       enrich.mockRestore();
+      // Left behind, these back-dated rows would come first in every later run.
+      if (created.length) await issues().delete(created);
     }
   });
 

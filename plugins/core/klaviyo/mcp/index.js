@@ -130,7 +130,7 @@ function fail(err) {
 }
 
 // ---------------------------------------------------------------------------
-// Who may read what
+// Who may read and change what
 // ---------------------------------------------------------------------------
 
 /** Marketing data belongs to the store: only its team may open or change it. */
@@ -154,6 +154,20 @@ function refuseSearchArgs(args, names) {
     throw toolError(
       "PRECONDITION",
       `Only the verified customer's own records can be looked up. Leave ${names.join(", ")} out.`,
+    );
+  }
+}
+
+/** Profile attributes that say whose profile it is. */
+const IDENTIFIER_KEYS = ["email", "phone_number", "external_id", "anonymous_id", "_kx"];
+
+/** Refuse the identifiers a shopper may not choose. */
+function refuseIdentifiers(attributes, names) {
+  const given = names.filter((name) => attributes[name] !== undefined);
+  if (given.length) {
+    throw toolError(
+      "PRECONDITION",
+      `Only the verified customer's own profile can be changed. Leave ${given.join(", ")} out.`,
     );
   }
 }
@@ -509,8 +523,24 @@ Returns "Success" if successful. Raises an error if unsuccessful.`,
       ),
     metric: z.record(z.any()).describe("Metric reference. Must include `name`."),
   },
-  async ({ event, profile, metric }) => {
+  async ({ event, profile: askedProfile, metric }, extra) => {
     try {
+      let profile = askedProfile;
+      const identity = callerIdentity(extra);
+      if (identity.trust !== "staff") {
+        const attributes = askedProfile.attributes ?? askedProfile;
+        const own = lookupFor(identity, {
+          email: attributes.email,
+          phone: attributes.phone_number,
+        });
+        const otherKeys = ["id", "external_id", "anonymous_id", "_kx"];
+        refuseIdentifiers(askedProfile, otherKeys);
+        refuseIdentifiers(attributes, otherKeys);
+        profile = {
+          type: "profile",
+          attributes: own.email ? { email: own.email } : { phone_number: own.phone },
+        };
+      }
       await klaviyoApi("POST", "/events/", {
         body: {
           data: {
@@ -815,10 +845,22 @@ You can view and edit a profile in the Klaviyo UI at https://www.klaviyo.com/pro
         "Profile `attributes` per Klaviyo's API. Must include at least one of `email`, `phone_number`, or `external_id`. See https://developers.klaviyo.com/en/reference/create_profile.",
       ),
   },
-  async ({ profileData }) => {
+  async ({ profileData }, extra) => {
     try {
+      let attributes = profileData;
+      const identity = callerIdentity(extra);
+      if (identity.trust !== "staff") {
+        const own = lookupFor(identity, {
+          email: profileData.email,
+          phone: profileData.phone_number,
+        });
+        refuseIdentifiers(profileData, ["external_id", "anonymous_id", "_kx"]);
+        attributes = { ...profileData };
+        if (own.email) attributes.email = own.email;
+        if (own.phone) attributes.phone_number = own.phone;
+      }
       const response = await klaviyoApi("POST", "/profiles/", {
-        body: { data: { type: "profile", attributes: profileData } },
+        body: { data: { type: "profile", attributes } },
       });
       cleanResult(response.data);
       return ok(response);
@@ -843,8 +885,16 @@ You can view and edit a profile in the Klaviyo UI at https://www.klaviyo.com/pro
         "Patch operations to apply to custom properties. See https://developers.klaviyo.com/en/reference/update_profile.",
       ),
   },
-  async ({ profileId, profileUpdateData, patchProperties }) => {
+  async ({ profileId, profileUpdateData, patchProperties }, extra) => {
     try {
+      const identity = callerIdentity(extra);
+      if (identity.trust !== "staff") {
+        // Refuse a caller nobody verified before anything is fetched.
+        lookupFor(identity);
+        refuseIdentifiers(profileUpdateData, IDENTIFIER_KEYS);
+        const current = await klaviyoApi("GET", `/profiles/${profileId}/`);
+        assertOwnsRecord(identity, profileContacts(current.data));
+      }
       const body = {
         data: {
           type: "profile",
@@ -1039,6 +1089,34 @@ You can view and edit a segment in the Klaviyo UI at https://www.klaviyo.com/lis
 // Subscriptions
 // ---------------------------------------------------------------------------
 
+/**
+ * The email/phone a marketing consent change applies to: what staff asked for,
+ * otherwise the verified customer's own.
+ */
+function subscriptionContact(extra, { channels, profileId, emailAddress, phoneNumber }) {
+  const identity = callerIdentity(extra);
+  if (identity.trust === "staff") {
+    return { email: emailAddress || null, phone_number: phoneNumber || null };
+  }
+  const own = lookupFor(identity, { email: emailAddress, phone: phoneNumber });
+  if (profileId) {
+    throw toolError(
+      "PRECONDITION",
+      "Only the verified customer's own subscriptions can be changed. Leave profileId out.",
+    );
+  }
+  if ((channels.includes("email") && !own.email) || (channels.includes("sms") && !own.phone)) {
+    throw toolError(
+      "PRECONDITION",
+      "The verified customer has no contact on file for that channel; hand the conversation to the team.",
+    );
+  }
+  return {
+    email: own.email || null,
+    phone_number: channels.includes("sms") ? own.phone : null,
+  };
+}
+
 server.tool(
   "subscribe_profile_to_marketing",
   `Subscribe a profile to marketing for a given channel. Returns "Success" if successful.`,
@@ -1051,11 +1129,27 @@ server.tool(
     profileId: idSchema("profileId")
       .optional()
       .describe("Optional profile ID if it already exists."),
-    emailAddress: z.string().optional().describe("Required if the email channel is included."),
-    phoneNumber: z.string().optional().describe("Required if the sms channel is included."),
+    emailAddress: z
+      .string()
+      .optional()
+      .describe(
+        "Required for the email channel when staff; otherwise the verified customer's own is used.",
+      ),
+    phoneNumber: z
+      .string()
+      .optional()
+      .describe(
+        "Required for the sms channel when staff; otherwise the verified customer's own is used.",
+      ),
   },
-  async ({ channels, listId, profileId, emailAddress, phoneNumber }) => {
+  async ({ channels, listId, profileId, emailAddress, phoneNumber }, extra) => {
     try {
+      const contact = subscriptionContact(extra, {
+        channels,
+        profileId,
+        emailAddress,
+        phoneNumber,
+      });
       const subscriptions = {};
       for (const c of channels) {
         subscriptions[c] = { marketing: { consent: "SUBSCRIBED" } };
@@ -1063,8 +1157,7 @@ server.tool(
       const profileAttributes = {
         id: profileId || null,
         subscriptions,
-        email: emailAddress || null,
-        phone_number: phoneNumber || null,
+        ...contact,
       };
       const data = {
         type: "profile-subscription-bulk-create-job",
@@ -1095,20 +1188,27 @@ server.tool(
       .min(1)
       .describe("Channels to unsubscribe."),
     listId: idSchema("listId").optional().describe("Optional list to unsubscribe from."),
-    emailAddress: z.string().optional().describe("Required if the email channel is included."),
-    phoneNumber: z.string().optional().describe("Required if the sms channel is included."),
+    emailAddress: z
+      .string()
+      .optional()
+      .describe(
+        "Required for the email channel when staff; otherwise the verified customer's own is used.",
+      ),
+    phoneNumber: z
+      .string()
+      .optional()
+      .describe(
+        "Required for the sms channel when staff; otherwise the verified customer's own is used.",
+      ),
   },
-  async ({ channels, listId, emailAddress, phoneNumber }) => {
+  async ({ channels, listId, emailAddress, phoneNumber }, extra) => {
     try {
+      const contact = subscriptionContact(extra, { channels, emailAddress, phoneNumber });
       const subscriptions = {};
       for (const c of channels) {
         subscriptions[c] = { marketing: { consent: "UNSUBSCRIBED" } };
       }
-      const profileAttributes = {
-        subscriptions,
-        email: emailAddress || null,
-        phone_number: phoneNumber || null,
-      };
+      const profileAttributes = { subscriptions, ...contact };
       const data = {
         type: "profile-subscription-bulk-delete-job",
         attributes: {

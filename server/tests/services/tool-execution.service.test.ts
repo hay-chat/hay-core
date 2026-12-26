@@ -742,6 +742,25 @@ describe("ToolExecutionService tool governance", () => {
     expect(mockCallTool).not.toHaveBeenCalled();
   });
 
+  it("refuses a customer-data read on an external server for an unverified visitor", async () => {
+    mockGetToolRisk.mockResolvedValue({ ...LOOKUP_RISK, external: true });
+    mockResolveIdentity.mockResolvedValue({ trust: "none" });
+    const res = await new ToolExecutionService().handleToolExecution(makeConversation(), lookup);
+
+    expect(res).toMatchObject({ success: false, result: { status: "identity_required" } });
+    expect(mockCallTool).not.toHaveBeenCalled();
+  });
+
+  it("runs a customer-data read on an external server for the org's own staff", async () => {
+    mockGetToolRisk.mockResolvedValue({ ...LOOKUP_RISK, external: true });
+    mockResolveIdentity.mockResolvedValue({ trust: "staff" });
+    mockCallTool.mockResolvedValue({ content: [{ type: "text", text: "[]" }] });
+    const res = await new ToolExecutionService().handleToolExecution(makeConversation(), lookup);
+
+    expect(res.success).toBe(true);
+    expect(mockCallTool.mock.calls[0][2]).toEqual({ "chat.hay/customer": { trust: "staff" } });
+  });
+
   it("refuses a tool the conversation's playbook does not enable", async () => {
     const conversation = Object.assign(makeConversation(), { enabled_tools: ["shop:get_order"] });
     const res = await new ToolExecutionService().handleToolExecution(conversation, {

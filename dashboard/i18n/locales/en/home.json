@@ -130,6 +130,7 @@
       "notSpamReengaged": "Moved out of spam. Hay.chat's AI is answering now.",
       "markSpam": "Mark as spam",
       "markSpamDone": "Marked as spam. Hay.chat's AI won't answer it.",
+      "markSpamChargeKept": "Marked as spam. Hay.chat's AI won't answer it. It was already billed and this period's self-serve exclusions are used up, so it stays counted until Hay.chat reviews it.",
       "actionFailed": "Couldn't update the conversation",
       "sources": {
         "detector": "Spam detector",

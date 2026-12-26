@@ -849,7 +849,8 @@ export class PluginHttpServer {
     this.app.post("/mcp/call-tool", async (req: Request, res: Response): Promise<void> => {
       try {
         // `meta` is core-owned call context (the verified customer). Only
-        // local servers get it; it is never sent to an external server.
+        // local servers get it; it is never sent to an external server, where
+        // it only decides whether a customer-data lookup may run (staff only).
         const { toolName, arguments: toolArgs, meta } = req.body;
 
         if (!toolName || typeof toolName !== "string") {
@@ -945,7 +946,7 @@ export class PluginHttpServer {
             });
           }
         } else if (targetServer.type === "external" && targetServer.options) {
-          const refusal = externalCustomerDataRefusal(toolName, targetServer.toolRisk);
+          const refusal = externalCustomerDataRefusal(toolName, targetServer.toolRisk, meta);
           if (refusal) {
             res.json(refusal);
             return;

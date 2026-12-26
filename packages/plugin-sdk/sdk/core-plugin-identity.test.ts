@@ -12,7 +12,7 @@ const CORE = resolve(__dirname, "../../../plugins/core");
 
 /** Plugins exempt from the helper, and why. */
 const EXEMPT: Record<string, string> = {
-  stripe: "external server, core refuses",
+  hubspot: "hosted server only: core runs its customer-data tools for staff alone",
 };
 
 const SKIPPED_DIRS = new Set(["node_modules", "dist", "test", "tests", "__tests__"]);

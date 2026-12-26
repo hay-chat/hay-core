@@ -189,7 +189,8 @@
       "created": "Created:",
       "updated": "Updated:",
       "legalHold": "Legal Hold:",
-      "legalHoldNotice": "This conversation is exempt from automatic data retention anonymization."
+      "legalHoldNotice": "This conversation is exempt from automatic data retention anonymization.",
+      "legalHoldAdminOnly": "Only an admin or owner can remove a legal hold."
     },
     "previousConversations": {
       "title": "Previous Conversations",

@@ -106,6 +106,18 @@
     "stripe_api_read": {
       "label": "Consultar Stripe",
       "description": "Lê dados da API do Stripe"
+    },
+    "stripe_customer_payments": {
+      "label": "Pagamentos do próprio cliente",
+      "description": "Pagamentos recentes do cliente verificado na conversa"
+    },
+    "stripe_customer_subscriptions": {
+      "label": "Assinaturas do próprio cliente",
+      "description": "Assinaturas do cliente verificado na conversa"
+    },
+    "stripe_customer_invoices": {
+      "label": "Faturas do próprio cliente",
+      "description": "Faturas recentes do cliente verificado na conversa"
     }
   },
   "config": {

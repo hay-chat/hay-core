@@ -914,12 +914,15 @@
                   </div>
                   <Switch
                     :model-value="conversation?.legal_hold ?? false"
-                    :disabled="isUpdatingLegalHold"
+                    :disabled="isUpdatingLegalHold || legalHoldRemovalLocked"
                     @update:model-value="toggleLegalHold"
                   />
                 </div>
                 <p v-if="conversation?.legal_hold" class="text-xs text-amber-600">
                   {{ $t("conversations.conversationDetails.legalHoldNotice") }}
+                </p>
+                <p v-if="legalHoldRemovalLocked" class="text-xs text-neutral-muted">
+                  {{ $t("conversations.conversationDetails.legalHoldAdminOnly") }}
                 </p>
               </CardContent>
             </Card>
@@ -1602,6 +1605,11 @@ const shouldShowTimestamp = (list: DisplayMessage[] | undefined, index: number):
   return true;
 };
 
+// Anyone who can manage conversations applies a hold; removing one is for admins and owners.
+const legalHoldRemovalLocked = computed(
+  () => Boolean(conversation.value?.legal_hold) && !userStore.isAdmin,
+);
+
 // Legal hold toggle handler
 const toggleLegalHold = async (newValue: boolean) => {
   if (!conversation.value?.id || isUpdatingLegalHold.value) return;
@@ -1710,8 +1718,11 @@ const markSpam = async () => {
   const toast = useToast();
   isMarkingSpam.value = true;
   try {
-    await HayApi.conversations.markSpam.mutate({ conversationId: conversation.value.id });
-    toast.success(t("home.spam.markSpamDone"));
+    const { chargeKept } = await HayApi.conversations.markSpam.mutate({
+      conversationId: conversation.value.id,
+    });
+    if (chargeKept) toast.warning(t("home.spam.markSpamChargeKept"));
+    else toast.success(t("home.spam.markSpamDone"));
     await fetchConversation();
   } catch {
     toast.error(t("home.spam.actionFailed"));

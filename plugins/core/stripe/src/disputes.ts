@@ -124,13 +124,13 @@ function normalizeStatus(status: string): DisputeStatusName {
   return "closed";
 }
 
-function majorUnits(amount: unknown, currency: string | undefined): string | undefined {
+export function majorUnits(amount: unknown, currency: string | undefined): string | undefined {
   if (typeof amount !== "number") return undefined;
   if (currency && ZERO_DECIMAL.has(currency.toLowerCase())) return String(amount);
   return (amount / 100).toFixed(2);
 }
 
-const iso = (unix: unknown) =>
+export const iso = (unix: unknown) =>
   typeof unix === "number" && unix > 0 ? new Date(unix * 1000).toISOString() : undefined;
 
 const str = (value: unknown) =>

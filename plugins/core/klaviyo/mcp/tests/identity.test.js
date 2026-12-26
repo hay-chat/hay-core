@@ -53,7 +53,7 @@ beforeEach(() => {
   replies = {};
   global.fetch = async (input, init) => {
     const url = new URL(String(input));
-    calls.push({ url, method: init.method });
+    calls.push({ url, method: init.method, body: init.body && JSON.parse(init.body) });
     const data = replies[url.pathname] ?? [];
     return { ok: true, status: 200, text: async () => JSON.stringify({ data }) };
   };
@@ -218,15 +218,128 @@ describe("ids must be Klaviyo ids", () => {
   });
 });
 
-describe("profile writes are open to shoppers", () => {
-  it.each([
-    ["create_event", { event: {}, profile: {}, metric: { name: "x" } }],
-    ["create_profile", { profileData: { email: "ana@example.com" } }],
-    ["update_profile", { profileId: "P1", profileUpdateData: {} }],
-    ["subscribe_profile_to_marketing", { channels: ["email"], emailAddress: "ana@example.com" }],
-    ["unsubscribe_profile_from_marketing", { channels: ["email"], emailAddress: "a@b.co" }],
-  ])("%s still calls Klaviyo", async (name, args) => {
+const WRITES = [
+  ["create_event", { event: {}, profile: {}, metric: { name: "x" } }],
+  ["create_profile", { profileData: { email: "ana@example.com" } }],
+  ["update_profile", { profileId: "P1", profileUpdateData: {} }],
+  ["subscribe_profile_to_marketing", { channels: ["email"], emailAddress: "ana@example.com" }],
+  ["unsubscribe_profile_from_marketing", { channels: ["email"], emailAddress: "ana@example.com" }],
+];
+
+/** The JSON bodies of the writes sent to Klaviyo. */
+const sent = () => calls.filter((c) => c.method !== "GET").map((c) => c.body.data);
+const sentProfile = () => sent()[0].attributes.profiles.data[0].attributes;
+
+describe("profile writes are the verified customer's own", () => {
+  it.each(WRITES)("%s needs a verified customer", async (name, args) => {
     const res = await call(name, args, NOBODY);
+    expect(res.text).toContain("PRECONDITION");
+    expect(res.text).toContain("not verified");
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["create_event", { event: {}, profile: { id: "P2" }, metric: { name: "x" } }],
+    [
+      "create_event",
+      {
+        event: {},
+        profile: { type: "profile", attributes: { email: "other@example.com" } },
+        metric: { name: "x" },
+      },
+    ],
+    [
+      "create_event",
+      { event: {}, profile: { attributes: { external_id: "x" } }, metric: { name: "x" } },
+    ],
+    ["create_profile", { profileData: { email: "other@example.com" } }],
+    ["create_profile", { profileData: { phone_number: "+5511987654321" } }],
+    ["create_profile", { profileData: { external_id: "x" } }],
+    ["update_profile", { profileId: "P1", profileUpdateData: { email: "other@example.com" } }],
+    ["update_profile", { profileId: "P1", profileUpdateData: { phone_number: "+5511987654321" } }],
+    ["update_profile", { profileId: "P1", profileUpdateData: { external_id: "x" } }],
+    ["subscribe_profile_to_marketing", { channels: ["email"], emailAddress: "other@example.com" }],
+    ["subscribe_profile_to_marketing", { channels: ["email"], profileId: "P2" }],
+    ["subscribe_profile_to_marketing", { channels: ["sms"] }],
+    [
+      "unsubscribe_profile_from_marketing",
+      { channels: ["email"], emailAddress: "other@example.com" },
+    ],
+    ["unsubscribe_profile_from_marketing", { channels: ["sms"], phoneNumber: "+5511987654321" }],
+  ])("%s refuses identifiers that are not the customer's: %j", async (name, args) => {
+    replies["/api/profiles/P1/"] = MINE;
+    const res = await call(name, args, ANA);
+    expect(res.text).toContain("PRECONDITION");
+    expect(sent()).toHaveLength(0);
+  });
+
+  it("update_profile does not change another customer's profile", async () => {
+    replies["/api/profiles/P2/"] = OTHER;
+    const res = await call(
+      "update_profile",
+      { profileId: "P2", profileUpdateData: { first_name: "A" } },
+      ANA,
+    );
+    expect(res.text).toContain("PRECONDITION");
+    expect(res.text).not.toContain("other@example.com");
+    expect(sent()).toHaveLength(0);
+  });
+
+  it("update_profile changes the customer's own profile", async () => {
+    replies["/api/profiles/P1/"] = MINE;
+    const res = await call(
+      "update_profile",
+      { profileId: "P1", profileUpdateData: { first_name: "Ana" } },
+      ANA,
+    );
+    expect(res.isError).toBe(false);
+    expect(calls.map((c) => c.method)).toEqual(["GET", "PATCH"]);
+    expect(sent()[0].attributes).toEqual({ first_name: "Ana" });
+  });
+
+  it("create_profile uses the verified contact", async () => {
+    const res = await call("create_profile", { profileData: { first_name: "Ana" } }, ANA);
+    expect(res.isError).toBe(false);
+    expect(sent()[0].attributes).toEqual({ first_name: "Ana", email: "ana@example.com" });
+  });
+
+  it.each(["subscribe_profile_to_marketing", "unsubscribe_profile_from_marketing"])(
+    "%s acts on the verified contact when none is given",
+    async (name) => {
+      const res = await call(name, { channels: ["email"] }, ANA);
+      expect(res.isError).toBe(false);
+      expect(sentProfile()).toMatchObject({ email: "ana@example.com", phone_number: null });
+    },
+  );
+
+  it("sends the verified phone for sms", async () => {
+    const res = await call(
+      "unsubscribe_profile_from_marketing",
+      { channels: ["sms"], phoneNumber: "11 98765-4321" },
+      { ...ANA, email: null, phone: "+5511987654321" },
+    );
+    expect(res.isError).toBe(false);
+    expect(sentProfile()).toMatchObject({ email: null, phone_number: "+5511987654321" });
+  });
+
+  it("create_event is recorded on the verified contact", async () => {
+    const res = await call(
+      "create_event",
+      {
+        event: { properties: {} },
+        profile: { type: "profile", attributes: { email: "ANA@example.com" } },
+        metric: { name: "x" },
+      },
+      ANA,
+    );
+    expect(res.isError).toBe(false);
+    expect(sent()[0].attributes.profile).toEqual({
+      data: { type: "profile", attributes: { email: "ana@example.com" } },
+    });
+  });
+
+  it.each(WRITES)("%s runs for staff with what they asked", async (name, args) => {
+    const res = await call(name, args, STAFF);
     expect(res.isError).toBe(false);
     expect(calls).toHaveLength(1);
   });

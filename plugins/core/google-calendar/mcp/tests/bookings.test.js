@@ -84,7 +84,8 @@ describe("create_booking", () => {
         private: {
           hayBooking: "1",
           hayAttendeeEmail: "ana@example.com",
-          hayAttendeePhone: "12345678",
+          hayAttendeePhone: "351912345678",
+          hayAttendeePhoneKey: "12345678",
         },
       },
     });
@@ -319,8 +320,46 @@ describe("list_bookings", () => {
       .map((c) => c.query.getAll("privateExtendedProperty")[1]);
     expect(filters.sort()).toEqual([
       "hayAttendeeEmail=ana@example.com",
-      "hayAttendeePhone=12345678",
+      "hayAttendeePhoneKey=12345678",
     ]);
+  });
+
+  const phoneBooking = (stored) =>
+    ourEvent({
+      attendees: [],
+      extendedProperties: {
+        private: { hayBooking: "1", hayAttendeePhone: stored, hayAttendeePhoneKey: "12345678" },
+      },
+    });
+  const byPhone = (phone) => asVerified(null, { phone });
+
+  it.each([
+    ["351912345678", "+351 912 345 678"],
+    ["351912345678", "912 345 678"],
+    ["912345678", "+351 912 345 678"],
+  ])("matches a booking tagged %s for the verified phone %s", async (stored, phone) => {
+    mockFetch([calendarRoute, listRoute([phoneBooking(stored)])]);
+    const { data } = await server.call("list_bookings", {}, byPhone(phone));
+    expect(data.bookings).toHaveLength(1);
+  });
+
+  it("does not match another number that only shares its last 8 digits", async () => {
+    mockFetch([calendarRoute, listRoute([phoneBooking("351912345678")])]);
+    const { data } = await server.call("list_bookings", {}, byPhone("+44 7712 345 678"));
+    expect(data.bookings).toEqual([]);
+  });
+
+  it("refuses that other number the appointment by id too", async () => {
+    mockFetch([
+      calendarRoute,
+      { path: `${EVENTS}/evt12345`, reply: () => phoneBooking("351912345678") },
+    ]);
+    const { data } = await server.call(
+      "get_booking",
+      { bookingUid: "evt12345" },
+      byPhone("+44 7712 345 678"),
+    );
+    expect(data.code).toBe("PRECONDITION");
   });
 
   it("drops events without this plugin's tag even if Google returned them", async () => {

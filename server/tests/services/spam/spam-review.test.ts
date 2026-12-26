@@ -17,7 +17,9 @@ jest.mock("@server/services/orchestrator-queue.service", () => ({
   orchestratorQueueService: { enqueue: mockEnqueue },
 }));
 
-const mockMarkOutcomes = jest.fn<(...args: unknown[]) => Promise<number>>(async () => 1);
+const mockMarkOutcomes = jest.fn<
+  (...args: unknown[]) => Promise<{ rewritten: number; excluded: number; keptBilled: number }>
+>(async () => ({ rewritten: 1, excluded: 0, keptBilled: 0 }));
 const mockClearOutcomes = jest.fn<(...args: unknown[]) => Promise<number>>(async () => 1);
 jest.mock("@server/services/resolution-ledger.service", () => ({
   resolutionLedgerService: {
@@ -146,7 +148,7 @@ describe("spam review", () => {
         metadata: { spamCheck: { clearedAt: "x", clearedBy: "u1" } },
       }),
     );
-    await markSpam("o1", "c1", "u1");
+    expect(await markSpam("o1", "c1", "u1")).toEqual({ chargeKept: false });
     const update = mockUpdate.mock.calls[0][2] as Record<string, any>;
     expect(update).toMatchObject({ spam_reason: "staff", needs_processing: false });
     expect(update.spam_flagged_at).toBeInstanceOf(Date);
@@ -155,6 +157,16 @@ describe("spam review", () => {
       organizationId: "o1",
       conversationId: "c1",
       userId: "u1",
+    });
+  });
+
+  it("Mark as spam reports a charge that stays for review", async () => {
+    mockFindById.mockResolvedValueOnce(conversation({ spam_flagged_at: null }));
+    mockMarkOutcomes.mockResolvedValueOnce({ rewritten: 0, excluded: 0, keptBilled: 1 });
+    expect(await markSpam("o1", "c1", "u1")).toEqual({ chargeKept: true });
+    expect(mockUpdate.mock.calls[0][2]).toMatchObject({
+      spam_reason: "staff",
+      needs_processing: false,
     });
   });
 

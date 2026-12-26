@@ -47,7 +47,7 @@ function callerFor(user: object) {
   } as never);
 }
 
-function jwt(role: "admin" | "member" | "contributor" | "viewer" | "agent") {
+function jwt(role: "owner" | "admin" | "member" | "contributor" | "viewer" | "agent") {
   const scopes = getDefaultScopesForRole(role);
   return callerFor({
     authMethod: "jwt",
@@ -326,6 +326,62 @@ describe("legal hold", () => {
       "org-1",
       expect.objectContaining({ userId: "user-1" }),
     );
+  });
+
+  function holdBecomes(legalHold: boolean) {
+    return jest.spyOn(dataRetentionService, "setLegalHold").mockResolvedValue({
+      legal_hold: legalHold,
+      legal_hold_set_at: legalHold ? new Date() : null,
+    } as never);
+  }
+
+  it("lets a member apply a hold, with an audit record", async () => {
+    const setHold = holdBecomes(true);
+
+    await call(jwt("member"), "conversations.setLegalHold", { conversationId, legalHold: true });
+
+    expect(setHold).toHaveBeenCalledWith(conversationId, "org-1", true);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "conversation.legal_hold",
+        changes: { conversationId, legalHold: true },
+      }),
+    );
+  });
+
+  it("refuses a member removing a hold", async () => {
+    const setHold = holdBecomes(false);
+
+    await expect(
+      call(jwt("member"), "conversations.setLegalHold", { conversationId, legalHold: false }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(setHold).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it.each(["admin", "owner"] as const)("lets an %s remove a hold", async (role) => {
+    const setHold = holdBecomes(false);
+
+    await call(jwt(role), "conversations.setLegalHold", { conversationId, legalHold: false });
+
+    expect(setHold).toHaveBeenCalledWith(conversationId, "org-1", false);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "conversation.legal_hold",
+        changes: { conversationId, legalHold: false },
+      }),
+    );
+  });
+
+  it("an API token can apply a hold but not remove one", async () => {
+    const setHold = holdBecomes(true);
+    await call(apiKey(), "conversations.setLegalHold", { conversationId, legalHold: true });
+    expect(setHold).toHaveBeenCalledTimes(1);
+
+    await expect(
+      call(apiKey(), "conversations.setLegalHold", { conversationId, legalHold: false }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(setHold).toHaveBeenCalledTimes(1);
   });
 
   it.each([true, false])("audits setting the hold to %s", async (legalHold) => {

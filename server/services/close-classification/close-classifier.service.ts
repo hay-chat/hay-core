@@ -280,11 +280,9 @@ export class CloseClassifierService {
    */
   async processPending(limit = 5): Promise<number> {
     const [rows]: [Array<{ id: string; attempts: number }>, number] = await AppDataSource.query(
-      `UPDATE conversation_outcomes
-       SET claimed_until = now() + ($2 || ' milliseconds')::interval,
-           attempts = attempts + 1,
-           updated_at = now()
-       WHERE id IN (
+      // The picked rows are materialized first: as a plain subquery the planner may run
+      // the LIMIT more than once and lease more rows than asked for.
+      `WITH picked AS MATERIALIZED (
          SELECT o.id FROM conversation_outcomes o
          JOIN (
            SELECT id, row_number() OVER (PARTITION BY organization_id ORDER BY created_at) AS rn
@@ -299,7 +297,13 @@ export class CloseClassifierService {
          LIMIT $1
          FOR UPDATE OF o SKIP LOCKED
        )
-       RETURNING id, attempts`,
+       UPDATE conversation_outcomes c
+       SET claimed_until = now() + ($2 || ' milliseconds')::interval,
+           attempts = c.attempts + 1,
+           updated_at = now()
+       FROM picked
+       WHERE c.id = picked.id
+       RETURNING c.id, c.attempts`,
       [limit, String(LEASE_MS)],
     );
     if (!rows || rows.length === 0) return 0;

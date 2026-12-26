@@ -15,6 +15,7 @@ import {
   type DisputeEvidenceRequest,
   type ToolRiskSpec,
 } from "@hay/plugin-sdk";
+import { CUSTOMER_LOOKUP_TOOL_RISK, createCustomerLookupServer } from "./customer-lookups.js";
 import {
   attachEvidence,
   createStripeClient,
@@ -66,7 +67,9 @@ export const STRIPE_TOOL_RISK: ToolRiskSpec = {
     update_dispute: "destructive",
   },
   // Return customers' names, emails and billing records. A hosted server is not
-  // told who the customer is, so core does not run these in a conversation.
+  // told who the customer is, so core runs these only for the org's own staff
+  // (the playground and test runs). A customer's own records come from
+  // ./customer-lookups instead.
   customerData: [
     // Account figures and unpublished discount codes are not for a conversation either.
     "get_stripe_account_info",
@@ -261,6 +264,16 @@ export default defineHayPlugin((globalCtx) => {
 
         ctx.logger.debug("Using API Key authentication for MCP connection");
 
+        const client = createStripeClient(apiKey);
+
+        // The plugin's own lookups, limited to the verified customer. Started
+        // first, so their names are never taken by a hosted tool.
+        await ctx.mcp.startLocal(
+          "stripe-customer-lookups",
+          () => createCustomerLookupServer(client),
+          { toolRisk: CUSTOMER_LOOKUP_TOOL_RISK },
+        );
+
         // Connect to external MCP server
         await ctx.mcp.startExternal({
           id: "stripe-mcp",
@@ -272,7 +285,6 @@ export default defineHayPlugin((globalCtx) => {
         ctx.logger.info("Stripe MCP server connected successfully");
 
         if (ctx.disputes) {
-          const client = createStripeClient(apiKey);
           const reporter = ctx.disputes;
           disputes = { client, report: (dispute) => reporter.report(dispute) };
           void startDisputeIntake(client, disputes.report, ctx.org.id, ctx.logger);

@@ -28,7 +28,11 @@ import { Organization } from "../../entities/organization.entity";
 import { User } from "../../entities/user.entity";
 import { UserOrganization } from "../../entities/user-organization.entity";
 import mcpRouter from "../../routes/mcp";
-import { approveConsentRequest, denyConsentRequest } from "../../services/mcp-oauth.service";
+import {
+  approveConsentRequest,
+  denyConsentRequest,
+  listConnections,
+} from "../../services/mcp-oauth.service";
 import { purgeAuditLogs } from "../helpers/audit-logs";
 
 const ORG = "3c900000-0000-4000-8000-0000000000a1";
@@ -600,6 +604,64 @@ describe("MCP server", () => {
       expect((await rpc(again.tokens.access_token, "tools/list")).status).toBe(200);
       await memberships.update({ userId: viewerId, organizationId: ORG }, { isActive: false });
       expect((await rpc(again.tokens.access_token, "tools/list")).status).toBe(401);
+    });
+
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const LIFETIME_MS = 90 * DAY_MS;
+    const grantOf = (clientId: string) =>
+      AppDataSource.getRepository(McpOAuthGrant).findOneByOrFail({ clientId });
+    /** Move the approval into the past, as if the connection were that old. */
+    const age = async (clientId: string, ageMs: number) => {
+      const createdAt = new Date(Date.now() - ageMs);
+      await AppDataSource.query(
+        "UPDATE mcp_oauth_grants SET created_at = $2 WHERE client_id = $1",
+        [clientId, createdAt],
+      );
+      return createdAt;
+    };
+
+    it("lasts 90 days from approval, however often it is refreshed", async () => {
+      const { clientId, tokens } = await connect(userId);
+      const issued = await grantOf(clientId);
+      expect(issued.refreshExpiresAt.getTime()).toBe(issued.createdAt.getTime() + LIFETIME_MS);
+
+      let current = tokens;
+      for (const days of [30, 60, 89]) {
+        const approvedAt = await age(clientId, days * DAY_MS);
+        const response = await refresh(clientId, current.refresh_token);
+        expect(response.status).toBe(200);
+        current = (await response.json()) as Tokens;
+        const grant = await grantOf(clientId);
+        expect(grant.createdAt).toEqual(approvedAt);
+        expect(grant.refreshExpiresAt.getTime()).toBe(approvedAt.getTime() + LIFETIME_MS);
+      }
+
+      await age(clientId, LIFETIME_MS + 1000);
+      const { id } = await grantOf(clientId);
+      const listed = await listConnections(userId, ORG);
+      expect(listed.map((connection) => connection.id)).not.toContain(id);
+      expect((await rpc(current.access_token, "tools/list")).status).toBe(401);
+
+      const refused = await refresh(clientId, current.refresh_token);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ error: "invalid_grant" });
+      expect((await grantOf(clientId)).revokedAt).not.toBeNull();
+    });
+
+    it("issues no token that outlives the connection", async () => {
+      const { clientId, tokens } = await connect(userId);
+      const approvedAt = await age(clientId, LIFETIME_MS - 10 * 60 * 1000);
+
+      const response = await refresh(clientId, tokens.refresh_token);
+      expect(response.status).toBe(200);
+      const next = (await response.json()) as Tokens;
+      expect(next.expires_in).toBeGreaterThan(0);
+      expect(next.expires_in).toBeLessThanOrEqual(10 * 60);
+
+      const grant = await grantOf(clientId);
+      const end = approvedAt.getTime() + LIFETIME_MS;
+      expect(grant.accessExpiresAt.getTime()).toBe(end);
+      expect(grant.refreshExpiresAt.getTime()).toBe(end);
     });
 
     it("keeps only hashes of the tokens", async () => {
