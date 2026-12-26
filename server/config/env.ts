@@ -545,7 +545,9 @@ export const config = {
 
   scraper: {
     chromeExecutablePath: process.env.CHROME_EXECUTABLE_PATH || "",
-    // DevTools URL of a separate browser (http://host:port). Set = never launch locally.
+    // DevTools endpoint of a separate browser: unix:/path/to.sock or http://host:port.
+    // Set = never launch locally. That browser must be started with the egress
+    // proxy flags (scripts/browser-entrypoint.sh); pages are not rendered otherwise.
     chromeRemoteUrl: process.env.CHROME_REMOTE_URL || "",
     // Containers can't use Chromium's sandbox; everywhere else it stays on.
     chromeDisableSandbox: process.env.CHROME_DISABLE_SANDBOX === "true",

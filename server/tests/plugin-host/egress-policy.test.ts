@@ -3,10 +3,10 @@ import {
   hostFromConfigValue,
   invalidEgressConfigKeys,
   isAllowed,
-  isBlockedAddress,
   parseAllowRule,
   resolveEgressAllow,
 } from "../../plugin-host/egress-policy";
+import { isBlockedAddress } from "../../utils/address-policy";
 
 describe("egress policy", () => {
   it("refuses internal, reserved and IPv4-mapped addresses", () => {

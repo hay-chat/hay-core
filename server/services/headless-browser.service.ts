@@ -9,8 +9,15 @@ import { createLogger } from "@server/lib/logger";
 import { validateUrlForSSRF } from "@server/utils/ssrf";
 import { stripHiddenHtml } from "@server/utils/strip-hidden-html";
 import { config } from "@server/config/env";
+import {
+  BrowserEgressProxy,
+  PROXY_CHECK_BODY,
+  PROXY_CHECK_URL,
+} from "@server/browser-egress/proxy";
 import { lookup } from "dns/promises";
 import fs from "fs";
+import http from "http";
+import type { AddressInfo } from "net";
 import path from "path";
 
 const logger = createLogger("headless-browser");
@@ -29,7 +36,9 @@ const SYSTEM_CHROME_PATHS = [
   "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
 ];
 
-const BROWSER_LAUNCH_ARGS = [
+// A browser started elsewhere (CHROME_REMOTE_URL) needs the same flags where it
+// is started: scripts/browser-entrypoint.sh, kept in step by a test.
+export const BROWSER_LAUNCH_ARGS = [
   "--disable-dev-shm-usage",
   "--disable-gpu",
   "--disable-extensions",
@@ -39,9 +48,26 @@ const BROWSER_LAUNCH_ARGS = [
   "--disable-translate",
   "--metrics-recording-only",
   "--no-first-run",
-  // Keep WebRTC from opening UDP sockets outside request interception.
+  // UDP has no way through the proxy: no WebRTC sockets, no QUIC.
   "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--disable-quic",
 ];
+
+/**
+ * Flags that leave the egress proxy as Chromium's only route: every scheme goes
+ * to it, loopback included (Chromium bypasses a proxy for loopback unless told
+ * otherwise), and Chromium resolves no name but the proxy's own address.
+ */
+export function browserProxyArgs(proxyHostPort: string): string[] {
+  return [
+    `--proxy-server=http://${proxyHostPort}`,
+    "--proxy-bypass-list=<-loopback>",
+    "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+  ];
+}
+
+const NOT_PROXIED_MESSAGE =
+  "The browser is not sending its traffic through Hay's browser egress proxy, so this page was not rendered.";
 
 /** Largest rendered DOM that is read back (same figure as the scraper's page cap). */
 const MAX_RENDERED_HTML_CHARS = 10 * 1024 * 1024;
@@ -50,8 +76,9 @@ const SKIPPED_RESOURCE_TYPES = new Set(["image", "font", "media"]);
 
 /**
  * Decide whether the rendered page may make a request: only https to public
- * addresses, plus inline `data:` / `blob:` content. Chromium resolves names
- * itself, so TLS is what ties a connection to the host that was checked.
+ * addresses, plus inline `data:` / `blob:` content. The egress proxy is what
+ * binds each connection to a checked address; this check comes first so most
+ * refusals never leave the browser.
  */
 export async function allowRequest(url: string, resourceType: string): Promise<boolean> {
   if (SKIPPED_RESOURCE_TYPES.has(resourceType)) return false;
@@ -73,6 +100,27 @@ function assertRenderedSize(length: number): void {
   }
 }
 
+/** The WebSocket address of the DevTools endpoint behind a unix socket. */
+function devtoolsSocketEndpoint(socketPath: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = http.get({ socketPath, path: "/json/version", timeout: 5000 }, (response) => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (chunk: string) => (body += chunk));
+      response.on("end", () => {
+        try {
+          const { webSocketDebuggerUrl } = JSON.parse(body) as { webSocketDebuggerUrl: string };
+          resolve(`ws+unix:${socketPath}:${new URL(webSocketDebuggerUrl).pathname}`);
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
+    request.on("timeout", () => request.destroy(new Error("DevTools endpoint timed out")));
+    request.on("error", reject);
+  });
+}
+
 /** Runs in every frame before page scripts: removes network APIs interception cannot see. */
 const DISABLE_UNINTERCEPTED_NETWORK_APIS = `(() => {
   for (const name of ["WebSocket", "WebTransport", "RTCPeerConnection", "webkitRTCPeerConnection", "Worker", "SharedWorker"]) {
@@ -83,6 +131,8 @@ const DISABLE_UNINTERCEPTED_NETWORK_APIS = `(() => {
 
 export class HeadlessBrowserService {
   private browser: Browser | null = null;
+  private starting: Promise<Browser> | null = null;
+  private localProxy: http.Server | null = null;
   private resolvedExecutablePath: string | null = null;
   private activePages = 0;
   private waitQueue: Array<() => void> = [];
@@ -147,25 +197,40 @@ export class HeadlessBrowserService {
   }
 
   /**
-   * Get or launch the singleton browser instance.
+   * Get or launch the singleton browser instance. Concurrent renders share one
+   * start, so only one browser is ever launched and checked.
    */
-  private async getBrowser(): Promise<Browser> {
+  private getBrowser(): Promise<Browser> {
     if (this.browser?.connected) {
-      return this.browser;
+      return Promise.resolve(this.browser);
     }
+    this.starting ??= this.startBrowser().finally(() => {
+      this.starting = null;
+    });
+    return this.starting;
+  }
 
-    this.browser = config.scraper.chromeRemoteUrl
+  private async startBrowser(): Promise<Browser> {
+    const browser = config.scraper.chromeRemoteUrl
       ? await this.connectRemoteBrowser(config.scraper.chromeRemoteUrl)
       : await this.launchLocalBrowser();
+    try {
+      await this.assertProxied(browser);
+    } catch (err) {
+      logger.error({ err }, NOT_PROXIED_MESSAGE);
+      await this.release(browser);
+      throw new Error(NOT_PROXIED_MESSAGE);
+    }
 
     // Clean up on unexpected disconnect
-    this.browser.on("disconnected", () => {
+    browser.on("disconnected", () => {
       logger.warn("Browser disconnected unexpectedly");
       this.browser = null;
     });
 
+    this.browser = browser;
     logger.info("Headless browser ready");
-    return this.browser;
+    return browser;
   }
 
   private async launchLocalBrowser(): Promise<Browser> {
@@ -173,12 +238,58 @@ export class HeadlessBrowserService {
     if (disableSandbox) {
       logger.warn("Launching Chromium without its sandbox; set CHROME_REMOTE_URL to isolate it");
     }
+    const args = [...BROWSER_LAUNCH_ARGS, ...browserProxyArgs(await this.startLocalProxy())];
     return puppeteer.launch({
       executablePath: await this.resolveExecutablePath(),
       headless: true,
-      args: disableSandbox ? ["--no-sandbox", ...BROWSER_LAUNCH_ARGS] : BROWSER_LAUNCH_ARGS,
+      args: disableSandbox ? ["--no-sandbox", ...args] : args,
       // Puppeteer turns the popup blocker off; popups would escape request interception.
       ignoreDefaultArgs: ["--disable-popup-blocking"],
+    });
+  }
+
+  /** The egress proxy for a locally launched browser: in this process, on loopback. */
+  private async startLocalProxy(): Promise<string> {
+    if (!this.localProxy?.listening) {
+      const server = new BrowserEgressProxy({
+        onDecision: ({ allowed, ...target }) => {
+          if (!allowed) logger.warn(target, "Browser egress proxy refused a connection");
+        },
+      }).createServer();
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      // Never the reason the process stays up.
+      server.unref();
+      this.localProxy = server;
+    }
+    return `127.0.0.1:${(this.localProxy.address() as AddressInfo).port}`;
+  }
+
+  /**
+   * Load the proxy's check page. Its marker comes back only when the browser
+   * sends even loopback requests to Hay's egress proxy; a browser that connects
+   * by itself gets something else, and nothing is rendered in it.
+   */
+  private async assertProxied(browser: Browser): Promise<void> {
+    const context = await browser.createBrowserContext();
+    try {
+      const page = await context.newPage();
+      const response = await page.goto(PROXY_CHECK_URL, { timeout: this.timeout });
+      if ((await response?.text()) !== PROXY_CHECK_BODY) {
+        throw new Error("The egress proxy check page did not come back");
+      }
+    } finally {
+      await context.close().catch(() => undefined);
+    }
+  }
+
+  /** A remote browser outlives this process; only drop the connection to it. */
+  private async release(browser: Browser): Promise<void> {
+    const released = config.scraper.chromeRemoteUrl ? browser.disconnect() : browser.close();
+    await released.catch((err) => {
+      logger.warn({ err }, "Failed to close browser gracefully");
     });
   }
 
@@ -188,6 +299,10 @@ export class HeadlessBrowserService {
    */
   private async connectRemoteBrowser(remoteUrl: string): Promise<Browser> {
     try {
+      if (remoteUrl.startsWith("unix:")) {
+        const browserWSEndpoint = await devtoolsSocketEndpoint(remoteUrl.slice("unix:".length));
+        return await puppeteer.connect({ browserWSEndpoint });
+      }
       const url = new URL(remoteUrl);
       // Chromium's DevTools endpoint rejects a Host header that isn't an IP or localhost.
       const { address } = await lookup(url.hostname, { family: 4 });
@@ -288,15 +403,14 @@ export class HeadlessBrowserService {
    */
   async shutdown(): Promise<void> {
     if (this.browser) {
-      // A remote browser outlives this process; only drop the connection to it.
-      const release = config.scraper.chromeRemoteUrl
-        ? this.browser.disconnect()
-        : this.browser.close();
-      await release.catch((err) => {
-        logger.warn({ err }, "Failed to close browser gracefully");
-      });
+      await this.release(this.browser);
       this.browser = null;
       logger.info("Headless browser shut down");
+    }
+    if (this.localProxy) {
+      this.localProxy.close();
+      this.localProxy.closeAllConnections();
+      this.localProxy = null;
     }
   }
 }

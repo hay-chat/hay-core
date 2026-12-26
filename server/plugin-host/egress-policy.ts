@@ -15,7 +15,7 @@
  * worker; the proxy only ever sees rules. Pure functions: this file is used by
  * both core and the proxy.
  */
-import { BlockList, isIP } from "net";
+import { isIP } from "net";
 
 export type EgressEntry = string | { fromConfig: string; suffix?: string };
 
@@ -130,49 +130,4 @@ export function isAllowed(rules: readonly AllowRule[], host: string, port: numbe
     if (!rule.wildcard) return host === rule.host;
     return host.endsWith(`.${rule.host}`);
   });
-}
-
-const blocked = new BlockList();
-for (const [net, bits] of [
-  ["0.0.0.0", 8],
-  ["10.0.0.0", 8],
-  ["100.64.0.0", 10],
-  ["127.0.0.0", 8],
-  ["169.254.0.0", 16],
-  ["172.16.0.0", 12],
-  ["192.0.0.0", 24],
-  ["192.0.2.0", 24],
-  ["192.168.0.0", 16],
-  ["198.18.0.0", 15],
-  ["198.51.100.0", 24],
-  ["203.0.113.0", 24],
-  ["224.0.0.0", 4],
-  ["240.0.0.0", 4],
-  ["192.88.99.0", 24], // 6to4 relay anycast
-] as const) {
-  blocked.addSubnet(net, bits, "ipv4");
-}
-for (const [net, bits] of [
-  ["::", 96], // IPv4-compatible, includes :: and ::1
-  ["64:ff9b:1::", 48], // local-use NAT64
-  ["2002::", 16], // 6to4
-  ["fec0::", 10], // site-local
-  ["64:ff9b::", 96], // NAT64
-  ["100::", 64],
-  ["2001:db8::", 32],
-  ["fc00::", 7], // unique local
-  ["fe80::", 10], // link-local
-  ["ff00::", 8], // multicast
-] as const) {
-  blocked.addSubnet(net, bits, "ipv6");
-}
-
-/** Loopback, private, link-local, CGNAT, unique-local, multicast, reserved and IPv4-mapped addresses. */
-export function isBlockedAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 0) return true;
-  // Node's BlockList treats IPv4 addresses as members of ::ffff:0:0/96, so mapped
-  // addresses are recognized by their normalized text instead.
-  if (family === 6 && new URL(`http://[${address}]`).hostname.startsWith("[::ffff:")) return true;
-  return blocked.check(address, family === 4 ? "ipv4" : "ipv6");
 }
