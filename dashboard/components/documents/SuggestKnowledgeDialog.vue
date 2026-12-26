@@ -162,6 +162,7 @@
 import { computed, ref, watch } from "vue";
 import { Sparkles, Check, RefreshCw, Loader2, Pencil } from "lucide-vue-next";
 import { HayApi } from "@/utils/api";
+import { feedbackWithEvidence } from "@/utils/feedbackWithEvidence";
 import { markdownToDocumentContent } from "@/utils/markdownToDocument";
 import type { MentionReferences } from "@/utils/markdownToTiptap";
 import { useToast } from "@/composables/useToast";
@@ -192,6 +193,8 @@ const props = defineProps<{
   documentId?: string;
   /** Prefilled brief (an approved insight); generates the proposal right away. */
   initialFeedback?: string;
+  /** Supporting examples sent with the feedback but not shown for editing. */
+  initialEvidence?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -250,7 +253,7 @@ async function generate() {
     result.value = (await HayApi.documents.suggestEdits.mutate({
       conversationId: props.conversationId,
       documentId: props.documentId,
-      feedback: feedback.value.trim() || undefined,
+      feedback: feedbackWithEvidence(feedback.value, props.initialEvidence),
     })) as KnowledgeSuggestionResult;
     phase.value = "review";
   } catch (error) {

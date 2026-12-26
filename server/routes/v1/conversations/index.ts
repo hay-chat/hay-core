@@ -24,7 +24,10 @@ import { createListProcedure } from "@server/trpc/procedures/list";
 import { ConversationRepository } from "@server/repositories/conversation.repository";
 import { messageApprovalService } from "../../../services/message-approval.service";
 import { createLogger } from "@server/lib/logger";
-import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
+import {
+  assertOrgWithinBudget,
+  LlmBudgetExceededError,
+} from "@server/services/llm/org-usage-budget";
 import { agentAvatarUrl, agentFirstName } from "../../../services/webchat/public-message";
 import { announceAgentRead } from "../../../services/widget-events.service";
 import { decodeBase64 } from "../../../services/webchat/widget-attachments";
@@ -825,7 +828,6 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await assertOrgWithinBudget(ctx.organizationId!);
       const conversation = await conversationRepository.findByIdAndOrganization(
         input.conversationId,
         ctx.organizationId!,
@@ -848,6 +850,8 @@ export const conversationsRouter = t.router({
 
       let translated = new Map<string, TranslatedText>();
       if (untranslated.length) {
+        // Stored translations cost nothing; only new ones count against the budget.
+        await assertOrgWithinBudget(conversation.organization_id);
         try {
           translated = await translationService.translateTexts({
             organizationId: conversation.organization_id,
@@ -923,7 +927,6 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await assertOrgWithinBudget(ctx.organizationId!);
       try {
         return await translateConversationTexts({
           organizationId: ctx.organizationId!,
@@ -932,6 +935,7 @@ export const conversationsRouter = t.router({
           fields: [...new Set(input.fields)],
         });
       } catch (error) {
+        if (error instanceof LlmBudgetExceededError) throw error;
         logger.error(
           { err: error, language: input.language },
           "Conversation title/summary translation failed",

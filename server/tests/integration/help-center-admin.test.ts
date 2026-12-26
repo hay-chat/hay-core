@@ -433,6 +433,22 @@ describe("help center administration", () => {
       expect((await helpCenterOf(ORG_A)).subdomain).toBe("acme-answers");
     });
 
+    it("keeps an address it already has even when that label has since been reserved", async () => {
+      await createHelpCenter(ORG_A, "acme", adminA);
+      await AppDataSource.getRepository(HelpCenter).update(
+        { organizationId: ORG_A },
+        { subdomain: "portal" },
+      );
+      const caller = await asAdminA();
+
+      const view = await caller.update({ name: "Acme Portal", subdomain: " Portal " });
+      expect(view.name).toBe("Acme Portal");
+      expect(view.subdomain).toBe("portal");
+      // Moving to another reserved label is still refused.
+      expect(await codeOf(caller.update({ subdomain: "console" }))).toBe("BAD_REQUEST");
+      expect((await helpCenterOf(ORG_A)).subdomain).toBe("portal");
+    });
+
     it("saves the hero, scheme and corner settings and refuses values that are not ours", async () => {
       await createHelpCenter(ORG_A, "acme", adminA);
       const caller = await asAdminA();

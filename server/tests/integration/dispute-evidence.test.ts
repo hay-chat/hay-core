@@ -28,6 +28,8 @@ import { Organization } from "../../entities/organization.entity";
 import { Conversation } from "../../database/entities/conversation.entity";
 import { Message, MessageType } from "../../database/entities/message.entity";
 import { disputeEvidenceService } from "../../services/dispute-evidence/dispute-evidence.service";
+import { storageService } from "../../services/storage.service";
+import type { Upload } from "../../entities/upload.entity";
 import { pdfText } from "../helpers/pdf-text";
 import type { LanguageCode } from "../../types/language.types";
 
@@ -36,6 +38,8 @@ const otherOrgId = "a1090000-0000-4000-8000-0000000000e3";
 let conversationId = "";
 let otherConversationId = "";
 let portugueseConversationId = "";
+let attachmentConversationId = "";
+const uploadId = "a1090000-0000-4000-8000-0000000000f1";
 
 describe("disputeEvidenceService.render", () => {
   beforeAll(async () => {
@@ -73,6 +77,7 @@ describe("disputeEvidenceService.render", () => {
     conversationId = await create(orgId);
     otherConversationId = await create(otherOrgId);
     portugueseConversationId = await create(orgId, "pt");
+    attachmentConversationId = await create(orgId);
     const messages = AppDataSource.getRepository(Message);
     await messages.save([
       messages.create({
@@ -105,6 +110,13 @@ describe("disputeEvidenceService.render", () => {
         content: "Foi enviado ontem.",
         translations: { en: "It was sent yesterday." },
         created_at: new Date("2026-07-02T09:00:05Z"),
+      }),
+      messages.create({
+        conversation_id: attachmentConversationId,
+        type: MessageType.CUSTOMER,
+        content: "Here is the receipt",
+        attachments: [{ id: uploadId, name: "receipt.txt", url: "", type: "text/plain", size: 7 }],
+        created_at: new Date("2026-07-03T09:00:00Z"),
       }),
       messages.create({
         conversation_id: otherConversationId,
@@ -176,5 +188,33 @@ describe("disputeEvidenceService.render", () => {
     const text = pdfText(result.pdf);
     expect(text).toContain("Cadê meu pedido?");
     expect(text).not.toContain("EN: Cadê meu pedido?");
+  });
+
+  it("reads stored attachments only once the virus scan has cleared them", async () => {
+    const download = jest.spyOn(storageService, "download").mockResolvedValue({
+      buffer: Buffer.from("receipt"),
+      upload: { organizationId: orgId, mimeType: "text/plain" } as Upload,
+    });
+    try {
+      const result = await disputeEvidenceService.render({
+        organizationId: orgId,
+        conversationIds: [attachmentConversationId],
+        template: "generic",
+      });
+      expect(download).toHaveBeenCalledTimes(1);
+      expect(download).toHaveBeenCalledWith(uploadId, { requireScanCleared: true });
+      expect(result.attachments).toHaveLength(1);
+
+      // A file the scan holds is refused by storage, and the pack goes without it.
+      download.mockRejectedValue(new Error("Upload held by the virus scan"));
+      const held = await disputeEvidenceService.render({
+        organizationId: orgId,
+        conversationIds: [attachmentConversationId],
+        template: "generic",
+      });
+      expect(held.attachments).toHaveLength(0);
+    } finally {
+      download.mockRestore();
+    }
   });
 });

@@ -71,3 +71,21 @@
 - Failure mode: `AuthProvider` wraps `<NuxtPage>` and hid it while signed out on a protected page, deciding "protected" from `useRoute().meta`. Above `<NuxtPage>`, Nuxt updates that route only when the next page renders. After a logout the router reached `/login`, the page stayed hidden, the route never caught up, and the app sat on "Loading..." until a refresh.
 - Detection signal: the address bar shows the new page while a wrapper still shows the old state; `router.currentRoute.value.path` differs from `$nuxt._route.path`.
 - Prevention rule: a component that decides whether to render `<NuxtPage>` reads `useRouter().currentRoute`, never `useRoute()`.
+
+## Reading config when a module loads
+
+- Failure mode: a service imported `auth.config`, which reads `config.domain.useSSL` as the module loads. Two suites that mock `@server/config/env` with only the keys they use could no longer load the service, and failed in CI before any test ran.
+- Detection signal: "Test suite failed to run" with `Cannot read properties of undefined` pointing at a config file, in a suite that does not touch the changed feature.
+- Prevention rule: read config inside the function that needs it. After adding an import to a widely used service, run the suites that import that service, not only its own tests.
+
+## Patterns run on text other people write
+
+- Failure mode: several patterns (`\s+(.+?)\s*#*\s*$`, an email check, link and image patterns) took seconds to minutes on a few thousand characters of crafted input, on the request thread. Fixing one pattern in a file left another with the same shape next to it.
+- Detection signal: a timing test with a long run of the characters two neighbouring quantifiers both accept (spaces, `#`, `[`, `eyJ`) takes far longer at 4,000 characters than at 1,000.
+- Prevention rule: every pattern applied to customer, visitor or tenant text gets a timing test at 100,000 characters, and when one pattern in a file is replaced, time all the others in that file too. Cap the input length before parsing where the format allows it.
+
+## Limits on values the product generates
+
+- Failure mode: a 64-character limit was put on form field names. Field names are generated from the field's label, so a form with a long question as a label could no longer be saved or submitted.
+- Detection signal: the limit is on a value users never type directly; a realistic fixture (a full-sentence label) fails validation.
+- Prevention rule: before bounding a field, find where its values come from and size the limit to the longest value the product itself produces; enforce the same limit where it is saved and where it is submitted.

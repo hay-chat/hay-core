@@ -10,6 +10,7 @@
 
 import { AppDataSource } from "@server/database/data-source";
 import { translationService, sourceTextHash } from "@server/services/translation.service";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 import type { LanguageCode } from "@server/types/language.types";
 import type {
   CachedTextTranslations,
@@ -36,7 +37,8 @@ interface Row {
 /**
  * Title and/or summary of `conversationIds` (only those in `organizationId`)
  * in `language`. Missing translations are made in one batch and cached.
- * Throws when the translation fails.
+ * Throws when the translation fails, and refuses with LlmBudgetExceededError
+ * when a translation is missing and the organization's daily AI budget is spent.
  */
 export async function translateConversationTexts(input: {
   organizationId: string;
@@ -67,6 +69,7 @@ export async function translateConversationTexts(input: {
     organizationId,
     items,
     targetLanguage: language,
+    beforeModelCall: () => assertOrgWithinBudget(organizationId),
   });
 
   // One UPDATE for every conversation whose caches changed: { id: { field: cache } }.

@@ -278,12 +278,15 @@ export class HelpCenterService {
     if (input.defaultLanguage !== undefined) changes.defaultLanguage = input.defaultLanguage;
     if (input.searchIndexing !== undefined) changes.searchIndexing = input.searchIndexing;
     if (input.theme !== undefined) changes.theme = { ...helpCenter.theme, ...input.theme };
-    if (input.subdomain !== undefined) {
+    // An address the help center already has is kept as it is, even if the label
+    // was reserved after it was taken; only a change goes through the checks.
+    if (
+      input.subdomain !== undefined &&
+      normalizeSubdomain(input.subdomain) !== helpCenter.subdomain
+    ) {
       const subdomain = await this.assertSubdomainFree(input.subdomain, organizationId);
-      if (subdomain !== helpCenter.subdomain) {
-        await this.assertMayRename(organizationId);
-        changes.subdomain = subdomain;
-      }
+      await this.assertMayRename(organizationId);
+      changes.subdomain = subdomain;
     }
     // Only the columns this call sets: the address checks above can be slow, and a
     // whole-entity save would write back anything else that changed meanwhile.

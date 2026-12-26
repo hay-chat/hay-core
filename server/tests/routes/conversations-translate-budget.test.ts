@@ -25,6 +25,7 @@ jest.mock("@server/services/rate-limit.service", () => ({
   rateLimitService: { checkKeyRateLimit: (...args: unknown[]) => mockRateLimit(...args) },
 }));
 
+let mockStoredTranslations: Record<string, string> | null = null;
 const mockConversationUpdate = jest.fn(async (..._args: unknown[]) => null);
 jest.mock("@server/repositories/conversation.repository", () => ({
   ConversationRepository: jest.fn(() => ({
@@ -38,7 +39,7 @@ jest.mock("@server/repositories/conversation.repository", () => ({
           type: "Customer",
           content: "Merci beaucoup pour votre aide rapide",
           detectedLanguage: null,
-          translations: null,
+          translations: mockStoredTranslations,
         },
       ],
     }),
@@ -46,22 +47,19 @@ jest.mock("@server/repositories/conversation.repository", () => ({
   })),
 }));
 
-const mockTranslate = jest.fn(async (..._args: unknown[]) => {
-  return new Map([
-    ["44444444-4444-4444-8444-444444444444", { text: "Thank you", sourceLanguage: "fr" }],
-  ]);
+const mockTranslate = jest.fn(async (input: { items: Array<{ id: string }> }) => {
+  return new Map(input.items.map((item) => [item.id, { text: "Thank you", sourceLanguage: "fr" }]));
 });
-jest.mock("@server/services/translation.service", () => ({
-  translationService: {
-    translateTexts: (...args: unknown[]) => mockTranslate(...args),
-    saveMessageTranslation: async () => undefined,
-  },
-}));
-const mockConversationTexts = jest.fn(async (..._args: unknown[]) => []);
-jest.mock("@server/services/conversation-translations.service", () => ({
-  CONVERSATION_TEXT_FIELDS: ["title", "summary"],
-  translateConversationTexts: (...args: unknown[]) => mockConversationTexts(...args),
-}));
+// The real service with its model call replaced, so its cache handling runs.
+jest.mock("@server/services/translation.service", () => {
+  const actual = jest.requireActual<typeof import("@server/services/translation.service")>(
+    "@server/services/translation.service",
+  );
+  actual.translationService.translateTexts = ((input: { items: Array<{ id: string }> }) =>
+    mockTranslate(input)) as unknown as typeof actual.translationService.translateTexts;
+  actual.translationService.saveMessageTranslation = async () => undefined;
+  return actual;
+});
 
 import { conversationsRouter } from "@server/routes/v1/conversations";
 import { teamQuestionsRouter } from "@server/routes/v1/team-questions";
@@ -73,6 +71,8 @@ import { PlaybookSuggestionService } from "@server/services/playbook-suggestion.
 import { KnowledgeSuggestionService } from "@server/services/knowledge-suggestion.service";
 import { LLMService } from "@server/services/core/llm.service";
 import { jobRepository } from "@server/repositories/job.repository";
+import { AppDataSource } from "@server/database/data-source";
+import { sourceTextHash } from "@server/services/translation.service";
 import type { Context } from "@server/trpc/context";
 
 const UUID = "33333333-3333-4333-8333-333333333333";
@@ -92,17 +92,30 @@ describe("daily AI budget on routes", () => {
   const documentEdits = jest.spyOn(KnowledgeSuggestionService.prototype, "suggest");
   const llmInvoke = jest.spyOn(LLMService.prototype, "invoke");
   const auditJob = jest.spyOn(jobRepository, "create");
+  const query = jest.spyOn(AppDataSource, "query");
+  const TITLE = "Commande en retard";
+  const conversationRow = (cachedDutch?: string) => ({
+    id: UUID,
+    title: TITLE,
+    summary: null,
+    translations: cachedDutch
+      ? {
+          title: {
+            sourceHash: sourceTextHash(TITLE),
+            sourceLanguage: "fr",
+            text: { nl: cachedDutch },
+          },
+        }
+      : null,
+  });
+  const translateTexts = () =>
+    conversationsRouter
+      .createCaller(context())
+      .translateTexts({ conversationIds: [UUID], language: "nl" });
 
   const routes: Array<[string, () => Promise<unknown>, () => jest.Mock]> = [
     ["conversations.translateMessages", () => translateMessages(), () => mockTranslate],
-    [
-      "conversations.translateTexts",
-      () =>
-        conversationsRouter
-          .createCaller(context())
-          .translateTexts({ conversationIds: [UUID], language: "nl" }),
-      () => mockConversationTexts,
-    ],
+    ["conversations.translateTexts", () => translateTexts(), () => mockTranslate],
     [
       "teamQuestions.translate",
       () =>
@@ -138,6 +151,10 @@ describe("daily AI budget on routes", () => {
     jest.clearAllMocks();
     mockUsedTokens = "0";
     mockRedisUp = true;
+    mockStoredTranslations = null;
+    query.mockImplementation(async (sql: string) =>
+      sql.trimStart().startsWith("SELECT") ? [conversationRow()] : [],
+    );
     teamTranslate.mockResolvedValue([]);
     playbookEdits.mockResolvedValue({} as never);
     documentEdits.mockResolvedValue({} as never);
@@ -153,6 +170,20 @@ describe("daily AI budget on routes", () => {
       message: "AI_BUDGET_REACHED",
     });
     expect(work()).not.toHaveBeenCalled();
+  });
+
+  it("still serves stored translations over budget", async () => {
+    mockUsedTokens = "999999999999";
+    mockStoredTranslations = { nl: "Hartelijk dank" };
+    query.mockResolvedValue([conversationRow("Bestelling te laat")]);
+
+    await expect(translateMessages()).resolves.toEqual([
+      expect.objectContaining({ text: "Hartelijk dank" }),
+    ]);
+    await expect(translateTexts()).resolves.toEqual([
+      { conversationId: UUID, title: { source: TITLE, text: "Bestelling te laat" } },
+    ]);
+    expect(mockTranslate).not.toHaveBeenCalled();
   });
 
   it("lets calls through while Redis is down", async () => {
