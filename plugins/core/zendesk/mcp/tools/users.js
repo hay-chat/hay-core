@@ -1,5 +1,6 @@
 import { z } from 'zod';
     import { zendeskClient } from '../zendesk-client.js';
+    import { staffOnly } from '../lib/access.js';
 
     export const usersTools = [
       {
@@ -10,8 +11,9 @@ import { z } from 'zod';
           per_page: z.number().optional().describe("Number of users per page (max 100)"),
           role: z.enum(["end-user", "agent", "admin"]).optional().describe("Filter users by role")
         },
-        handler: async ({ page, per_page, role }) => {
+        handler: async ({ page, per_page, role }, extra) => {
           try {
+            staffOnly(extra);
             const params = { page, per_page, role };
             const result = await zendeskClient.listUsers(params);
             return {
@@ -34,8 +36,9 @@ import { z } from 'zod';
         schema: {
           id: z.number().describe("User ID")
         },
-        handler: async ({ id }) => {
+        handler: async ({ id }, extra) => {
           try {
+            staffOnly(extra);
             const result = await zendeskClient.getUser(id);
             return {
               content: [{ 

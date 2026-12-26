@@ -68,6 +68,26 @@ describe("plugin proxy allow-list", () => {
     mockWorkerFetch.mockResolvedValue(new Response('{"ok":true}', { status: 200 }));
   });
 
+  it.each(["query", "header"])(
+    "keys workers by the stored organization id, not the %s's spelling",
+    async (source) => {
+      const stored = "abcdef12-3456-4abc-8def-abcdef123456";
+      mockFindOrgById.mockResolvedValue({ id: stored, isActive: true, suspendedAt: null });
+      const sent = stored.toUpperCase();
+
+      await fetch(`${baseUrl}/webhook${source === "query" ? `?organizationId=${sent}` : ""}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(source === "header" ? { "x-organization-id": sent } : {}),
+        },
+        body: "{}",
+      });
+
+      expect(mockFindByOrgAndPlugin).toHaveBeenCalledWith(stored, PLUGIN);
+    },
+  );
+
   it("forwards a declared route to the org's worker", async () => {
     const response = await fetch(`${baseUrl}/webhook?organizationId=${ORG_ID}&x=1`, {
       method: "POST",

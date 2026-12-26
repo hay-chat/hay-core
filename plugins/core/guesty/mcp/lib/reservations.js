@@ -75,12 +75,15 @@ function guestContacts(guest) {
   return { emails, phones };
 }
 
-/** True when `given` is the guest's last name (accents, case and spacing ignored). */
+/**
+ * True when `given` is the guest's whole last name or its final word (accents,
+ * case and spacing ignored). Shorter parts such as "da" or "de" do not count.
+ */
 function lastNameMatches(guest, given) {
   const want = normalize(given);
-  if (want.length < 2) return false;
+  if (want.length < 3) return false;
   const last = normalize(guest?.lastName);
-  if (last && (last === want || last.split(" ").includes(want))) return true;
+  if (last && (last === want || last.split(" ").at(-1) === want)) return true;
   const full = normalize(guest?.fullName).split(" ").filter(Boolean);
   return full.length > 1 && full[full.length - 1] === want;
 }

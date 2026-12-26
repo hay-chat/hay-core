@@ -247,10 +247,7 @@ export class PluginUploadService {
 
         // Stop running instances
         const { getPluginRunnerService } = await import("./plugin-runner.service");
-        const runner = getPluginRunnerService();
-        if (runner.isRunning(organizationId, pluginId)) {
-          await runner.stopWorker(organizationId, pluginId);
-        }
+        await getPluginRunnerService().stopWorkersForPlugin(pluginId);
 
         // Store the new ZIP and extract it beside the live directory; the old
         // files stay in place until the new ones are ready to be swapped in.
@@ -345,10 +342,7 @@ export class PluginUploadService {
 
       // Stop running instances
       const { getPluginRunnerService } = await import("./plugin-runner.service");
-      const runner = getPluginRunnerService();
-      if (runner.isRunning(req.organizationId, pluginId)) {
-        await runner.stopWorker(req.organizationId, pluginId);
-      }
+      await getPluginRunnerService().stopWorkersForPlugin(pluginId);
 
       // Delete plugin instances
       const instances = await pluginInstanceRepository.findByPlugin(plugin.id);

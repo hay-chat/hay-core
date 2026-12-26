@@ -14,7 +14,6 @@ const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/iden
 const { magentoApi } = require("../lib/client");
 const { ok, fail, num } = require("../lib/format");
 const {
-  resolveOrder,
   resolveOrderFor,
   getShipments,
   getInvoices,
@@ -73,11 +72,12 @@ function registerOrderTools(server) {
   server.tool(
     "magento_get_order_tracking",
     "Get an order's shipments and tracking numbers (where-is-my-order). An empty list means " +
-      "nothing has shipped yet.",
+      "nothing has shipped yet." +
+      " Pass the email or phone the customer gave unless they are already verified.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const shipments = await getShipments(order.entity_id);
         return ok({
           id: order.entity_id,

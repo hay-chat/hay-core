@@ -1,12 +1,5 @@
 export type FormFieldType =
-  | "text"
-  | "email"
-  | "phone"
-  | "number"
-  | "date"
-  | "select"
-  | "checkbox"
-  | "textarea";
+  "text" | "email" | "phone" | "number" | "date" | "select" | "checkbox" | "textarea";
 
 export type CustomerFieldMapping = "name" | "email" | "phone";
 
@@ -16,7 +9,6 @@ export interface FormFieldOption {
 }
 
 export interface FormFieldValidation {
-  pattern?: string;
   min?: number;
   max?: number;
 }

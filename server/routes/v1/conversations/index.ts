@@ -704,6 +704,27 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Only the assigned person or an admin may change the status of a taken-over conversation.
+      if (input.data.status !== undefined) {
+        const current = await conversationRepository.findByIdAndOrganization(
+          input.id,
+          ctx.organizationId!,
+        );
+        if (!current) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+        }
+        if (
+          current.status === "human-took-over" &&
+          current.assigned_user_id !== ctx.user!.id &&
+          !ctx.user!.hasScope("*", "*")
+        ) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "This conversation is assigned to someone else",
+          });
+        }
+      }
+
       const conversation = await conversationService.updateConversation(
         input.id,
         ctx.organizationId!,
@@ -1560,6 +1581,15 @@ export const conversationsRouter = t.router({
           message: "Conversation not found",
         });
       }
+      await auditLogService.record({
+        userId: ctx.user?.id,
+        organizationId: ctx.organizationId,
+        action: "conversation.legal_hold",
+        resource: "conversation",
+        changes: { conversationId: input.conversationId, legalHold: input.legalHold },
+        ipAddress: ctx.ipAddress,
+        userAgent: ctx.userAgent,
+      });
 
       return {
         success: true,

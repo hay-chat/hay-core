@@ -24,6 +24,23 @@ describe("parseAddress", () => {
     expect(parseAddress("ana@shopper.com")).toEqual({ address: "ana@shopper.com" });
     expect(parseAddress("not an address")).toBeNull();
   });
+
+  it("accepts exactly one mailbox", () => {
+    for (const value of [
+      "<a@one.test,b@two.test,c@two.test>",
+      "a@one.test,b@two.test",
+      "a@one.test;b@two.test",
+      "a@one.test:b@two.test",
+      "a@one.test@two.test",
+      '"a" <a@one.test>, <b@two.test>',
+    ]) {
+      expect(parseAddress(value), value).toBeNull();
+    }
+  });
+
+  it("allows angle brackets and commas inside a quoted display name", () => {
+    expect(parseAddress('"Doe, Jane <Acme>" <jane@x.com>')?.address).toBe("jane@x.com");
+  });
 });
 
 describe("parseAddressList", () => {
@@ -66,6 +83,30 @@ describe("html", () => {
       "<html><head><style>p{}</style></head><body><p>Hi&nbsp;there,</p><div>Order <b>1234</b><br>is late &amp; cold</div><ul><li>one</li></ul></body></html>",
     );
     expect(text).toBe("Hi there,\nOrder 1234\nis late & cold\n- one");
+  });
+
+  it("handles tags in any case, comments, and keeps a lone angle bracket", () => {
+    expect(
+      htmlToText("<SCRIPT>a()</Script><!-- note --><P>one<BR/>two <></P><link rel=x>3 < 4"),
+    ).toBe("one\ntwo <>\n3 < 4");
+  });
+
+  it("keeps the body when the head is never closed", () => {
+    expect(htmlToText('<html><head><meta charset="utf-8"><body><p>Hi</p>')).toBe("Hi");
+  });
+
+  it.each([
+    ["<script", 60_000],
+    ["<style", 60_000],
+    ["<head>", 60_000],
+    ["<!--", 60_000],
+    ["<", 200_000],
+    ["<li", 60_000],
+  ])("renders repeated unterminated %s in linear time", (piece, count) => {
+    const html = piece.repeat(count);
+    const start = performance.now();
+    htmlToText(html);
+    expect(performance.now() - start).toBeLessThan(200);
   });
 
   it("escapes text when building html", () => {

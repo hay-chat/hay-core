@@ -123,6 +123,7 @@ export type AuditAction =
   | "customer.delete"
   | "customer.merge"
   | "conversation.delete"
+  | "conversation.legal_hold"
   | "conversation.export"
   | "conversation.spam.marked"
   | "conversation.spam.cleared"

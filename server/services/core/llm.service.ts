@@ -6,7 +6,11 @@ import { llmProviderFactory } from "@server/services/llm/llm-provider.factory";
 import { emitUsage } from "@server/services/llm/usage-sink";
 import { modelFlags } from "@server/services/llm/model-catalog";
 import { describeAttachmentsForAgent } from "@server/services/media-analysis/agent-view";
-import { renderToolResult, splitToolReference } from "@server/services/core/prompt-data";
+import {
+  escapeDataTags,
+  renderToolResult,
+  splitToolReference,
+} from "@server/services/core/prompt-data";
 import {
   buildRepairMessages,
   StructuredOutputError,
@@ -90,6 +94,26 @@ export interface EmbeddingOptions {
   model?: string;
   /** Organization whose AI region to use. Falls back to the env default bundle. */
   organizationId?: string;
+}
+
+/**
+ * A user turn that core built from fenced data blocks. Not a message column, so
+ * nothing loaded from the database carries it.
+ */
+export type PromptDataMessage = Message & { isPromptData: true };
+
+/**
+ * Internal notes are kept in full for the inbox. The ones carrying staff names
+ * or raw error text reach the model as fixed wording.
+ */
+function systemNoteForModel(message: Message): string {
+  const metadata = message.metadata as Record<string, unknown> | null | undefined;
+  if (metadata?.isTakeoverMessage || metadata?.isReleaseMessage || metadata?.isCloseMessage) {
+    return "A team member handled part of this conversation.";
+  }
+  if (metadata?.isEscalation) return "The conversation was escalated to the team.";
+  if (metadata?.isHandoffTicket && metadata.ok === false) return "The ticket could not be created.";
+  return message.content;
 }
 
 export class LLMService {
@@ -412,7 +436,7 @@ export class LLMService {
    * the business's own instructions, so it is a system turn; the details of its tools come
    * from their publishers, so those go in a user turn.
    */
-  private serializeMessages(messages: Message[]): ChatMessage[] {
+  private serializeMessages(messages: Array<Message | PromptDataMessage>): ChatMessage[] {
     const turns: ChatMessage[] = [];
     for (const message of messages) {
       switch (message.type) {
@@ -428,11 +452,15 @@ export class LLMService {
               ? `${message.content}\n${files}`
               : files
             : message.content;
-          turns.push({ role: "user", content });
+          // The customer's words can't open or close a data block; core's own blocks can.
+          turns.push({
+            role: "user",
+            content: "isPromptData" in message ? content : escapeDataTags(content),
+          });
           continue;
         }
         case MessageType.SYSTEM:
-          turns.push({ role: "system", content: message.content });
+          turns.push({ role: "system", content: systemNoteForModel(message) });
           continue;
         case MessageType.PLAYBOOK: {
           const { instructions, toolReference } = splitToolReference(message.content);
@@ -445,10 +473,11 @@ export class LLMService {
           continue;
         case MessageType.FORM:
           // Once submitted, the content is what the customer typed.
-          turns.push({
-            role: message.metadata?.ui?.status === "SUBMITTED" ? "user" : "assistant",
-            content: message.content,
-          });
+          turns.push(
+            message.metadata?.ui?.status === "SUBMITTED"
+              ? { role: "user", content: escapeDataTags(message.content) }
+              : { role: "assistant", content: message.content },
+          );
           continue;
         default:
           turns.push({ role: "assistant", content: message.content });

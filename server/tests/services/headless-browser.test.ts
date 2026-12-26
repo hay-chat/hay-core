@@ -1,5 +1,5 @@
 /**
- * Every request a rendered page makes is SSRF-checked, and only http(s) or
+ * Every request a rendered page makes is SSRF-checked, and only https or
  * inline content is allowed.
  */
 import { describe, it, expect, beforeEach, jest } from "@jest/globals";
@@ -29,11 +29,17 @@ describe("allowRequest", () => {
 
   it("aborts requests the SSRF guard refuses", async () => {
     mockValidate.mockRejectedValueOnce(new Error("Blocked request to private/internal IP"));
-    await expect(allowRequest("http://169.254.169.254/latest/", "xhr")).resolves.toBe(false);
+    await expect(allowRequest("https://169.254.169.254/latest/", "xhr")).resolves.toBe(false);
   });
 
-  it("aborts non-http schemes without checking them", async () => {
-    for (const url of ["file:///etc/passwd", "ftp://host/x", "chrome://settings", "ws://h/"]) {
+  it("aborts non-https schemes without checking them", async () => {
+    for (const url of [
+      "file:///etc/passwd",
+      "ftp://host/x",
+      "chrome://settings",
+      "ws://h/",
+      "http://site.example/app.js",
+    ]) {
       await expect(allowRequest(url, "document")).resolves.toBe(false);
     }
     expect(mockValidate).not.toHaveBeenCalled();

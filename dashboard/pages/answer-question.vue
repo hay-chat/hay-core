@@ -118,9 +118,8 @@ interface TokenQuestion {
 
 const { t } = useI18n();
 const router = useRouter();
-const route = useRoute();
 
-const token = computed(() => (typeof route.query.token === "string" ? route.query.token : ""));
+const token = useUrlToken();
 const loading = ref(true);
 const submitting = ref(false);
 const sent = ref(false);

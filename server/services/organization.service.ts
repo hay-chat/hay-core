@@ -1,6 +1,7 @@
 import { AppDataSource } from "@server/database/data-source";
 import { Organization } from "@server/entities/organization.entity";
 import type { DeepPartial, QueryDeepPartialEntity } from "typeorm";
+import type { OrganizationSettings } from "@server/types/organization-settings.types";
 import { StorageService } from "./storage.service";
 import { vectorStoreService } from "./vector-store.service";
 import { createLogger } from "@server/lib/logger";
@@ -92,6 +93,20 @@ class OrganizationService {
       throw new Error("Organization not found after update");
     }
     return updated;
+  }
+
+  /**
+   * Set top-level settings keys in the database, leaving the other keys as they
+   * are. Settings are never written back as a whole object, so a write cannot
+   * undo a change made since the caller read them.
+   */
+  async patchSettings(id: string, patch: DeepPartial<OrganizationSettings>): Promise<void> {
+    await this.repository.query(
+      `UPDATE organizations
+          SET settings = COALESCE(settings, '{}'::jsonb) || $2::jsonb, updated_at = now()
+        WHERE id = $1`,
+      [id, JSON.stringify(patch)],
+    );
   }
 
   /**

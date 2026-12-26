@@ -114,19 +114,7 @@ export async function verifyDPoPForRequest(
     const importDynamic = new Function("specifier", "return import(specifier)");
     const jose = await importDynamic("jose");
 
-    const conversation = await conversationRepository.findById(conversationId);
-    if (!conversation) {
-      return { success: false, error: "Conversation not found" };
-    }
-
-    if (conversation.channel !== "web") {
-      return { success: false, error: "Not a web conversation" };
-    }
-
-    if (!conversation.publicJwk) {
-      return { success: false, error: "No public key registered" };
-    }
-
+    // Shape checks come first: a malformed proof costs no database query.
     const payload = jose.decodeJwt(proof);
     const protectedHeader = jose.decodeProtectedHeader(proof);
 
@@ -140,6 +128,19 @@ export async function verifyDPoPForRequest(
 
     if (!protectedHeader.jwk) {
       return { success: false, error: "Missing JWK in header" };
+    }
+
+    const conversation = await conversationRepository.findByIdWithoutRelations(conversationId);
+    if (!conversation) {
+      return { success: false, error: "Conversation not found" };
+    }
+
+    if (conversation.channel !== "web") {
+      return { success: false, error: "Not a web conversation" };
+    }
+
+    if (!conversation.publicJwk) {
+      return { success: false, error: "No public key registered" };
     }
 
     // Compare the essential public key components (x and y for EC keys)

@@ -1094,7 +1094,7 @@ export const pluginApiTrpcRouter = router({
     .mutation(async ({ input, ctx }) => {
       const pluginId = ctx.pluginAuth.pluginId;
 
-      logger.debug({ sourceId: input.id, pluginId, input }, "Registering source for plugin");
+      logger.debug({ sourceId: input.id, pluginId }, "Registering source for plugin");
 
       // TODO: Implement actual source registration
       // This might involve:

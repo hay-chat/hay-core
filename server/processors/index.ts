@@ -3,6 +3,12 @@ import JSZip from "jszip";
 import path from "path";
 import { DocumentRejectedError, type ProcessedDocument } from "./base.processor";
 import { runWorker } from "./run-worker";
+import {
+  assertOoxmlEntryCount,
+  MAX_OOXML_ENTRIES,
+  MAX_OOXML_UNCOMPRESSED_BYTES,
+  OOXML_TOO_LARGE_MESSAGE,
+} from "./ooxml-guard";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
@@ -12,8 +18,6 @@ const CFB_TYPES = new Set(["application/msword", "application/vnd.ms-powerpoint"
 /** Text formats have no magic bytes; picked by the declared type when nothing binary is found. */
 const TEXT_TYPES = new Set(["text/plain", "text/markdown", "text/html", "application/xhtml+xml"]);
 
-/** Total inflated size of an OOXML package, checked before any part is decompressed. */
-export const MAX_OOXML_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 /** Parsing runs in a worker thread that is terminated after this long. */
 export const DOCUMENT_PROCESSING_TIMEOUT_MS = 60_000;
 /** Heap cap of the parse worker thread. */
@@ -39,23 +43,51 @@ export async function detectDocumentType(
 }
 
 /**
- * Refuse macro-enabled packages and packages that inflate past the cap. Reads
- * the ZIP central directory only; nothing is decompressed here.
+ * Early refusal of macro-enabled packages and of packages whose declared size
+ * or part count is over the cap. Reads the ZIP central directory only; the parse
+ * worker measures the real inflated size.
  */
 async function assertSafeOoxml(buffer: Buffer): Promise<void> {
   const zip = await JSZip.loadAsync(buffer);
+  assertOoxmlEntryCount(zip);
   let total = 0;
   for (const entry of Object.values(zip.files)) {
     if (/(^|\/)vbaProject\.bin$/i.test(entry.name)) {
       throw new DocumentRejectedError("Macro-enabled documents are not supported");
     }
-    // JSZip keeps the central-directory size here and verifies it on inflate.
+    // JSZip keeps the declared (central directory) size here.
     total +=
       (entry as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
   }
   if (total > MAX_OOXML_UNCOMPRESSED_BYTES) {
-    throw new DocumentRejectedError("Document is too large once uncompressed");
+    throw new DocumentRejectedError(OOXML_TOO_LARGE_MESSAGE);
   }
+}
+
+function parseInWorker(
+  buffer: Buffer,
+  mimeType: string,
+  fileName?: string,
+): Promise<ProcessedDocument> {
+  return runWorker<ProcessedDocument>(
+    PARSE_WORKER,
+    { bytes: buffer, mimeType, fileName },
+    {
+      timeoutMs: DOCUMENT_PROCESSING_TIMEOUT_MS,
+      maxOldGenerationSizeMb: DOCUMENT_PROCESSING_MAX_HEAP_MB,
+    },
+  ).catch((error: Error) => {
+    // An error thrown in the worker arrives without its class.
+    if (error.message === OOXML_TOO_LARGE_MESSAGE) {
+      throw new DocumentRejectedError(error.message);
+    }
+    throw error;
+  });
+}
+
+/** Extract an HTML page's markdown off the main thread. */
+export function processHtml(html: string, fileName?: string): Promise<ProcessedDocument> {
+  return parseInWorker(Buffer.from(html), "text/html", fileName);
 }
 
 export class DocumentProcessorFactory {
@@ -68,16 +100,10 @@ export class DocumentProcessorFactory {
     if (OOXML_TYPES.has(mimeType)) {
       await assertSafeOoxml(buffer);
     }
-    const processed = await runWorker<ProcessedDocument>(
-      PARSE_WORKER,
-      { bytes: buffer, mimeType, fileName },
-      {
-        timeoutMs: DOCUMENT_PROCESSING_TIMEOUT_MS,
-        maxOldGenerationSizeMb: DOCUMENT_PROCESSING_MAX_HEAP_MB,
-      },
-    );
+    const processed = await parseInWorker(buffer, mimeType, fileName);
     return { ...processed, mimeType };
   }
 }
 
 export * from "./base.processor";
+export { MAX_OOXML_ENTRIES, MAX_OOXML_UNCOMPRESSED_BYTES };

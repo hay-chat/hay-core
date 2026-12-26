@@ -150,6 +150,22 @@ describe("action decisions (D4-5)", () => {
     expect(notes[0].content).toContain("NOT done");
   });
 
+  it("approve: a tool's error text stays out of the system note", async () => {
+    mockExecuteApproved.mockResolvedValue({
+      success: false,
+      error: "provider-error-text",
+      errorCode: "PRECONDITION",
+    });
+    const conversation = await newConversation();
+    const action = await hold(conversation.id);
+
+    await actionDecisionService.approve(action.id, orgId, decider);
+
+    const notes = await systemNotes(conversation.id);
+    expect(notes).toHaveLength(1);
+    expect(notes[0].content).not.toContain("provider-error-text");
+  });
+
   it("reject: never runs the action and passes the reason to the AI", async () => {
     const conversation = await newConversation();
     const action = await hold(conversation.id);

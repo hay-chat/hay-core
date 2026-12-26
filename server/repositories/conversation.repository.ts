@@ -93,6 +93,11 @@ export class ConversationRepository extends BaseRepository<Conversation> {
     return await queryBuilder.getOne();
   }
 
+  /** The conversation row alone, for checks that need none of its messages or relations. */
+  async findByIdWithoutRelations(id: string): Promise<Conversation | null> {
+    return await this.getRepository().findOne({ where: { id } });
+  }
+
   /**
    * Find conversation by ID and organizationId - ensures proper organization scoping
    */

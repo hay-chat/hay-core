@@ -96,15 +96,16 @@ export default defineHayPlugin((globalCtx) => ({
     }
 
     // Validate base URL format
+    let url: URL;
     try {
-      const url = new URL(baseUrl);
-      if (!url.protocol.startsWith("http")) {
-        throw new Error("Base URL must use HTTP or HTTPS protocol");
-      }
+      url = new URL(baseUrl);
     } catch {
       throw new Error(
         "Invalid base URL format - must be a valid URL (e.g., https://yourdomain.com/rest/V1)",
       );
+    }
+    if (url.protocol !== "https:") {
+      throw new Error("Base URL must start with https://");
     }
 
     // Test actual Magento API connection by fetching store config
@@ -120,18 +121,14 @@ export default defineHayPlugin((globalCtx) => ({
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        ctx.logger.error("Magento API authentication failed", {
-          status: response.status,
-          error: errorText,
-        });
+        ctx.logger.error("Magento API authentication failed", { status: response.status });
 
         if (response.status === 401) {
           throw new Error("Invalid API token - please check your credentials");
         } else if (response.status === 404) {
           throw new Error("Magento REST API not found - please verify the base URL is correct");
         } else {
-          throw new Error(`API request failed with status ${response.status}: ${errorText}`);
+          throw new Error(`API request failed with status ${response.status}`);
         }
       }
 

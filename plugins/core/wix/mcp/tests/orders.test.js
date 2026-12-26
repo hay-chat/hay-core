@@ -440,4 +440,19 @@ describe("order tools answer only for the order's owner", () => {
     const owner = await server.call("wix_get_order", REF, verified({ email: "ana@example.com" }));
     expect(owner.isError).toBe(false);
   });
+
+  it("wix_get_order_tracking needs the order's email or phone from an unverified shopper", async () => {
+    mockFetch(orderRoutes(ORDER, { fulfillments: FULFILLMENTS }));
+    const bare = await server.call("wix_get_order_tracking", { order_number: "10042" }, NOBODY);
+    expect(bare.isError).toBe(true);
+    expect(bare.text).toMatch(/Ask the customer for the email or phone/);
+    mockFetch(orderRoutes(ORDER, { fulfillments: FULFILLMENTS }));
+    const typed = await server.call(
+      "wix_get_order_tracking",
+      { ...{ order_number: "10042" }, email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(typed.isError).toBe(false);
+    expect(typed.data).toHaveProperty("tracking");
+  });
 });

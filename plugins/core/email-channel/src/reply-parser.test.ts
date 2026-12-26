@@ -47,6 +47,13 @@ describe("extractReply", () => {
     expect(extractReply(text)).toBe(text);
   });
 
+  it("reads a long run of quoted lines in linear time", () => {
+    const text = `${">\n".repeat(50_000)}x`;
+    const start = performance.now();
+    expect(extractReply(text)).toContain("x");
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
   it("returns the original text when stripping would leave nothing", () => {
     const text = "> only quoted\n> text";
     expect(extractReply(text)).toBe(text);

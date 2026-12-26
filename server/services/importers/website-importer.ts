@@ -33,7 +33,7 @@ import {
   isBotChallenge,
   isUnderPathPrefix,
 } from "@server/utils/web-page-checks";
-import { HtmlProcessor } from "@server/processors/html.processor";
+import { processHtml } from "@server/processors";
 import { headlessBrowserService } from "@server/services/headless-browser.service";
 import { isExtractionPoor } from "@server/utils/extraction-quality";
 import { validateUrlForSSRF } from "@server/utils/ssrf";
@@ -102,7 +102,6 @@ export const MAX_PAGE_MARKDOWN_CHARS = WEBSITE_MAX_MARKDOWN_CHARS;
 
 export class WebsiteImporter implements DocumentImporterContract {
   private readonly scraper = new WebScraperService();
-  private readonly htmlProcessor = new HtmlProcessor();
   private enumeration?: EnumeratedPage[];
 
   /**
@@ -201,7 +200,7 @@ export class WebsiteImporter implements DocumentImporterContract {
 
   /** An HTML page's markdown, re-rendered headless when static extraction is poor. */
   private async extract(url: string, page: { html: string; title: string }): Promise<string> {
-    let processed = await this.htmlProcessor.process(Buffer.from(page.html), page.title);
+    let processed = await processHtml(page.html, page.title);
 
     // Quality fallback: re-render with a headless browser when static HTML
     // yields poor extraction (JS-heavy pages). Mirrors the previous web-import
@@ -213,7 +212,7 @@ export class WebsiteImporter implements DocumentImporterContract {
         if (isBotChallenge(rendered)) {
           throw new Error("headless render returned a bot-protection challenge");
         }
-        const reprocessed = await this.htmlProcessor.process(Buffer.from(rendered), page.title);
+        const reprocessed = await processHtml(rendered, page.title);
         if (
           !isExtractionPoor(reprocessed.content, rendered) ||
           reprocessed.content.length > processed.content.length

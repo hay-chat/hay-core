@@ -1,4 +1,5 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
+import { In } from "typeorm";
 
 /**
  * pushNotificationService — device registry (subscribe, rotate, logout drop),
@@ -13,7 +14,13 @@ const pushConfig = { vapidPublicKey: "", vapidPrivateKey: "", vapidSubject: "" }
 jest.mock("@server/config/env", () => ({ config: { push: pushConfig } }));
 
 const mockSendNotification =
-  jest.fn<(target: unknown, body: string, options: { TTL: number }) => Promise<unknown>>();
+  jest.fn<
+    (
+      target: unknown,
+      body: string,
+      options: { TTL: number; agent?: unknown; timeout?: number },
+    ) => Promise<unknown>
+  >();
 const mockSetVapidDetails = jest.fn();
 jest.mock("web-push", () => ({
   __esModule: true,
@@ -30,6 +37,13 @@ const mockRepo = {
 };
 jest.mock("@server/database/data-source", () => ({
   AppDataSource: { getRepository: () => mockRepo },
+}));
+
+const mockSafeAgent = { safe: true };
+const mockValidateUrl = jest.fn<(url: string) => Promise<void>>();
+jest.mock("@server/utils/ssrf", () => ({
+  ssrfSafeHttpsAgent: mockSafeAgent,
+  validateUrlForSSRF: mockValidateUrl,
 }));
 
 const mockGetOrganizationLocale = jest.fn<() => Promise<string>>(async () => "en");
@@ -75,6 +89,9 @@ beforeEach(() => {
   pushConfig.vapidPrivateKey = "";
   pushConfig.vapidSubject = "";
   mockRepo.delete.mockResolvedValue({ affected: 1 });
+  mockRepo.find.mockResolvedValue([]);
+  mockRepo.findOne.mockResolvedValue(null);
+  mockValidateUrl.mockResolvedValue(undefined);
   mockGetOrganizationLocale.mockResolvedValue("en");
 });
 
@@ -119,6 +136,31 @@ describe("sendToUser", () => {
     });
     expect(options.TTL).toBe(3600);
     expect(JSON.parse(body)).toEqual(payload);
+  });
+
+  it("sends through the guarded agent with a request timeout", async () => {
+    configure();
+    mockRepo.find.mockResolvedValue([subscription("a")]);
+    mockSendNotification.mockResolvedValue({ statusCode: 201 });
+
+    await pushNotificationService.sendToUser(USER_ID, payload);
+
+    expect(mockValidateUrl).toHaveBeenCalledWith("https://push.example.com/a");
+    const options = mockSendNotification.mock.calls[0][2];
+    expect(options.agent).toBe(mockSafeAgent);
+    expect(options.timeout).toBe(10_000);
+  });
+
+  it("does not send to an endpoint that fails validation, and keeps the row", async () => {
+    configure();
+    mockRepo.find.mockResolvedValue([subscription("a")]);
+    mockValidateUrl.mockRejectedValue(new Error("blocked"));
+
+    const result = await pushNotificationService.sendToUser(USER_ID, payload);
+
+    expect(result).toEqual({ devices: 1, sent: 0, removed: 0 });
+    expect(mockSendNotification).not.toHaveBeenCalled();
+    expect(mockRepo.delete).not.toHaveBeenCalled();
   });
 
   it("deletes subscriptions the push service reports as gone (404/410) and keeps the rest", async () => {
@@ -288,6 +330,42 @@ describe("subscribe / unsubscribe / rotate", () => {
     expect(((row as { user_agent: string }).user_agent ?? "").length).toBe(255);
   });
 
+  const device = (auth: string) => ({
+    endpoint: "https://push.example.com/a",
+    keys: { p256dh: "p2", auth },
+  });
+
+  it("refuses to move another user's endpoint without its auth secret", async () => {
+    mockRepo.findOne.mockResolvedValue({ ...subscription("a"), user_id: "someone-else" });
+
+    await expect(pushNotificationService.subscribe(USER_ID, device("other"))).rejects.toThrow(
+      "Push endpoint belongs to another device",
+    );
+    expect(mockRepo.upsert).not.toHaveBeenCalled();
+  });
+
+  it("moves the row when the same device subscribes under another user", async () => {
+    mockRepo.findOne.mockResolvedValue({ ...subscription("a"), user_id: "someone-else" });
+
+    await pushNotificationService.subscribe(USER_ID, device("auth"));
+
+    expect(mockRepo.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps only the 10 most recently updated devices of a user", async () => {
+    mockRepo.find.mockResolvedValue(
+      Array.from({ length: 11 }, (_, index) => subscription(`d${index}`)),
+    );
+
+    await pushNotificationService.subscribe(USER_ID, device("auth"));
+
+    expect(mockRepo.find).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { user_id: USER_ID }, order: { updated_at: "DESC" } }),
+    );
+    expect(mockRepo.delete).toHaveBeenCalledTimes(1);
+    expect(mockRepo.delete).toHaveBeenCalledWith({ id: In(["d10"]) });
+  });
+
   it("only removes the caller's own subscription", async () => {
     mockRepo.delete.mockResolvedValue({ affected: 0 });
     const removed = await pushNotificationService.unsubscribe(
@@ -302,17 +380,34 @@ describe("subscribe / unsubscribe / rotate", () => {
   });
 
   it("re-points a rotated subscription found by its old endpoint and auth secret", async () => {
-    mockRepo.findOne.mockResolvedValue(subscription("old"));
+    mockRepo.findOne.mockResolvedValueOnce(subscription("old"));
     const rotated = await pushNotificationService.rotate("https://push.example.com/old", "auth", {
       endpoint: "https://push.example.com/new",
       keys: { p256dh: "p2", auth: "a2" },
     });
     expect(rotated).toBe(true);
-    expect(mockRepo.delete).toHaveBeenCalledWith({ endpoint: "https://push.example.com/new" });
+    expect(mockRepo.delete).toHaveBeenCalledWith({
+      endpoint: "https://push.example.com/new",
+      user_id: USER_ID,
+    });
     expect(mockRepo.update).toHaveBeenCalledWith(
       { id: "old" },
       { endpoint: "https://push.example.com/new", p256dh: "p2", auth: "a2" },
     );
+  });
+
+  it("refuses a rotation onto an endpoint held by another user", async () => {
+    mockRepo.findOne
+      .mockResolvedValueOnce(subscription("old"))
+      .mockResolvedValueOnce({ ...subscription("new"), user_id: "someone-else" });
+
+    const rotated = await pushNotificationService.rotate("https://push.example.com/old", "auth", {
+      endpoint: "https://push.example.com/new",
+      keys: { p256dh: "p2", auth: "a2" },
+    });
+
+    expect(rotated).toBe(false);
+    expect(mockRepo.update).not.toHaveBeenCalled();
   });
 
   it("ignores a rotation for an unknown endpoint", async () => {

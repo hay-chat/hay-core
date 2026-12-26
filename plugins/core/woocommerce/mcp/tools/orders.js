@@ -13,7 +13,6 @@ const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/iden
 const { wcApi } = require("../lib/client");
 const { ok, fail, toolError } = require("../lib/format");
 const {
-  resolveOrder,
   resolveOrderFor,
   getTracking,
   getRefundDetails,
@@ -106,11 +105,12 @@ function registerOrderTools(server) {
     "Get an order's shipment tracking (where-is-my-order). Reads the store's shipment-tracking " +
       "plugin (official Shipment Tracking, Advanced Shipment Tracking, VillaTheme Orders " +
       "Tracking, YITH Order Tracking), the order's tracking meta, or a tracking number written " +
-      "in the order notes. An empty list means nothing has been recorded yet.",
+      "in the order notes. An empty list means nothing has been recorded yet." +
+      " Pass the email or phone the customer gave unless they are already verified.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const tracking = await getTracking(order);
         return ok({
           id: order.id,

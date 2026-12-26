@@ -1,9 +1,6 @@
 import { t } from "../init";
 import { TRPCError } from "@trpc/server";
-import { redisService } from "@server/services/redis.service";
-import { createLogger } from "@server/lib/logger";
-
-const logger = createLogger("trpc-rate-limit");
+import { rateLimitService } from "@server/services/rate-limit.service";
 
 /**
  * Rate limit options
@@ -39,141 +36,45 @@ export interface RateLimitOptions {
 }
 
 /**
- * Get rate limit key for a request
- */
-function getRateLimitKey(identifier: string, keyPrefix: string, endpoint: string): string {
-  return `ratelimit:${keyPrefix}:${endpoint}:${identifier}`;
-}
-
-/**
- * Rate limiting middleware using Redis
- * Implements a sliding window rate limiter
+ * Rate limiting middleware: a fixed window counted atomically by
+ * `rateLimitService`, so concurrent requests cannot all pass on the same count.
+ * While Redis is down, `failClosed` limits refuse and the others count per process.
  */
 export const rateLimitMiddleware = (options: RateLimitOptions) => {
   return t.middleware(async ({ ctx, path, next }) => {
     const { max, windowMs, keyPrefix = "default", useUserId = true, failClosed = false } = options;
 
-    // Determine identifier (user ID or IP address)
-    let identifier: string;
-    if (useUserId && ctx.user) {
-      identifier = ctx.user.id;
-    } else if (ctx.ipAddress) {
-      identifier = ctx.ipAddress;
-    } else {
-      // Fallback to a generic identifier (not recommended for production)
-      identifier = "anonymous";
-    }
+    // Determine identifier (user ID or IP address). "anonymous" is a shared
+    // fallback for requests that carry neither.
+    const identifier = (useUserId && ctx.user?.id) || ctx.ipAddress || "anonymous";
 
-    const endpoint = path;
-    const key = getRateLimitKey(identifier, keyPrefix, endpoint);
-    const now = Date.now();
-    const windowStart = now - windowMs;
+    const { limited, remaining, resetAt } = await rateLimitService.checkKeyRateLimit(
+      `trpc:${keyPrefix}:${path}:${identifier}`,
+      max,
+      Math.ceil(windowMs / 1000),
+      failClosed,
+    );
 
-    try {
-      // Get Redis client
-      const redis = redisService.getClient();
-
-      // Handle Redis unavailability
-      if (!redis) {
-        if (failClosed) {
-          logger.error("Redis unavailable, rejecting request (failClosed)");
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Service temporarily unavailable. Please try again later.",
-          });
-        }
-        logger.warn("Redis client not available, skipping rate limit");
-        return next({
-          ctx: {
-            ...ctx,
-            rateLimit: {
-              limit: max,
-              remaining: max,
-              reset: new Date(now + windowMs),
-            },
-          },
-        });
-      }
-
-      // Use Redis sorted set for sliding window
-      // Score is the timestamp, value is a unique request ID
-      const requestId = `${now}-${Math.random().toString(36).substring(7)}`;
-
-      // Remove old entries outside the window
-      await redis.zremrangebyscore(key, 0, windowStart);
-
-      // Count requests in the current window
-      const requestCount = await redis.zcard(key);
-
-      // Check if limit is exceeded
-      if (requestCount >= max) {
-        // Get the oldest request in the window to calculate retry-after
-        const oldestRequests = await redis.zrange(key, 0, "0", "WITHSCORES");
-        const oldestTimestamp = oldestRequests[1] ? parseInt(oldestRequests[1]) : now;
-        const retryAfter = Math.ceil((oldestTimestamp + windowMs - now) / 1000);
-
-        throw new TRPCError({
-          code: "TOO_MANY_REQUESTS",
-          message: `Rate limit exceeded. Try again in ${retryAfter} seconds.`,
-          cause: {
-            retryAfter,
-            limit: max,
-            windowMs,
-            remaining: 0,
-          },
-        });
-      }
-
-      // Add current request to the window
-      await redis.zadd(key, now, requestId);
-
-      // Set expiry on the key (cleanup)
-      await redis.expire(key, Math.ceil(windowMs / 1000));
-
-      // Calculate remaining requests
-      const remaining = max - requestCount - 1;
-
-      // Calculate reset time (end of the current window)
-      const reset = now + windowMs;
-
-      // Add rate limit headers to the context for response
-      return next({
-        ctx: {
-          ...ctx,
-          rateLimit: {
-            limit: max,
-            remaining: Math.max(0, remaining),
-            reset: new Date(reset),
-            retryAfter: remaining < 0 ? Math.ceil(windowMs / 1000) : undefined,
-          },
-        },
-      });
-    } catch (error) {
-      // If it's already a TRPCError (rate limit exceeded), rethrow it
-      if (error instanceof TRPCError) {
-        throw error;
-      }
-
-      // If Redis errors, decide based on failClosed setting
-      if (failClosed) {
-        logger.error({ err: error }, "Redis error, rejecting request (failClosed)");
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Service temporarily unavailable. Please try again later.",
-        });
-      }
-      logger.error({ err: error }, "Redis error, allowing request");
-      return next({
-        ctx: {
-          ...ctx,
-          rateLimit: {
-            limit: max,
-            remaining: max,
-            reset: new Date(now + windowMs),
-          },
+    if (limited) {
+      const retryAfter = Math.max(1, Math.ceil((resetAt.getTime() - Date.now()) / 1000));
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: `Rate limit exceeded. Try again in ${retryAfter} seconds.`,
+        cause: {
+          retryAfter,
+          limit: max,
+          windowMs,
+          remaining: 0,
         },
       });
     }
+
+    return next({
+      ctx: {
+        ...ctx,
+        rateLimit: { limit: max, remaining, reset: resetAt },
+      },
+    });
   });
 };
 

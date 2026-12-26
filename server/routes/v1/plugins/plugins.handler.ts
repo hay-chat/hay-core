@@ -15,7 +15,8 @@ import { pluginInstanceRepository } from "@server/repositories/plugin-instance.r
 import { pluginUIService } from "@server/services/plugin-ui.service";
 import { getPluginRunnerService } from "@server/services/plugin-runner.service";
 import { pluginCronService } from "@server/services/plugin-cron.service";
-import { decryptConfig, isEncrypted } from "@server/lib/auth/utils/encryption";
+import { decryptConfig, hasEncryptedWrapper, isEncrypted } from "@server/lib/auth/utils/encryption";
+import { invalidEgressConfigKeys } from "@server/plugin-host/egress-policy";
 import { dropManagedOverrides, resolveConfigWithEnv } from "@server/lib/config-resolver";
 import { configEnvAllowList } from "@server/lib/plugin-env";
 import { oauthService } from "@server/services/oauth.service";
@@ -62,6 +63,32 @@ interface PluginHealthCheckResult {
   error?: string;
   tools?: Array<{ name: string; description: string }>;
   testedAt: Date;
+}
+
+/** Encrypted values are only ever produced by the server, never accepted from a client. */
+function assertNoEncryptedValues(values: Record<string, unknown>): void {
+  if (hasEncryptedWrapper(values)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid configuration value" });
+  }
+}
+
+/** The plugin, if it is a core plugin or belongs to this organization. */
+function getVisiblePlugin(pluginId: string, organizationId: string) {
+  const plugin = pluginManagerService.getPlugin(pluginId);
+  if (!plugin || !isPluginVisibleToOrganization(plugin, organizationId)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: `Plugin ${pluginId} not found` });
+  }
+  return plugin;
+}
+
+/** Organization-supplied plugin code only runs on servers that accept it. */
+function assertPluginCodeAllowed(sourceType: string): void {
+  if (sourceType === "core") return;
+  try {
+    assertCustomPluginsAllowed();
+  } catch (error) {
+    throw new TRPCError({ code: "FORBIDDEN", message: (error as Error).message });
+  }
 }
 
 /**
@@ -426,6 +453,8 @@ export const enablePlugin = pluginManageProcedure
     }),
   )
   .mutation(async ({ ctx, input }) => {
+    if (input.configuration) assertNoEncryptedValues(input.configuration);
+
     const plugin = pluginManagerService.getPlugin(input.pluginId);
 
     if (!plugin) {
@@ -443,13 +472,7 @@ export const enablePlugin = pluginManageProcedure
       });
     }
 
-    if (plugin.sourceType !== "core") {
-      try {
-        assertCustomPluginsAllowed();
-      } catch (error) {
-        throw new TRPCError({ code: "FORBIDDEN", message: (error as Error).message });
-      }
-    }
+    assertPluginCodeAllowed(plugin.sourceType);
 
     const progress = createPluginInstallProgress(
       ctx.organizationId!,
@@ -623,13 +646,7 @@ export const restartPlugin = pluginManageProcedure
     }),
   )
   .mutation(async ({ ctx, input }) => {
-    const plugin = pluginManagerService.getPlugin(input.pluginId);
-    if (!plugin) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `Plugin ${input.pluginId} not found`,
-      });
-    }
+    const plugin = getVisiblePlugin(input.pluginId, ctx.organizationId!);
 
     // Verify the plugin instance exists and is enabled
     const instance = await pluginInstanceRepository.findByOrgAndPlugin(
@@ -712,13 +729,9 @@ export const configurePlugin = pluginManageProcedure
     }),
   )
   .mutation(async ({ ctx, input }) => {
-    const plugin = pluginManagerService.getPlugin(input.pluginId);
-    if (!plugin) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `Plugin ${input.pluginId} not found`,
-      });
-    }
+    assertNoEncryptedValues(input.configuration);
+    const plugin = getVisiblePlugin(input.pluginId, ctx.organizationId!);
+    assertPluginCodeAllowed(plugin.sourceType);
 
     const manifest = plugin.manifest as HayPluginManifest;
     const instance = await pluginInstanceRepository.findByOrgAndPlugin(
@@ -780,6 +793,19 @@ export const configurePlugin = pluginManageProcedure
           });
         }
       }
+    }
+
+    // Settings that pick the host the plugin talks to must name a public host.
+    const [invalidHostKey] = invalidEgressConfigKeys(manifest.network?.egress, {
+      ...config,
+      ...(authState?.credentials ?? {}),
+    });
+    if (invalidHostKey) {
+      const label = configSchema?.[invalidHostKey]?.label || invalidHostKey;
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `${label} must be a public host name (no IP address)`,
+      });
     }
 
     // Validate auth if auth fields changed
@@ -1109,13 +1135,7 @@ export const refreshMCPTools = pluginManageProcedure
   .input(z.object({ pluginId: z.string() }))
   .mutation(async ({ ctx, input }) => {
     // Get plugin
-    const plugin = pluginManagerService.getPlugin(input.pluginId);
-    if (!plugin) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `Plugin ${input.pluginId} not found`,
-      });
-    }
+    const plugin = getVisiblePlugin(input.pluginId, ctx.organizationId!);
 
     // Check if plugin has MCP capability
     const manifest = plugin.manifest as HayPluginManifest;
@@ -1238,15 +1258,7 @@ export const testConnection = pluginManageProcedure
       "Starting connection test",
     );
 
-    const plugin = pluginManagerService.getPlugin(input.pluginId);
-
-    if (!plugin) {
-      logger.debug({ pluginId: input.pluginId }, "Plugin not found in registry");
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `Plugin ${input.pluginId} not found`,
-      });
-    }
+    const plugin = getVisiblePlugin(input.pluginId, ctx.organizationId!);
 
     const manifest = plugin.manifest as HayPluginManifest;
     logger.debug(
@@ -1501,12 +1513,14 @@ export const initiateOAuth = pluginManageProcedure
       });
     }
 
-    const { authorizationUrl, state } = await oauthService.initiateOAuth(
+    const { authorizationUrl, state, binding } = await oauthService.initiateOAuth(
       input.pluginId,
       ctx.organizationId!,
       ctx.user!.id,
       input.returnTo,
     );
+    // The callback completes only in the browser that receives this cookie.
+    oauthService.setBindingCookie(ctx.res, state, binding);
 
     return {
       authorizationUrl,
@@ -1773,13 +1787,8 @@ export const validateAuth = pluginManageProcedure
     }),
   )
   .mutation(async ({ ctx, input }) => {
-    const plugin = pluginManagerService.getPlugin(input.pluginId);
-    if (!plugin) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `Plugin ${input.pluginId} not found`,
-      });
-    }
+    assertNoEncryptedValues(input.authState.credentials);
+    getVisiblePlugin(input.pluginId, ctx.organizationId!);
 
     // Get or start worker
     const worker = await pluginManagerService.getOrStartWorker(ctx.organizationId!, input.pluginId);

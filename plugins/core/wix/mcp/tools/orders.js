@@ -13,7 +13,6 @@ const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/iden
 const { wixApi } = require("../lib/client");
 const { ok, fail } = require("../lib/format");
 const {
-  resolveOrder,
   resolveOrderFor,
   loadEnrichedOrder,
   getFulfillments,
@@ -71,11 +70,12 @@ function registerOrderTools(server) {
   server.tool(
     "wix_get_order_tracking",
     "Get an order's shipment tracking (where-is-my-order): fulfilment status plus one row per " +
-      "shipment with carrier, tracking number and tracking link.",
+      "shipment with carrier, tracking number and tracking link." +
+      " Pass the email or phone the customer gave unless they are already verified.",
     ORDER_REF,
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const fulfillments = await getFulfillments(order.id);
         return ok({
           id: order.id,

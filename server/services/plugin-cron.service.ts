@@ -39,6 +39,22 @@ function jobName(pluginId: string, orgId: string, cronName: string): string {
   return `plugin-cron:${pluginId}:${orgId}:${cronName}`;
 }
 
+/** Limits on what one plugin may schedule per organization. */
+const MAX_CRONS_PER_PLUGIN = 20;
+const MAX_CRON_RETRIES = 3;
+const CRON_NAME_PATTERN = /^[a-z0-9_-]{1,64}$/i;
+
+/** The declared crons core accepts: well-formed name, 5-field (minute resolution) schedule. */
+function acceptedCrons(declared: CronJobDescriptor[]): CronJobDescriptor[] {
+  return declared.filter(
+    ({ name, schedule }) =>
+      typeof name === "string" &&
+      CRON_NAME_PATTERN.test(name) &&
+      typeof schedule === "string" &&
+      schedule.trim().split(/\s+/).length === 5,
+  );
+}
+
 /** Changes when a plugin's declared schedules do, so jobs get re-registered. */
 function cronSignature(crons: CronJobDescriptor[]): string {
   return JSON.stringify(
@@ -75,7 +91,9 @@ export class PluginCronService {
 
     const wanted = new Set<string>();
     for (const instance of enabled) {
-      const crons = (instance.plugin?.metadata?.crons ?? []) as CronJobDescriptor[];
+      const crons = acceptedCrons(
+        (instance.plugin?.metadata?.crons ?? []) as CronJobDescriptor[],
+      ).slice(0, MAX_CRONS_PER_PLUGIN);
       if (!crons.length) continue;
       const key = `${instance.organizationId}:${instance.plugin.pluginId}`;
       wanted.add(key);
@@ -99,13 +117,21 @@ export class PluginCronService {
     const instance = await pluginInstanceRepository.findByOrgAndPlugin(orgId, pluginId);
     if (!instance) return;
 
-    const crons = (instance.plugin?.metadata?.crons ?? []) as CronJobDescriptor[];
+    const declared = (instance.plugin?.metadata?.crons ?? []) as CronJobDescriptor[];
+    const accepted = acceptedCrons(declared);
+    const crons = accepted.slice(0, MAX_CRONS_PER_PLUGIN);
+    if (crons.length < declared.length) {
+      logger.warn(
+        { pluginId, orgId, declared: declared.length, registered: crons.length },
+        "Skipping plugin crons that are malformed or over the limit",
+      );
+    }
     if (!crons.length) return;
 
     const names: string[] = [];
     for (const cron of crons) {
       const name = jobName(pluginId, orgId, cron.name);
-      const maxRetries = cron.retryPolicy?.maxRetries ?? 0;
+      const maxRetries = Math.min(cron.retryPolicy?.maxRetries ?? 0, MAX_CRON_RETRIES);
 
       try {
         schedulerService.registerJob({

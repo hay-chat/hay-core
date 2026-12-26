@@ -111,10 +111,21 @@ describe("kiwify_find_sales", () => {
     );
     const old = sale({ id: "s-old", reference: "OLD0001", created_at: daysAgo(200) });
     const { calls } = mockFetch(kiwifyRoutes({ sales: [...many, old] }));
-    const res = await server.call("kiwify_find_sales", { email: "ana@example.com", days: 365 }, AS_STAFF);
+    const res = await server.call(
+      "kiwify_find_sales",
+      { email: "ana@example.com", days: 365 },
+      AS_STAFF,
+    );
     expect(res.data.sales.map((s) => s.orderCode)).toEqual(["OLD0001"]);
     // 365 days = 5 windows: the newest has two pages of 100, the other four one each.
-    expect(salesCalls(calls).map((c) => c.query.get("page_number"))).toEqual(["1", "2", "1", "1", "1", "1"]);
+    expect(salesCalls(calls).map((c) => c.query.get("page_number"))).toEqual([
+      "1",
+      "2",
+      "1",
+      "1",
+      "1",
+      "1",
+    ]);
   });
 
   it("says nothing was found and what to ask next", async () => {
@@ -127,7 +138,10 @@ describe("kiwify_find_sales", () => {
   it("maps a rejected token that stays rejected to AUTH_FAILED", async () => {
     mockFetch(
       kiwifyRoutes({
-        salesReply: () => ({ status: 400, body: { error: "auth_error", message: "Invalid token" } }),
+        salesReply: () => ({
+          status: 400,
+          body: { error: "auth_error", message: "Invalid token" },
+        }),
       }),
     );
     const res = await server.call("kiwify_find_sales", {}, AS_ANA);
@@ -148,9 +162,15 @@ describe("kiwify_find_sales", () => {
 describe("kiwify_get_sale", () => {
   it("opens a sale by order code when the buyer's email matches", async () => {
     mockFetch(kiwifyRoutes());
-    const res = await server.call("kiwify_get_sale", { order: "#9dAQA5a", email: " Ana@Example.com" });
+    const res = await server.call("kiwify_get_sale", {
+      order: "#9dAQA5a",
+      email: " Ana@Example.com",
+    });
     expect(res.isError).toBe(false);
-    expect(res.data).toMatchObject({ saleId: "aaaaaaaa-0000-4000-8000-000000000001", status: "paid" });
+    expect(res.data).toMatchObject({
+      saleId: "aaaaaaaa-0000-4000-8000-000000000001",
+      status: "paid",
+    });
     expect(res.data.next).toContain("members area");
   });
 
@@ -211,7 +231,23 @@ describe("kiwify_get_sale", () => {
     );
     const res = await server.call("kiwify_get_sale", { order: "9dAQA5a" }, AS_ANA);
     expect(res.data.access).toMatchObject({ hasAccess: false, source: "kiwify" });
-    expect(res.data.installmentPlan).toMatchObject({ status: "overdue", installment: 2, of: 12, installmentAmount: 100 });
+    expect(res.data.installmentPlan).toMatchObject({
+      status: "overdue",
+      installment: 2,
+      of: 12,
+      installmentAmount: 100,
+    });
+  });
+
+  it("asks an anonymous visitor for an email or phone before calling Kiwify", async () => {
+    const { calls } = mockFetch(kiwifyRoutes());
+    for (const args of [{ order: "x" }, { order: "x", cpf: "98765432100" }]) {
+      for (const tool of ["kiwify_get_sale", "kiwify_refund_sale"]) {
+        const res = await server.call(tool, args);
+        expect(res.error.details.reason).toBe("IDENTITY_REQUIRED");
+      }
+    }
+    expect(calls).toHaveLength(0);
   });
 
   it("asks for the buyer's email before opening a sale for an anonymous visitor", async () => {
@@ -223,7 +259,10 @@ describe("kiwify_get_sale", () => {
 
   it("shares nothing when the email does not match", async () => {
     mockFetch(kiwifyRoutes());
-    const res = await server.call("kiwify_get_sale", { order: "9dAQA5a", email: "bruno@example.com" });
+    const res = await server.call("kiwify_get_sale", {
+      order: "9dAQA5a",
+      email: "bruno@example.com",
+    });
     expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
     expect(res.text).not.toContain("Ana");
   });
@@ -253,7 +292,11 @@ describe("kiwify_get_sale", () => {
 
   it("refuses a wrong CPF", async () => {
     mockFetch(kiwifyRoutes());
-    const res = await server.call("kiwify_get_sale", { order: "9dAQA5a", cpf: "98765432100" });
+    const res = await server.call("kiwify_get_sale", {
+      order: "9dAQA5a",
+      email: "ana@example.com",
+      cpf: "98765432100",
+    });
     expect(res.error.details.reason).toBe("IDENTITY_MISMATCH");
   });
 
@@ -263,7 +306,25 @@ describe("kiwify_get_sale", () => {
     expect(res.error.code).toBe("PRECONDITION");
   });
 
-  it("returns NOT_FOUND for an unknown order code and an unknown id", async () => {
+  it.each([
+    ["an anonymous visitor", { email: "bruno@example.com" }, ANONYMOUS],
+    [
+      "an anonymous visitor with a CPF",
+      { email: "bruno@example.com", cpf: "98765432100" },
+      ANONYMOUS,
+    ],
+    ["a verified buyer", {}, asVerified("bruno@example.com")],
+  ])("answers %s the same for an unknown order and another's sale", async (_who, given, who) => {
+    mockFetch(kiwifyRoutes());
+    const known = await server.call("kiwify_get_sale", { order: "9dAQA5a", ...given }, who);
+    expect(known.error.code).toBe("PRECONDITION");
+    for (const order of ["NOPE123", "bbbbbbbb-0000-4000-8000-000000000009"]) {
+      const unknown = await server.call("kiwify_get_sale", { order, ...given }, who);
+      expect(unknown.error).toEqual(known.error);
+    }
+  });
+
+  it("returns NOT_FOUND to staff for an unknown order code and an unknown id", async () => {
     mockFetch(kiwifyRoutes());
     const byCode = await server.call("kiwify_get_sale", { order: "NOPE123" }, AS_STAFF);
     expect(byCode.error.code).toBe("NOT_FOUND");
@@ -331,7 +392,12 @@ describe("kiwify_get_subscription", () => {
       plans: [{ name: "Mensal", frequency: "monthly", price: 29.9 }],
     });
     expect(res.data.installmentPlans).toEqual([
-      expect.objectContaining({ planId: "pl-1", installmentsPaid: 3, installments: 12, hasAccess: true }),
+      expect.objectContaining({
+        planId: "pl-1",
+        installmentsPaid: 3,
+        installments: 12,
+        hasAccess: true,
+      }),
     ]);
     expect(res.data.note).toContain("does not say whether a subscription was cancelled");
   });
@@ -354,4 +420,3 @@ describe("kiwify_get_subscription", () => {
     expect(res.data.found).toBe(false);
   });
 });
-

@@ -135,6 +135,9 @@ export class PluginRunnerService {
     if (!plugin) {
       throw new Error(`Plugin not found: ${pluginId}`);
     }
+    if (plugin.sourceType !== "core" && plugin.organizationId !== orgId) {
+      throw new Error(`Plugin not available for this organization: ${pluginId}`);
+    }
 
     // Get plugin instance
     const instanceRepo = AppDataSource.getRepository(PluginInstance);

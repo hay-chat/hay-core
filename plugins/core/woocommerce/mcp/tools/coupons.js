@@ -91,6 +91,22 @@ async function findActiveGoodwill(email, now) {
   );
 }
 
+/**
+ * Run `fn` one at a time per key, so an existence check and the create that
+ * follows it cannot interleave. Per process: one MCP server runs per org.
+ */
+const inFlight = new Map();
+async function serialised(key, fn) {
+  const prev = inFlight.get(key) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  inFlight.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (inFlight.get(key) === run) inFlight.delete(key);
+  }
+}
+
 function registerCouponTools(server) {
   server.tool(
     "woocommerce_create_coupon",
@@ -146,38 +162,44 @@ function registerCouponTools(server) {
         }
 
         const now = new Date();
-        const existing = await findActiveGoodwill(email, now);
-        if (existing) {
-          throw toolError(
-            "PRECONDITION",
-            `${email} already has an unused Hay.chat goodwill coupon (${String(existing.code).toUpperCase()}). ` +
-              "One at a time; hand off if the customer needs more.",
-            {
-              details: { reason: "ALREADY_HAS_COUPON", code: String(existing.code).toUpperCase() },
-            },
-          );
-        }
+        const { expires, code, amount, coupon } = await serialised(`email:${email}`, async () => {
+          const existing = await findActiveGoodwill(email, now);
+          if (existing) {
+            throw toolError(
+              "PRECONDITION",
+              `${email} already has an unused Hay.chat goodwill coupon (${String(existing.code).toUpperCase()}). ` +
+                "One at a time; hand off if the customer needs more.",
+              {
+                details: {
+                  reason: "ALREADY_HAS_COUPON",
+                  code: String(existing.code).toUpperCase(),
+                },
+              },
+            );
+          }
 
-        const expires = couponExpiry(policy, args.valid_days, now);
-        const code = generateCouponCode(CODE_PREFIX);
-        const amount = args.value.toFixed(2);
-        const coupon = await wcApi("POST", "/coupons", {
-          body: {
-            code,
-            discount_type: args.type === "percentage" ? "percent" : "fixed_cart",
-            amount,
-            individual_use: true,
-            usage_limit: 1,
-            usage_limit_per_user: 1,
-            email_restrictions: [email],
-            free_shipping: false,
-            // WooCommerce ignores date_expires_gmt on write and reads a bare
-            // date_expires as store-local time, but WC_Data::set_date_prop honours
-            // an explicit "Z" offset, so this expires at the exact UTC instant.
-            date_expires: `${expires.toISOString().slice(0, 19)}Z`,
-            description: `Hay.chat goodwill coupon. Reason: ${args.reason}`,
-            meta_data: [{ key: GOODWILL_META_KEY, value: args.reason }],
-          },
+          const expires = couponExpiry(policy, args.valid_days, now);
+          const code = generateCouponCode(CODE_PREFIX);
+          const amount = args.value.toFixed(2);
+          const coupon = await wcApi("POST", "/coupons", {
+            body: {
+              code,
+              discount_type: args.type === "percentage" ? "percent" : "fixed_cart",
+              amount,
+              individual_use: true,
+              usage_limit: 1,
+              usage_limit_per_user: 1,
+              email_restrictions: [email],
+              free_shipping: false,
+              // WooCommerce ignores date_expires_gmt on write and reads a bare
+              // date_expires as store-local time, but WC_Data::set_date_prop honours
+              // an explicit "Z" offset, so this expires at the exact UTC instant.
+              date_expires: `${expires.toISOString().slice(0, 19)}Z`,
+              description: `Hay.chat goodwill coupon. Reason: ${args.reason}`,
+              meta_data: [{ key: GOODWILL_META_KEY, value: args.reason }],
+            },
+          });
+          return { expires, code, amount, coupon };
         });
 
         const finalCode = String(coupon?.code || code).toUpperCase();

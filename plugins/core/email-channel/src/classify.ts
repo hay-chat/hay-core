@@ -116,7 +116,8 @@ export interface ForwardingConfirmation {
 export function extractForwardingConfirmation(text: string): ForwardingConfirmation {
   const code = text.match(/\b(\d{6,12})\b/)?.[1];
   const link = text
-    .match(/https:\/\/mail-settings\.google\.com\/\S+/)?.[0]
+    // The length bound keeps the trailing-punctuation trim below cheap.
+    .match(/https:\/\/mail-settings\.google\.com\/\S{1,2000}/)?.[0]
     ?.replace(/[)>.,]+$/, "");
   return { code, link };
 }

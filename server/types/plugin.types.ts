@@ -108,10 +108,6 @@ export interface HayPluginManifest {
         description?: string;
       }>;
       transport?: string;
-      connection?: {
-        type: "local" | "remote";
-        url?: string; // Required for remote
-      };
       auth?: {
         methods?: Array<"oauth2" | "jwt" | "apiKey">;
         oauth?: {

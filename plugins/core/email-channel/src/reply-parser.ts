@@ -36,6 +36,11 @@ function isQuoted(line: string): boolean {
 
 /** Index of the first line where the quoted / signature part starts, or -1. */
 function cutIndex(lines: string[]): number {
+  let lastUnquoted = lines.length - 1;
+  while (lastUnquoted >= 0 && (isQuoted(lines[lastUnquoted]) || !lines[lastUnquoted].trim())) {
+    lastUnquoted--;
+  }
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trimEnd();
 
@@ -62,11 +67,9 @@ function cutIndex(lines: string[]): number {
       }
     }
 
-    if (isQuoted(line)) {
-      const rest = lines.slice(i);
-      if (rest.every((next) => isQuoted(next) || next.trim() === "")) {
-        return i;
-      }
+    // A quoted line with only quoted or blank lines after it.
+    if (isQuoted(line) && i > lastUnquoted) {
+      return i;
     }
   }
   return -1;

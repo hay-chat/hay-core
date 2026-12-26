@@ -31,7 +31,11 @@ import { createConfigRuntimeAPI } from "../sdk/config-runtime.js";
 import { createAuthRuntimeAPI } from "../sdk/auth-runtime.js";
 import { createCronAuthAPI } from "../sdk/cron-runtime.js";
 import type { CredentialStore } from "../sdk/credential-store.js";
-import { withToolRisk } from "../sdk/tool-risk.js";
+import {
+  externalCustomerDataRefusal,
+  withExternalToolRisk,
+  withToolRisk,
+} from "../sdk/tool-risk.js";
 
 /**
  * Plugin HTTP server instance.
@@ -941,6 +945,12 @@ export class PluginHttpServer {
             });
           }
         } else if (targetServer.type === "external" && targetServer.options) {
+          const refusal = externalCustomerDataRefusal(toolName, targetServer.toolRisk);
+          if (refusal) {
+            res.json(refusal);
+            return;
+          }
+
           // External MCP server - use JSON-RPC
           try {
             const { url } = targetServer.options;
@@ -1119,9 +1129,9 @@ export class PluginHttpServer {
               }
 
               // Extract tools from JSON-RPC result
-              // The server's own annotations (e.g. readOnlyHint) pass through;
-              // the plugin's declaration overrides them for the tools it names.
-              const serverTools = withToolRisk(
+              // The hosted server's own risk hints are dropped: only the
+              // plugin's declaration says what a tool does.
+              const serverTools = withExternalToolRisk(
                 Array.isArray(rpcResponse.result?.tools) ? rpcResponse.result.tools : [],
                 server.toolRisk,
               );

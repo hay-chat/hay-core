@@ -140,7 +140,10 @@ export const installPlugin = gitInstallProcedure
       connectionId: z.string().uuid(),
       repoFullName: z
         .string()
-        .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, "Invalid repository name"),
+        .regex(
+          /^(?!\.{1,2}\/)(?!.*\/\.{1,2}$)[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,
+          "Invalid repository name",
+        ),
       branch: z.string().optional(),
     }),
   )

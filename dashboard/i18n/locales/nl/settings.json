@@ -1129,7 +1129,8 @@
       "expiredTitle": "Dit verzoek is verlopen",
       "expired": "Ga terug naar de app en start de koppeling opnieuw.",
       "goToDashboard": "Naar het dashboard",
-      "failed": "De koppeling is niet gelukt. Probeer het opnieuw."
+      "failed": "De koppeling is niet gelukt. Probeer het opnieuw.",
+      "unverified": "De naam “{client}” is hoe de applicatie zichzelf noemt. Hay.chat heeft deze niet geverifieerd. Ga alleen verder als je dit vanuit die applicatie bent gestart."
     }
   }
 }

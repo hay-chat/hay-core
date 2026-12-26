@@ -18,7 +18,6 @@ const { ok, fail, toolError, READ, WRITE, DESTRUCTIVE } = require("../lib/format
 const {
   HOW_TO_REFUND,
   PAID_STATUSES,
-  resolveOrder,
   resolveOrderFor,
   getFulfillments,
   getTransactions,
@@ -113,13 +112,14 @@ function registerOrderTools(server) {
       description:
         "Get an order's shipment tracking (where-is-my-order): per fulfillment, the status, " +
         "tracking number and URL, carrier, delivery window, latest carrier event and delivery " +
-        "date. An empty list means nothing has been dispatched or recorded yet.",
+        "date. An empty list means nothing has been dispatched or recorded yet. " +
+        "Pass the email or phone the customer gave unless they are already verified.",
       inputSchema: ORDER_REF,
       annotations: READ,
     },
-    async (args) => {
+    async (args, extra) => {
       try {
-        const order = await resolveOrder(args);
+        const order = await resolveOrderFor(args, extra);
         const { rows } = await getFulfillments(order);
         return ok({
           id: order.id,

@@ -289,6 +289,11 @@ describe("privacy requests: jobs, exports and erasure", () => {
        VALUES ('f.png', 'f.png', 'p', 'image/png', 1, 'local', 'documents', $1, $2)`,
       [ORG_A, userId],
     );
+    await AppDataSource.query(
+      `INSERT INTO api_keys (organization_id, key_hash, name, scopes, is_active, created_by_user_id)
+       VALUES ($1, 'erasure-key-hash', 'Staff key', '[]'::jsonb, true, $2)`,
+      [ORG_A, userId],
+    );
     const tokenVersionBefore = (await User.findOneByOrFail({ id: userId })).tokenVersion;
 
     const { requestId } = await privacyService.requestDeletion(STAFF_EMAIL, "10.0.0.9", "UA");
@@ -326,6 +331,92 @@ describe("privacy requests: jobs, exports and erasure", () => {
     const user = await User.findOneOrFail({ where: { id: userId }, withDeleted: true });
     expect(user.tokenVersion).toBe(tokenVersionBefore + 1);
     expect(user.isActive).toBe(false);
+    const [key] = await AppDataSource.query(
+      `SELECT is_active FROM api_keys WHERE organization_id = $1 AND key_hash = 'erasure-key-hash'`,
+      [ORG_A],
+    );
+    expect(key.is_active).toBe(false);
+  });
+
+  it("refuses to confirm the deletion of an organization's only owner", async () => {
+    await AppDataSource.query(
+      `UPDATE user_organizations SET role = 'owner' WHERE user_id = $1 AND organization_id = $2`,
+      [userId, ORG_A],
+    );
+    const { requestId } = await privacyService.requestDeletion(STAFF_EMAIL, "10.0.0.9", "UA");
+    const verification = sentEmails.find((e) => e.template === "privacy-deletion-request")!;
+    const token = tokenFrom(verification.variables.verificationUrl);
+
+    await expect(privacyService.confirmDeletion(token)).rejects.toThrow(
+      "You are the only owner of an organization",
+    );
+    const refused = await PrivacyRequest.findOneByOrFail({ id: requestId });
+    expect(refused.status).toBe("pending_verification");
+
+    const [other] = await AppDataSource.query(
+      `INSERT INTO users (email, password, is_active, organization_id, role)
+       VALUES ($1, 'x', true, $2, 'member') RETURNING id`,
+      [`erasure-co-owner-${Date.now()}@example.com`, ORG_A],
+    );
+    seededUserIds.push(other.id);
+    await AppDataSource.query(
+      `INSERT INTO user_organizations (user_id, organization_id, role) VALUES ($1, $2, 'owner')`,
+      [other.id, ORG_A],
+    );
+    await expect(privacyService.confirmDeletion(token)).resolves.toMatchObject({ requestId });
+  });
+
+  it("records who erased a customer outside a privacy request", async () => {
+    await seedCustomer();
+    const { id } = await seedLookup();
+    expect(await privacyService.eraseCustomer(id, ORG_A, { userId, ipAddress: "10.0.0.9" })).toBe(
+      true,
+    );
+    const rows = await AppDataSource.query(
+      `SELECT user_id, resource, metadata FROM audit_logs
+       WHERE organization_id = $1 AND action = 'privacy.deletion.complete'`,
+      [ORG_A],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].user_id).toBe(userId);
+    expect(rows[0].metadata).toEqual({ customerId: id, source: "dashboard" });
+  });
+
+  it("exports no records or files from organizations the user has left", async () => {
+    const stored = async (org: string, folder: string, name: string) => {
+      const { storageService } = await import("@server/services/storage.service");
+      const { upload } = await storageService.upload({
+        buffer: Buffer.from(name),
+        originalName: name,
+        mimeType: "text/plain",
+        folder,
+        organizationId: org,
+      });
+      await AppDataSource.query(`UPDATE uploads SET uploaded_by_id = $1 WHERE id = $2`, [
+        userId,
+        upload.id,
+      ]);
+    };
+    await stored(ORG_A, "documents", "left-behind.txt");
+    await stored(ORG_B, "documents", "kept-private.txt");
+    await stored(ORG_B, "avatars", "my-avatar.png");
+    await AppDataSource.query(
+      `DELETE FROM user_organizations WHERE user_id = $1 AND organization_id = $2`,
+      [userId, ORG_A],
+    );
+
+    const data = await (privacyService as any).collectUserData(userId);
+    expect(
+      data.personalData.uploads.map((u: { originalName: string }) => u.originalName).sort(),
+    ).toEqual(["kept-private.txt", "my-avatar.png"]);
+    const { buffer } = await (privacyService as any).createSignedZipExport(
+      data,
+      crypto.randomUUID(),
+      ORG_B,
+    );
+    const zip = buffer.toString("latin1");
+    expect(zip).toContain("uploads/avatars/");
+    expect(zip).not.toContain("uploads/documents/");
   });
 
   it("answers a deletion request for an unknown email without sending anything", async () => {

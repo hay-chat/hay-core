@@ -251,14 +251,10 @@ export default defineHayPlugin((globalCtx) => ({
       throw new Error("Site URL, consumer key, and consumer secret are required");
     }
 
-    try {
-      new URL(siteUrl);
-    } catch {
-      throw new Error("Invalid site URL format - must be a valid URL (e.g., https://mystore.com)");
-    }
+    const storeUrl = normalizeSiteUrl(siteUrl);
 
     try {
-      const testUrl = `${siteUrl.replace(/\/+$/, "")}/wp-json/wc/v3/system_status?consumer_key=${encodeURIComponent(
+      const testUrl = `${storeUrl}/wp-json/wc/v3/system_status?consumer_key=${encodeURIComponent(
         consumerKey,
       )}&consumer_secret=${encodeURIComponent(consumerSecret)}`;
 
@@ -268,11 +264,7 @@ export default defineHayPlugin((globalCtx) => ({
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        ctx.logger.error("WooCommerce API authentication failed", {
-          status: response.status,
-          error: errorText,
-        });
+        ctx.logger.error("WooCommerce API authentication failed", { status: response.status });
 
         if (response.status === 401) {
           throw new Error("Invalid credentials - please check your consumer key and secret");
@@ -281,7 +273,7 @@ export default defineHayPlugin((globalCtx) => ({
             "WooCommerce REST API not found - please verify WooCommerce is installed and the site URL is correct",
           );
         } else {
-          throw new Error(`API request failed with status ${response.status}: ${errorText}`);
+          throw new Error(`API request failed with status ${response.status}`);
         }
       }
 

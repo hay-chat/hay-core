@@ -115,6 +115,19 @@ export function customerIdentity(requester: Json | undefined, requesterId: unkno
 }
 
 /**
+ * The requester's email, only when it says who is writing and who reads the
+ * answer: Zendesk verified the user and nobody else is copied on the ticket.
+ * Null (not undefined), so Hay.chat replaces an address it stored earlier.
+ */
+function attestedEmail(ticket: Json, requester: Json | undefined): string | null {
+  const copied = [ticket.collaborator_ids, ticket.email_cc_ids, ticket.follower_ids].some(
+    (ids) => list(ids).length > 0,
+  );
+  if (copied || requester?.verified !== true) return null;
+  return typeof requester.email === "string" ? requester.email : null;
+}
+
+/**
  * The comments to forward, oldest first: the newest public ones, written close
  * to the newest, not by the API user. Core skips any it already took (mid).
  */
@@ -194,7 +207,7 @@ export async function handleWebhook(req: WebhookRequest, deps: WebhookDeps): Pro
       metadata: {
         // Core skips a comment it already took (Zendesk retries, the next call re-reading it).
         mid: String(comment.id),
-        email: typeof requester?.email === "string" ? requester.email : undefined,
+        email: attestedEmail(ticket, requester),
         profileName: typeof requester?.name === "string" ? requester.name : undefined,
         zendeskUserId: ticket.requester_id,
         zendeskTicketId: Number(ticketId),

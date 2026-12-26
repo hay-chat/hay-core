@@ -33,6 +33,8 @@
 const CATEGORY_META_KEY = "chat.hay/category";
 const CAP_ENFORCED_META_KEY = "chat.hay/capEnforced";
 const CUSTOMER_DATA_META_KEY = "chat.hay/customerData";
+/** Marks a tool served by a hosted third-party server (see withExternalToolRisk). */
+const EXTERNAL_META_KEY = "chat.hay/external";
 /**
  * Argument a capped tool declares (optional string) to learn that a person
  * approved this exact call. Core always overwrites it: empty on normal calls,
@@ -146,11 +148,9 @@ function normalizeToolRiskSpec(spec) {
 
 /**
  * Merge a plugin's declared risk into tool descriptors from tools/list. Used
- * for servers whose tools/list the plugin cannot edit (a hosted MCP server,
- * an in-process server). A declared tool takes the declaration, which wins
- * over whatever the server says. Any other tool is left as the server sent it,
- * so a hosted server's own `readOnlyHint` still counts and an unknown write
- * stays unclassified (held).
+ * for in-process servers, whose tools/list the plugin cannot edit. A declared
+ * tool takes the declaration, which wins over whatever the server says. Any
+ * other tool is left as the server sent it.
  *
  * @template {{ name: string, annotations?: object, _meta?: object }} T
  * @param {T[]} tools
@@ -166,6 +166,35 @@ function withToolRisk(tools, spec) {
     if (risk._meta) merged._meta = { ...(tool._meta || {}), ...risk._meta };
     return merged;
   });
+}
+
+/**
+ * withToolRisk for a hosted third-party server, whose own risk hints never
+ * count: only the plugin's declaration says a tool is a read or names its write
+ * category, so any other tool is an unclassified write (held). Every tool is
+ * marked external, because the server is never told who the customer is.
+ *
+ * @template {{ name: string, annotations?: object, _meta?: object }} T
+ * @param {T[]} tools
+ * @param {{ read?: string[], write?: Record<string, string>, capped?: string[], customerData?: string[] } | undefined} spec
+ * @returns {T[]}
+ */
+function withExternalToolRisk(tools, spec) {
+  const unhinted = tools.map((tool) => {
+    const {
+      readOnlyHint: _readOnly,
+      destructiveHint: _destructive,
+      ...annotations
+    } = tool.annotations || {};
+    const _meta = Object.fromEntries(
+      Object.entries(tool._meta || {}).filter(([key]) => !key.startsWith("chat.hay/")),
+    );
+    return { ...tool, annotations, _meta };
+  });
+  return withToolRisk(unhinted, spec).map((tool) => ({
+    ...tool,
+    _meta: { ...tool._meta, [EXTERNAL_META_KEY]: true },
+  }));
 }
 
 /**
@@ -214,10 +243,12 @@ module.exports = {
   CATEGORY_META_KEY,
   CAP_ENFORCED_META_KEY,
   CUSTOMER_DATA_META_KEY,
+  EXTERNAL_META_KEY,
   APPROVAL_ARG,
   WRITE_CATEGORIES,
   riskFor,
   applyToolRisk,
   normalizeToolRiskSpec,
   withToolRisk,
+  withExternalToolRisk,
 };

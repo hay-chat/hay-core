@@ -48,6 +48,9 @@ export const DELIVERY_SIGNED_URL_TTL_SECONDS = 15 * 60;
  */
 export const HANDOFF_SIGNED_URL_TTL_SECONDS = 7 * 24 * 60 * 60;
 
+/** Where message attachments live (`CONVERSATION_MEDIA_FOLDER` in storage.service). */
+const MESSAGE_ATTACHMENT_FOLDER = "conversation-media";
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuid(value: unknown): value is string {
@@ -137,8 +140,8 @@ export function verifyMediaSignature(
 
 /**
  * Replace each attachment's URL with a signed one when the attachment is a
- * private upload of this organization. Attachments that are not Hay uploads
- * (external URLs) or that live in public folders are returned unchanged.
+ * message attachment of this organization. Everything else (external URLs,
+ * public folders, other private uploads) is returned unchanged.
  *
  * Keyed on `attachment.id` (the upload id), so it also covers messages stored
  * before uploads went private, whose `url` is a former public storage URL.
@@ -155,12 +158,14 @@ export async function signAttachmentUrls<T extends { id?: string; url: string }>
     select: { id: true, folder: true },
     where: { id: In(ids), organizationId },
   });
-  const privateIds = new Set(
-    uploads.filter((upload) => !isPublicFolder(upload.folder)).map((upload) => upload.id),
+  const signableIds = new Set(
+    uploads
+      .filter((upload) => upload.folder === MESSAGE_ATTACHMENT_FOLDER)
+      .map((upload) => upload.id),
   );
 
   return attachments.map((attachment) =>
-    attachment.id && privateIds.has(attachment.id)
+    attachment.id && signableIds.has(attachment.id)
       ? { ...attachment, url: signMediaUrl(attachment.id, ttlSeconds) }
       : attachment,
   );

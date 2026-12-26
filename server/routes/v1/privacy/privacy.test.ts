@@ -6,6 +6,7 @@ import { AuditLog } from "@server/entities/audit-log.entity";
 import { purgeAuditLogs } from "@server/tests/helpers/audit-logs";
 import { Organization } from "@server/entities/organization.entity";
 import { privacyService } from "@server/services/privacy.service";
+import { privacyRouter } from "@server/routes/v1/privacy";
 import { rateLimitService } from "@server/services/rate-limit.service";
 import { redisService } from "@server/services/redis.service";
 import { hashPassword } from "@server/lib/auth/utils/hashing";
@@ -291,6 +292,30 @@ describe("Privacy DSAR Integration Tests", () => {
       expect(status.createdAt).toBeInstanceOf(Date);
       expect(status.downloadAvailable).toBe(false);
     }, 10000);
+
+    it("returns no background job details", async () => {
+      const { requestId } = await privacyService.requestExport(testEmail, testIp, testUserAgent);
+      const request = await AppDataSource.getRepository(PrivacyRequest).findOneByOrFail({
+        id: requestId,
+      });
+      const status = await privacyService.getStatus(request.id);
+      expect(Object.keys(status)).not.toContain("jobId");
+      expect(Object.keys(status)).not.toContain("jobStatus");
+    });
+
+    it("limits status lookups per IP address", async () => {
+      const ip = "192.168.1.101";
+      await rateLimitService.resetRateLimit(ip, "ip", "privacy-status");
+      const caller = privacyRouter.createCaller({ ipAddress: ip } as unknown as Parameters<
+        typeof privacyRouter.createCaller
+      >[0]);
+      const { requestId } = await privacyService.requestExport(testEmail, testIp, testUserAgent);
+      for (let i = 0; i < 60; i++) await caller.getStatus({ requestId });
+      await expect(caller.getStatus({ requestId })).rejects.toMatchObject({
+        code: "TOO_MANY_REQUESTS",
+      });
+      await rateLimitService.resetRateLimit(ip, "ip", "privacy-status");
+    });
 
     it("should throw error for non-existent request", async () => {
       await expect(

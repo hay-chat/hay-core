@@ -1,5 +1,6 @@
 import { z } from 'zod';
     import { zendeskClient } from '../zendesk-client.js';
+    import { staffOnly } from '../lib/access.js';
 
     export const searchTools = [
       {
@@ -12,8 +13,9 @@ import { z } from 'zod';
           page: z.number().optional().describe("Page number for pagination"),
           per_page: z.number().optional().describe("Number of results per page (max 100)")
         },
-        handler: async ({ query, sort_by, sort_order, page, per_page }) => {
+        handler: async ({ query, sort_by, sort_order, page, per_page }, extra) => {
           try {
+            staffOnly(extra);
             const params = { sort_by, sort_order, page, per_page };
             const result = await zendeskClient.search(query, params);
             return {

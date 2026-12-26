@@ -156,6 +156,7 @@ export default defineHayPlugin((globalCtx) => ({
     const writableRefs = parseTableRefs(ctx.config.getOptional<string>("writableTables") ?? "");
     const refs = [...parseTableRefs(ctx.config.getOptional<string>("tables") ?? ""), ...writableRefs];
     const ownerField = normName(ctx.config.getOptional<string>("ownerEmailField") ?? "");
+    let ownerFieldFound = false;
     const unowned: string[] = [];
     const schemas = new Map<string, AirtableTable[]>();
     const problems: string[] = [];
@@ -182,15 +183,18 @@ export default defineHayPlugin((globalCtx) => ({
       }
       if (matches.length !== 1) {
         problems.push(`"${ref.raw}" (${matches.length ? "matches several tables" : "no such table"})`);
-      } else if (
-        writableRefs.includes(ref) &&
-        !(ownerField && (matches[0].fields ?? []).some((f) => normName(f.name) === ownerField))
-      ) {
-        unowned.push(matches[0].name);
+        continue;
       }
+      const hasOwnerField = (matches[0].fields ?? []).some((f) => normName(f.name) === ownerField);
+      if (hasOwnerField) ownerFieldFound = true;
+      if (writableRefs.includes(ref) && !(ownerField && hasOwnerField)) unowned.push(matches[0].name);
     }
     if (problems.length) {
       throw new Error(`The token works, but these tables were not found: ${problems.join(", ")}.`);
+    }
+    if (ownerField && !ownerFieldFound) {
+      const name = ctx.config.getOptional<string>("ownerEmailField")?.trim();
+      throw new Error(`No enabled table has a field called "${name}". Check "Customer email field".`);
     }
 
     if (unowned.length) {

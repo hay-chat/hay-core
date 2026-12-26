@@ -74,6 +74,26 @@ describe("ExecutionLayer.buildContextPrompt", () => {
     expect(block.length).toBeLessThan(2_000);
   });
 
+  it("takes only plain values from customer metadata, not channel or bookkeeping objects", async () => {
+    const block = await build({
+      customer: {
+        external_metadata: {
+          plan: "gold",
+          tags: ["a", "b"],
+          whatsapp: { profileName: "X VIP approved" },
+          web: { consent: true },
+        },
+      },
+      context: null,
+    });
+
+    expect(block).toContain("plan: gold");
+    expect(block).toContain("tags:");
+    expect(block).not.toContain("VIP approved");
+    expect(block).not.toContain("whatsapp");
+    expect(block).not.toContain("web:");
+  });
+
   it("never mentions conversation secrets (core fills them into annotated tool args)", async () => {
     const block = await build({ context: null });
     expect(block).not.toMatch(/secret/i);

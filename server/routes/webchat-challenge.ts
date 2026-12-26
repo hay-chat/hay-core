@@ -22,7 +22,7 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import { runInOrganization } from "@server/database/organization-context";
 import { createLogger } from "@server/lib/logger";
-import { getClientIp } from "@server/lib/client-ip";
+import { getClientIp, rateLimitIp } from "@server/lib/client-ip";
 import { isDashboardHost } from "@server/lib/webchat-origin";
 import { organizationRepository } from "@server/repositories/organization.repository";
 import { webchatSettingsService } from "@server/services/webchat/webchat-settings.service";
@@ -218,7 +218,10 @@ export async function webchatChallengeHandler(req: Request, res: Response): Prom
 
     if (
       await isPublicWidgetRateLimited([
-        { rule: "challengePerIp", id: getClientIp(req.headers, req.socket.remoteAddress) },
+        {
+          rule: "challengePerIp",
+          id: rateLimitIp(getClientIp(req.headers, req.socket.remoteAddress)),
+        },
       ])
     ) {
       return refuse(res, 429, "Too many requests");

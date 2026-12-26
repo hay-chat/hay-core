@@ -5,6 +5,7 @@ import {
   hasLinksOrImages,
   sanitizeOutboundReply,
 } from "@server/services/core/link-guardrail.service";
+import { isPageToolResult } from "@server/services/webchat/page-tools.service";
 import { handoffCopy } from "./handoff-copy";
 
 /** A message's URL-bearing text. Metadata carries tool outputs. */
@@ -12,12 +13,12 @@ export function messageLinkText(message: Pick<Message, "content" | "metadata">):
   return `${message.content ?? ""}\n${JSON.stringify(message.metadata ?? {})}`;
 }
 
-/** Tool results recorded since the customer's latest message. */
+/** Tool results since the customer's latest message. The visitor's own page does not count. */
 function toolResultsThisTurn(messages: Message[]): string[] {
   const lastCustomer = messages.map((message) => message.type).lastIndexOf(MessageType.CUSTOMER);
   return messages
     .slice(lastCustomer + 1)
-    .filter((message) => message.type === MessageType.TOOL)
+    .filter((message) => message.type === MessageType.TOOL && !isPageToolResult(message))
     .map(messageLinkText);
 }
 

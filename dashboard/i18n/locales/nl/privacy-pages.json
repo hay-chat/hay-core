@@ -22,7 +22,11 @@
     "linkExpired": "De verificatielink is mogelijk verlopen (24 uur geldig)",
     "linkUsed": "De link is mogelijk al gebruikt",
     "linkInvalid": "De link is mogelijk ongeldig of beschadigd",
-    "requestNewLink": "Nieuwe link aanvragen"
+    "requestNewLink": "Nieuwe link aanvragen",
+    "confirmExportBody": "Bevestig om je gegevensexport te starten. We sturen je een downloadlink per e-mail.",
+    "confirmDeletionBody": "Bevestig om je account en gegevens definitief te verwijderen. Dit kan niet ongedaan worden gemaakt.",
+    "confirmExportAction": "Export bevestigen",
+    "confirmDeletionAction": "Mijn gegevens verwijderen"
   },
   "privacyDownload": {
     "loadingTitle": "Download voorbereiden...",

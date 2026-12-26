@@ -22,7 +22,11 @@
     "linkExpired": "ייתכן שתוקף קישור האימות פג (הוא תקף ל-24 שעות)",
     "linkUsed": "ייתכן שכבר נעשה שימוש בקישור",
     "linkInvalid": "ייתכן שהקישור שגוי או פגום",
-    "requestNewLink": "בקשת קישור חדש"
+    "requestNewLink": "בקשת קישור חדש",
+    "confirmExportBody": "אשרו כדי להתחיל את ייצוא הנתונים. נשלח אליכם קישור להורדה בדוא\"ל.",
+    "confirmDeletionBody": "אשרו כדי למחוק לצמיתות את החשבון והנתונים שלכם. לא ניתן לבטל פעולה זו.",
+    "confirmExportAction": "אישור הייצוא",
+    "confirmDeletionAction": "מחיקת הנתונים שלי"
   },
   "privacyDownload": {
     "loadingTitle": "מכין את ההורדה...",

@@ -11,10 +11,12 @@ jest.mock("@server/lib/logger", () => ({ createLogger: () => mockLogger }));
 
 const mockFindOne = jest.fn<(id: string) => Promise<unknown>>();
 const mockUpdate = jest.fn<(id: string, data: unknown) => Promise<unknown>>();
+const mockPatch = jest.fn<(id: string, patch: unknown) => Promise<void>>();
 jest.mock("@server/services/organization.service", () => ({
   organizationService: {
     findOne: (id: string) => mockFindOne(id),
     update: (id: string, data: unknown) => mockUpdate(id, data),
+    patchSettings: (id: string, patch: unknown) => mockPatch(id, patch),
   },
 }));
 jest.mock("@server/services/llm/llm-provider.factory", () => ({
@@ -54,25 +56,20 @@ describe("organizations.updateSettings action approval threshold", () => {
     await expect(
       callerAs("admin").updateSettings({ actionApproval: { thresholdAmount: 1_000_000 } }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it("lets an admin lower the threshold or keep it", async () => {
     await callerAs("admin").updateSettings({ actionApproval: { thresholdAmount: 50 } });
     await callerAs("admin").updateSettings({ actionApproval: { thresholdAmount: 100 } });
-    expect(mockUpdate).toHaveBeenCalledTimes(2);
+    expect(mockPatch).toHaveBeenCalledTimes(2);
   });
 
   it("lets the owner raise the threshold", async () => {
     await callerAs("owner").updateSettings({ actionApproval: { thresholdAmount: 1_000_000 } });
-    expect(mockUpdate).toHaveBeenCalledWith(
-      ORG_ID,
-      expect.objectContaining({
-        settings: expect.objectContaining({
-          actionApproval: expect.objectContaining({ thresholdAmount: 1_000_000 }),
-        }),
-      }),
-    );
+    expect(mockPatch).toHaveBeenCalledWith(ORG_ID, {
+      actionApproval: expect.objectContaining({ thresholdAmount: 1_000_000 }),
+    });
   });
 });
 
@@ -95,26 +92,21 @@ describe("organizations.updateSettings action approval categories (D4-9)", () =>
     await expect(
       callerAs("admin").updateSettings({ actionApproval: { customerConfirmation: false } }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it("lets an admin tighten, and merges categories instead of replacing them", async () => {
     await callerAs("admin").updateSettings({ actionApproval: { categories: { return: true } } });
-    expect(mockUpdate).toHaveBeenCalledWith(
-      ORG_ID,
-      expect.objectContaining({
-        settings: expect.objectContaining({
-          actionApproval: expect.objectContaining({ categories: { note: true, return: true } }),
-        }),
-      }),
-    );
+    expect(mockPatch).toHaveBeenCalledWith(ORG_ID, {
+      actionApproval: expect.objectContaining({ categories: { note: true, return: true } }),
+    });
   });
 
   it("lets the owner switch a money category off", async () => {
     await callerAs("owner").updateSettings({
       actionApproval: { categories: { refund: false }, confirmSwitchOff: "SWITCH OFF APPROVAL" },
     });
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockPatch).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -133,20 +125,19 @@ describe("organizations.updateSettings typed confirm for money approval (B1)", (
     await expect(
       callerAs("owner").updateSettings({ actionApproval: { categories: { cancel: false } } }),
     ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it("switches off with the confirmation and does not store it", async () => {
     await callerAs("owner").updateSettings({
       actionApproval: { moneyMovesNeedApproval: false, confirmSwitchOff: "SWITCH OFF APPROVAL" },
     });
-    const saved = (mockUpdate.mock.calls[0][1] as { settings: { actionApproval: object } }).settings
-      .actionApproval;
+    const saved = (mockPatch.mock.calls[0][1] as { actionApproval: object }).actionApproval;
     expect(saved).toEqual({ moneyMovesNeedApproval: false });
   });
 
   it("needs no confirmation for non-money categories", async () => {
     await callerAs("owner").updateSettings({ actionApproval: { categories: { note: false } } });
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockPatch).toHaveBeenCalledTimes(1);
   });
 });

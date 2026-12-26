@@ -19,12 +19,12 @@
     <div v-else-if="verificationStatus === 'success'" class="text-center space-y-4">
       <Alert variant="default" class="border-green-200 bg-green-50">
         <AlertDescription class="text-green-800">
-          Your email address has been successfully verified and updated!
+          Your email address has been successfully verified!
         </AlertDescription>
       </Alert>
 
       <p class="text-sm text-neutral-muted">
-        You can now use your new email address to log in to your account.
+        You can now use this email address to log in to your account.
       </p>
 
       <div class="flex flex-col gap-2 pt-4">
@@ -50,6 +50,19 @@
         <Button v-if="token" variant="outline" class="w-full" @click="retry"> Try Again </Button>
       </div>
     </div>
+
+    <!-- Confirmation: only a submit verifies, because mail scanners open every link -->
+    <form v-else-if="token" class="space-y-4" @submit.prevent="verifyEmail">
+      <Input
+        v-if="needsPassword"
+        v-model="password"
+        type="password"
+        label="Password"
+        autocomplete="current-password"
+        required
+      />
+      <Button type="submit" class="w-full"> Verify this email address </Button>
+    </form>
 
     <!-- No Token State -->
     <div v-else class="text-center space-y-4">
@@ -85,6 +98,9 @@ const userStore = useUserStore();
 const token = useUrlToken();
 
 // State
+// Signup links ask for the password chosen at signup; email-change links do not.
+const needsPassword = ref(route.query.type === "signup");
+const password = ref("");
 const isVerifying = ref(false);
 const verificationStatus = ref<"pending" | "success" | "error">("pending");
 const errorMessage = ref("");
@@ -99,29 +115,24 @@ const title = computed(() => {
 });
 
 const description = computed(() => {
-  if (isVerifying.value) return "Please wait while we verify your new email address...";
-  if (verificationStatus.value === "success") return "Your email has been successfully updated";
+  if (isVerifying.value) return "Please wait while we verify your email address...";
+  if (verificationStatus.value === "success") return "Your email has been successfully verified";
   if (verificationStatus.value === "error") return "We couldn't verify your email address";
-  return "Complete your email change";
+  return needsPassword.value
+    ? "Enter the password you chose when you signed up"
+    : "Confirm your email change";
 });
 
 const statusIcon = computed(() => {
-  if (isVerifying.value) return Mail;
   if (verificationStatus.value === "success") return CheckCircle;
-  return XCircle;
+  if (verificationStatus.value === "error" || !token.value) return XCircle;
+  return Mail;
 });
 
 const statusColor = computed(() => {
-  if (isVerifying.value) return "bg-blue-500";
   if (verificationStatus.value === "success") return "bg-green-500";
-  return "bg-red-500";
-});
-
-// Verify email on mount
-onMounted(async () => {
-  if (token.value) {
-    await verifyEmail();
-  }
+  if (verificationStatus.value === "error" || !token.value) return "bg-red-500";
+  return "bg-blue-500";
 });
 
 const verifyEmail = async () => {
@@ -131,25 +142,22 @@ const verifyEmail = async () => {
   verificationStatus.value = "pending";
 
   try {
-    // Determine verification type from URL query param
-    const verificationType = route.query.type as string | undefined;
-
     let response: { success: boolean; message?: string; email?: string };
 
-    if (verificationType === "signup") {
-      // Signup verification (from onboarding)
-      response = await Hay.auth.verifyEmail.mutate({ token: token.value });
+    if (needsPassword.value) {
+      response = await Hay.auth.verifyEmail.mutate({
+        token: token.value,
+        password: password.value,
+      });
     } else {
-      // Try email change first (profile settings flow), fall back to signup verification
       try {
         response = await Hay.auth.verifyEmailChange.mutate({ token: token.value });
       } catch (changeError) {
         const changeErrorMessage = changeError instanceof Error ? changeError.message : "";
-        if (changeErrorMessage.includes("pending email change")) {
-          response = await Hay.auth.verifyEmail.mutate({ token: token.value });
-        } else {
-          throw changeError;
-        }
+        if (!changeErrorMessage.includes("pending email change")) throw changeError;
+        // A signup link without its type: ask for the password.
+        needsPassword.value = true;
+        return;
       }
     }
 
@@ -196,8 +204,8 @@ const verifyEmail = async () => {
   }
 };
 
-const retry = async () => {
-  await verifyEmail();
+const retry = () => {
+  verificationStatus.value = "pending";
 };
 
 const goToProfile = () => {

@@ -157,6 +157,22 @@ async function appendOrderNote(order, text) {
   assertNoUserErrors(data.orderUpdate);
 }
 
+/**
+ * Run `fn` one at a time per key, so an existence check and the create that
+ * follows it cannot interleave. Per process: one MCP server runs per org.
+ */
+const inFlight = new Map();
+async function serialised(key, fn) {
+  const prev = inFlight.get(key) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  inFlight.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (inFlight.get(key) === run) inFlight.delete(key);
+  }
+}
+
 function registerCouponTools(server) {
   server.tool(
     "shopify_create_coupon",
@@ -221,54 +237,60 @@ function registerCouponTools(server) {
         }
 
         const now = new Date();
-        const existing = await findActiveGoodwill(customer.id, now);
-        if (existing) {
-          const code = existing.codes?.nodes?.[0]?.code ?? null;
-          throw toolError(
-            "PRECONDITION",
-            `${email} already has an unused Hay.chat goodwill coupon${code ? ` (${code})` : ""}. ` +
-              "One at a time; hand off if the customer needs more.",
-            { details: { reason: "ALREADY_HAS_COUPON", code } },
-          );
-        }
-
-        const endsAt = couponExpiry(policy, args.valid_days, now);
-        const code = generateCouponCode();
-        const amount = args.value.toFixed(2);
-        const data = await shopifyGql(
-          `
-          mutation CreateGoodwillDiscount($basicCodeDiscount: DiscountCodeBasicInput!) {
-            discountCodeBasicCreate(basicCodeDiscount: $basicCodeDiscount) {
-              codeDiscountNode { id }
-              userErrors { field code message }
+        const { endsAt, code, amount, data } = await serialised(
+          `customer:${customer.id}`,
+          async () => {
+            const existing = await findActiveGoodwill(customer.id, now);
+            if (existing) {
+              const code = existing.codes?.nodes?.[0]?.code ?? null;
+              throw toolError(
+                "PRECONDITION",
+                `${email} already has an unused Hay.chat goodwill coupon${code ? ` (${code})` : ""}. ` +
+                  "One at a time; hand off if the customer needs more.",
+                { details: { reason: "ALREADY_HAS_COUPON", code } },
+              );
             }
-          }
-        `,
-          {
-            basicCodeDiscount: {
-              title: goodwillTitle(customer.id),
-              code,
-              startsAt: now.toISOString(),
-              endsAt: endsAt.toISOString(),
-              usageLimit: 1,
-              appliesOncePerCustomer: true,
-              context: { customers: { add: [customer.id] } },
-              combinesWith: {
-                orderDiscounts: false,
-                productDiscounts: false,
-                shippingDiscounts: false,
+
+            const endsAt = couponExpiry(policy, args.valid_days, now);
+            const code = generateCouponCode();
+            const amount = args.value.toFixed(2);
+            const data = await shopifyGql(
+              `
+            mutation CreateGoodwillDiscount($basicCodeDiscount: DiscountCodeBasicInput!) {
+              discountCodeBasicCreate(basicCodeDiscount: $basicCodeDiscount) {
+                codeDiscountNode { id }
+                userErrors { field code message }
+              }
+            }
+          `,
+              {
+                basicCodeDiscount: {
+                  title: goodwillTitle(customer.id),
+                  code,
+                  startsAt: now.toISOString(),
+                  endsAt: endsAt.toISOString(),
+                  usageLimit: 1,
+                  appliesOncePerCustomer: true,
+                  context: { customers: { add: [customer.id] } },
+                  combinesWith: {
+                    orderDiscounts: false,
+                    productDiscounts: false,
+                    shippingDiscounts: false,
+                  },
+                  customerGets: {
+                    value:
+                      args.type === "percentage"
+                        ? { percentage: args.value / 100 }
+                        : { discountAmount: { amount, appliesOnEachItem: false } },
+                    items: { all: true },
+                  },
+                },
               },
-              customerGets: {
-                value:
-                  args.type === "percentage"
-                    ? { percentage: args.value / 100 }
-                    : { discountAmount: { amount, appliesOnEachItem: false } },
-                items: { all: true },
-              },
-            },
+            );
+            assertNoUserErrors(data.discountCodeBasicCreate);
+            return { endsAt, code, amount, data };
           },
         );
-        assertNoUserErrors(data.discountCodeBasicCreate);
 
         const off =
           args.type === "percentage"

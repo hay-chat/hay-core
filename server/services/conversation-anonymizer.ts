@@ -103,7 +103,7 @@ export async function anonymizeConversations(
      SET customer_id = NULL, title = $2, context = NULL, metadata = NULL,
          summary = NULL, resolution_metadata = NULL, orchestration_status = NULL,
          document_ids = NULL, public_jwk = NULL, spam_reason = NULL, stuck_reason = NULL,
-         last_processing_error = NULL, needs_processing = false,
+         last_processing_error = NULL, translations = NULL, needs_processing = false,
          deleted_at = COALESCE(deleted_at, now())
      WHERE id = ANY($1)`,
     [ownedIds, options.title],

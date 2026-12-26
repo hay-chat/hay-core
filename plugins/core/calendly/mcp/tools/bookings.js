@@ -371,7 +371,11 @@ function registerBookingTools(server) {
       if (guests.length) body.event_guests = guests;
 
       // Anyone may book (it runs without approval), so cap bookings per email and per hour.
-      takeBookingSlot(callerIdentity(extra), [email, ...guests]);
+      const identity = callerIdentity(extra);
+      const invited = [email, ...guests];
+      const ownInvite =
+        identity.trust === "verified" && invited.every((e) => sameEmail(identity.email, e));
+      takeBookingSlot(identity, invited, undefined, ownInvite);
       let res;
       try {
         res = await calApi("POST", "/invitees", { body });

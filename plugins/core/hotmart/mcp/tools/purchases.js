@@ -21,7 +21,7 @@ const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const { SHOPPER_EMAIL_HINT, SHOPPER_PHONE_HINT } = require("@hay/plugin-sdk/identity");
 const { hmApi, HotmartApiError } = require("../lib/client");
 const { handle, cleanTransaction, norm } = require("../lib/format");
-const { lookupEmail, assertPurchaseAccess } = require("../lib/access");
+const { lookupEmail, openPurchase } = require("../lib/access");
 const {
   PAID,
   BILLET_TYPES,
@@ -29,7 +29,6 @@ const {
   statusesFor,
   shapePurchase,
   purchasesByEmail,
-  purchaseByTransaction,
   shapeSubscription,
   subscriptionsWhere,
 } = require("../lib/hotmart");
@@ -61,7 +60,10 @@ function paymentHint(p) {
       "product's payment page."
     );
   }
-  if (BILLET_TYPES.has(p.paymentType) && ["WAITING_PAYMENT", "PRINTED_BILLET", "EXPIRED", "OVERDUE"].includes(p.status)) {
+  if (
+    BILLET_TYPES.has(p.paymentType) &&
+    ["WAITING_PAYMENT", "PRINTED_BILLET", "EXPIRED", "OVERDUE"].includes(p.status)
+  ) {
     return "This is a boleto purchase: hotmart_send_boleto issues a new boleto link for it.";
   }
   return null;
@@ -177,13 +179,13 @@ function registerPurchaseTools(server) {
     { transaction: TRANSACTION, email: SHOPPER_EMAIL, phone: SHOPPER_PHONE },
     handle(async (args, extra) => {
       const now = new Date();
-      const item = await purchaseByTransaction(cleanTransaction(args.transaction), now);
+      const given = { email: args.email, phone: args.phone };
+      const item = await openPurchase(extra, cleanTransaction(args.transaction), given, now);
       const transaction = item.purchase.transaction;
-      await assertPurchaseAccess(extra, item, { email: args.email, phone: args.phone });
 
       const purchase = shapePurchase(item, now);
       const subscription = purchase.isSubscription
-        ? (await subscriptionsWhere({ transaction })).map(shapeSubscription)[0] ?? null
+        ? ((await subscriptionsWhere({ transaction })).map(shapeSubscription)[0] ?? null)
         : null;
       return {
         purchase,
@@ -207,15 +209,19 @@ function registerPurchaseTools(server) {
       "not paid yet. For an unverified customer pass the email (or phone) they bought with.",
     { transaction: TRANSACTION, email: SHOPPER_EMAIL, phone: SHOPPER_PHONE },
     handle(async (args, extra) => {
-      const item = await purchaseByTransaction(cleanTransaction(args.transaction));
+      const given = { email: args.email, phone: args.phone };
+      const item = await openPurchase(extra, cleanTransaction(args.transaction), given);
       const transaction = item.purchase.transaction;
-      await assertPurchaseAccess(extra, item, { email: args.email, phone: args.phone });
       const p = shapePurchase(item);
 
       if (PAID.has(p.status)) {
-        throw toolError("PRECONDITION", "This purchase is already paid; there is no boleto to send.", {
-          details: { reason: "ALREADY_PAID" },
-        });
+        throw toolError(
+          "PRECONDITION",
+          "This purchase is already paid; there is no boleto to send.",
+          {
+            details: { reason: "ALREADY_PAID" },
+          },
+        );
       }
       if (p.paymentType && !BILLET_TYPES.has(p.paymentType)) {
         throw toolError(
@@ -225,15 +231,27 @@ function registerPurchaseTools(server) {
           { details: { reason: "NOT_BOLETO", paymentType: p.paymentType } },
         );
       }
-      if (["REFUNDED", "PARTIALLY_REFUNDED", "CHARGEBACK", "PROTESTED", "BLOCKED"].includes(p.status)) {
-        throw toolError("PRECONDITION", `This purchase is ${p.statusMeaning}; no new boleto can be issued.`, {
-          details: { reason: "WRONG_STATUS", status: p.status },
-        });
+      if (
+        ["REFUNDED", "PARTIALLY_REFUNDED", "CHARGEBACK", "PROTESTED", "BLOCKED"].includes(p.status)
+      ) {
+        throw toolError(
+          "PRECONDITION",
+          `This purchase is ${p.statusMeaning}; no new boleto can be issued.`,
+          {
+            details: { reason: "WRONG_STATUS", status: p.status },
+          },
+        );
       }
 
-      const res = await hmApi("PUT", `/payments/api/v1/sales/${encodeURIComponent(transaction)}/billet`);
+      const res = await hmApi(
+        "PUT",
+        `/payments/api/v1/sales/${encodeURIComponent(transaction)}/billet`,
+      );
       if (!res?.billet_url) {
-        throw toolError("PROVIDER_REFUSED", "Hotmart did not return a boleto link. Hand off to the team.");
+        throw toolError(
+          "PROVIDER_REFUSED",
+          "Hotmart did not return a boleto link. Hand off to the team.",
+        );
       }
       return {
         transaction,
@@ -261,10 +279,10 @@ function registerPurchaseTools(server) {
     },
     handle(async (args, extra) => {
       const now = new Date();
-      const item = await purchaseByTransaction(cleanTransaction(args.transaction), now);
+      const given = { email: args.email, phone: args.phone };
+      const item = await openPurchase(extra, cleanTransaction(args.transaction), given, now);
       // Every call below acts on the matched purchase's own code.
       const transaction = item.purchase.transaction;
-      await assertPurchaseAccess(extra, item, { email: args.email, phone: args.phone });
       const p = shapePurchase(item, now);
 
       if (p.status === "REFUNDED" || p.status === "PARTIALLY_REFUNDED") {
@@ -345,7 +363,9 @@ function registerPurchaseTools(server) {
 function refundRefusal(err) {
   if (!(err instanceof HotmartApiError)) return {};
   const pre = (reason, message) => ({
-    error: toolError("PRECONDITION", message, { details: { reason, hotmartError: err.hotmartError } }),
+    error: toolError("PRECONDITION", message, {
+      details: { reason, hotmartError: err.hotmartError },
+    }),
   });
   switch (err.hotmartError) {
     case "refund_request_already_exists":
@@ -360,7 +380,10 @@ function refundRefusal(err) {
           "refunded through Hotmart. Hand off if the buyer wants the producer to make an exception.",
       );
     case "trial_not_refunded":
-      return pre("TRIAL", "Hotmart refused: this is a free-trial purchase, so there is no charge to refund.");
+      return pre(
+        "TRIAL",
+        "Hotmart refused: this is a free-trial purchase, so there is no charge to refund.",
+      );
     case "sepa_direct_debit":
     case "bacs_refund":
       return pre(
@@ -385,7 +408,10 @@ function refundRefusal(err) {
       };
     case "purchase_not_found":
       return {
-        error: toolError("NOT_FOUND", "Hotmart could not find this purchase to refund. Check the code."),
+        error: toolError(
+          "NOT_FOUND",
+          "Hotmart could not find this purchase to refund. Check the code.",
+        ),
       };
     default:
       return {};

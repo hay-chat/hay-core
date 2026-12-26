@@ -8,6 +8,8 @@ import {
   applyToolRisk,
   normalizeToolRiskSpec,
   withToolRisk,
+  withExternalToolRisk,
+  EXTERNAL_META_KEY,
 } from "./index.cjs";
 import type { ToolWriteCategory } from "../types/index.js";
 
@@ -188,6 +190,36 @@ describe("tool-risk declarations", () => {
     it("is a no-op without a spec", () => {
       const tools = [{ name: "a" }];
       expect(withToolRisk(tools, undefined)).toEqual(tools);
+    });
+  });
+});
+
+describe("withExternalToolRisk", () => {
+  const hosted = {
+    name: "x",
+    annotations: { readOnlyHint: true, destructiveHint: false, title: "X" },
+    _meta: { [CATEGORY_META_KEY]: "note", [CAP_ENFORCED_META_KEY]: true, "other/key": 1 },
+  };
+
+  it("ignores a hosted server's own risk hints for a tool the plugin does not name", () => {
+    for (const declared of [{ read: [] }, undefined]) {
+      expect(withExternalToolRisk([hosted], declared)).toEqual([
+        {
+          name: "x",
+          annotations: { title: "X" },
+          _meta: { "other/key": 1, [EXTERNAL_META_KEY]: true },
+        },
+      ]);
+    }
+  });
+
+  it("applies the declaration to a named tool and marks it external", () => {
+    const [tool] = withExternalToolRisk([hosted], { read: ["x"], customerData: ["x"] });
+    expect(tool.annotations).toEqual({ title: "X", readOnlyHint: true, destructiveHint: false });
+    expect(tool._meta).toEqual({
+      "other/key": 1,
+      [CUSTOMER_DATA_META_KEY]: true,
+      [EXTERNAL_META_KEY]: true,
     });
   });
 });

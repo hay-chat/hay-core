@@ -9,6 +9,7 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { staffOnly } = require("../lib/access");
 const { ok, fail } = require("../lib/format");
 
 /** Walk pagination and return every object metadata entry (fields inline). */
@@ -51,8 +52,9 @@ function registerMetadataTools(server) {
           "Restrict to one object by singular or plural name (e.g. 'company' or 'companies')",
         ),
     },
-    async ({ objectName }) => {
+    async ({ objectName }, extra) => {
       try {
+        staffOnly(extra);
         const objects = await listObjectMetadata();
 
         if (objectName) {
@@ -103,8 +105,9 @@ function registerMetadataTools(server) {
       objectName: z.string().describe("Object singular or plural name (e.g. 'company')"),
       fieldName: z.string().describe("Field name (e.g. 'stage')"),
     },
-    async ({ objectName, fieldName }) => {
+    async ({ objectName, fieldName }, extra) => {
       try {
+        staffOnly(extra);
         const objects = await listObjectMetadata();
         const normalized = objectName.toLowerCase();
         const obj = objects.find(

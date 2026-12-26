@@ -123,3 +123,46 @@ describe("customer lookups are bound to the verified customer", () => {
     expect(res.data.items).toHaveLength(1);
   });
 });
+
+describe("shopify_update_customer store-only fields", () => {
+  const routes = () => ({
+    CustomerContacts: () => ({ customer: ANA }),
+    UpdateCustomer: () => ({ customerUpdate: { customer: { id: ANA.id }, userErrors: [] } }),
+  });
+  const owner = verified({ email: "ana@example.com" });
+
+  it.each([
+    ["email", "new@example.com"],
+    ["tags", ["vip"]],
+    ["note", "text"],
+  ])("refuses a customer changing their own %s, before calling Shopify", async (field, value) => {
+    const { calls } = mockShopify(routes());
+    const res = await server.call(
+      "shopify_update_customer",
+      { customerId: "1", [field]: value },
+      owner,
+    );
+    expect(res.data).toMatchObject({
+      code: "PRECONDITION",
+      details: { reason: "STAFF_ONLY_FIELD" },
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("still lets the owner change their name, and staff change tags", async () => {
+    const { calls } = mockShopify(routes());
+    const byOwner = await server.call(
+      "shopify_update_customer",
+      { customerId: "1", firstName: "Anna" },
+      owner,
+    );
+    const byStaff = await server.call(
+      "shopify_update_customer",
+      { customerId: "1", tags: ["vip"] },
+      STAFF,
+    );
+    expect(byOwner.isError).toBe(false);
+    expect(byStaff.isError).toBe(false);
+    expect(calls.filter((c) => c.op === "UpdateCustomer")).toHaveLength(2);
+  });
+});

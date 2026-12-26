@@ -19,14 +19,23 @@ export function parseAddress(value: string): EmailAddress | null {
   }
   const angle = trimmed.match(/^(.*?)<\s*([^<>\s"]+@[^<>\s"]+)\s*>$/);
   if (angle) {
-    const name = angle[1]
-      .trim()
-      .replace(/^"(.*)"$/, "$1")
-      .trim();
-    return { name: name || undefined, address: angle[2].toLowerCase() };
+    const name = angle[1].trim();
+    // Angle brackets outside a quoted display name mean a second mailbox.
+    if (/[<>]/.test(name.replace(/"[^"]*"/g, "")) || !isSingleAddress(angle[2])) {
+      return null;
+    }
+    return {
+      name: name.replace(/^"(.*)"$/, "$1").trim() || undefined,
+      address: angle[2].toLowerCase(),
+    };
   }
   const bare = trimmed.match(/^([^<>\s"]+@[^<>\s"]+)$/);
-  return bare ? { address: bare[1].toLowerCase() } : null;
+  return bare && isSingleAddress(bare[1]) ? { address: bare[1].toLowerCase() } : null;
+}
+
+/** No list or group separators, and a single `@`. */
+function isSingleAddress(address: string): boolean {
+  return !/[,;:]/.test(address) && address.indexOf("@") === address.lastIndexOf("@");
 }
 
 /** Split a comma-separated address list, ignoring commas inside quotes or angle brackets. */
@@ -141,24 +150,82 @@ const ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
+/** Elements dropped together with their content. */
+const HIDDEN_ELEMENT = /^(script|style|head)(?![a-z])/;
+const LINE_BREAK_TAG = /^(br(?![a-z])|\/(p|div|tr|li|h[1-6]|blockquote|pre|table)\s*>)/;
+const LIST_ITEM_TAG = /^li(?![a-z])/;
+
+/**
+ * Remove comments and tags in one pass over the input, which anyone can send:
+ * block ends become line breaks and list items get a dash.
+ */
+function stripTags(html: string): string {
+  // ASCII-only lower-casing keeps every index aligned with `html`.
+  const lower = html.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+  let text = "";
+  let pos = 0;
+  // Once no `</head>` is left, never search for it again.
+  let headCloses = true;
+  while (pos < html.length) {
+    const open = html.indexOf("<", pos);
+    if (open === -1) {
+      break;
+    }
+    text += html.slice(pos, open);
+
+    if (html.startsWith("<!--", open)) {
+      const end = html.indexOf("-->", open + 4);
+      if (end === -1) {
+        return text;
+      }
+      pos = end + 3;
+      continue;
+    }
+
+    // Long enough for the longest name above, `/blockquote>` with some space.
+    const tag = lower.slice(open + 1, open + 24);
+    const hidden = HIDDEN_ELEMENT.exec(tag)?.[1];
+    if (hidden && (hidden !== "head" || headCloses)) {
+      const closing = `</${hidden}>`;
+      const end = lower.indexOf(closing, open + 1);
+      if (end !== -1) {
+        pos = end + closing.length;
+        continue;
+      }
+      if (hidden !== "head") {
+        return text;
+      }
+      // The closing head tag is optional: keep the body.
+      headCloses = false;
+    }
+
+    const end = html.indexOf(">", open + 1);
+    if (end === -1) {
+      return text + html.slice(open);
+    }
+    if (end === open + 1) {
+      text += "<>";
+    } else if (LINE_BREAK_TAG.test(tag)) {
+      text += "\n";
+    } else if (LIST_ITEM_TAG.test(tag)) {
+      text += "- ";
+    }
+    pos = end + 1;
+  }
+  return text + html.slice(pos);
+}
+
 /** Plain-text rendering of an HTML body: block tags become line breaks, the rest is stripped. */
 export function htmlToText(html: string): string {
-  const text = html
-    .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|tr|li|h[1-6]|blockquote|pre|table)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "- ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, entity: string) => {
-      if (entity.startsWith("#x") || entity.startsWith("#X")) {
-        return String.fromCodePoint(parseInt(entity.slice(2), 16));
-      }
-      if (entity.startsWith("#")) {
-        return String.fromCodePoint(parseInt(entity.slice(1), 10));
-      }
-      return ENTITIES[entity.toLowerCase()] ?? match;
-    });
+  const text = stripTags(html).replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, entity: string) => {
+    if (entity.startsWith("#x") || entity.startsWith("#X")) {
+      return String.fromCodePoint(parseInt(entity.slice(2), 16));
+    }
+    if (entity.startsWith("#")) {
+      return String.fromCodePoint(parseInt(entity.slice(1), 10));
+    }
+    return ENTITIES[entity.toLowerCase()] ?? match;
+  });
   return text
     .split("\n")
     .map((line) => line.replace(/[ \t ]+/g, " ").trim())

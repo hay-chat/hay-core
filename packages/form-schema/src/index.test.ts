@@ -42,6 +42,14 @@ describe("formSchemaSchema", () => {
     expect(formSchemaSchema.safeParse(dup).success).toBe(false);
   });
 
+  it("drops a regular expression from field validation", () => {
+    const parsed = formSchemaSchema.parse({
+      id: "f",
+      fields: [{ name: "x", label: "X", type: "text", validation: { pattern: "^x$", max: 50 } }],
+    });
+    expect(parsed.fields[0]?.validation).toEqual({ max: 50 });
+  });
+
   it("rejects select fields with no options", () => {
     const bad = {
       ...sample,
@@ -79,6 +87,46 @@ describe("validateResponse", () => {
       topic: "unknown",
     });
     expect(result.success).toBe(false);
+  });
+
+  const answers = { name: "Roger", email: "roger@example.com", topic: "billing" };
+
+  it("rejects a very long email quickly", () => {
+    const started = performance.now();
+    const result = validateResponse(sample, {
+      ...answers,
+      email: "a@" + "b.".repeat(50_000) + "@",
+    });
+    expect(result.success).toBe(false);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it.each(["a@b", "a@@b.c", "a b@c.d", "@b.c", "a@b.", "a@.b"])("rejects the email %s", (email) => {
+    expect(validateResponse(sample, { ...answers, email }).errors.email).toBeDefined();
+  });
+
+  it.each(["a@b.co", "first.last+tag@mail.example.co.uk", "a@b.c."])(
+    "accepts the email %s",
+    (email) => {
+      expect(validateResponse(sample, { ...answers, email }).success).toBe(true);
+    },
+  );
+
+  it("caps the length of a text answer", () => {
+    expect(validateResponse(sample, { ...answers, name: "x".repeat(2000) }).success).toBe(true);
+    expect(validateResponse(sample, { ...answers, name: "x".repeat(2001) }).errors.name).toBe(
+      "String must contain at most 2000 character(s)",
+    );
+  });
+
+  it.each(["^(a+)+$", "("])("ignores a stored validation pattern %s", (pattern) => {
+    const stored = {
+      id: "f",
+      fields: [{ name: "x", label: "X", type: "text", validation: { pattern } }],
+    } as unknown as FormSchema;
+    const started = performance.now();
+    expect(validateResponse(stored, { x: "a".repeat(28) + "!" }).success).toBe(true);
+    expect(performance.now() - started).toBeLessThan(100);
   });
 
   it("requires required fields", () => {

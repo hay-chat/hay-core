@@ -22,10 +22,15 @@ import {
   DEFAULT_BODY_LIMIT,
   isPublicWidgetPath,
   UPLOAD_BODY_LIMIT,
+  WIDGET_BODY_LIMIT,
 } from "@server/lib/body-limits";
 import { mayParseLargeBody } from "@server/lib/large-body-auth";
 import { ownPluginApiSocketPath, pluginIsolationMode } from "@server/lib/plugin-isolation";
-import { httpIpRateLimit, trpcRetryAfterMeta } from "@server/lib/http-rate-limit";
+import {
+  httpIpRateLimit,
+  rejectNonCanonicalTrpcPath,
+  trpcRetryAfterMeta,
+} from "@server/lib/http-rate-limit";
 import "reflect-metadata";
 import dotenv from "dotenv";
 import { orgDashboardPath } from "@server/lib/dashboard-links";
@@ -223,7 +228,8 @@ async function startServer() {
       let parsers = bodyParsers.get(limit);
       if (!parsers) {
         // File uploads are never signature-checked, so no second copy of them.
-        const verify = limit === UPLOAD_BODY_LIMIT ? undefined : captureRawBody;
+        const verify =
+          limit === UPLOAD_BODY_LIMIT || limit === WIDGET_BODY_LIMIT ? undefined : captureRawBody;
         parsers = [
           express.json({ limit, verify }),
           express.urlencoded({ extended: true, limit, verify }),
@@ -444,7 +450,14 @@ async function startServer() {
     }
 
     try {
-      const result = await oauthService.handleCallback(code ?? "", state ?? "", error, req.query);
+      const binding = oauthService.takeBindingCookie(req, res, state ?? "");
+      const result = await oauthService.handleCallback(
+        code ?? "",
+        state ?? "",
+        binding,
+        error,
+        req.query,
+      );
 
       if (result.success) {
         // Back to the external page that started the connect (origin was
@@ -623,6 +636,7 @@ async function startServer() {
 
   const { noStoreOnAuthRoutes } = await import("@server/lib/auth/session-cookie");
   const { v1Router } = await import("@server/routes/v1");
+  server.use("/v1", rejectNonCanonicalTrpcPath);
   server.use("/v1", noStoreOnAuthRoutes);
   server.use(
     "/v1",

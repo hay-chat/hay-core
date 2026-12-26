@@ -1129,7 +1129,8 @@
       "expiredTitle": "Esta solicitud ha caducado",
       "expired": "Vuelve a la aplicación e inicia la conexión de nuevo.",
       "goToDashboard": "Ir al panel",
-      "failed": "No pudimos completar la conexión. Inténtalo de nuevo."
+      "failed": "No pudimos completar la conexión. Inténtalo de nuevo.",
+      "unverified": "El nombre «{client}» es el que la aplicación se da a sí misma. Hay.chat no lo ha verificado. Continúa solo si has iniciado esto desde esa aplicación."
     }
   }
 }

@@ -22,7 +22,11 @@
     "linkExpired": "ربما انتهت صلاحية رابط التحقق (صالح لمدة 24 ساعة)",
     "linkUsed": "ربما استُخدم الرابط بالفعل",
     "linkInvalid": "ربما يكون الرابط غير صالح أو تالفًا",
-    "requestNewLink": "طلب رابط جديد"
+    "requestNewLink": "طلب رابط جديد",
+    "confirmExportBody": "أكّد لبدء تصدير بياناتك. سنرسل إليك رابط التنزيل عبر البريد الإلكتروني.",
+    "confirmDeletionBody": "أكّد لحذف حسابك وبياناتك نهائيًا. لا يمكن التراجع عن ذلك.",
+    "confirmExportAction": "تأكيد التصدير",
+    "confirmDeletionAction": "حذف بياناتي"
   },
   "privacyDownload": {
     "loadingTitle": "جارٍ تجهيز التنزيل...",

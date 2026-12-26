@@ -125,7 +125,7 @@ describe("handleWebhook", () => {
 
   const ticket = {
     ticket: { id: 42, subject: "Where is my order?", requester_id: 7, tags: [] },
-    users: [{ id: 7, name: "Ana", email: "Ana@Example.com", role: "end-user" }],
+    users: [{ id: 7, name: "Ana", email: "Ana@Example.com", role: "end-user", verified: true }],
   };
 
   it("forwards an end user's comment as a customer message on the ticket's conversation", async () => {
@@ -166,6 +166,46 @@ describe("handleWebhook", () => {
         },
       },
     ]);
+  });
+
+  it.each([
+    ["an unverified requester", { verified: false }, {}, null],
+    ["a ticket with a CC", { verified: true }, { email_cc_ids: [5] }, null],
+    ["a ticket with a collaborator", { verified: true }, { collaborator_ids: [5] }, null],
+    ["a ticket with a follower", { verified: true }, { follower_ids: [5] }, null],
+    [
+      "a verified requester and no copies",
+      { verified: true },
+      { email_cc_ids: [], collaborator_ids: [], follower_ids: [] },
+      "Ana@Example.com",
+    ],
+  ])("sends the identity email for %s only when attested", async (_label, user, extra, email) => {
+    const { reply, received } = call(
+      { ticket_id: "42" },
+      {
+        "GET /tickets/42.json": () =>
+          json(200, {
+            ticket: { ...ticket.ticket, ...extra },
+            users: [{ ...ticket.users[0], ...user }],
+          }),
+        "GET /tickets/42/comments.json": () =>
+          json(200, {
+            comments: [
+              {
+                id: 1001,
+                public: true,
+                author_id: 7,
+                plain_body: "Hello",
+                created_at: "2026-12-17T11:59:00Z",
+              },
+            ],
+            users: [{ id: 7, role: "end-user" }],
+          }),
+      },
+    );
+    await reply;
+    expect(received[0].from).toBe("ana@example.com");
+    expect(received[0].metadata.email).toBe(email);
   });
 
   it("does not forward a comment from an end user who is not the requester", async () => {

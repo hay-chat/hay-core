@@ -106,7 +106,10 @@ describe("nuvemshop_create_coupon", () => {
       ...ORDER_ARGS,
     });
     expect(res.isError).toBe(false);
-    expect(calls.find((c) => c.method === "POST").body).toMatchObject({ value: "15.00", max_uses: 1 });
+    expect(calls.find((c) => c.method === "POST").body).toMatchObject({
+      value: "15.00",
+      max_uses: 1,
+    });
     expect(res.data.ownerNote).toMatch(/approved by a team member/);
   });
 
@@ -202,6 +205,34 @@ describe("nuvemshop_create_coupon", () => {
     expect(res2.text).toMatch(/already received a Hay.chat goodwill coupon/);
     expect(second.calls.some((c) => c.method === "POST")).toBe(false);
   });
+  it("issues one coupon when two requests for the same order run at once", async () => {
+    let stored = makeOrder();
+    const { calls } = mockFetch([
+      couponRoute(),
+      {
+        method: "PUT",
+        path: `${BASE}/orders/${stored.id}`,
+        reply: ({ body }) => (stored = { ...stored, ...body }),
+      },
+      { method: "GET", path: `${BASE}/orders/${stored.id}`, reply: () => ({ ...stored }) },
+    ]);
+    const args = {
+      type: "percentage",
+      value: 5,
+      reason: "late",
+      order_id: String(stored.id),
+      email: "ana@example.com",
+    };
+    const results = await Promise.all([
+      server.call("nuvemshop_create_coupon", args),
+      server.call("nuvemshop_create_coupon", args),
+    ]);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    expect(results.filter((r) => r.isError).map((r) => r.error.details.reason)).toEqual([
+      "ALREADY_HAS_COUPON",
+    ]);
+  });
+
   it("refuses when the email does not match the order's customer", async () => {
     const { calls } = mockFetch(storeRoutes());
     const res = await server.call("nuvemshop_create_coupon", {
@@ -257,7 +288,9 @@ describe("nuvemshop_create_coupon", () => {
       details: { reason: "COUPON_CREATE_FAILED" },
     });
     expect(res.text).toMatch(/do not retry/);
-    const writes = calls.filter((c) => c.method === "PUT" || c.method === "POST").map((c) => c.method);
+    const writes = calls
+      .filter((c) => c.method === "PUT" || c.method === "POST")
+      .map((c) => c.method);
     expect(writes).toEqual(["PUT", "POST"]);
     expect(calls.find((c) => c.method === "PUT").body.owner_note).toMatch(/HAY COUPON HAY/);
   });

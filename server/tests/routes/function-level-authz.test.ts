@@ -7,7 +7,10 @@ jest.mock("@server/lib/logger", () => ({
   createLogger: () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
 }));
 jest.mock("@server/services/audit-log.service", () => ({
-  auditLogService: { logPermissionDenied: jest.fn(), log: jest.fn() },
+  auditLogService: { logPermissionDenied: jest.fn(), log: jest.fn(), record: jest.fn() },
+}));
+jest.mock("@server/services/conversation-media.service", () => ({
+  deleteConversationMedia: jest.fn(),
 }));
 
 let rateLimited = false;
@@ -26,6 +29,11 @@ import { v1Router } from "@server/routes/v1";
 import { ConversationRepository } from "@server/repositories/conversation.repository";
 import { CustomerRepository } from "@server/repositories/customer.repository";
 import { getDefaultScopesForRole, hasRequiredScope } from "@server/types/scopes";
+import { AppDataSource } from "@server/database/data-source";
+import { jobRepository } from "@server/repositories/job.repository";
+import { auditLogService } from "@server/services/audit-log.service";
+import { dataRetentionService } from "@server/services/data-retention.service";
+import { privacyService } from "@server/services/privacy.service";
 
 type Procedure = (input?: unknown) => Promise<unknown>;
 
@@ -202,5 +210,83 @@ describe("spend limits", () => {
     await expect(call(jwt("admin"), path, {})).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
     });
+  });
+});
+
+describe("legal hold", () => {
+  const record = auditLogService.record as jest.Mock;
+
+  beforeEach(() => record.mockClear());
+
+  function heldConversations(count: number) {
+    const countHeld = jest.fn<(options: unknown) => Promise<number>>().mockResolvedValue(count);
+    jest.spyOn(AppDataSource, "getRepository").mockReturnValue({ count: countHeld } as never);
+    return countHeld;
+  }
+
+  it("blocks deleting a held conversation", async () => {
+    jest
+      .spyOn(ConversationRepository.prototype, "findByIdAndOrganization")
+      .mockResolvedValue({ id: conversationId, legal_hold: true, messages: [] } as never);
+    const remove = jest.spyOn(ConversationRepository.prototype, "delete").mockResolvedValue(true);
+
+    await expect(
+      call(jwt("member"), "conversations.delete", { id: conversationId }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("blocks deleting a customer with a held conversation", async () => {
+    const countHeld = heldConversations(1);
+    const erase = jest.spyOn(privacyService, "eraseCustomer").mockResolvedValue(true);
+
+    await expect(
+      call(jwt("member"), "customers.delete", { id: conversationId }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(countHeld).toHaveBeenCalledWith({
+      where: { customer_id: conversationId, organization_id: "org-1", legal_hold: true },
+    });
+    expect(erase).not.toHaveBeenCalled();
+  });
+
+  it("deletes a customer with no held conversation", async () => {
+    heldConversations(0);
+    const erase = jest.spyOn(privacyService, "eraseCustomer").mockResolvedValue(true);
+
+    await call(jwt("member"), "customers.delete", { id: conversationId });
+
+    expect(erase).toHaveBeenCalledWith(conversationId, "org-1");
+  });
+
+  it.each([true, false])("audits setting the hold to %s", async (legalHold) => {
+    jest.spyOn(dataRetentionService, "setLegalHold").mockResolvedValue({
+      legal_hold: legalHold,
+      legal_hold_set_at: new Date(),
+    } as never);
+
+    await call(jwt("admin"), "conversations.setLegalHold", { conversationId, legalHold });
+
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "conversation.legal_hold",
+        organizationId: "org-1",
+        userId: "user-1",
+        changes: { conversationId, legalHold },
+      }),
+    );
+  });
+});
+
+describe("docsAudit.getResult", () => {
+  it("does not return other kinds of job", async () => {
+    jest.spyOn(jobRepository, "findByIdAndOrganization").mockResolvedValue({
+      id: conversationId,
+      data: { type: "organization_export" },
+      result: { uploadId: "upload-1" },
+    } as never);
+
+    await expect(
+      call(jwt("viewer"), "docsAudit.getResult", { jobId: conversationId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

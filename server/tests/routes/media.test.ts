@@ -38,6 +38,11 @@ jest.mock("@server/services/media-scan.service", () => ({
 const mockRequireAuth = jest.fn<(req: unknown) => Promise<unknown>>();
 jest.mock("@server/lib/auth/middleware", () => ({ requireAuth: mockRequireAuth }));
 
+const mockAssertEnrolled = jest.fn<(user: unknown) => Promise<void>>();
+jest.mock("@server/services/mfa.service", () => ({
+  mfaService: { assertEnrolledIfRequired: mockAssertEnrolled },
+}));
+
 import express from "express";
 import mediaRouter from "@server/routes/v1/media/index";
 import { signMediaUrl } from "@server/services/media-url.service";
@@ -233,6 +238,31 @@ describe("GET /v1/media/:id", () => {
       expect(mockDownload).not.toHaveBeenCalled();
     },
   );
+
+  it("refuses direct reads for a suspended organization but keeps signed links", async () => {
+    mockRequireAuth.mockResolvedValue({
+      ...staff(),
+      userOrganization: { organization: { suspendedAt: new Date() } },
+    });
+
+    const direct = await fetch(`${baseUrl}/v1/media/${UPLOAD_ID}`, { headers: staffHeaders() });
+
+    expect(direct.status).toBe(404);
+    expect(mockDownload).not.toHaveBeenCalled();
+    expect((await fetch(`${baseUrl}${signedPath()}`)).status).toBe(200);
+  });
+
+  it("refuses direct reads until required two-factor enrolment is done", async () => {
+    mockRequireAuth.mockResolvedValue(staff());
+    mockAssertEnrolled.mockRejectedValueOnce(
+      new TRPCError({ code: "FORBIDDEN", message: "enrol first" }),
+    );
+
+    const direct = await fetch(`${baseUrl}/v1/media/${UPLOAD_ID}`, { headers: staffHeaders() });
+
+    expect(direct.status).toBe(404);
+    expect(mockDownload).not.toHaveBeenCalled();
+  });
 
   it("still serves those folders through a signed link", async () => {
     mockFindOne.mockResolvedValue(upload({ folder: "organization-exports" }));

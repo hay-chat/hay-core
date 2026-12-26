@@ -8,6 +8,8 @@ import { rateLimitService } from "@server/services/rate-limit.service";
  * While Redis is unavailable the counts are per process.
  */
 const HTTP_IP_LIMITS: Array<{ prefix: string; bucket: string; max: number }> = [
+  // Each upload is buffered and parsed in memory, so it gets a lower ceiling.
+  { prefix: "/v1/publicConversations.sendAttachment", bucket: "public-attachments", max: 60 },
   { prefix: "/v1/publicConversations", bucket: "public-conversations", max: 600 },
   { prefix: "/v1/webchat.getPublicConfig", bucket: "webchat-config", max: 600 },
   { prefix: "/v1/webchat.getAvailability", bucket: "webchat-config", max: 600 },
@@ -64,15 +66,33 @@ type HttpIpLimit = (typeof HTTP_IP_LIMITS)[number];
  * commas in one path ("/v1/a.x,b.y"), so each procedure is matched on its own.
  */
 export function limitsForPath(path: string): HttpIpLimit[] {
-  const paths = path.startsWith("/v1/")
-    ? path
+  // Express matches mounts in any case, so the limits do too.
+  const lower = path.toLowerCase();
+  const paths = lower.startsWith("/v1/")
+    ? lower
         .slice("/v1/".length)
         .split(",")
         .map((procedure) => `/v1/${procedure}`)
-    : [path];
+    : [lower];
   return paths.flatMap(
-    (part) => HTTP_IP_LIMITS.find(({ prefix }) => part.startsWith(prefix)) ?? [],
+    (part) => HTTP_IP_LIMITS.find(({ prefix }) => part.startsWith(prefix.toLowerCase())) ?? [],
   );
+}
+
+/** Procedure names joined by commas: no extra segments, escapes or trailing slash. */
+const CANONICAL_TRPC_PATH = /^\/[A-Za-z0-9_.]+(,[A-Za-z0-9_.]+)*$/;
+
+/**
+ * Goes on "/v1" directly before the tRPC handler. tRPC decodes the last path
+ * segment, while the limits and CORS rules read the path as sent, so only the
+ * spelling both read the same way is accepted.
+ */
+export function rejectNonCanonicalTrpcPath(req: Request, res: Response, next: NextFunction): void {
+  if (!req.originalUrl.startsWith("/v1/") || !CANONICAL_TRPC_PATH.test(req.path)) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  next();
 }
 
 export async function httpIpRateLimit(

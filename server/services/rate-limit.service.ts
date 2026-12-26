@@ -25,6 +25,7 @@ export type RateLimitScope =
   | "resend-verification"
   | "privacy-request"
   | "privacy-download"
+  | "privacy-status"
   | "customer-privacy"
   | "refresh-token"
   | "exchange-auth-code"

@@ -10,7 +10,7 @@
 
 export const DEFAULT_BODY_LIMIT = "1mb";
 export const UPLOAD_BODY_LIMIT = "50mb";
-const WIDGET_BODY_LIMIT = "15mb"; // one 10 MB attachment as base64 + message
+export const WIDGET_BODY_LIMIT = "15mb"; // one 10 MB attachment as base64 + message
 const PLUGIN_BODY_LIMIT = "10mb";
 /** The SAML response form post: a base64 assertion of at most 128 KiB, URL-encoded (up to 3x). */
 export const SAML_ACS_PATH = "/sso/saml/acs";
@@ -55,7 +55,8 @@ export function bodyLimitForPath(path: string): string {
     if (procedures.some((procedure) => procedureMatches(procedure, UPLOAD_PROCEDURES))) {
       return UPLOAD_BODY_LIMIT;
     }
-    if (procedures.includes("publicConversations.sendAttachment")) {
+    // Anonymous callers reach this one, so it is never raised for a batch.
+    if (procedures.length === 1 && procedures[0] === "publicConversations.sendAttachment") {
       return WIDGET_BODY_LIMIT;
     }
   }

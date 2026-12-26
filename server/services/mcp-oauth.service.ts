@@ -92,7 +92,7 @@ function newToken(prefix = ""): string {
   return `${prefix}${crypto.randomBytes(32).toString("base64url")}`;
 }
 
-function sameResource(a: string, b: string): boolean {
+export function sameResource(a: string, b: string): boolean {
   return a.replace(/\/$/, "") === b.replace(/\/$/, "");
 }
 
@@ -149,26 +149,25 @@ const clientsStore: OAuthRegisteredClientsStore = {
       );
     }
 
-    // Every client is public: no secret is issued or kept, PKCE is the proof.
-    const {
-      client_secret: _secret,
-      client_secret_expires_at: _secretExpiry,
-      ...rest
-    } = metadata as OAuthClientInformationFull;
+    // Only known fields of bounded size are kept. Every client is public: no
+    // secret is issued or stored, PKCE is the proof.
+    const clientName = metadata.client_name?.slice(0, 255);
+    const bounded = (uri: string | undefined) =>
+      uri && uri.length <= MAX_URI_LENGTH ? uri : undefined;
     const registration: McpOAuthClientRegistration = {
-      ...rest,
+      client_name: clientName,
+      client_uri: bounded(metadata.client_uri),
+      logo_uri: bounded(metadata.logo_uri),
       redirect_uris: redirectUris,
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
     };
-    delete registration.client_id;
-    delete registration.client_id_issued_at;
 
     const repository = AppDataSource.getRepository(McpOAuthClient);
     const client = await repository.save(
       repository.create({
-        clientName: metadata.client_name?.slice(0, 255) ?? null,
+        clientName: clientName ?? null,
         redirectUris,
         registration,
       }),

@@ -40,6 +40,9 @@ const MAX_ATTACHMENTS = 10;
 /** Matches core's conversation-media cap (CONVERSATION_MEDIA_MAX_SIZE_MB default). */
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 const MAX_CONTENT_CHARS = 20_000;
+/** How much of a text or HTML body is parsed at all. */
+const MAX_BODY_INPUT_CHARS = 200_000;
+const MAX_LABEL_CHARS = 80;
 /**
  * Inline parts below this size are signatures, logos and tracking pixels, not
  * screenshots or photos pasted into the body (D8-7).
@@ -195,6 +198,14 @@ async function uploadAttachments(email: ReceivedEmail, ctx: ChannelContext): Pro
   return result;
 }
 
+/** A sender-chosen name, kept short and on one line inside a `[…]` line. */
+function label(value: string): string {
+  return value
+    .replace(/[[\]\s]+/g, " ")
+    .trim()
+    .slice(0, MAX_LABEL_CHARS);
+}
+
 /**
  * Text the agent sees when the email has no body of its own: what was kept
  * and what was not, so an attachment-only email is never an empty turn.
@@ -215,7 +226,7 @@ export function describeAttachments(
   }
   if (rejected.length) {
     lines.push(
-      `[Customer sent attachments Hay.chat could not accept: ${rejected.map((item) => item.filename).join(", ")}]`,
+      `[Customer sent attachments Hay.chat could not accept: ${rejected.map((item) => label(item.filename)).join(", ")}]`,
     );
   }
   return lines.join("\n");
@@ -293,7 +304,9 @@ export async function handleInbound(event: unknown, ctx: ChannelContext): Promis
   const headers = await resolveHeaders(email, ctx);
   const subject = email.subject ?? "";
   const sender = parseAddress(email.from);
-  const text = (email.text ?? "").trim() || htmlToText(email.html ?? "");
+  const text =
+    (email.text ?? "").slice(0, MAX_BODY_INPUT_CHARS).trim() ||
+    htmlToText((email.html ?? "").slice(0, MAX_BODY_INPUT_CHARS));
 
   const messageId = normalizeMessageId(email.message_id ?? headerValue(headers, "message-id"));
   const classification = classifyInbound({

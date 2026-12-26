@@ -1129,7 +1129,8 @@
       "expiredTitle": "Diese Anfrage ist abgelaufen",
       "expired": "Geh zurück zur App und starte die Verbindung erneut.",
       "goToDashboard": "Zum Dashboard",
-      "failed": "Die Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut."
+      "failed": "Die Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut.",
+      "unverified": "Den Namen „{client}“ gibt sich die Anwendung selbst. Hay.chat hat ihn nicht überprüft. Fahre nur fort, wenn du dies von dieser Anwendung aus gestartet hast."
     }
   }
 }

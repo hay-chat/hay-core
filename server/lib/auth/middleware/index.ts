@@ -8,6 +8,7 @@ import { UserOrganization } from "@server/entities/user-organization.entity";
 import { User } from "@server/entities/user.entity";
 import { createLogger } from "@server/lib/logger";
 import { assertSsoPolicy } from "@server/lib/auth/sso/policy";
+import { isCanonicalUuid } from "@server/lib/validation/uuid";
 
 const logger = createLogger("auth-middleware");
 
@@ -41,6 +42,14 @@ async function enhanceWithOrgContext(baseAuthUser: AuthUser, req: Request): Prom
   // If no organization header, return base AuthUser
   if (!organizationId) {
     return baseAuthUser;
+  }
+
+  // The header value is kept on the user, so only the stored spelling is accepted.
+  if (!isCanonicalUuid(organizationId)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "User does not belong to the specified organization",
+    });
   }
 
   // API key auth already carries organization context — the key is scoped to an org.

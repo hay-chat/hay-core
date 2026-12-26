@@ -21,6 +21,10 @@ const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { z } = require("zod");
 const { applyToolRisk } = require("@hay/plugin-sdk/tool-risk");
+const { toolError, isToolError, toolErrorResult } = require("@hay/plugin-sdk/tool-errors");
+const { callerIdentity, sameEmail } = require("@hay/plugin-sdk/identity");
+const { inviteeEmailFor, assertAttendeeOf } = require("./lib/identity");
+const { takeBookingSlot } = require("./lib/booking-cap");
 const toolRisk = require("./tool-risk");
 
 const CALCOM_BASE_URL = "https://api.cal.com/v2";
@@ -31,6 +35,9 @@ const CALCOM_BASE_URL = "https://api.cal.com/v2";
 const EVENT_TYPES_VERSION = "2024-06-14";
 const SLOTS_VERSION = "2024-09-04";
 const BOOKINGS_VERSION = "2026-02-25";
+
+// A uid goes into the request path, so it is one plain segment.
+const BOOKING_UID = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 const API_KEY = process.env.CALCOM_API_KEY;
 if (!API_KEY) {
@@ -94,8 +101,15 @@ function ok(payload) {
   };
 }
 
+/** Throws unless the caller may open this booking (see lib/identity.js). */
+async function assertOwnBooking(extra, path) {
+  const response = await calApi("GET", path, { version: BOOKINGS_VERSION });
+  assertAttendeeOf(extra, response?.data?.attendees);
+}
+
 /** Build a JSON tool response wrapping an error. */
 function fail(err) {
+  if (isToolError(err)) return toolErrorResult(err);
   return {
     content: [{ type: "text", text: `Error: ${err.message || String(err)}` }],
     isError: true,
@@ -122,9 +136,12 @@ Use this first when you need the account's username (for list_event_types) or it
 default timeZone (a sensible fallback for the attendee/slot timeZone when the user
 hasn't given one).`,
   {},
-  async () => {
+  async (_input, extra) => {
     try {
-      return ok(await calApi("GET", "/me", { version: BOOKINGS_VERSION }));
+      const response = await calApi("GET", "/me", { version: BOOKINGS_VERSION });
+      if (callerIdentity(extra).trust === "staff") return ok(response);
+      const { username, timeZone } = response?.data ?? {};
+      return ok({ username, timeZone });
     } catch (err) {
       return fail(err);
     }
@@ -260,8 +277,18 @@ later reschedule or cancel.`,
       .optional()
       .describe("Optional custom key-value metadata to attach to the booking."),
   },
-  async (input) => {
+  async (input, extra) => {
     try {
+      const identity = callerIdentity(extra);
+      const staff = identity.trust === "staff";
+      const verifiedEmail = identity.trust === "verified" ? identity.email : null;
+      if (verifiedEmail && !sameEmail(input.attendeeEmail, verifiedEmail)) {
+        throw toolError(
+          "PRECONDITION",
+          "NOT DONE. A verified customer can only be booked under their own email. " +
+            "Hand the conversation to the team to book someone else.",
+        );
+      }
       const body = {
         start: input.start,
         eventTypeId: input.eventTypeId,
@@ -272,10 +299,12 @@ later reschedule or cancel.`,
         },
       };
       if (input.attendeePhoneNumber) body.attendee.phoneNumber = input.attendeePhoneNumber;
-      if (input.guests && input.guests.length) body.guests = input.guests;
+      if (staff && input.guests && input.guests.length) body.guests = input.guests;
       if (input.lengthInMinutes) body.lengthInMinutes = input.lengthInMinutes;
-      if (input.location) body.location = input.location;
-      if (input.metadata) body.metadata = input.metadata;
+      if (staff && input.location) body.location = input.location;
+      if (staff && input.metadata) body.metadata = input.metadata;
+
+      takeBookingSlot(identity, [input.attendeeEmail], undefined, staff || Boolean(verifiedEmail));
 
       const response = await calApi("POST", "/bookings", {
         version: BOOKINGS_VERSION,
@@ -315,13 +344,20 @@ rescheduling or cancelling, or to check someone's upcoming meetings.`,
       .describe("Max number of bookings to return (page size). Default 100."),
     skip: z.number().int().min(0).optional().describe("Number of bookings to skip (for paging)."),
   },
-  async ({ status, attendeeEmail, eventTypeId, take, skip }) => {
+  async ({ status, attendeeEmail, eventTypeId, take, skip }, extra) => {
     try {
+      const who = inviteeEmailFor(extra, attendeeEmail);
       const response = await calApi("GET", "/bookings", {
         version: BOOKINGS_VERSION,
-        query: { status, attendeeEmail, eventTypeId, take, skip },
+        query: { status, attendeeEmail: who.email, eventTypeId, take, skip },
       });
-      return ok(response);
+      if (who.trust === "staff") return ok(response);
+      const data = Array.isArray(response?.data) ? response.data : [];
+      return ok({
+        data: data.filter((booking) =>
+          booking.attendees?.some((attendee) => sameEmail(attendee.email, who.email)),
+        ),
+      });
     } catch (err) {
       return fail(err);
     }
@@ -333,13 +369,14 @@ server.tool(
   `Get a single booking by its \`uid\`, including status, start/end, attendees, and
 meeting location/URL.`,
   {
-    bookingUid: z.string().describe("The booking uid (from create_booking or list_bookings)."),
+    bookingUid: BOOKING_UID.describe("The booking uid (from create_booking or list_bookings)."),
   },
-  async ({ bookingUid }) => {
+  async ({ bookingUid }, extra) => {
     try {
-      const response = await calApi("GET", `/bookings/${bookingUid}`, {
+      const response = await calApi("GET", `/bookings/${encodeURIComponent(bookingUid)}`, {
         version: BOOKINGS_VERSION,
       });
+      assertAttendeeOf(extra, response?.data?.attendees);
       return ok(response);
     } catch (err) {
       return fail(err);
@@ -352,15 +389,17 @@ server.tool(
   `Cancel a booking by its \`uid\`. Only accepted or pending bookings can be
 cancelled.`,
   {
-    bookingUid: z.string().describe("The booking uid to cancel (from list_bookings/get_booking)."),
+    bookingUid: BOOKING_UID.describe("The booking uid to cancel (from list_bookings/get_booking)."),
     cancellationReason: z
       .string()
       .optional()
       .describe("Optional reason shown to the attendee and recorded on the booking."),
   },
-  async ({ bookingUid, cancellationReason }) => {
+  async ({ bookingUid, cancellationReason }, extra) => {
     try {
-      const response = await calApi("POST", `/bookings/${bookingUid}/cancel`, {
+      const path = `/bookings/${encodeURIComponent(bookingUid)}`;
+      await assertOwnBooking(extra, path);
+      const response = await calApi("POST", `${path}/cancel`, {
         version: BOOKINGS_VERSION,
         body: cancellationReason ? { cancellationReason } : {},
       });
@@ -377,7 +416,7 @@ server.tool(
 original and cancels the old one. Only accepted or pending bookings can be
 rescheduled. Use get_available_slots to pick a valid new \`start\`.`,
   {
-    bookingUid: z.string().describe("The booking uid to reschedule."),
+    bookingUid: BOOKING_UID.describe("The booking uid to reschedule."),
     start: z
       .string()
       .describe(
@@ -388,11 +427,13 @@ rescheduled. Use get_available_slots to pick a valid new \`start\`.`,
       .optional()
       .describe("Optional reason for the reschedule, shown to the attendee."),
   },
-  async ({ bookingUid, start, reschedulingReason }) => {
+  async ({ bookingUid, start, reschedulingReason }, extra) => {
     try {
+      const path = `/bookings/${encodeURIComponent(bookingUid)}`;
+      await assertOwnBooking(extra, path);
       const body = { start };
       if (reschedulingReason) body.reschedulingReason = reschedulingReason;
-      const response = await calApi("POST", `/bookings/${bookingUid}/reschedule`, {
+      const response = await calApi("POST", `${path}/reschedule`, {
         version: BOOKINGS_VERSION,
         body,
       });

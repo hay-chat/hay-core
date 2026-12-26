@@ -1,4 +1,4 @@
-import { HtmlProcessor } from "@server/processors/html.processor";
+import { processHtml } from "@server/processors";
 import { vectorStoreService } from "./vector-store.service";
 import { headlessBrowserService } from "./headless-browser.service";
 import { documentRepository } from "@server/repositories/document.repository";
@@ -38,12 +38,6 @@ export interface ProcessWebDocumentResult {
  * Service for processing web documents with retry logic and error tracking
  */
 export class DocumentProcessorService {
-  private htmlProcessor: HtmlProcessor;
-
-  constructor() {
-    this.htmlProcessor = new HtmlProcessor();
-  }
-
   /**
    * Process a web document: convert HTML to Markdown, update content, and create embeddings
    */
@@ -60,10 +54,10 @@ export class DocumentProcessorService {
     } = options;
 
     try {
-      // Step 1: Convert HTML to Markdown (using Readability + Turndown, synchronous)
+      // Step 1: Convert HTML to Markdown (Readability + Turndown, in the parse worker)
       let processed: { content: string; metadata: Record<string, unknown> };
       try {
-        processed = await this.htmlProcessor.process(Buffer.from(htmlContent), pageTitle);
+        processed = await processHtml(htmlContent, pageTitle);
       } catch (htmlError) {
         const errorMessage =
           htmlError instanceof Error ? htmlError.message : "HTML processing failed";
@@ -96,10 +90,7 @@ export class DocumentProcessorService {
 
         try {
           const renderedHtml = await headlessBrowserService.renderPage(pageUrl);
-          const reprocessed = await this.htmlProcessor.process(
-            Buffer.from(renderedHtml),
-            pageTitle,
-          );
+          const reprocessed = await processHtml(renderedHtml, pageTitle);
 
           if (!isExtractionPoor(reprocessed.content, renderedHtml)) {
             processed = {

@@ -1,6 +1,9 @@
 import { CustomerRepository } from "../repositories/customer.repository";
 import { Customer } from "../database/entities/customer.entity";
 import type { ExternalMetadata } from "../database/entities/customer.entity";
+import { Conversation } from "../database/entities/conversation.entity";
+import { AppDataSource } from "../database/data-source";
+import { TRPCError } from "@trpc/server";
 
 export class CustomerService {
   private customerRepository: CustomerRepository;
@@ -125,10 +128,21 @@ export class CustomerService {
   }
 
   /**
-   * Delete a customer
+   * Deleting a customer erases them: conversations, messages, media and embeddings included.
+   * Refused while any of their conversations is on legal hold.
    */
-  /** Deleting a customer erases them: conversations, messages, media and embeddings included. */
   async deleteCustomer(customerId: string, organizationId: string): Promise<boolean> {
+    const held = await AppDataSource.getRepository(Conversation).count({
+      where: { customer_id: customerId, organization_id: organizationId, legal_hold: true },
+    });
+    if (held > 0) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "This customer has a conversation on legal hold. Remove the hold before deleting them.",
+      });
+    }
+
     const { privacyService } = await import("./privacy.service");
     return await privacyService.eraseCustomer(customerId, organizationId);
   }

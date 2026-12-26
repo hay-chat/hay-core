@@ -70,10 +70,18 @@ export function describeStored(types: string[]): string {
   return `[Customer sent ${parts.join(" and ")}]`;
 }
 
+/** A sender-chosen title, kept short and on one line inside a `[…]` line. */
+function label(value: string): string {
+  return value
+    .replace(/[[\]\s]+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
 /** Line for an attachment that is never stored, or `null` when the type is stored. */
 export function placeholderFor(attachment: InstagramAttachment): string | null {
   const type = attachment.type ?? "";
-  const title = attachment.payload?.title?.trim();
+  const title = label(attachment.payload?.title ?? "");
   switch (type) {
     case "story_mention":
       return "[Customer mentioned your account in their Instagram story]";

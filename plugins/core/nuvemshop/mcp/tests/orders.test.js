@@ -454,4 +454,19 @@ describe("order tools answer only for the order's owner", () => {
     );
     expect(owner.isError).toBe(false);
   });
+
+  it("nuvemshop_get_order_tracking needs the order's email or phone from an unverified shopper", async () => {
+    mockFetch(orderRoutes(makeOrder()));
+    const bare = await server.call("nuvemshop_get_order_tracking", { order_number: "101" }, NOBODY);
+    expect(bare.isError).toBe(true);
+    expect(bare.text).toMatch(/Ask the customer for the email or phone/);
+    mockFetch(orderRoutes(makeOrder()));
+    const typed = await server.call(
+      "nuvemshop_get_order_tracking",
+      { ...{ order_number: "101" }, email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(typed.isError).toBe(false);
+    expect(typed.data).toHaveProperty("tracking");
+  });
 });

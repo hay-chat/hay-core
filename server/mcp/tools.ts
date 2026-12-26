@@ -20,7 +20,7 @@ import {
   markdownToPlaybookInstructions,
   playbookInstructionsToMarkdown,
 } from "./instructions-markdown";
-import { formatTranscript, truncate, type TranscriptMessage } from "./transcript";
+import { formatTranscript, oneLine, truncate, type TranscriptMessage } from "./transcript";
 
 /**
  * The tools of the Hay MCP server. Each one calls the same tRPC procedures the
@@ -163,7 +163,15 @@ async function conversationHeader(ctx: ToolContext, id: string) {
 
 export function registerTools(server: McpServer, ctx: ToolContext): void {
   const tool = <Shape extends z.ZodRawShape>(
-    definition: { name: string; title: string; description: string; write?: boolean; input: Shape },
+    definition: {
+      name: string;
+      title: string;
+      description: string;
+      write?: boolean;
+      /** Changes what customers are told, so clients should ask before running it. */
+      destructive?: boolean;
+      input: Shape;
+    },
     run: (args: z.infer<z.ZodObject<Shape>>) => Promise<unknown>,
   ): void => {
     if (definition.write && !ctx.canWrite) return;
@@ -175,7 +183,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         inputSchema: definition.input,
         annotations: {
           readOnlyHint: !definition.write,
-          destructiveHint: false,
+          destructiveHint: definition.destructive === true,
           openWorldHint: false,
         },
       },
@@ -277,9 +285,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       const lines = [
         `Conversation ${args.conversation_id}`,
         `status: ${header?.status ?? "?"} | channel: ${header?.channel ?? "?"} | language: ${header?.language ?? "?"} | created: ${iso(header?.created_at) ?? "?"}`,
-        `title: ${header?.title ?? ""}`,
+        `title: ${oneLine(header?.title ?? "")}`,
       ];
-      if (header?.summary) lines.push(`summary: ${header.summary}`);
+      if (header?.summary) lines.push(`summary: ${oneLine(header.summary)}`);
       if (header?.playbook_id) lines.push(`playbook: ${header.playbook_id}`);
       lines.push("", formatTranscript(messages as TranscriptMessage[], args.verbose));
       return lines.join("\n");
@@ -469,6 +477,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       description:
         "Make a playbook's draft the version the AI follows with customers from now on. The previous version stays in the playbook's history.",
       write: true,
+      destructive: true,
       input: {
         playbook_id: z.string().uuid(),
         note: z.string().max(500).optional().describe("What changed, for the version history"),
@@ -578,6 +587,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       description:
         "Add a document to the knowledge base. The AI can use it in answers as soon as it is saved. Content is markdown or plain text.",
       write: true,
+      destructive: true,
       input: {
         title: z.string().min(1).max(255),
         content: z.string().min(1).max(500_000),
@@ -606,6 +616,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       description:
         "Change a knowledge base document's title, content or status. Content replaces the whole document, so read it first with get_document. Archiving stops the AI from using it.",
       write: true,
+      destructive: true,
       input: {
         document_id: z.string().uuid(),
         title: z.string().min(1).max(255).optional(),

@@ -25,21 +25,34 @@ jest.mock("@server/services/git-connection.service", () => ({
 }));
 
 const getPlugin = jest.fn<(id: string) => unknown>();
+const assertCustomPluginsAllowed = jest.fn();
 jest.mock("@server/services/plugin-manager.service", () => ({
   pluginManagerService: { getPlugin },
   isPluginVisibleToOrganization: jest.requireActual<
     typeof import("@server/services/plugin-manager.service")
   >("@server/services/plugin-manager.service").isPluginVisibleToOrganization,
-  assertCustomPluginsAllowed: jest.fn(),
+  assertCustomPluginsAllowed,
 }));
+const findByPluginId = jest.fn<(id: string) => Promise<unknown>>();
 jest.mock("@server/repositories/plugin-registry.repository", () => ({
-  pluginRegistryRepository: {},
+  pluginRegistryRepository: { findByPluginId },
 }));
+const instanceRepo = {
+  findByOrgAndPlugin: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+  enablePlugin: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+  updateConfig: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+  updateAuthState: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+};
 jest.mock("@server/repositories/plugin-instance.repository", () => ({
-  pluginInstanceRepository: {},
+  pluginInstanceRepository: instanceRepo,
+}));
+jest.mock("@server/services/store-connection-events", () => ({
+  watchStoreConnection: jest.fn(async () => async () => undefined),
 }));
 jest.mock("@server/services/plugin-ui.service", () => ({ pluginUIService: {} }));
-jest.mock("@server/services/plugin-runner.service", () => ({ getPluginRunnerService: jest.fn() }));
+jest.mock("@server/services/plugin-runner.service", () => ({
+  getPluginRunnerService: () => ({ isRunning: () => false }),
+}));
 jest.mock("@server/services/plugin-cron.service", () => ({ pluginCronService: {} }));
 jest.mock("@server/services/oauth.service", () => ({ oauthService: {} }));
 jest.mock("@server/services/mcp-client-factory.service", () => ({ MCPClientFactory: {} }));
@@ -52,8 +65,13 @@ import { t } from "@server/trpc/init";
 import { getDefaultScopesForRole, hasRequiredScope } from "@server/types/scopes";
 import * as git from "@server/routes/v1/git-connections/git-connections.handler";
 import {
+  configurePlugin,
   enablePlugin,
   getPlugin as getPluginProcedure,
+  refreshMCPTools,
+  restartPlugin,
+  testConnection,
+  validateAuth,
 } from "@server/routes/v1/plugins/plugins.handler";
 
 const ORG_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -64,6 +82,11 @@ const router = t.router({
   gitInstall: git.installPlugin,
   enable: enablePlugin,
   get: getPluginProcedure,
+  configure: configurePlugin,
+  validateAuth,
+  testConnection,
+  refreshMCPTools,
+  restart: restartPlugin,
 });
 
 function callerFor(role: "owner" | "admin" | "member" | "viewer" | "contributor" | "agent") {
@@ -128,6 +151,112 @@ describe("plugins.get / plugins.enable visibility", () => {
     getPlugin.mockReturnValue(otherOrgPlugin);
     await expect(callerFor("admin").enable({ pluginId: "private-plugin" })).rejects.toMatchObject({
       code: "FORBIDDEN",
+    });
+  });
+});
+
+const privatePlugin = {
+  pluginId: "private-plugin",
+  sourceType: "custom",
+  organizationId: ORG_A,
+  manifest: {},
+};
+
+describe("plugin mutations that reach a worker respect visibility", () => {
+  it("refuses to configure another organization's plugin", async () => {
+    getPlugin.mockReturnValue(privatePlugin);
+    await expect(
+      callerFor("admin").configure({ pluginId: "private-plugin", configuration: {} }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(instanceRepo.enablePlugin).not.toHaveBeenCalled();
+  });
+
+  it("refuses to configure a custom plugin when custom plugins are disabled", async () => {
+    getPlugin.mockReturnValue({ ...privatePlugin, organizationId: ORG_B });
+    assertCustomPluginsAllowed.mockImplementationOnce(() => {
+      throw new Error("Custom plugins are disabled on this server");
+    });
+    await expect(
+      callerFor("admin").configure({ pluginId: "private-plugin", configuration: {} }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(instanceRepo.enablePlugin).not.toHaveBeenCalled();
+  });
+
+  it.each(["validateAuth", "testConnection", "refreshMCPTools", "restart"] as const)(
+    "hides another organization's plugin from %s",
+    async (procedure) => {
+      getPlugin.mockReturnValue(privatePlugin);
+      instanceRepo.findByOrgAndPlugin.mockResolvedValue({ enabled: true });
+      const caller = callerFor("admin");
+      const input = { pluginId: "private-plugin", authState: { methodId: "m", credentials: {} } };
+      await expect(caller[procedure](input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    },
+  );
+});
+
+describe("plugin configuration values", () => {
+  const corePlugin = {
+    pluginId: "core-plugin",
+    name: "Core",
+    sourceType: "core",
+    manifest: {
+      configSchema: { baseUrl: { type: "string", label: "Base URL" } },
+      network: { egress: [{ fromConfig: "baseUrl" }] },
+    },
+  };
+  const wrapper = { encrypted: true, value: "enc:v3:x" };
+
+  beforeEach(() => {
+    getPlugin.mockReturnValue(corePlugin);
+    findByPluginId.mockResolvedValue(null);
+    instanceRepo.findByOrgAndPlugin.mockResolvedValue({ id: "instance-1", config: {} });
+  });
+
+  const expectNotSaved = () => {
+    expect(instanceRepo.updateConfig).not.toHaveBeenCalled();
+    expect(instanceRepo.enablePlugin).not.toHaveBeenCalled();
+  };
+
+  it("refuses client-supplied encrypted wrappers", async () => {
+    const caller = callerFor("admin");
+    const attempts = [
+      () => caller.configure({ pluginId: "core-plugin", configuration: { note: wrapper } }),
+      () => caller.enable({ pluginId: "core-plugin", configuration: { note: wrapper } }),
+      () =>
+        caller.validateAuth({
+          pluginId: "core-plugin",
+          authState: { methodId: "m", credentials: { apiKey: wrapper } },
+        }),
+    ];
+    for (const attempt of attempts) {
+      await expect(attempt()).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Invalid configuration value",
+      });
+    }
+    expectNotSaved();
+  });
+
+  it("requires a public host name in settings that pick the plugin's host", async () => {
+    await expect(
+      callerFor("admin").configure({
+        pluginId: "core-plugin",
+        configuration: { baseUrl: "http://localhost:3001" },
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Base URL must be a public host name (no IP address)",
+    });
+    expectNotSaved();
+  });
+
+  it("saves a public host name", async () => {
+    await callerFor("admin").configure({
+      pluginId: "core-plugin",
+      configuration: { baseUrl: "https://crm.example.com" },
+    });
+    expect(instanceRepo.updateConfig).toHaveBeenCalledWith("instance-1", {
+      baseUrl: "https://crm.example.com",
     });
   });
 });

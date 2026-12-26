@@ -1129,7 +1129,8 @@
       "expiredTitle": "This request has expired",
       "expired": "Go back to the app and start the connection again.",
       "goToDashboard": "Go to dashboard",
-      "failed": "We couldn't complete the connection. Please try again."
+      "failed": "We couldn't complete the connection. Please try again.",
+      "unverified": "The name “{client}” is what the application calls itself. Hay.chat has not verified it. Only continue if you started this from that application."
     }
   }
 }

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "crypto";
 import webPush, { type PushSubscription as WebPushSubscription } from "web-push";
+import { In } from "typeorm";
 import { config } from "@server/config/env";
 import { AppDataSource } from "@server/database/data-source";
 import { PushSubscription } from "@server/database/entities/push-subscription.entity";
@@ -11,6 +12,7 @@ import {
   type NotificationLocale,
 } from "./notification-locale";
 import { orgDashboardPath } from "@server/lib/dashboard-links";
+import { ssrfSafeHttpsAgent, validateUrlForSSRF } from "@server/utils/ssrf";
 
 const logger = createLogger("push-notifications");
 
@@ -90,6 +92,16 @@ export interface PushResult {
 /** Endpoint is gone (expired/unsubscribed): the row must be deleted. */
 const GONE_STATUS_CODES = new Set([404, 410]);
 
+const MAX_DEVICES_PER_USER = 10;
+const PUSH_REQUEST_TIMEOUT_MS = 10_000;
+
+/** The endpoint is registered to another user and the caller cannot prove it is the same device. */
+export class PushEndpointOwnedError extends Error {
+  constructor() {
+    super("Push endpoint belongs to another device");
+  }
+}
+
 /** Constant-time comparison of two secrets (no early exit on the first mismatch). */
 function sameSecret(stored: string, given: string): boolean {
   const a = Buffer.from(stored || "");
@@ -127,10 +139,15 @@ class PushNotificationService {
   /**
    * Register (or re-point) a device. The endpoint is unique per browser
    * profile, so re-subscribing from the same device under another user moves
-   * the row instead of duplicating it. Idempotent: the dashboard calls it on
-   * every app open.
+   * the row instead of duplicating it, proven by the unchanged `auth` secret.
+   * Idempotent: the dashboard calls it on every app open. Each user keeps their
+   * most recently updated devices only.
    */
   async subscribe(userId: string, input: SubscribeInput): Promise<void> {
+    const existing = await this.repo().findOne({ where: { endpoint: input.endpoint } });
+    if (existing && existing.user_id !== userId && !sameSecret(existing.auth, input.keys.auth)) {
+      throw new PushEndpointOwnedError();
+    }
     await this.repo().upsert(
       {
         endpoint: input.endpoint,
@@ -141,6 +158,16 @@ class PushNotificationService {
       },
       ["endpoint"],
     );
+
+    const devices = await this.repo().find({
+      where: { user_id: userId },
+      order: { updated_at: "DESC" },
+      select: { id: true },
+    });
+    const excess = devices.slice(MAX_DEVICES_PER_USER).map((device) => device.id);
+    if (excess.length > 0) {
+      await this.repo().delete({ id: In(excess) });
+    }
   }
 
   /** Remove a device. Scoped to the caller so one user cannot drop another's. */
@@ -161,7 +188,8 @@ class PushNotificationService {
     if (!existing || !sameSecret(existing.auth, oldAuth)) return false;
     if (oldEndpoint !== input.endpoint) {
       // The new endpoint may already be registered (the app re-synced first)
-      await this.repo().delete({ endpoint: input.endpoint });
+      await this.repo().delete({ endpoint: input.endpoint, user_id: existing.user_id });
+      if (await this.repo().findOne({ where: { endpoint: input.endpoint } })) return false;
     }
     await this.repo().update(
       { id: existing.id },
@@ -295,7 +323,13 @@ class PushNotificationService {
           keys: { p256dh: subscription.p256dh, auth: subscription.auth },
         };
         try {
-          await webPush.sendNotification(target, body, { TTL: 60 * 60, urgency: "high" });
+          await validateUrlForSSRF(subscription.endpoint);
+          await webPush.sendNotification(target, body, {
+            TTL: 60 * 60,
+            urgency: "high",
+            agent: ssrfSafeHttpsAgent,
+            timeout: PUSH_REQUEST_TIMEOUT_MS,
+          });
           sent++;
         } catch (error) {
           const statusCode = (error as { statusCode?: number }).statusCode;

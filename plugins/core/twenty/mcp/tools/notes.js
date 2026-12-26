@@ -9,6 +9,8 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { staffOnly, depthFor, labelUnverified, pathId } = require("../lib/access");
+const { callerIdentity } = require("@hay/plugin-sdk/identity");
 const { ok, fail, unwrapData, buildBlockNote } = require("../lib/format");
 
 function summarizeNote(note) {
@@ -33,7 +35,7 @@ async function listNotesForTarget(targetFilter, limit) {
   const notes = await Promise.all(
     noteIds.map(async (noteId) => {
       try {
-        const res = await twentyApi("GET", `/notes/${noteId}`);
+        const res = await twentyApi("GET", `/notes/${pathId(noteId)}`);
         return summarizeNote(res?.data?.note);
       } catch {
         return null;
@@ -57,9 +59,14 @@ function registerNoteTools(server) {
       personId: z.string().optional().describe("Attach the note to this person"),
       companyId: z.string().optional().describe("Attach the note to this company"),
     },
-    async ({ title, body, personId, companyId }) => {
+    async (args, extra) => {
       try {
+        const identity = callerIdentity(extra);
+        const { title, body } = labelUnverified(identity, args.title, args.body);
+        // An anonymous sender cannot attach anything to an existing record.
+        const { personId, companyId } = identity.trust === "none" ? {} : args;
         const res = await twentyApi("POST", "/notes", {
+          query: { depth: depthFor(identity) },
           body: { title, bodyV2: buildBlockNote(body) },
         });
         const note = unwrapData(res);
@@ -86,8 +93,9 @@ function registerNoteTools(server) {
       personId: z.string().describe("Twenty CRM person ID"),
       limit: z.number().optional().describe("Max note targets to scan (default 50)"),
     },
-    async ({ personId, limit }) => {
+    async ({ personId, limit }, extra) => {
       try {
+        staffOnly(extra);
         return ok(await listNotesForTarget(`personId[eq]:${personId}`, limit));
       } catch (err) {
         return fail(err);
@@ -102,8 +110,9 @@ function registerNoteTools(server) {
       companyId: z.string().describe("Twenty CRM company ID"),
       limit: z.number().optional().describe("Max note targets to scan (default 50)"),
     },
-    async ({ companyId, limit }) => {
+    async ({ companyId, limit }, extra) => {
       try {
+        staffOnly(extra);
         return ok(await listNotesForTarget(`companyId[eq]:${companyId}`, limit));
       } catch (err) {
         return fail(err);

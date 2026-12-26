@@ -72,6 +72,9 @@ export class EmailService {
           maxConnections: 5,
           maxMessages: 100,
           rateLimit: 10, // 10 messages per second
+          // Message content is data: never a path to read or a URL to fetch.
+          disableFileAccess: true,
+          disableUrlAccess: true,
         });
 
         // Verify connection
@@ -114,7 +117,6 @@ export class EmailService {
     logger.debug(
       {
         to: options.to,
-        subject: options.subject,
         hasFromProperty: "from" in options,
         smtpEnabled: config.smtp.enabled,
       },
@@ -125,7 +127,6 @@ export class EmailService {
       logger.debug(
         {
           to: options.to,
-          subject: options.subject,
           preview: options.html?.substring(0, 200),
         },
         "SMTP disabled, email not sent",
@@ -179,7 +180,6 @@ export class EmailService {
         {
           from: mailOptions.from,
           to: mailOptions.to,
-          subject: mailOptions.subject,
         },
         "Sending email via SMTP",
       );
@@ -188,7 +188,6 @@ export class EmailService {
         {
           messageId: info.messageId,
           to: options.to,
-          subject: options.subject,
         },
         "Email sent successfully",
       );
@@ -203,7 +202,6 @@ export class EmailService {
         {
           err: error,
           to: options.to,
-          subject: options.subject,
         },
         "Failed to send email",
       );
@@ -229,7 +227,6 @@ export class EmailService {
       {
         template: options.template,
         to: options.to,
-        subject: options.subject,
       },
       "sendTemplateEmail called",
     );
@@ -304,7 +301,7 @@ export class EmailService {
       logger.debug(
         {
           to: emailOptions.to,
-          subject: emailOptions.subject,
+          template: options.template,
           hasFrom: !!emailOptions.from,
         },
         "Built emailOptions",

@@ -1129,7 +1129,8 @@
       "expiredTitle": "Cette demande a expiré",
       "expired": "Retournez dans l'application et relancez la connexion.",
       "goToDashboard": "Aller au tableau de bord",
-      "failed": "Nous n'avons pas pu établir la connexion. Veuillez réessayer."
+      "failed": "Nous n'avons pas pu établir la connexion. Veuillez réessayer.",
+      "unverified": "Le nom « {client} » est celui que l'application se donne elle-même. Hay.chat ne l'a pas vérifié. Ne continuez que si vous avez lancé cette demande depuis cette application."
     }
   }
 }

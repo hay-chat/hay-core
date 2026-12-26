@@ -187,6 +187,29 @@ describe("woocommerce_create_coupon", () => {
     expect(posts(calls)).toHaveLength(0);
   });
 
+  it("issues one coupon when two requests for the same email run at once", async () => {
+    const stored = [];
+    const { calls } = mockFetch([
+      { method: "GET", path: `${API}/coupons`, reply: () => [...stored] },
+      {
+        method: "POST",
+        path: `${API}/coupons`,
+        reply: ({ body }) => {
+          stored.push(goodwill({ ...body, code: body.code.toLowerCase() }));
+          return { id: 77, ...body };
+        },
+      },
+    ]);
+    const results = await Promise.all([
+      server.call("woocommerce_create_coupon", BASE_ARGS),
+      server.call("woocommerce_create_coupon", BASE_ARGS),
+    ]);
+    expect(posts(calls)).toHaveLength(1);
+    expect(results.filter((r) => r.isError).map((r) => r.error.details.reason)).toEqual([
+      "ALREADY_HAS_COUPON",
+    ]);
+  });
+
   it("ignores used, expired, other customers' and non-Hay.chat coupons", async () => {
     const { calls } = mockFetch(
       routes({

@@ -1,5 +1,6 @@
 import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
 import { t, scopedProcedure } from "@server/trpc";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { jobRepository } from "@server/repositories/job.repository";
@@ -65,8 +66,8 @@ export const docsAuditRouter = t.router({
       const organizationId = ctx.organizationId!;
       const job = await jobRepository.findByIdAndOrganization(input.jobId, organizationId);
 
-      if (!job) {
-        throw new Error("Audit job not found");
+      if (!job || job.data?.type !== "docs_audit") {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Audit job not found" });
       }
 
       return {

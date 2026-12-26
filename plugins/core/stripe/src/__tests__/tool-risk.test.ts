@@ -25,6 +25,10 @@ describe("Stripe tool risk", () => {
     });
   });
 
+  it("holds creating a customer for approval", () => {
+    expect(STRIPE_TOOL_RISK.write?.create_customer).toBe("destructive");
+  });
+
   it("marks lookups of customer and billing records as customer data", () => {
     const tools = withToolRisk(
       [

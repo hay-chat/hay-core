@@ -21,6 +21,13 @@ const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StdioServerTransport } = require("@modelcontextprotocol/sdk/server/stdio.js");
 const { z } = require("zod");
 const { applyToolRisk } = require("@hay/plugin-sdk/tool-risk");
+const { toolError, toolErrorResult, isToolError } = require("@hay/plugin-sdk/tool-errors");
+const {
+  callerIdentity,
+  lookupFor,
+  ownsRecord,
+  assertOwnsRecord,
+} = require("@hay/plugin-sdk/identity");
 const toolRisk = require("./tool-risk");
 
 const KLAVIYO_BASE_URL = "https://a.klaviyo.com/api";
@@ -45,6 +52,10 @@ if (!PRIVATE_API_KEY) {
  */
 async function klaviyoApi(method, path, { query, body } = {}) {
   const url = new URL(KLAVIYO_BASE_URL + path);
+  // Dot segments, "?" or "#" in a path would reach another endpoint.
+  if (url.pathname !== new URL(KLAVIYO_BASE_URL).pathname + path) {
+    throw new Error("Invalid Klaviyo API path");
+  }
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value === undefined || value === null || value === "") continue;
@@ -111,10 +122,57 @@ function ok(payload) {
 
 /** Build a JSON tool response wrapping an error. */
 function fail(err) {
+  if (isToolError(err)) return toolErrorResult(err);
   return {
     content: [{ type: "text", text: `Error: ${err.message || String(err)}` }],
     isError: true,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Who may read what
+// ---------------------------------------------------------------------------
+
+/** Marketing data belongs to the store: only its team may open or change it. */
+function requireStaff(extra) {
+  if (callerIdentity(extra).trust !== "staff") {
+    throw toolError(
+      "PRECONDITION",
+      "This is the store's own marketing data. Only the team can open or change it; hand the conversation to the team.",
+    );
+  }
+}
+
+const profileContacts = (profile) => ({
+  emails: [profile?.attributes?.email].filter(Boolean),
+  phones: [profile?.attributes?.phone_number].filter(Boolean),
+});
+
+/** Refuse the arguments that would let a shopper search beyond their own records. */
+function refuseSearchArgs(args, names) {
+  if (names.some((name) => args[name])) {
+    throw toolError(
+      "PRECONDITION",
+      `Only the verified customer's own records can be looked up. Leave ${names.join(", ")} out.`,
+    );
+  }
+}
+
+/** The Klaviyo profiles of the verified customer in the conversation. */
+async function ownProfiles(identity) {
+  const own = lookupFor(identity);
+  const [field, value] = own.email ? ["email", own.email] : ["phone_number", own.phone];
+  if (/["\\]/.test(value)) {
+    throw toolError("PRECONDITION", "The verified customer's contact cannot be searched for.");
+  }
+  const response = await klaviyoApi("GET", "/profiles/", {
+    query: {
+      filter: `equals(${field},"${value}")`,
+      "additional-fields[profile]": ["subscriptions"],
+      "page[size]": 5,
+    },
+  });
+  return response.data.filter((profile) => ownsRecord(identity, profileContacts(profile)));
 }
 
 // ---------------------------------------------------------------------------
@@ -130,6 +188,11 @@ const server = applyToolRisk(
 );
 
 // Common schema fragments reused across many tools.
+const idSchema = (what) =>
+  z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/, `${what} must be a Klaviyo id (letters, digits, - and _).`);
+
 const fieldsSchema = z
   .array(z.string())
   .optional()
@@ -166,8 +229,9 @@ server.tool(
 
 You can view and edit your account details flow in the Klaviyo UI at https://www.klaviyo.com/settings/account`,
   {},
-  async () => {
+  async (_args, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", "/accounts/");
       cleanResult(response.data);
       return ok(response);
@@ -196,8 +260,9 @@ You can view and edit a campaign in the Klaviyo UI at https://www.klaviyo.com/ca
     filter: filterSchema,
     pageCursor: pageCursorSchema,
   },
-  async ({ channel, fields, filter, pageCursor }) => {
+  async ({ channel, fields, filter, pageCursor }, extra) => {
     try {
+      requireStaff(extra);
       // `messages.channel` is required as a filter on this endpoint.
       const channelFilter = `equals(messages.channel,"${channel}")`;
       const combinedFilter = filter ? `${filter},${channelFilter}` : channelFilter;
@@ -223,10 +288,11 @@ server.tool(
 
 You can view and edit a campaign in the Klaviyo UI at https://www.klaviyo.com/campaign/{CAMPAIGN_ID}/wizard`,
   {
-    campaignId: z.string().describe("The campaign ID."),
+    campaignId: idSchema("campaignId").describe("The campaign ID."),
   },
-  async ({ campaignId }) => {
+  async ({ campaignId }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", `/campaigns/${campaignId}/`, {
         query: { include: "campaign-messages" },
       });
@@ -274,8 +340,9 @@ You can view and edit a campaign in the Klaviyo UI at https://www.klaviyo.com/ca
       .optional()
       .describe("`send_strategy` attribute per Klaviyo docs. Defaults to Immediate."),
   },
-  async (input) => {
+  async (input, extra) => {
     try {
+      requireStaff(extra);
       const attributes = {
         name: input.name,
         audiences: {
@@ -314,13 +381,16 @@ server.tool(
   `Assigns an email template to a campaign message.
 This should be used after creating a template with the create_email_template tool and creating an email campaign.`,
   {
-    campaignMessageId: z
-      .string()
-      .describe("The ID of the email campaign message to assign the template to."),
-    emailTemplateId: z.string().describe("The ID of the email template to assign."),
+    campaignMessageId: idSchema("campaignMessageId").describe(
+      "The ID of the email campaign message to assign the template to.",
+    ),
+    emailTemplateId: idSchema("emailTemplateId").describe(
+      "The ID of the email template to assign.",
+    ),
   },
-  async ({ campaignMessageId, emailTemplateId }) => {
+  async ({ campaignMessageId, emailTemplateId }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi(
         "POST",
         `/campaign-messages/${campaignMessageId}/relationships/template/`,
@@ -389,8 +459,17 @@ server.tool(
     sort: sortSchema,
     pageCursor: pageCursorSchema,
   },
-  async ({ fields, filter, sort, pageCursor }) => {
+  async (args, extra) => {
     try {
+      const { fields, sort, pageCursor } = args;
+      let { filter } = args;
+      const identity = callerIdentity(extra);
+      if (identity.trust !== "staff") {
+        refuseSearchArgs(args, ["filter", "pageCursor"]);
+        const [own] = await ownProfiles(identity);
+        if (!own) return ok({ data: [] });
+        filter = `equals(profile_id,"${own.id}")`;
+      }
       const response = await klaviyoApi("GET", "/events/", {
         query: {
           "fields[event]": fields,
@@ -466,8 +545,9 @@ You can view and edit a flow in the Klaviyo UI at https://www.klaviyo.com/flow/{
     pageCursor: pageCursorSchema,
     pageSize: z.number().int().positive().optional(),
   },
-  async ({ fields, filter, pageCursor, pageSize }) => {
+  async ({ fields, filter, pageCursor, pageSize }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", "/flows/", {
         query: {
           "fields[flow]": fields,
@@ -490,10 +570,11 @@ server.tool(
 
 You can view and edit a flow in the Klaviyo UI at https://www.klaviyo.com/flow/{FLOW_ID}/edit.`,
   {
-    flowId: z.string().describe("The flow ID."),
+    flowId: idSchema("flowId").describe("The flow ID."),
   },
-  async ({ flowId }) => {
+  async ({ flowId }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", `/flows/${flowId}/`);
       cleanResult(response.data);
       return ok(response);
@@ -519,8 +600,9 @@ server.tool(
       .optional()
       .describe("A name for the image. Defaults to the filename if omitted."),
   },
-  async ({ imageUrl, name }) => {
+  async ({ imageUrl, name }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("POST", "/images/", {
         body: {
           data: {
@@ -554,8 +636,9 @@ You can view and edit a list in the Klaviyo UI at https://www.klaviyo.com/lists/
     sort: sortSchema,
     pageCursor: pageCursorSchema,
   },
-  async ({ fields, filter, sort, pageCursor }) => {
+  async ({ fields, filter, sort, pageCursor }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", "/lists/", {
         query: {
           "fields[list]": fields,
@@ -579,14 +662,15 @@ server.tool(
 
 You can view and edit a list in the Klaviyo UI at https://www.klaviyo.com/lists/{LIST_ID}`,
   {
-    listId: z.string().describe("The list ID."),
+    listId: idSchema("listId").describe("The list ID."),
     includeProfileCount: z
       .boolean()
       .optional()
       .describe("Whether to include the profile count. Only set if requested."),
   },
-  async ({ listId, includeProfileCount }) => {
+  async ({ listId, includeProfileCount }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", `/lists/${listId}/`, {
         query: {
           include: "tags",
@@ -614,8 +698,9 @@ You can view and edit a metric in the Klaviyo UI at https://www.klaviyo.com/metr
     fields: fieldsSchema,
     pageCursor: pageCursorSchema,
   },
-  async ({ fields, pageCursor }) => {
+  async ({ fields, pageCursor }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", "/metrics/", {
         query: {
           "fields[metric]": fields,
@@ -636,10 +721,11 @@ server.tool(
 
 You can view and edit a metric in the Klaviyo UI at https://www.klaviyo.com/metric/{METRIC_ID}/{METRIC_NAME}`,
   {
-    metricId: z.string().describe("The metric ID."),
+    metricId: idSchema("metricId").describe("The metric ID."),
   },
-  async ({ metricId }) => {
+  async ({ metricId }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", `/metrics/${metricId}/`);
       cleanResult(response.data);
       return ok(response);
@@ -665,8 +751,16 @@ You can view and edit a profile in the Klaviyo UI at https://www.klaviyo.com/pro
     pageSize: z.number().int().positive().max(100).optional().describe("Default 5."),
     pageCursor: pageCursorSchema,
   },
-  async ({ fields, sort, filter, pageSize, pageCursor }) => {
+  async (args, extra) => {
     try {
+      const { fields, sort, filter, pageSize, pageCursor } = args;
+      const identity = callerIdentity(extra);
+      if (identity.trust !== "staff") {
+        refuseSearchArgs(args, ["filter", "sort", "pageCursor"]);
+        const own = await ownProfiles(identity);
+        cleanResult(own);
+        return ok({ data: own });
+      }
       const response = await klaviyoApi("GET", "/profiles/", {
         query: {
           "fields[profile]": fields,
@@ -690,13 +784,17 @@ server.tool(
 
 You can view and edit a profile in the Klaviyo UI at https://www.klaviyo.com/profile/{PROFILE_ID}`,
   {
-    profileId: z.string().describe("The profile ID."),
+    profileId: idSchema("profileId").describe("The profile ID."),
   },
-  async ({ profileId }) => {
+  async ({ profileId }, extra) => {
     try {
+      const identity = callerIdentity(extra);
+      // Refuse a caller nobody verified before anything is fetched.
+      lookupFor(identity);
       const response = await klaviyoApi("GET", `/profiles/${profileId}/`, {
         query: { "additional-fields[profile]": ["subscriptions"] },
       });
+      assertOwnsRecord(identity, profileContacts(response.data));
       cleanResult(response.data);
       return ok(response);
     } catch (err) {
@@ -736,7 +834,7 @@ server.tool(
 
 You can view and edit a profile in the Klaviyo UI at https://www.klaviyo.com/profile/{PROFILE_ID}`,
   {
-    profileId: z.string().describe("The profile ID."),
+    profileId: idSchema("profileId").describe("The profile ID."),
     profileUpdateData: z.record(z.any()).describe("Profile `attributes` to update."),
     patchProperties: z
       .record(z.any())
@@ -789,11 +887,9 @@ This tool will also give you information about each campaign in the report, such
 - campaign ID`,
   {
     statistics: z.array(z.string()).describe("List of statistics to query for."),
-    conversionMetricId: z
-      .string()
-      .describe(
-        "ID of the metric for conversion statistics. Use get_metrics with `fields=['name']` to find candidates; prefer `Placed Order`.",
-      ),
+    conversionMetricId: idSchema("conversionMetricId").describe(
+      "ID of the metric for conversion statistics. Use get_metrics with `fields=['name']` to find candidates; prefer `Placed Order`.",
+    ),
     valueStatistics: z
       .array(z.string())
       .optional()
@@ -803,8 +899,9 @@ This tool will also give you information about each campaign in the report, such
     timeframe: reportTimeframeSchema,
     filter: filterSchema,
   },
-  async ({ statistics, conversionMetricId, valueStatistics, timeframe, filter }) => {
+  async ({ statistics, conversionMetricId, valueStatistics, timeframe, filter }, extra) => {
     try {
+      requireStaff(extra);
       const allStats = [...statistics, ...(valueStatistics || [])];
       const response = await klaviyoApi("POST", "/campaign-values-reports/", {
         body: {
@@ -837,11 +934,9 @@ This tool will also give you information about each flow in the report, such as:
 - flow ID`,
   {
     statistics: z.array(z.string()).describe("List of statistics to query for."),
-    conversionMetricId: z
-      .string()
-      .describe(
-        "ID of the metric for conversion statistics. Use get_metrics with `fields=['name']` to find candidates; prefer `Placed Order`.",
-      ),
+    conversionMetricId: idSchema("conversionMetricId").describe(
+      "ID of the metric for conversion statistics. Use get_metrics with `fields=['name']` to find candidates; prefer `Placed Order`.",
+    ),
     valueStatistics: z
       .array(z.string())
       .optional()
@@ -849,8 +944,9 @@ This tool will also give you information about each flow in the report, such as:
     timeframe: reportTimeframeSchema,
     filter: filterSchema,
   },
-  async ({ statistics, conversionMetricId, valueStatistics, timeframe, filter }) => {
+  async ({ statistics, conversionMetricId, valueStatistics, timeframe, filter }, extra) => {
     try {
+      requireStaff(extra);
       const allStats = [...statistics, ...(valueStatistics || [])];
       const response = await klaviyoApi("POST", "/flow-values-reports/", {
         body: {
@@ -890,8 +986,9 @@ You can view and edit a segment in the Klaviyo UI at https://www.klaviyo.com/lis
     sort: sortSchema,
     pageCursor: pageCursorSchema,
   },
-  async ({ fields, filter, sort, pageCursor }) => {
+  async ({ fields, filter, sort, pageCursor }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", "/segments/", {
         query: {
           "fields[segment]": fields,
@@ -915,14 +1012,15 @@ server.tool(
 
 You can view and edit a segment in the Klaviyo UI at https://www.klaviyo.com/lists/{SEGMENT_ID}`,
   {
-    segmentId: z.string().describe("The segment ID."),
+    segmentId: idSchema("segmentId").describe("The segment ID."),
     includeProfileCount: z
       .boolean()
       .optional()
       .describe("Whether to include the profile count. Only set if requested."),
   },
-  async ({ segmentId, includeProfileCount }) => {
+  async ({ segmentId, includeProfileCount }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", `/segments/${segmentId}/`, {
         query: {
           include: "tags",
@@ -949,8 +1047,10 @@ server.tool(
       .array(z.enum(["email", "sms"]))
       .min(1)
       .describe("Channels to subscribe."),
-    listId: z.string().optional().describe("Optional list to subscribe the profile to."),
-    profileId: z.string().optional().describe("Optional profile ID if it already exists."),
+    listId: idSchema("listId").optional().describe("Optional list to subscribe the profile to."),
+    profileId: idSchema("profileId")
+      .optional()
+      .describe("Optional profile ID if it already exists."),
     emailAddress: z.string().optional().describe("Required if the email channel is included."),
     phoneNumber: z.string().optional().describe("Required if the sms channel is included."),
   },
@@ -994,7 +1094,7 @@ server.tool(
       .array(z.enum(["email", "sms"]))
       .min(1)
       .describe("Channels to unsubscribe."),
-    listId: z.string().optional().describe("Optional list to unsubscribe from."),
+    listId: idSchema("listId").optional().describe("Optional list to unsubscribe from."),
     emailAddress: z.string().optional().describe("Required if the email channel is included."),
     phoneNumber: z.string().optional().describe("Required if the sms channel is included."),
   },
@@ -1063,8 +1163,9 @@ You can view and edit a template in the Klaviyo UI at https://www.klaviyo.com/em
         "Whether the template HTML contains editable regions. Default false unless an editable/drag-and-drop/hybrid template is explicitly requested.",
       ),
   },
-  async ({ name, html, hasEditableRegions }) => {
+  async ({ name, html, hasEditableRegions }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("POST", "/templates/", {
         body: {
           data: {
@@ -1090,10 +1191,11 @@ server.tool(
 
 You can view and edit a template in the Klaviyo UI at https://www.klaviyo.com/email-editor/{TEMPLATE_ID}/edit.`,
   {
-    templateId: z.string().describe("The ID of the template to return."),
+    templateId: idSchema("templateId").describe("The ID of the template to return."),
   },
-  async ({ templateId }) => {
+  async ({ templateId }, extra) => {
     try {
+      requireStaff(extra);
       const response = await klaviyoApi("GET", `/templates/${templateId}/`);
       cleanResult(response?.data);
       return ok(response?.data);

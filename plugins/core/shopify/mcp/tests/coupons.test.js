@@ -202,6 +202,26 @@ describe("shopify_create_coupon", () => {
     expect(created(calls)).toHaveLength(0);
   });
 
+  it("issues one code when two requests for the same customer run at once", async () => {
+    const stored = [];
+    const { calls } = mockShopify({
+      ...handlers(),
+      FindGoodwillDiscounts: () => ({ codeDiscountNodes: { nodes: [...stored] } }),
+      CreateGoodwillDiscount: () => {
+        stored.push(discount());
+        return handlers().CreateGoodwillDiscount();
+      },
+    });
+    const results = await Promise.all([
+      server.call("shopify_create_coupon", BASE_ARGS),
+      server.call("shopify_create_coupon", BASE_ARGS),
+    ]);
+    expect(created(calls)).toHaveLength(1);
+    expect(results.filter((r) => r.isError).map((r) => errorOf(r).details.reason)).toEqual([
+      "ALREADY_HAS_COUPON",
+    ]);
+  });
+
   it("ignores used, expired and other customers' discounts", async () => {
     const { calls } = mockShopify(
       handlers({

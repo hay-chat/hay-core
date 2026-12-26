@@ -13,6 +13,7 @@ import {
 } from "@server/services/media-url.service";
 import { isScanCleared, waitForScans } from "@server/services/media-scan.service";
 import { ACTIONS, RESOURCES } from "@server/types/scopes";
+import { mfaService } from "@server/services/mfa.service";
 
 /**
  * GET /v1/media/:id — the only way to read a private upload.
@@ -87,6 +88,13 @@ async function checkAccess(req: Request, upload: Upload): Promise<AccessResult> 
   const headerOrganizationId = req.headers["x-organization-id"];
   if (headerOrganizationId !== upload.organizationId) return "denied";
   if (user.organizationId !== upload.organizationId) return "denied";
+  if (user.userOrganization?.organization?.suspendedAt) return "denied";
+  try {
+    await mfaService.assertEnrolledIfRequired(user);
+  } catch (error) {
+    if (error instanceof TRPCError && error.code === "FORBIDDEN") return "denied";
+    throw error;
+  }
 
   const scope = requiredScope(upload.folder);
   if (!scope) return "denied";

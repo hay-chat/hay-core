@@ -1,5 +1,16 @@
 import { z } from 'zod';
     import { zendeskClient } from '../zendesk-client.js';
+    import { loadOwnTicket, ownTicketsQuery } from '../lib/access.js';
+    import identityHelper from '@hay/plugin-sdk/identity';
+    import toolErrors from '@hay/plugin-sdk/tool-errors';
+
+    const { callerIdentity } = identityHelper;
+    const { toolError } = toolErrors;
+
+    /** Ticket fields only the team sets on an existing ticket; a requester may only comment. */
+    const TEAM_UPDATE_FIELDS = ["subject", "priority", "status", "assignee_id", "group_id", "type", "tags"];
+    /** Added when nobody verified who the chat customer is. */
+    const UNVERIFIED_TAG = "hay_identity_unverified";
 
     export const ticketsTools = [
       {
@@ -11,10 +22,14 @@ import { z } from 'zod';
           sort_by: z.string().optional().describe("Field to sort by"),
           sort_order: z.enum(["asc", "desc"]).optional().describe("Sort order (asc or desc)")
         },
-        handler: async ({ page, per_page, sort_by, sort_order }) => {
+        handler: async ({ page, per_page, sort_by, sort_order }, extra) => {
           try {
             const params = { page, per_page, sort_by, sort_order };
-            const result = await zendeskClient.listTickets(params);
+            const identity = callerIdentity(extra);
+            const result =
+              identity.trust === "staff"
+                ? await zendeskClient.listTickets(params)
+                : await zendeskClient.search(ownTicketsQuery(identity), params);
             return {
               content: [{ 
                 type: "text", 
@@ -35,9 +50,9 @@ import { z } from 'zod';
         schema: {
           id: z.number().describe("Ticket ID")
         },
-        handler: async ({ id }) => {
+        handler: async ({ id }, extra) => {
           try {
-            const result = await zendeskClient.getTicket(id);
+            const result = await loadOwnTicket(id, extra);
             return {
               content: [{ 
                 type: "text", 
@@ -66,19 +81,25 @@ import { z } from 'zod';
           type: z.enum(["problem", "incident", "question", "task"]).optional().describe("Ticket type"),
           tags: z.array(z.string()).optional().describe("Tags for the ticket")
         },
-        handler: async ({ subject, comment, priority, status, requester_id, assignee_id, group_id, type, tags }) => {
+        handler: async ({ subject, comment, priority, status, requester_id, assignee_id, group_id, type, tags }, extra) => {
           try {
+            const identity = callerIdentity(extra);
             const ticketData = {
               subject,
               comment: { body: comment },
               priority,
-              status,
-              requester_id,
-              assignee_id,
-              group_id,
               type,
               tags
             };
+            
+            if (identity.trust === "staff") {
+              Object.assign(ticketData, { status, requester_id, assignee_id, group_id });
+            } else if (identity.trust === "none") {
+              ticketData.tags = [...(tags ?? []), UNVERIFIED_TAG];
+            } else if (identity.email) {
+              // Zendesk needs a name to create the user; it keeps the name of an existing one.
+              ticketData.requester = { name: identity.email.split("@")[0], email: identity.email };
+            }
             
             const result = await zendeskClient.createTicket(ticketData);
             return {
@@ -109,8 +130,21 @@ import { z } from 'zod';
           type: z.enum(["problem", "incident", "question", "task"]).optional().describe("Updated ticket type"),
           tags: z.array(z.string()).optional().describe("Updated tags for the ticket")
         },
-        handler: async ({ id, subject, comment, priority, status, assignee_id, group_id, type, tags }) => {
+        handler: async (args, extra) => {
+          const { id, subject, comment, priority, status, assignee_id, group_id, type, tags } = args;
           try {
+            if (callerIdentity(extra).trust !== "staff") {
+              const refused = TEAM_UPDATE_FIELDS.filter((field) => args[field] !== undefined);
+              if (refused.length > 0 || comment === undefined) {
+                throw toolError(
+                  "BAD_INPUT",
+                  refused.length > 0
+                    ? `Only the support team can change ${refused.join(", ")}; send just a comment.`
+                    : "A comment is required."
+                );
+              }
+              await loadOwnTicket(id, extra);
+            }
             const ticketData = {};
             
             if (subject !== undefined) ticketData.subject = subject;

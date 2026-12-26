@@ -133,9 +133,11 @@ export default defineHayPlugin((globalCtx) => {
         throw new Error("Base URL, Account ID, and Bot Access Token are all required");
       }
 
-      // Cheap sanity check on the base URL shape.
-      if (!/^https?:\/\//.test(baseUrl)) {
-        throw new Error("Base URL must start with http:// or https://");
+      if (!URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:") {
+        throw new Error("Base URL must be a valid https:// URL");
+      }
+      if (!/^\d+$/.test(accountId)) {
+        throw new Error("Account ID must be a number");
       }
 
       const api = new ChatwootApi({

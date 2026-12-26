@@ -13,13 +13,21 @@
 
 import { defineHayPlugin } from "@hay/plugin-sdk";
 
-/** Strip a trailing slash and an accidental `/rest` suffix from the base URL. */
-function normalizeBaseUrl(raw: string): string {
-  let url = raw.trim().replace(/\/+$/, "");
-  if (url.toLowerCase().endsWith("/rest")) {
-    url = url.slice(0, -"/rest".length);
+const INVALID_BASE_URL = "Twenty API URL must be an https:// URL without a username or password";
+
+/** Require https, and strip a trailing slash and an accidental `/rest` suffix. */
+export function normalizeBaseUrl(raw: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw.trim());
+  } catch {
+    throw new Error(INVALID_BASE_URL);
   }
-  return url;
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    throw new Error(INVALID_BASE_URL);
+  }
+  const url = (parsed.origin + parsed.pathname).replace(/\/+$/, "");
+  return url.toLowerCase().endsWith("/rest") ? url.slice(0, -"/rest".length) : url;
 }
 
 export default defineHayPlugin((globalCtx) => ({
@@ -89,7 +97,6 @@ export default defineHayPlugin((globalCtx) => ({
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
         ctx.logger.error("Twenty API authentication failed", {
           status: response.status,
         });
@@ -103,9 +110,7 @@ export default defineHayPlugin((globalCtx) => ({
               "Double-check the API URL (it should be the workspace root, without /rest).",
           );
         }
-        throw new Error(
-          `API request failed with status ${response.status}: ${errorText.slice(0, 200)}`,
-        );
+        throw new Error(`API request failed with status ${response.status}`);
       }
 
       ctx.logger.info("Twenty CRM credentials validated successfully");

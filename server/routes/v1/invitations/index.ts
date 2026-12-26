@@ -17,6 +17,7 @@ import { emailService, getOrganizationLocale } from "@server/services/email.serv
 import { getDashboardUrl } from "@server/config/env";
 import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
 import { auditLogService } from "@server/services/audit-log.service";
+import { rateLimitService } from "@server/services/rate-limit.service";
 import { StorageService } from "@server/services/storage.service";
 import * as crypto from "crypto";
 
@@ -691,38 +692,17 @@ export const invitationsRouter = t.router({
         permissions: invitation.permissions ?? undefined,
       });
 
-      // Check rate limit manually using Redis
-      const redisService = require("@server/services/redis.service").redisService;
-      const redis = redisService.getClient();
-
-      if (redis) {
-        const rateLimitKey = `ratelimit:invitation_resend:invitations.resendInvitation:${input.invitationId}`;
-        const now = Date.now();
-        const windowMs = 24 * 60 * 60 * 1000; // 24 hours
-        const windowStart = now - windowMs;
-        const maxResends = 3;
-
-        // Remove old entries
-        await redis.zremrangebyscore(rateLimitKey, 0, windowStart);
-
-        // Count resends in the current window
-        const resendCount = await redis.zcard(rateLimitKey);
-
-        if (resendCount >= maxResends) {
-          const oldestRequests = await redis.zrange(rateLimitKey, 0, 0, "WITHSCORES");
-          const oldestTimestamp = oldestRequests[1] ? parseInt(oldestRequests[1]) : now;
-          const retryAfter = Math.ceil((oldestTimestamp + windowMs - now) / 1000);
-
-          throw new TRPCError({
-            code: "TOO_MANY_REQUESTS",
-            message: `Maximum ${maxResends} resends per invitation per day. Try again in ${Math.ceil(retryAfter / 3600)} hours.`,
-          });
-        }
-
-        // Record this resend
-        const requestId = `${now}-${Math.random().toString(36).substring(7)}`;
-        await redis.zadd(rateLimitKey, now, requestId);
-        await redis.expire(rateLimitKey, Math.ceil(windowMs / 1000));
+      const resendLimit = await rateLimitService.checkKeyRateLimit(
+        `invitation_resend:${input.invitationId}`,
+        RateLimits.INVITATION_RESEND.max,
+        RateLimits.INVITATION_RESEND.windowMs / 1000,
+      );
+      if (resendLimit.limited) {
+        const hours = Math.ceil((resendLimit.resetAt.getTime() - Date.now()) / (60 * 60 * 1000));
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: `Maximum ${RateLimits.INVITATION_RESEND.max} resends per invitation per day. Try again in ${hours} hours.`,
+        });
       }
 
       // Generate new token and update invitation

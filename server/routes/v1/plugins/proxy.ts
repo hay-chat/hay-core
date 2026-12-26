@@ -442,10 +442,10 @@ async function extractorganizationId(req: Request): Promise<string | null> {
       return null;
     }
     const org = await organizationRepository.findById(orgId);
-    if (!isOrganizationOpenToPlugins(org)) {
+    if (!org || !isOrganizationOpenToPlugins(org)) {
       return null;
     }
-    return orgId;
+    return org.id;
   }
 
   // Method 2: From x-organization-id header
@@ -457,10 +457,10 @@ async function extractorganizationId(req: Request): Promise<string | null> {
       return null;
     }
     const org = await organizationRepository.findById(headerOrgId);
-    if (!isOrganizationOpenToPlugins(org)) {
+    if (!org || !isOrganizationOpenToPlugins(org)) {
       return null;
     }
-    return headerOrgId;
+    return org.id;
   }
 
   return null;

@@ -233,6 +233,19 @@ export function encryptConfig(
 }
 
 /**
+ * Whether any top-level value is marked as encrypted. Looser than
+ * {@link isEncrypted} on purpose: used to refuse such values from clients.
+ */
+export function hasEncryptedWrapper(config: Record<string, unknown>): boolean {
+  return Object.values(config).some(
+    (value) =>
+      typeof value === "object" &&
+      value !== null &&
+      (value as { encrypted?: unknown }).encrypted === true,
+  );
+}
+
+/**
  * Decrypt sensitive values in a config object
  */
 export function decryptConfig(config: Record<string, unknown>): Record<string, unknown> {

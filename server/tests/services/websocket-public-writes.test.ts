@@ -47,6 +47,7 @@ jest.mock("@server/database/data-source", () => ({
 
 const mockConversationRepo = {
   findById: jest.fn<(id: string) => Promise<unknown>>(),
+  findByIdWithoutRelations: jest.fn((id: string) => mockConversationRepo.findById(id)),
   create: jest.fn<(data: Record<string, unknown>) => Promise<unknown>>(),
 };
 jest.mock("@server/repositories/conversation.repository", () => ({
@@ -73,7 +74,22 @@ const mockRateLimited =
   jest.fn<(checks: Array<{ rule: string; id: string }>) => Promise<boolean>>();
 jest.mock("@server/services/webchat/webchat-settings.service", () => ({
   matchesAllowedDomains: () => false,
-  webchatSettingsService: { getSettings: async () => ({ allowedDomains: [] }) },
+  webchatSettingsService: {
+    getSettings: async () => ({ allowedDomains: [], pageTools: { enabled: true } }),
+  },
+}));
+const mockRegisterTools = jest.fn(async (_conversationId: string, _tools: unknown) => undefined);
+const mockResolveTool = jest.fn(async () => undefined);
+jest.mock("@server/services/webchat/page-tools.service", () => ({
+  PAGE_TOOL_CALL_EVENT: "page_tool_call",
+  PageToolValidationError: class extends Error {},
+  validatePageTools: (tools: unknown) => tools,
+  pageToolService: {
+    isEnabled: () => true,
+    register: mockRegisterTools,
+    resolve: mockResolveTool,
+    clear: async () => undefined,
+  },
 }));
 jest.mock("@server/services/public-widget-limits", () => ({
   PUBLIC_WIDGET_LIMITS: { maxMessageLength: 4000 },
@@ -115,8 +131,10 @@ interface ServiceInternals {
   handleConnection(ws: unknown, req: unknown): void;
   handleMessage(clientId: string, data: string): Promise<void>;
   checkHeartbeats(): void;
-  handleSubscribe(clientId: string, message: unknown): Promise<void>;
+  handleSubscribe(clientId: string): Promise<void>;
   handleRedisEvent(event: unknown): void;
+  handleJobUpdate(event: unknown): void;
+  clients: Map<string, { conversationId?: string; queue: Promise<void> }>;
   conversationClients: Map<string, Set<string>>;
 }
 
@@ -607,6 +625,45 @@ describe("WebSocket dashboard authentication", () => {
     });
   });
 
+  it("does not attach a dashboard socket to a conversation it names", async () => {
+    const { ws, send, clientId, internals } = connect(service, `org=${ORG_ID}`, {
+      origin: "https://app.example.test",
+    });
+    await send({ type: "auth", token: sign({}) });
+
+    await send({ type: "subscribe", conversationId: OTHER_CONV_ID });
+    await send({
+      type: "register_tools",
+      tools: [{ name: "x", description: "y", inputSchema: { type: "object" } }],
+    });
+    await send({ type: "tool_result", callId: "call-1", result: {} });
+
+    expect(mockRegisterTools).not.toHaveBeenCalled();
+    expect(mockResolveTool).not.toHaveBeenCalled();
+    expect(internals.clients.get(clientId)?.conversationId).toBeUndefined();
+    expect(ws.closedWith).toBeUndefined();
+  });
+
+  it("sends job progress without the job's result", async () => {
+    const { ws, send, internals } = connect(service);
+    await send({ type: "auth", token: sign({}) });
+
+    internals.handleJobUpdate({
+      jobId: "job-1",
+      organizationId: ORG_ID,
+      status: "completed",
+      progress: 100,
+      result: { uploadId: "upload-1" },
+    });
+
+    expect(ws.last()).toEqual({
+      type: "job:progress",
+      jobId: "job-1",
+      status: "completed",
+      progress: 100,
+    });
+  });
+
   it("ignores a token passed in the query string", async () => {
     const { send, clientId } = connect(service, `org=${ORG_ID}&token=${sign({})}`);
     await send({ type: "subscribe" });
@@ -780,5 +837,107 @@ describe("WebSocket message events for webchat clients", () => {
     const before = ws.sent.length;
     await send({ type: "load_history", conversationId: CONV_ID });
     expect(ws.sent.length).toBe(before);
+  });
+});
+
+describe("WebSocket frames and connections from the public", () => {
+  let service: WebSocketService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new WebSocketService();
+    mockVerifyDPoP.mockResolvedValue({ success: true });
+    mockConversationRepo.findById.mockResolvedValue(null);
+  });
+
+  /** Deliver frames the way the socket does and wait until they are handled. */
+  async function emit(
+    { ws, clientId, internals }: ReturnType<typeof connect>,
+    frames: Record<string, unknown>[],
+  ) {
+    for (const frame of frames) ws.emit("message", Buffer.from(JSON.stringify(frame)));
+    await internals.clients.get(clientId)?.queue;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  it("takes the organization from the query whatever the Host header says", () => {
+    const { ws, clientId, internals } = connect(service, "org=abc", { host: "example.com:99999" });
+
+    expect(internals.clients.get(clientId)).toMatchObject({ organizationId: "abc" });
+    expect(ws.closedWith).toBeUndefined();
+  });
+
+  it("limits how many identify frames one socket can have looked up", async () => {
+    const socket = connect(service);
+
+    await emit(
+      socket,
+      Array.from({ length: 200 }, () => identifyFrame()),
+    );
+
+    expect(mockConversationRepo.findByIdWithoutRelations.mock.calls.length).toBeGreaterThan(0);
+    expect(mockConversationRepo.findByIdWithoutRelations.mock.calls.length).toBeLessThanOrEqual(60);
+    expect(socket.ws.closedWith).toBe(1008);
+  });
+
+  it("allows a typing frame per keystroke but still caps them", async () => {
+    const socket = connect(service);
+    const typing = (count: number) =>
+      Array.from({ length: count }, () => ({ type: "typing", isTyping: true }));
+
+    await emit(socket, typing(200));
+    expect(socket.ws.closedWith).toBeUndefined();
+
+    await emit(socket, typing(200));
+    expect(socket.ws.closedWith).toBe(1008);
+  });
+
+  it("handles one frame of a socket at a time", async () => {
+    let release: () => void = () => undefined;
+    mockConversationRepo.findById.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve(null))),
+    );
+    const socket = connect(service);
+
+    socket.ws.emit("message", Buffer.from(JSON.stringify(identifyFrame())));
+    socket.ws.emit("message", Buffer.from(JSON.stringify(identifyFrame())));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(mockConversationRepo.findByIdWithoutRelations).toHaveBeenCalledTimes(1);
+
+    release();
+    await emit(socket, []);
+    expect(mockConversationRepo.findByIdWithoutRelations).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not look up an identify whose conversationId is not a UUID", async () => {
+    const { ws, send } = connect(service);
+
+    await send(identifyFrame("not-a-uuid"));
+
+    expect(mockConversationRepo.findByIdWithoutRelations).not.toHaveBeenCalled();
+    expect(ws.last()).toEqual({ type: "error", error: "Conversation not found" });
+  });
+
+  it("does not send the conversation title to the widget on a status change", async () => {
+    mockConversationRepo.findById.mockResolvedValue(webConversation());
+    const { ws, send, internals } = connect(service);
+    await send(identifyFrame());
+
+    internals.handleRedisEvent({
+      type: "conversation_status_changed",
+      organizationId: ORG_ID,
+      conversationId: CONV_ID,
+      payload: {
+        conversationId: CONV_ID,
+        status: "open",
+        title: "Internal label",
+        processingPhase: "idle",
+      },
+    });
+
+    expect(ws.last()).toEqual({
+      type: "conversation_status_changed",
+      payload: { conversationId: CONV_ID, status: "open", processingPhase: "idle" },
+    });
   });
 });

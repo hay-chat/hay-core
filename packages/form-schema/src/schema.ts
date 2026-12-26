@@ -8,7 +8,6 @@ export const formFieldOptionSchema = z.object({
 });
 
 export const formFieldValidationSchema = z.object({
-  pattern: z.string().optional(),
   min: z.number().optional(),
   max: z.number().optional(),
 });

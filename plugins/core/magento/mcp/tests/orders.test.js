@@ -503,4 +503,23 @@ describe("order tools answer only for the order's owner", () => {
     );
     expect(owner.isError).toBe(false);
   });
+
+  it("magento_get_order_tracking needs the order's email or phone from an unverified shopper", async () => {
+    mockFetch(orderRoutes(ORDER, { shipments: [] }));
+    const bare = await server.call(
+      "magento_get_order_tracking",
+      { order_number: "000000012" },
+      NOBODY,
+    );
+    expect(bare.isError).toBe(true);
+    expect(bare.text).toMatch(/Ask the customer for the email or phone/);
+    mockFetch(orderRoutes(ORDER, { shipments: [] }));
+    const typed = await server.call(
+      "magento_get_order_tracking",
+      { ...{ order_number: "000000012" }, email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(typed.isError).toBe(false);
+    expect(typed.data).toHaveProperty("tracking");
+  });
 });

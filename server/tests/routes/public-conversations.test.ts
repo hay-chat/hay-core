@@ -150,6 +150,15 @@ type GateOutcomeMock = {
   decision: "allow" | "deny" | "flag";
   results: Array<{ pluginId: string; decision: string; reason?: string }>;
 };
+const mockRecordConsent = jest.fn<(event: unknown) => Promise<void>>(async () => undefined);
+jest.mock("@server/services/webchat/consent-record.service", () => ({
+  recordWebchatConsent: mockRecordConsent,
+}));
+const mockSaveHandoffEmail = jest.fn<(...args: unknown[]) => Promise<void>>(async () => undefined);
+jest.mock("@server/services/web-follow-up.service", () => ({
+  saveHandoffEmail: mockSaveHandoffEmail,
+}));
+
 const mockRunGates = jest.fn<(...args: unknown[]) => Promise<GateOutcomeMock>>(async () => ({
   decision: "allow",
   results: [],
@@ -422,19 +431,53 @@ describe("publicConversations rate limits", () => {
     mockGetSettings.mockResolvedValue({ allowedDomains: ["*"] });
   });
 
-  it("create is limited per IP and per org", async () => {
+  const perOrg = [[{ rule: "createPerOrg", id: ORG_ID }], { failClosed: true }] as const;
+
+  it("create is limited per IP before anything else", async () => {
     mockRateLimited.mockResolvedValue(true);
     await expect(callerFor({}, "198.51.100.4").create(createInput)).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
     });
+    expect(mockRateLimited).toHaveBeenCalledTimes(1);
+    expect(mockRateLimited).toHaveBeenCalledWith([{ rule: "createPerIp", id: "198.51.100.4" }], {
+      failClosed: true,
+    });
+    expect(mockCreateConversation).not.toHaveBeenCalled();
+  });
+
+  it("create is limited per org", async () => {
+    mockRateLimited.mockImplementation(async (checks) => checks[0]?.rule === "createPerOrg");
+    await expect(callerFor().create(createInput)).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
+    expect(mockRateLimited).toHaveBeenCalledWith(...perOrg);
+    expect(mockRecordCreateAttempt).not.toHaveBeenCalled();
+    expect(mockCreateConversation).not.toHaveBeenCalled();
+  });
+
+  it("create does not spend the org budget on a refused origin", async () => {
+    mockRateLimited.mockResolvedValue(false);
+    mockGetSettings.mockResolvedValue({ allowedDomains: ["shop.example.com"] });
+    await expect(
+      callerFor({ origin: "https://other.example" }).create(createInput),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const spent = mockRateLimited.mock.calls.flatMap(([checks]) => checks.map((c) => c.rule));
+    expect(spent).toEqual(["createPerIp"]);
+  });
+
+  it("counts an IPv6 visitor by /64 and gives the gates the full address", async () => {
+    mockRateLimited.mockResolvedValue(false);
+    await callerFor({}, "2001:db8:1:2::9").create(createInput);
     expect(mockRateLimited).toHaveBeenCalledWith(
-      [
-        { rule: "createPerIp", id: "198.51.100.4" },
-        { rule: "createPerOrg", id: ORG_ID },
-      ],
+      [{ rule: "createPerIp", id: "2001:db8:1:2::/64" }],
       { failClosed: true },
     );
-    expect(mockCreateConversation).not.toHaveBeenCalled();
+    expect(mockRecordCreateAttempt).toHaveBeenCalledWith(ORG_ID, "2001:db8:1:2::/64");
+    expect(mockRunGates).toHaveBeenCalledWith(
+      ORG_ID,
+      "conversation.create",
+      expect.objectContaining({ ip: "2001:db8:1:2::9" }),
+    );
   });
 
   it("create is refused as unavailable when limits cannot be checked", async () => {
@@ -792,6 +835,18 @@ describe("publicConversations.create pre-chat form", () => {
   it("does not let the browser set the link source", () => {
     expect(publicMetadata({ customerLinkSource: "webchat_signature" })).toEqual({});
   });
+
+  it.each([
+    ["an oversized answer", { name: "x".repeat(10_000) }],
+    ["an oversized field name", { ["x".repeat(65)]: "a" }],
+    ["too many fields", Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`f${i}`, "a"]))],
+  ])("refuses %s at the input", async (_label, response) => {
+    await expect(
+      callerFor().create({ ...createInput, preChatForm: { response } }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mockGetSettings).not.toHaveBeenCalled();
+    expect(mockCreateConversation).not.toHaveBeenCalled();
+  });
 });
 
 describe("publicConversations DPoP proofs", () => {
@@ -844,6 +899,8 @@ describe("publicConversations.submitForm", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFindOrganization.mockResolvedValue({ id: ORG_ID, suspendedAt: null });
+    mockIsEnabled.mockResolvedValue(true);
     mockVerifyProof.mockResolvedValueOnce({ success: true, newNonce: "nonce-2" });
     mockFindMessage.mockResolvedValue({
       id: messageId,
@@ -867,6 +924,21 @@ describe("publicConversations.submitForm", () => {
       }),
     });
     expect(mockUpdateCustomer).not.toHaveBeenCalled();
+  });
+
+  it("refuses an oversized answer at the input", async () => {
+    await expect(
+      callerFor().submitForm({ ...input, response: { name: "x".repeat(10_000) } }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mockVerifyProof).not.toHaveBeenCalled();
+    mockVerifyProof.mockReset();
+  });
+
+  it("is refused once webchat is turned off", async () => {
+    mockIsEnabled.mockResolvedValue(false);
+    mockConversation.mockReturnValueOnce(conversation({}));
+    await expect(callerFor().submitForm(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mockUpdateMessage).not.toHaveBeenCalled();
   });
 
   it("stores the page's private context before the AI resumes", async () => {
@@ -900,6 +972,8 @@ describe("publicConversations.sendMessage acks (C3)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRateLimited.mockResolvedValue(false);
+    mockFindOrganization.mockResolvedValue({ id: ORG_ID, suspendedAt: null });
+    mockIsEnabled.mockResolvedValue(true);
     mockVerifyProof.mockResolvedValue({ success: true, newNonce: "nonce-2" });
     mockConversation.mockReturnValue({
       id: conversationId,
@@ -938,6 +1012,23 @@ describe("publicConversations.sendMessage acks (C3)", () => {
         clientMessageId: "x".repeat(65),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it.each([
+    ["webchat is turned off", { suspendedAt: null }, false],
+    ["the organization is suspended", { suspendedAt: new Date() }, true],
+  ])("refuses writes when %s", async (_label, organization, enabled) => {
+    mockFindOrganization.mockResolvedValue({ id: ORG_ID, ...organization });
+    mockIsEnabled.mockResolvedValue(enabled);
+
+    await expect(
+      callerFor().sendMessage({ conversationId, content: "hello", proof: "proof" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Webchat is not available" });
+    await expect(
+      callerFor().setContactEmail({ conversationId, email: "a@b.co", proof: "proof" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(addMessage).not.toHaveBeenCalled();
+    expect(mockSaveHandoffEmail).not.toHaveBeenCalled();
   });
 });
 
@@ -1198,6 +1289,20 @@ describe("publicConversations.listMine (C3)", () => {
     expect(mockFindByExternalId).not.toHaveBeenCalled();
   });
 
+  it("checks one proof per conversation", async () => {
+    await callerFor().listMine({
+      organizationId: ORG_ID,
+      conversations: Array.from({ length: 20 }, (_, i) => ({
+        conversationId: mine,
+        proof: `p${i}`,
+      })),
+    });
+    expect(mockVerifyProof).toHaveBeenCalledTimes(1);
+    expect(mockVerifyProof).toHaveBeenCalledWith(mine, "p0", expect.anything(), {
+      checkNonce: false,
+    });
+  });
+
   it("caps the proofs a request may carry", async () => {
     await expect(
       callerFor().listMine({
@@ -1205,5 +1310,54 @@ describe("publicConversations.listMine (C3)", () => {
         conversations: Array.from({ length: 21 }, () => ({ conversationId: mine, proof: "p" })),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("publicConversations.recordConsent", () => {
+  const consent = { organizationId: ORG_ID, action: "grant" as const, mode: "strict" as const };
+  const shop = { origin: "https://shop.example.com" };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRateLimited.mockResolvedValue(false);
+    mockFindOrganization.mockResolvedValue({ id: ORG_ID, suspendedAt: null });
+    mockIsEnabled.mockResolvedValue(true);
+    mockGetSettings.mockResolvedValue({ allowedDomains: ["shop.example.com"] });
+  });
+
+  it.each(["https://shop.example.com", "https://app.hay.chat"])(
+    "records a decision made on %s",
+    async (origin) => {
+      await expect(callerFor({ origin }).recordConsent(consent)).resolves.toEqual({
+        recorded: true,
+      });
+      expect(mockRecordConsent).toHaveBeenCalledWith(consent);
+    },
+  );
+
+  it.each([
+    ["webchat is turned off", () => mockIsEnabled.mockResolvedValue(false), shop],
+    ["the organization is unknown", () => mockFindOrganization.mockResolvedValue(null), shop],
+    [
+      "the organization is suspended",
+      () => mockFindOrganization.mockResolvedValue({ id: ORG_ID, suspendedAt: new Date() }),
+      shop,
+    ],
+    ["the origin is not allowed", () => undefined, { origin: "https://other.example" }],
+  ])("records nothing when %s", async (_label, arrange, headers) => {
+    arrange();
+    await expect(callerFor(headers).recordConsent(consent)).resolves.toEqual({ recorded: false });
+    expect(mockRecordConsent).not.toHaveBeenCalled();
+  });
+
+  it("is capped per organization, apart from the new-conversation budget", async () => {
+    mockRateLimited.mockImplementation(async (checks) => checks[0]?.rule === "createPerOrg");
+    await expect(callerFor(shop).recordConsent(consent)).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
+    expect(mockRateLimited).toHaveBeenCalledWith([
+      { rule: "createPerOrg", id: `consent:${ORG_ID}` },
+    ]);
+    expect(mockRecordConsent).not.toHaveBeenCalled();
   });
 });

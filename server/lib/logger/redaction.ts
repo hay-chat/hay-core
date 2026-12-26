@@ -157,3 +157,42 @@ export function redactEmbeddedJsonFields(input: string): string {
     return `"${field}":"${REDACT_CENSOR}"`;
   });
 }
+
+// --- Error serialization ---
+
+const MAX_CAUSE_DEPTH = 3;
+
+interface ErrorFields {
+  cause?: unknown;
+  code?: unknown;
+  status?: unknown;
+  statusCode?: unknown;
+  response?: { status?: unknown };
+  driverError?: { code?: unknown; constraint?: unknown; table?: unknown };
+}
+
+/**
+ * pino serializer for error values. Errors carry query parameters, request
+ * config and response bodies as own properties, so only the fields listed here
+ * are logged. Anything that is not an Error is returned unchanged.
+ */
+export function serializeError(value: unknown, depth = 0): unknown {
+  if (!(value instanceof Error)) return value;
+  const error = value as Error & ErrorFields;
+  const code = error.code ?? error.driverError?.code;
+  const status = error.status ?? error.statusCode ?? error.response?.status;
+  const constraint = error.driverError?.constraint;
+  const table = error.driverError?.table;
+  return {
+    type: error.constructor?.name ?? error.name,
+    message: redactString(String(error.message)),
+    stack: redactString(error.stack ?? ""),
+    ...(typeof code === "string" || typeof code === "number" ? { code } : {}),
+    ...(typeof constraint === "string" ? { constraint } : {}),
+    ...(typeof table === "string" ? { table } : {}),
+    ...(typeof status === "number" ? { status } : {}),
+    ...(error.cause instanceof Error && depth < MAX_CAUSE_DEPTH
+      ? { cause: serializeError(error.cause, depth + 1) }
+      : {}),
+  };
+}

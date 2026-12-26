@@ -17,7 +17,12 @@
 const { liApi, liList, idFromUri, LojaIntegradaApiError } = require("./client");
 const { money, toolError } = require("./format");
 const { staleTracking, stalestShipment } = require("@hay/plugin-sdk/stale-tracking");
-const { callerIdentity, assertRecordAccess, digits } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  assertRecordAccess,
+  hasIdentity,
+  digits,
+} = require("@hay/plugin-sdk/identity");
 const { readReturnInstructions } = require("@hay/plugin-sdk/return-instructions");
 const { orderNotFoundError, detectMarketplace } = require("@hay/plugin-sdk/marketplace-orders");
 
@@ -71,7 +76,11 @@ const PAID = new Set([
   "cancelamento_solicitado",
 ]);
 
-const AWAITING_PAYMENT = new Set(["pedido_efetuado", "aguardando_pagamento", "pagamento_em_analise"]);
+const AWAITING_PAYMENT = new Set([
+  "pedido_efetuado",
+  "aguardando_pagamento",
+  "pagamento_em_analise",
+]);
 const SHIPPED = new Set(["pedido_enviado", "pedido_entregue"]);
 
 /** Parse what the shopper typed as an order number ("#165", " 165 ") → "165". */
@@ -157,9 +166,25 @@ function assertOrderAccess(order, args, extra) {
   }
 }
 
-/** Resolve an order for a tool call and check the caller may see it. */
+/**
+ * Resolve an order for a tool call and check the caller may see it. A shopper
+ * who gave nothing to match is refused before the store is asked, and only
+ * staff learn that a number does not exist: everyone else gets the answer an
+ * order that does not match them gets.
+ */
 async function resolveOrderFor(args, extra) {
-  const order = await getOrder(args.order_number);
+  const numero = orderNumberFrom(args.order_number);
+  const identity = callerIdentity(extra);
+  // An empty order matches nobody, so this throws the same refusal a real one would.
+  const refuse = () => assertOrderAccess({}, args, extra);
+  if (identity.trust === "none" && !hasIdentity(args)) refuse();
+  let order;
+  try {
+    order = await getOrder(numero);
+  } catch (err) {
+    if (identity.trust !== "staff" && err.code === "NOT_FOUND") refuse();
+    throw err;
+  }
   assertOrderAccess(order, args, extra);
   return order;
 }
@@ -222,7 +247,9 @@ async function getShipments(order, { withEvents = true } = {}) {
       const carrier = code && withEvents ? await getEnvialiTracking(code) : null;
       return {
         shipmentId: e.id ?? null,
-        method: [e.forma_envio?.nome, (e.forma_envio?.tipo || "").trim()].filter(Boolean).join(" ") || null,
+        method:
+          [e.forma_envio?.nome, (e.forma_envio?.tipo || "").trim()].filter(Boolean).join(" ") ||
+          null,
         trackingCode: code,
         deliveryDays: e.prazo ?? null,
         shippingCost: money(e.valor),
@@ -398,7 +425,8 @@ async function listOrdersForCustomer(clienteId, limit) {
     items = last.items;
   }
   const mine = owned(items);
-  const filterHonoured = mine.length === items.length && owned(first.items).length === first.items.length;
+  const filterHonoured =
+    mine.length === items.length && owned(first.items).length === first.items.length;
   const sorted = mine.slice().sort((a, b) => Number(b.numero) - Number(a.numero));
   return {
     orders: sorted.slice(0, limit),

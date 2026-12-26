@@ -30,6 +30,8 @@ interface Grant {
   orgId: string;
   rules: AllowRule[];
   active: number;
+  /** Requests waiting for their name lookup; they count against the connection limit. */
+  pending: number;
 }
 
 export interface EgressLimits {
@@ -43,6 +45,10 @@ export const DEFAULT_LIMITS: EgressLimits = {
   idleTimeoutMs: 120_000,
   maxDurationMs: 15 * 60_000,
 };
+
+const LOOKUP_TIMEOUT_MS = 5_000;
+const MAX_PROXY_CONNECTIONS = 1024;
+const HEADERS_TIMEOUT_MS = 10_000;
 
 type Lookup = (host: string) => Promise<string[]>;
 /** Opens the connection to an address the proxy already validated. Replaceable in tests. */
@@ -67,7 +73,13 @@ export class EgressProxy {
     const rules = worker.allow
       .map(parseAllowRule)
       .filter((rule): rule is AllowRule => rule !== null);
-    this.grants.set(token, { pluginId: worker.pluginId, orgId: worker.orgId, rules, active: 0 });
+    this.grants.set(token, {
+      pluginId: worker.pluginId,
+      orgId: worker.orgId,
+      rules,
+      active: 0,
+      pending: 0,
+    });
   }
 
   revoke(token: string): void {
@@ -75,8 +87,21 @@ export class EgressProxy {
   }
 
   createServer(): http.Server {
-    const server = http.createServer((req, res) => void this.handleHttp(req, res));
-    server.on("connect", (req, socket: Socket, head) => void this.handleConnect(req, socket, head));
+    // A failure while serving one request must not take the proxy, and every grant with it, down.
+    const server = http.createServer((req, res) => {
+      this.handleHttp(req, res).catch((error) => {
+        log.warn("egress request failed", { kind: "http", err: String(error) });
+        failResponse(res);
+      });
+    });
+    server.on("connect", (req, socket: Socket, head) => {
+      this.handleConnect(req, socket, head).catch((error) => {
+        log.warn("egress request failed", { kind: "connect", err: String(error) });
+        socket.destroy();
+      });
+    });
+    server.maxConnections = MAX_PROXY_CONNECTIONS;
+    server.headersTimeout = HEADERS_TIMEOUT_MS;
     return server;
   }
 
@@ -98,7 +123,8 @@ export class EgressProxy {
     port: number,
     kind: string,
   ): Promise<{ address: string } | { denied: string }> {
-    const deny = (reason: string): { denied: string } => {
+    // `detail` is for the log only; the worker sees `reason`.
+    const deny = (reason: string, detail?: string): { denied: string } => {
       this.decisions.denied++;
       log.warn("egress deny", {
         kind,
@@ -107,6 +133,7 @@ export class EgressProxy {
         host,
         port,
         reason,
+        detail,
       });
       return { denied: reason };
     };
@@ -115,16 +142,20 @@ export class EgressProxy {
     const name = host.toLowerCase().replace(/\.$/, "");
     if (!validHost(name)) return deny("not a valid host name");
     if (!isAllowed(grant.rules, name, port)) return deny("host not declared by the plugin");
+    if (grant.active + grant.pending >= this.limits.maxConnectionsPerWorker)
+      return deny("too many connections");
     let addresses: string[];
+    grant.pending++;
     try {
-      addresses = await this.lookup(name);
+      addresses = await this.lookupWithTimeout(name);
     } catch {
       return deny("name did not resolve");
+    } finally {
+      grant.pending--;
     }
     if (addresses.length === 0) return deny("name did not resolve");
     const internal = addresses.find(isBlockedAddress);
-    if (internal) return deny(`resolves to a non-public address (${internal})`);
-    if (grant.active >= this.limits.maxConnectionsPerWorker) return deny("too many connections");
+    if (internal) return deny("resolves to a non-public address", internal);
     this.decisions.allowed++;
     log.info("egress allow", {
       kind,
@@ -134,6 +165,18 @@ export class EgressProxy {
       port,
     });
     return { address: addresses[0] };
+  }
+
+  private async lookupWithTimeout(name: string): Promise<string[]> {
+    let timer: NodeJS.Timeout | undefined;
+    const expired = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("name lookup timed out")), LOOKUP_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([this.lookup(name), expired]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private async handleConnect(req: IncomingMessage, client: Socket, head: Buffer): Promise<void> {
@@ -149,13 +192,12 @@ export class EgressProxy {
       client.end(`HTTP/1.1 403 Forbidden\r\n\r\n${result.denied}`);
       return;
     }
+    if (client.destroyed) return;
     grant!.active++;
+    // Registered first, so the slot is released however the tunnel ends.
+    client.once("close", () => grant!.active--);
     const upstream = this.connect(result.address, Number(target[2]));
-    let closed = false;
     const closeOnce = (): void => {
-      if (closed) return;
-      closed = true;
-      grant!.active--;
       upstream.destroy();
       client.destroy();
     };
@@ -192,7 +234,10 @@ export class EgressProxy {
       res.writeHead(403, { "content-type": "text/plain" }).end(result.denied);
       return;
     }
+    if (res.destroyed) return;
     grant!.active++;
+    // Registered first, so the slot is released however the request ends.
+    res.once("close", () => grant!.active--);
     const headers = { ...req.headers };
     delete headers["proxy-authorization"];
     delete headers["proxy-connection"];
@@ -208,24 +253,27 @@ export class EgressProxy {
         timeout: this.limits.idleTimeoutMs,
       },
       (response) => {
-        res.writeHead(response.statusCode ?? 502, response.headers);
-        response.pipe(res);
+        // Runs outside handleHttp's promise: anything thrown here would end the process.
+        try {
+          const status = response.statusCode ?? 502;
+          if (status < 200 || status > 599) throw new Error(`upstream status ${status}`);
+          res.writeHead(status, response.headers);
+          response.pipe(res);
+        } catch (error) {
+          log.warn("egress response refused", { pluginId: grant!.pluginId, err: String(error) });
+          upstream.destroy();
+          failResponse(res);
+        }
       },
     );
-    let released = false;
-    const release = (): void => {
-      if (!released) {
-        released = true;
-        grant!.active--;
-      }
-    };
-    res.on("close", release);
     upstream.on("timeout", () => upstream.destroy());
-    upstream.on("error", () => {
-      release();
-      if (!res.headersSent) res.writeHead(502).end();
-      else res.destroy();
-    });
+    upstream.on("error", () => failResponse(res));
     req.pipe(upstream);
   }
+}
+
+/** Answer 502, or cut the connection if a response is already under way. */
+function failResponse(res: ServerResponse): void {
+  if (!res.headersSent) res.writeHead(502).end();
+  else if (!res.writableEnded) res.destroy();
 }

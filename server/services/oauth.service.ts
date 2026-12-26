@@ -2,7 +2,10 @@ import { pluginInstanceRepository } from "../repositories/plugin-instance.reposi
 import { pluginRegistryRepository } from "../repositories/plugin-registry.repository";
 import { pluginWebhookRouteRepository } from "../repositories/plugin-webhook-route.repository";
 import { pluginManagerService } from "./plugin-manager.service";
-import { oauthStateService } from "./oauth-state.service";
+import crypto from "crypto";
+import type { Request, Response } from "express";
+import { authConfig } from "../config/auth.config";
+import { oauthStateService, STATE_TTL_SECONDS } from "./oauth-state.service";
 import { watchStoreConnection } from "./store-connection-events";
 import { resolveConfigWithEnv, resolveConfigForWorker } from "../lib/config-resolver";
 import { configEnvAllowList } from "../lib/plugin-env";
@@ -34,6 +37,32 @@ import { workerFetch } from "@server/lib/worker-client";
 import { runExclusive } from "@server/lib/keyed-mutex";
 
 const logger = createLogger("oauth");
+
+const sha256Hex = (value: string): string =>
+  crypto.createHash("sha256").update(value).digest("hex");
+
+/** One cookie per connect in progress, so two started side by side do not replace each other. */
+const bindingCookieName = (state: string): string =>
+  `hay_oauth_binding_${sha256Hex(state).slice(0, 16)}`;
+
+/** The redirect URL every provider is given, before a plugin id or trailing slash is added. */
+const redirectUriBase = (): string =>
+  process.env.OAUTH_REDIRECT_URI || `${getApiUrl()}/oauth/callback`;
+
+/**
+ * Lax: the cookie must come back on the provider's redirect, which is a cross-site top-level
+ * GET. "none" only where the dashboard is on another site than the API (the session cookie is
+ * configured the same way there), since such a response cannot set a Lax cookie.
+ */
+function bindingCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: authConfig.session.secure,
+    sameSite: authConfig.session.sameSite === "none" ? ("none" as const) : ("lax" as const),
+    // Without a trailing slash, so the cookie also reaches `/oauth/callback/<pluginId>`.
+    path: new URL(redirectUriBase()).pathname.replace(/\/+$/, "") || "/",
+  };
+}
 
 /** Budget for calls to a provider's token endpoint. */
 const TOKEN_REQUEST_TIMEOUT_MS = 15_000;
@@ -329,7 +358,7 @@ export class OAuthService {
     plugin: { pluginId: string; manifest?: unknown },
     oauth2Method?: Pick<AuthMethodDescriptor, "redirectUriTrailingSlash">,
   ): string {
-    const base = process.env.OAUTH_REDIRECT_URI || `${getApiUrl()}/oauth/callback`;
+    const base = redirectUriBase();
     const uri = (plugin.manifest as HayPluginManifest | undefined)?.oauthProviderInstall
       ? `${base}/${encodeURIComponent(plugin.pluginId)}`
       : base;
@@ -630,10 +659,8 @@ export class OAuthService {
   ): Promise<{ success: true; onConnected: { ok: boolean; routingKeyCount: number } }> {
     logger.info({ pluginId, organizationId }, "OAuth code exchange started");
 
-    const { oauth2Method, clientId, clientSecret, endpointPolicy } = await this.resolveOAuthContext(
-      organizationId,
-      pluginId,
-    );
+    const { instance, oauth2Method, clientId, clientSecret, endpointPolicy } =
+      await this.resolveOAuthContext(organizationId, pluginId);
 
     if (!oauth2Method.tokenUrl) {
       throw new TRPCError({ code: "BAD_REQUEST", message: `OAuth2 method missing tokenUrl` });
@@ -695,7 +722,12 @@ export class OAuthService {
     logger.info({ pluginId, organizationId }, "OAuth code exchange completed, tokens stored");
 
     await this.stopWorkerForNewCredentials(organizationId, pluginId);
-    const onConnected = await this.runOnConnected(organizationId, pluginId, extras);
+    const onConnected = await this.runOnConnected(
+      organizationId,
+      pluginId,
+      instance.config,
+      extras,
+    );
     return { success: true, onConnected };
   }
 
@@ -725,7 +757,7 @@ export class OAuthService {
     organizationId: string,
     userId: string,
     returnTo?: string,
-  ): Promise<{ authorizationUrl: string; state: string }> {
+  ): Promise<{ authorizationUrl: string; state: string; binding: string }> {
     logger.info({ pluginId, organizationId, userId }, "OAuth initiate started");
 
     const { plugin, oauth2Method, clientId, clientSecret, resolved, endpointPolicy } =
@@ -778,12 +810,17 @@ export class OAuthService {
       logger.debug("PKCE enabled, code challenge generated");
     }
 
+    // The caller hands this to the browser that asked (see setBindingCookie); only its
+    // hash is kept, so the stored state alone cannot complete the connect.
+    const binding = crypto.randomBytes(32).toString("base64url");
+
     // Store state in Redis
     await oauthStateService.storeState({
       pluginId,
       organizationId,
       userId,
       nonce,
+      bindingHash: sha256Hex(binding),
       codeVerifier,
       createdAt: Date.now(),
       returnTo,
@@ -863,7 +900,31 @@ export class OAuthService {
       `Initiated OAuth flow for plugin ${pluginId}`,
     );
 
-    return { authorizationUrl, state: nonce };
+    return { authorizationUrl, state: nonce, binding };
+  }
+
+  /**
+   * Give the binding of a connect to the browser that started it. Call it only on the
+   * response to the signed-in user who asked for the connect.
+   */
+  setBindingCookie(res: Response, state: string, binding: string): void {
+    res.cookie(bindingCookieName(state), binding, {
+      ...bindingCookieOptions(),
+      maxAge: STATE_TTL_SECONDS * 1000,
+    });
+    res.setHeader("Cache-Control", "no-store");
+  }
+
+  /** The binding this browser holds for the connect a callback names, removed from the browser. */
+  takeBindingCookie(req: Request, res: Response, state: string): string | undefined {
+    const name = bindingCookieName(state);
+    for (const part of (req.headers.cookie ?? "").split(";")) {
+      const separator = part.indexOf("=");
+      if (separator === -1 || part.slice(0, separator).trim() !== name) continue;
+      res.clearCookie(name, bindingCookieOptions());
+      return part.slice(separator + 1).trim() || undefined;
+    }
+    return undefined;
   }
 
   /**
@@ -900,6 +961,8 @@ export class OAuthService {
   async handleCallback(
     code: string,
     state: string,
+    /** What the calling browser holds for this connect (see takeBindingCookie). */
+    binding: string | undefined,
     error?: string,
     /** The callback's query string, for plugins that read a declared parameter from it. */
     callbackParams: Record<string, unknown> = {},
@@ -948,6 +1011,21 @@ export class OAuthService {
     );
 
     const { pluginId, organizationId, codeVerifier } = oauthState;
+
+    // The connect must come back in the browser that started it. Nothing is exchanged or
+    // stored otherwise, and the browser is not sent on to the page the connect named.
+    const expected = Buffer.from(oauthState.bindingHash ?? "");
+    const given = Buffer.from(sha256Hex(binding ?? ""));
+    if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
+      logger.warn(
+        { pluginId, organizationId, userId: oauthState.userId, bindingProvided: !!binding },
+        "OAuth callback refused: not the browser that started the connect",
+      );
+      return {
+        success: false,
+        error: "This connection was not started in this browser. Start it again from Hay.",
+      };
+    }
 
     try {
       logger.debug({ pluginId }, "Loading plugin for OAuth callback");
@@ -1078,7 +1156,7 @@ export class OAuthService {
       // core) performs any provider call it needs with the fresh credentials and
       // returns opaque routing keys for core to persist. Failures here must NOT
       // fail the OAuth callback — log and continue.
-      await this.runOnConnected(organizationId, pluginId);
+      await this.runOnConnected(organizationId, pluginId, context.instance.config);
 
       logger.debug({ organizationId }, `OAuth callback successful for plugin ${pluginId}`);
 
@@ -1149,7 +1227,11 @@ export class OAuthService {
     });
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(`Token op (${op.grantType}) failed: ${response.status} ${errorText}`);
+      logger.warn(
+        { status: response.status, errorText: errorText.slice(0, 500) },
+        "Token op failed",
+      );
+      throw new Error(`Token op (${op.grantType}) failed (${response.status})`);
     }
 
     const data = await response.json();
@@ -1217,8 +1299,11 @@ export class OAuthService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      logger.error({ status: response.status, errorText }, "Token exchange failed");
-      throw new Error(`Token exchange failed: ${response.status} ${errorText}`);
+      logger.error(
+        { status: response.status, errorText: errorText.slice(0, 500) },
+        "Token exchange failed",
+      );
+      throw new Error(`Token exchange failed (${response.status})`);
     }
 
     const data = readTokenResponse(await response.json(), oauthConfig.tokenResponse);
@@ -1337,11 +1422,16 @@ export class OAuthService {
    * OAuth flow always succeeds; the returned `ok` lets callers surface a
    * connected-but-not-routable state.
    *
+   * `connectConfig` is the instance config the code was exchanged with. The
+   * hook derives routing keys from it, so an edit made while the exchange was
+   * in flight must not reach it.
+   *
    * `extras` are untrusted client-supplied values (see `completeWithCode`).
    */
   private async runOnConnected(
     organizationId: string,
     pluginId: string,
+    connectConfig: Record<string, unknown> | null | undefined,
     extras?: Record<string, unknown>,
   ): Promise<{ ok: boolean; routingKeyCount: number }> {
     try {
@@ -1362,7 +1452,7 @@ export class OAuthService {
         ConfigFieldDescriptor
       >;
       const config = resolveConfigForWorker(
-        instance.config,
+        connectConfig ?? {},
         configSchema,
         configEnvAllowList(plugin),
       );
@@ -1695,7 +1785,11 @@ export class OAuthService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(`Token refresh failed: ${response.status} ${errorText}`);
+      logger.warn(
+        { pluginId, organizationId, status: response.status, errorText: errorText.slice(0, 500) },
+        "Token refresh failed",
+      );
+      throw new Error(`Token refresh failed (${response.status})`);
     }
 
     const data = readTokenResponse(await response.json(), oauth2Method.tokenResponse);

@@ -20,7 +20,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import pino from "pino";
 import { config } from "@server/config/env";
-import { REDACT_PATHS, REDACT_CENSOR, redactString } from "./redaction";
+import { REDACT_PATHS, REDACT_CENSOR, redactString, serializeError } from "./redaction";
 
 interface LogContext {
   conversationId?: string;
@@ -127,6 +127,12 @@ const rootLogger = pino({
   redact: {
     paths: REDACT_PATHS,
     censor: REDACT_CENSOR,
+  },
+  // Wrapped so that pino's level and key arguments never reach the depth parameter
+  serializers: {
+    err: (value: unknown) => serializeError(value),
+    error: (value: unknown) => serializeError(value),
+    cause: (value: unknown) => serializeError(value),
   },
   timestamp: pino.stdTimeFunctions.isoTime,
   mixin: logContextMixin,

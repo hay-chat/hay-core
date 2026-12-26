@@ -3,7 +3,6 @@
  * approval gate (D4-4) and webchat isolation of tool output when Redis is down.
  */
 const mockCallTool = jest.fn();
-const mockIsRemote = jest.fn(async () => false);
 const mockRecord = jest.fn();
 const mockGetToolRisk = jest.fn();
 const mockMessageUpdate = jest.fn();
@@ -66,7 +65,6 @@ jest.mock("@server/services/mcp-registry.service", () => ({
 jest.mock("@server/services/mcp-client-factory.service", () => ({
   MCPClientFactory: {
     createClient: async () => ({ callTool: mockCallTool }),
-    isRemote: mockIsRemote,
   },
 }));
 jest.mock("@server/services/core/core-tools", () => ({
@@ -735,10 +733,9 @@ describe("ToolExecutionService tool governance", () => {
     expect(meta).toEqual({ "chat.hay/customer": ANA });
   });
 
-  it("refuses a customer-data read on a remote server, which can't scope it", async () => {
-    mockGetToolRisk.mockResolvedValue(LOOKUP_RISK);
+  it("refuses a customer-data read on an external server, which can't scope it", async () => {
+    mockGetToolRisk.mockResolvedValue({ ...LOOKUP_RISK, external: true });
     mockResolveIdentity.mockResolvedValue(ANA);
-    mockIsRemote.mockResolvedValueOnce(true);
     const res = await new ToolExecutionService().handleToolExecution(makeConversation(), lookup);
 
     expect(res).toMatchObject({ success: false, result: { status: "identity_required" } });

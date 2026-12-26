@@ -84,6 +84,25 @@ export function hostFromConfigValue(
 }
 
 /**
+ * The `fromConfig` keys whose value is set but is not a usable public host for
+ * any of the entries reading it.
+ */
+export function invalidEgressConfigKeys(
+  entries: readonly EgressEntry[] | undefined,
+  config: Record<string, unknown>,
+): string[] {
+  const usable = new Map<string, boolean>();
+  for (const entry of entries ?? []) {
+    if (typeof entry === "string") continue;
+    const value = config[entry.fromConfig];
+    if (typeof value !== "string" || !value) continue;
+    const accepted = hostFromConfigValue(value, entry.suffix) !== null;
+    usable.set(entry.fromConfig, accepted || usable.get(entry.fromConfig) === true);
+  }
+  return [...usable].filter(([, accepted]) => !accepted).map(([key]) => key);
+}
+
+/**
  * Concrete rules for one worker. `config` is the organization's resolved
  * config; an entry whose config value is missing or unusable adds nothing.
  */

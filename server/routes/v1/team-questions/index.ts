@@ -5,6 +5,7 @@ import { AppDataSource } from "@server/database/data-source";
 import { TeamQuestion } from "@server/database/entities/team-question.entity";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { organizationRepository } from "@server/repositories/organization.repository";
+import { organizationService } from "@server/services/organization.service";
 import {
   QUICK_CHECK_MINUTES_LIMITS,
   resolveQuickCheckSettings,
@@ -172,9 +173,7 @@ export const teamQuestionsRouter = t.router({
     .mutation(async ({ ctx, input }) => {
       const organization = await organizationRepository.findById(ctx.organizationId!);
       if (!organization) throw new TRPCError({ code: "NOT_FOUND" });
-      await organizationRepository.update(organization.id, {
-        settings: { ...(organization.settings || {}), quickCheck: input },
-      });
+      await organizationService.patchSettings(organization.id, { quickCheck: input });
       return resolveQuickCheckSettings({ quickCheck: input });
     }),
 

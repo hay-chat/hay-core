@@ -5,6 +5,8 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { staffOnly, depthFor, labelUnverified, pathId } = require("../lib/access");
+const { callerIdentity } = require("@hay/plugin-sdk/identity");
 const { ok, fail, unwrapData, buildBlockNote } = require("../lib/format");
 
 const TASK_STATUS = ["TODO", "IN_PROGRESS", "DONE"];
@@ -22,13 +24,21 @@ function registerTaskTools(server) {
       personId: z.string().optional().describe("Attach the task to this person"),
       companyId: z.string().optional().describe("Attach the task to this company"),
     },
-    async ({ title, body, status, dueAt, assigneeId, personId, companyId }) => {
+    async (args, extra) => {
       try {
+        const identity = callerIdentity(extra);
+        const { title, body } = labelUnverified(identity, args.title, args.body);
+        const { status, dueAt, assigneeId } = args;
+        // An anonymous sender cannot attach anything to an existing record.
+        const { personId, companyId } = identity.trust === "none" ? {} : args;
         const payload = { title, status: status ?? "TODO", bodyV2: buildBlockNote(body || "") };
         if (dueAt) payload.dueAt = dueAt;
         if (assigneeId) payload.assigneeId = assigneeId;
 
-        const res = await twentyApi("POST", "/tasks", { body: payload });
+        const res = await twentyApi("POST", "/tasks", {
+          query: { depth: depthFor(identity) },
+          body: payload,
+        });
         const task = unwrapData(res);
         const attachments = [];
         if (task?.id && personId) {
@@ -54,8 +64,9 @@ function registerTaskTools(server) {
       filter: z.string().optional().describe("Twenty filter expression. Omit to list all tasks."),
       limit: z.number().optional().describe("Max results to return (default 50)"),
     },
-    async ({ filter, limit }) => {
+    async ({ filter, limit }, extra) => {
       try {
+        staffOnly(extra);
         const res = await twentyApi("GET", "/tasks", { query: { filter, limit: limit ?? 50 } });
         return ok(res?.data?.tasks ?? []);
       } catch (err) {
@@ -75,8 +86,9 @@ function registerTaskTools(server) {
       dueAt: z.string().optional().describe("Due date in ISO 8601"),
       assigneeId: z.string().optional().describe("Workspace member ID to assign the task to"),
     },
-    async ({ taskId, title, body, status, dueAt, assigneeId }) => {
+    async ({ taskId, title, body, status, dueAt, assigneeId }, extra) => {
       try {
+        staffOnly(extra);
         const update = {};
         if (title !== undefined) update.title = title;
         if (status !== undefined) update.status = status;
@@ -86,7 +98,7 @@ function registerTaskTools(server) {
         if (Object.keys(update).length === 0) {
           throw new Error("No fields to update were provided");
         }
-        const res = await twentyApi("PATCH", `/tasks/${taskId}`, { body: update });
+        const res = await twentyApi("PATCH", `/tasks/${pathId(taskId)}`, { body: update });
         return ok(unwrapData(res));
       } catch (err) {
         return fail(err);

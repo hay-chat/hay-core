@@ -6,6 +6,7 @@ import { IsNull, type EntityManager } from "typeorm";
 import { TRPCError } from "@trpc/server";
 import { AppDataSource } from "@server/database/data-source";
 import { User } from "@server/entities/user.entity";
+import { Organization } from "@server/entities/organization.entity";
 import { UserOrganization } from "@server/entities/user-organization.entity";
 import { AuthCode } from "@server/entities/auth-code.entity";
 import { OrganizationInvitation } from "@server/entities/organization-invitation.entity";
@@ -215,6 +216,94 @@ async function createAuthCode(
   return { code, expiresAt: authCode.expiresAt };
 }
 
+/** Off the response path, so timing doesn't tell new and existing emails apart. */
+function mailSignupVerification(user: User): void {
+  // On failure the user can request a new link from the login page.
+  void issueSignupVerificationToken(user)
+    .then((token) => sendSignupVerificationEmail(user, token))
+    .catch((error) => logger.error({ err: error }, "Failed to send signup verification email"));
+}
+
+/**
+ * Signing up again for an address that was never verified replaces the pending
+ * signup, so the password that gets verified is the one chosen last. The
+ * workspace name follows only while nobody else belongs to that workspace.
+ */
+async function replacePendingSignup(
+  user: User,
+  input: z.infer<typeof registerSchema>,
+): Promise<void> {
+  user.password = await hashPassword(input.password);
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+  user.clearPasswordReset();
+  await AppDataSource.transaction(async (manager) => {
+    await manager.getRepository(User).save(user);
+    await manager.getRepository(User).update(user.id, {
+      firstName: input.firstName || (() => "NULL"),
+      lastName: input.lastName || (() => "NULL"),
+    });
+    const { organizationId } = user;
+    if (!organizationId || !input.organizationName) return;
+    const members = await manager.getRepository(UserOrganization).findBy({ organizationId });
+    if (members.every((member) => member.userId === user.id)) {
+      await manager
+        .getRepository(Organization)
+        .update(organizationId, { name: input.organizationName });
+    }
+  });
+  user.firstName = input.firstName || undefined;
+  user.lastName = input.lastName || undefined;
+}
+
+/** Store a fresh reset token for the user and mail them the link. */
+async function sendPasswordResetLink(
+  user: User,
+  { ipAddress, userAgent }: { ipAddress?: string; userAgent?: string },
+): Promise<void> {
+  // Generate reset token (high-entropy: 256 bits)
+  // SHA-256 is sufficient for high-entropy tokens — no brute-force risk.
+  // This enables direct DB lookup instead of O(n) argon2 scans.
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(resetToken).digest("hex");
+
+  // Store token hash and expiration (1 hour)
+  user.passwordResetTokenHash = tokenHash;
+  user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+  await AppDataSource.getRepository(User).save(user);
+
+  // Send password reset email
+  await emailService.initialize();
+  const baseUrl = getDashboardUrl();
+  const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
+
+  const userOrg = await AppDataSource.getRepository(UserOrganization).findOne({
+    where: { userId: user.id },
+    relations: { organization: true },
+  });
+  const locale =
+    user.interfaceLanguage || userOrg?.organization?.defaultLanguage || DEFAULT_LANGUAGE;
+
+  await emailService.sendTemplateEmail({
+    to: user.email,
+    locale,
+    template: "reset-password",
+    variables: {
+      userName: user.firstName || user.getFullName(),
+      userEmail: user.email,
+      resetLink,
+      requestedAt: formatEmailDate(new Date(), locale, { withTime: true }),
+      requestOrigin: describeRequestOrigin(userAgent, ipAddress),
+    },
+  });
+
+  // Log password reset request
+  try {
+    await auditLogService.logPasswordResetRequest(user.id, ipAddress, userAgent);
+  } catch (error) {
+    logger.error({ err: error }, "Failed to log password reset request");
+  }
+}
+
 /**
  * With ALLOW_SIGNUP=false, a new account may only be created by the instance's
  * first user or by someone holding a pending invitation.
@@ -392,8 +481,21 @@ export const authRouter = t.router({
       where: { email: input.email.toLowerCase() },
     });
     if (existingUser) {
-      // Same work as a real signup so response time doesn't reveal the account.
-      await hashPassword(input.password);
+      if (!existingUser.emailVerified && config.auth.requireEmailVerification) {
+        await replacePendingSignup(existingUser, input);
+        await auditLogService.record({
+          userId: existingUser.id,
+          organizationId: existingUser.organizationId,
+          action: "user.register",
+          resource: "auth",
+          ipAddress: ctx.ipAddress,
+          userAgent: ctx.userAgent,
+        });
+        mailSignupVerification(existingUser);
+      } else {
+        // Same work as a real signup so response time doesn't reveal the account.
+        await hashPassword(input.password);
+      }
       return response;
     }
 
@@ -415,13 +517,7 @@ export const authRouter = t.router({
       userAgent: ctx.userAgent,
     });
 
-    if (!config.auth.requireEmailVerification) return response;
-
-    // Off the response path, so timing doesn't tell new and existing emails apart.
-    // On failure the user can request a new link from the login page.
-    void issueSignupVerificationToken(user)
-      .then((token) => sendSignupVerificationEmail(user, token))
-      .catch((error) => logger.error({ err: error }, "Failed to send signup verification email"));
+    if (config.auth.requireEmailVerification) mailSignupVerification(user);
 
     return response;
   }),
@@ -493,81 +589,19 @@ export const authRouter = t.router({
         where: { email: email.toLowerCase() },
       });
 
-      // Always return success to prevent user enumeration
-      // Even if the user doesn't exist, we return success
-      if (!user) {
-        // Simulate some processing time to prevent timing attacks
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        return {
-          success: true,
-          message: "If an account exists with this email, you will receive a password reset link.",
-        };
+      // Unknown and deactivated accounts get the same answer, and the reset is
+      // prepared and mailed off the response path, so neither the reply nor its
+      // timing shows whether the account exists.
+      if (user?.isActive) {
+        void sendPasswordResetLink(user, ctx).catch((error) =>
+          logger.error({ err: error }, "Failed to process password reset request"),
+        );
       }
 
-      // Check if user is active
-      if (!user.isActive) {
-        return {
-          success: true,
-          message: "If an account exists with this email, you will receive a password reset link.",
-        };
-      }
-
-      try {
-        // Generate reset token (high-entropy: 256 bits)
-        // SHA-256 is sufficient for high-entropy tokens — no brute-force risk.
-        // This enables direct DB lookup instead of O(n) argon2 scans.
-        const resetToken = crypto.randomBytes(32).toString("hex");
-        const tokenHash = crypto.createHash("sha256").update(resetToken).digest("hex");
-
-        // Store token hash and expiration (1 hour)
-        user.passwordResetTokenHash = tokenHash;
-        user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
-        await userRepository.save(user);
-
-        // Send password reset email
-        await emailService.initialize();
-        const baseUrl = getDashboardUrl();
-        const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
-
-        const userOrg = await AppDataSource.getRepository(UserOrganization).findOne({
-          where: { userId: user.id },
-          relations: { organization: true },
-        });
-        const locale =
-          user.interfaceLanguage || userOrg?.organization?.defaultLanguage || DEFAULT_LANGUAGE;
-
-        await emailService.sendTemplateEmail({
-          to: user.email,
-          locale,
-          template: "reset-password",
-          variables: {
-            userName: user.firstName || user.getFullName(),
-            userEmail: user.email,
-            resetLink,
-            requestedAt: formatEmailDate(new Date(), locale, { withTime: true }),
-            requestOrigin: describeRequestOrigin(ctx.userAgent, ctx.ipAddress),
-          },
-        });
-
-        // Log password reset request
-        try {
-          await auditLogService.logPasswordResetRequest(user.id, ctx.ipAddress, ctx.userAgent);
-        } catch (error) {
-          logger.error({ err: error }, "Failed to log password reset request");
-        }
-
-        return {
-          success: true,
-          message: "If an account exists with this email, you will receive a password reset link.",
-        };
-      } catch (error) {
-        logger.error({ err: error }, "Failed to process password reset request");
-        // Don't expose internal errors
-        return {
-          success: true,
-          message: "If an account exists with this email, you will receive a password reset link.",
-        };
-      }
+      return {
+        success: true,
+        message: "If an account exists with this email, you will receive a password reset link.",
+      };
     }),
 
   verifyResetToken: publicProcedure
@@ -651,6 +685,9 @@ export const authRouter = t.router({
 
       // Clear password reset fields
       user.clearPasswordReset();
+      // An email change requested under the old password must not complete.
+      // (Without the check this would also drop a signup verification token.)
+      if (user.pendingEmail) user.clearEmailVerification();
 
       await userRepository.save(user);
 
@@ -910,8 +947,9 @@ export const authRouter = t.router({
       // Hash new password and invalidate all existing tokens
       user.password = await hashPassword(input.newPassword);
       user.tokenVersion = (user.tokenVersion ?? 0) + 1;
-      // A reset link sent before the change must not work after it.
+      // A reset link or email change requested before the change must not work after it.
       user.clearPasswordReset();
+      if (user.pendingEmail) user.clearEmailVerification();
       await userRepository.save(user);
 
       // Log password change
@@ -1364,6 +1402,9 @@ export const authRouter = t.router({
         pendingEmail: () => "NULL",
         emailVerificationTokenHash: () => "NULL",
         emailVerificationExpiresAt: () => "NULL",
+        // A reset link mailed to the old address must not outlive the change.
+        passwordResetTokenHash: () => "NULL",
+        passwordResetExpiresAt: () => "NULL",
       });
 
       // Reload user to get updated data
@@ -1454,11 +1495,12 @@ export const authRouter = t.router({
   // ─── Signup Email Verification ──────────────────────────────
 
   /**
-   * Verify a user's email using a signup verification token.
+   * Verify a user's email using a signup verification token and the password
+   * chosen at signup: the link alone does not activate an account.
    * Public endpoint — no auth required.
    */
   verifyEmail: publicProcedure
-    .input(z.object({ token: z.string().min(1) }))
+    .input(z.object({ token: z.string().min(1), password: z.string().max(128) }))
     .mutation(async ({ input }) => {
       const tokenHash = crypto.createHash("sha256").update(input.token).digest("hex");
 
@@ -1483,6 +1525,11 @@ export const authRouter = t.router({
           code: "BAD_REQUEST",
           message: "Verification link has expired. Please request a new one.",
         });
+      }
+
+      // A wrong password keeps the token, so the user can try again.
+      if (!(await verifyPassword(input.password, user.password))) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Incorrect password" });
       }
 
       // Mark as verified, clear token fields
@@ -1529,20 +1576,7 @@ export const authRouter = t.router({
       });
 
       // Always return success to prevent user enumeration
-      if (!user || !user.isActive || user.emailVerified) {
-        await new Promise((resolve) => setTimeout(resolve, 100)); // Timing attack prevention
-        return {
-          success: true,
-          message: "If an unverified account exists, a new verification link will be sent.",
-        };
-      }
-
-      try {
-        const token = await issueSignupVerificationToken(user);
-        await sendSignupVerificationEmail(user, token);
-      } catch (error) {
-        logger.error({ err: error }, "Failed to send signup verification email");
-      }
+      if (user?.isActive && !user.emailVerified) mailSignupVerification(user);
 
       return {
         success: true,

@@ -56,12 +56,19 @@ import type {
 
 type AuthMode = "oauth" | "self_hosted";
 
-/** Strip protocol / trailing slash from a shop domain (mystore.myshopify.com). */
+/**
+ * Strip protocol / trailing slash from a shop domain. Only *.myshopify.com hosts
+ * are accepted, since credentials are sent to this host.
+ */
 function normalizeShopDomain(raw: string): string {
-  return raw
+  const shop = raw
     .trim()
     .replace(/^https?:\/\//i, "")
     .replace(/\/+$/, "");
+  if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(shop)) {
+    throw new Error("Store domain must look like mystore.myshopify.com");
+  }
+  return shop;
 }
 
 interface ShopifyToken {
@@ -94,10 +101,7 @@ async function clientCredentialsGrant(
   });
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(
-      `Shopify client credentials grant failed (HTTP ${response.status}): ${text.slice(0, 200)}`,
-    );
+    throw new Error(`Shopify client credentials grant failed (HTTP ${response.status})`);
   }
 
   const data = (await response.json()) as { access_token?: string; expires_in?: number };

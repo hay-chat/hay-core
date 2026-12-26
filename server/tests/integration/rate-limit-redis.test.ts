@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { randomUUID } from "crypto";
 import { redisService } from "@server/services/redis.service";
 import { RateLimitService, rateLimitKey } from "@server/services/rate-limit.service";
+import { t } from "@server/trpc/init";
+import { rateLimitMiddleware } from "@server/trpc/middleware/rate-limit";
+import type { Context } from "@server/trpc/context";
 
 describe("rate limit counters on real Redis", () => {
   const service = new RateLimitService();
@@ -21,6 +24,24 @@ describe("rate limit counters on real Redis", () => {
       Array.from({ length: 50 }, () => service.checkKeyRateLimit(concurrentKey, 10, 60)),
     );
     expect(results.filter((r) => !r.limited)).toHaveLength(10);
+  });
+
+  it("holds the tRPC middleware to its limit under concurrent calls", async () => {
+    const router = t.router({
+      ping: t.procedure
+        .use(rateLimitMiddleware({ max: 5, windowMs: 60_000, keyPrefix: randomUUID() }))
+        .query(() => true),
+    });
+    const caller = router.createCaller({ user: { id: randomUUID() } } as unknown as Context);
+
+    const results = await Promise.allSettled(Array.from({ length: 20 }, () => caller.ping()));
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(5);
+    const refused = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: expect.stringMatching(/Try again in \d+ seconds/),
+    });
   });
 
   it("always leaves an expiry on the key, including one that had none", async () => {

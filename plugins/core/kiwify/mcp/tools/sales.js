@@ -18,6 +18,7 @@ const {
   lookupFor,
   ownsRecord,
   assertRecordAccess,
+  hasIdentity,
   sameEmail,
   SHOPPER_EMAIL_HINT,
   SHOPPER_PHONE_HINT,
@@ -65,10 +66,14 @@ const DAYS = z
   .min(1)
   .max(MAX_DAYS)
   .optional()
-  .describe("How many days back to search (default 90, at most 365). Raise it for older purchases.");
+  .describe(
+    "How many days back to search (default 90, at most 365). Raise it for older purchases.",
+  );
 
 const formatMoney = (amount, currency) =>
-  amount === null || amount === undefined ? "amount unknown" : `${currency || ""} ${amount.toFixed(2)}`.trim();
+  amount === null || amount === undefined
+    ? "amount unknown"
+    : `${currency || ""} ${amount.toFixed(2)}`.trim();
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : "unknown date");
 
@@ -119,6 +124,30 @@ function assertSaleAccess(identity, sale, { email, phone, cpf }) {
   assertRecordAccess(identity, onRecord, { email, phone });
 }
 
+/**
+ * The sale a one-sale tool acts on, once the caller may see it. A shopper who
+ * gave nothing to match is refused before Kiwify is asked, and only staff learn
+ * that an order does not exist: everyone else gets the answer a sale that does
+ * not match them gets.
+ */
+async function loadSaleFor(identity, order, days, given) {
+  // An empty sale matches nobody, so these throw the same refusals a real one would.
+  if (identity.trust === "none" && !hasIdentity(given)) {
+    assertRecordAccess(identity, saleIdentity({}), given);
+  }
+  let sale;
+  try {
+    sale = await loadSale(order, { days });
+  } catch (err) {
+    if (identity.trust !== "staff" && err.code === "NOT_FOUND") {
+      assertSaleAccess(identity, {}, given);
+    }
+    throw err;
+  }
+  assertSaleAccess(identity, sale, given);
+  return sale;
+}
+
 function saleNext(shaped) {
   if (shaped.boletoUrl) return "Send the buyer the boleto link (boletoUrl) to pay.";
   if (shaped.access.hasAccess && shaped.access.loginEmail) {
@@ -141,27 +170,40 @@ function registerSalesTools(server) {
         "the verified buyer's own email/phone; staff can search by email, phone or CPF/CNPJ. " +
         "Covers the last 90 days unless you pass `days` (up to 365).",
       inputSchema: {
-        email: z.string().optional().describe("Buyer's email (staff, or the verified buyer's own)."),
-        phone: z.string().optional().describe("Buyer's phone (staff, or the verified buyer's own)."),
+        email: z
+          .string()
+          .optional()
+          .describe("Buyer's email (staff, or the verified buyer's own)."),
+        phone: z
+          .string()
+          .optional()
+          .describe("Buyer's phone (staff, or the verified buyer's own)."),
         cpf: CPF,
         order: ORDER.optional(),
         product: z
           .string()
           .optional()
-          .describe('Only sales of a product whose name contains this (e.g. "curso de fotografia").'),
+          .describe(
+            'Only sales of a product whose name contains this (e.g. "curso de fotografia").',
+          ),
         days: DAYS,
       },
     },
     async ({ email, phone, cpf, order, product, days }, extra) => {
       try {
         const { keys, narrowByDocument } = buyerKeys(extra, { email, phone, cpf });
-        const productQuery = String(product || "").trim().toLowerCase();
+        const productQuery = String(product || "")
+          .trim()
+          .toLowerCase();
         const { sales, truncated, from, to } = await scanSales(
           (s) =>
             saleMatchesBuyer(s, keys) &&
             (!narrowByDocument || documentMatches(s, cpf)) &&
             (!order || saleMatchesOrder(s, order)) &&
-            (!productQuery || String(s.product?.name || "").toLowerCase().includes(productQuery)),
+            (!productQuery ||
+              String(s.product?.name || "")
+                .toLowerCase()
+                .includes(productQuery)),
           { days },
         );
         const shaped = sales.sort(newestFirst).map((s) => shapeSale(s));
@@ -212,8 +254,7 @@ function registerSalesTools(server) {
     },
     async ({ order, email, phone, cpf, days }, extra) => {
       try {
-        const sale = await loadSale(order, { days });
-        assertSaleAccess(callerIdentity(extra), sale, { email, phone, cpf });
+        const sale = await loadSaleFor(callerIdentity(extra), order, days, { email, phone, cpf });
         const shaped = shapeSale(sale);
         return ok({
           ...shaped,
@@ -235,8 +276,14 @@ function registerSalesTools(server) {
         "each Parcelado plan its status, installments paid and next charge. Kiwify's API does " +
         "not report cancellations or the next renewal date of a subscription; never state them.",
       inputSchema: {
-        email: z.string().optional().describe("Buyer's email (staff, or the verified buyer's own)."),
-        phone: z.string().optional().describe("Buyer's phone (staff, or the verified buyer's own)."),
+        email: z
+          .string()
+          .optional()
+          .describe("Buyer's email (staff, or the verified buyer's own)."),
+        phone: z
+          .string()
+          .optional()
+          .describe("Buyer's phone (staff, or the verified buyer's own)."),
         cpf: CPF,
         product: z.string().optional().describe("Only this product (part of its name)."),
         days: z
@@ -251,12 +298,17 @@ function registerSalesTools(server) {
     async ({ email, phone, cpf, product, days }, extra) => {
       try {
         const { keys, narrowByDocument } = buyerKeys(extra, { email, phone, cpf });
-        const productQuery = String(product || "").trim().toLowerCase();
+        const productQuery = String(product || "")
+          .trim()
+          .toLowerCase();
         const { sales, truncated } = await scanSales(
           (s) =>
             saleMatchesBuyer(s, keys) &&
             (!narrowByDocument || documentMatches(s, cpf)) &&
-            (!productQuery || String(s.product?.name || "").toLowerCase().includes(productQuery)),
+            (!productQuery ||
+              String(s.product?.name || "")
+                .toLowerCase()
+                .includes(productQuery)),
           { days: days || MAX_DAYS },
         );
 
@@ -275,14 +327,14 @@ function registerSalesTools(server) {
           subscriptions.push(subscriptionSummary(details, charges));
         }
 
-        const buyerEmail =
-          keys.email || sales.map((s) => s.customer?.email).find(Boolean) || null;
+        const buyerEmail = keys.email || sales.map((s) => s.customer?.email).find(Boolean) || null;
         const { plans, note: plansNote } = await installmentPlans(buyerEmail, productQuery);
 
         const lines = [
           ...subscriptions.map((s) => `${s.product}: ${s.state.replace(/_/g, " ")}`),
           ...plans.map(
-            (p) => `${p.product} (Parcelado): ${p.status}, ${p.installmentsPaid}/${p.installments} paid`,
+            (p) =>
+              `${p.product} (Parcelado): ${p.status}, ${p.installmentsPaid}/${p.installments} paid`,
           ),
         ];
         return ok({
@@ -333,8 +385,7 @@ function registerSalesTools(server) {
     },
     async ({ order, email, phone, cpf, pix_key, days }, extra) => {
       try {
-        let sale = await loadSale(order, { days });
-        assertSaleAccess(callerIdentity(extra), sale, { email, phone, cpf });
+        let sale = await loadSaleFor(callerIdentity(extra), order, days, { email, phone, cpf });
         // Read the sale fresh by id right before refunding (a search result may be stale).
         sale = await kwApi("GET", `/sales/${encodeURIComponent(sale.id)}`, { scope: "sales" });
 
@@ -478,7 +529,11 @@ async function installmentPlans(email, productQuery) {
     const plans = (Array.isArray(res?.data) ? res.data : [])
       .filter((p) => sameEmail(p.customer?.email, email))
       .filter(
-        (p) => !productQuery || String(p.product?.name || "").toLowerCase().includes(productQuery),
+        (p) =>
+          !productQuery ||
+          String(p.product?.name || "")
+            .toLowerCase()
+            .includes(productQuery),
       )
       .map((p) => ({
         planId: p.id,

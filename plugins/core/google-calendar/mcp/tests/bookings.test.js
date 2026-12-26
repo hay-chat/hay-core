@@ -211,6 +211,48 @@ describe("create_booking", () => {
     expect((await server.call("create_booking", args, AS_STAFF)).isError).toBe(false);
   });
 
+  it("refuses a link, a line break or a very long name from anyone but the team", async () => {
+    const calls = mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    for (const attendeeName of ["Ana http://x.example", "Ana www.x.example", "Ana\nSilva", "a".repeat(81)]) {
+      const res = await server.call("create_booking", { ...args, attendeeName }, ANONYMOUS);
+      expect(res.data).toMatchObject({ code: "BAD_INPUT", details: { field: "attendeeName" } });
+    }
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("removes links from notes unless the invite goes to the caller's own verified email", async () => {
+    const calls = mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    const notes = "see https://x.example now";
+    const description = async (extra) => {
+      await server.call("create_booking", { ...args, notes }, extra);
+      return calls.filter((c) => c.method === "POST" && c.path === EVENTS).at(-1).body.description;
+    };
+    const anonymous = await description(ANONYMOUS);
+    expect(anonymous).toContain("see [link removed] now");
+    expect(anonymous).not.toContain("x.example");
+    expect(await description(AS_ANA)).toContain(notes);
+  });
+
+  it("cuts long notes", async () => {
+    const calls = mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    await server.call("create_booking", { ...args, notes: "n".repeat(600) }, ANONYMOUS);
+    const { description } = calls.find((c) => c.method === "POST" && c.path === EVENTS).body;
+    expect(description).toContain("n".repeat(500));
+    expect(description).not.toContain("n".repeat(501));
+  });
+
+  it(`holds a verified caller inviting other addresses to ${MAX_PER_PROCESS} an hour`, async () => {
+    mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    const book = (attendeeEmail) =>
+      server.call("create_booking", { ...args, attendeeEmail }, asVerified("a@x.example"));
+    for (let i = 0; i < MAX_PER_PROCESS; i += 1) {
+      expect((await book(`u${i}@example.com`)).isError).toBe(false);
+    }
+    expect((await book("fresh@example.com")).data.details.reason).toBe("BOOKING_LIMIT");
+    // Their own address is still bookable.
+    expect((await book("a@x.example")).isError).toBe(false);
+  });
+
   it("reports an unconfirmed insert as OUTCOME_UNKNOWN and does not retry it", async () => {
     const calls = mockFetch([
       calendarRoute,

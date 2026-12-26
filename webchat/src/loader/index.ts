@@ -3,42 +3,32 @@
 // Served with a short cache; the chunk it points to is hashed and immutable.
 import type { HayChatConfig } from "@/types";
 import { boot, type ChatModule } from "./boot";
+import { configBlock, loaderScriptUrl, resolveBaseUrl } from "./scriptUrl";
 
 // No default position: the settings' position applies unless the page sets one.
 const defaultConfig: HayChatConfig = {
   organizationId: "",
-  baseUrl: "http://localhost:3001",
+  baseUrl: "",
   showGreeting: true,
 };
 
-/**
- * The dashboard's live preview hands its config as a JSON data block: its frame
- * inherits the dashboard's CSP, which runs no inline script.
- */
-function configBlock(): HayChatConfig | undefined {
-  const text = document.getElementById("hay-chat-config")?.textContent;
-  if (!text) return undefined;
-  try {
-    return JSON.parse(text) as HayChatConfig;
-  } catch {
-    console.error("[Hay Webchat] #hay-chat-config is not valid JSON");
-    return undefined;
-  }
-}
-
 const config: HayChatConfig = {
   ...defaultConfig,
-  ...(window.HayChat?.config ?? configBlock()),
+  ...(window.HayChat?.config ?? configBlock(document)),
 };
 
-// The chunk sits next to widget.js. currentScript is only set while this
-// script runs, so resolve the URL now.
-const scriptUrl =
-  (document.currentScript as HTMLScriptElement | null)?.src ||
-  `${config.baseUrl}/v1/webchat/widget.js`;
-const chatUrl = new URL(__HAY_CHAT_ENTRY__, scriptUrl).href;
+// currentScript is only set while this script runs, so read it now.
+const scriptUrl = loaderScriptUrl(document);
+config.baseUrl = resolveBaseUrl(config.baseUrl, scriptUrl);
 
-const start = () => boot(config, () => import(/* @vite-ignore */ chatUrl) as Promise<ChatModule>);
+if (!config.baseUrl) {
+  console.error("[Hay Webchat] baseUrl is required in config");
+} else {
+  // The chunk sits next to widget.js.
+  const chatUrl = new URL(__HAY_CHAT_ENTRY__, scriptUrl ?? `${config.baseUrl}/v1/webchat/widget.js`)
+    .href;
+  const start = () => boot(config, () => import(/* @vite-ignore */ chatUrl) as Promise<ChatModule>);
 
-if (document.body) start();
-else document.addEventListener("DOMContentLoaded", start, { once: true });
+  if (document.body) start();
+  else document.addEventListener("DOMContentLoaded", start, { once: true });
+}

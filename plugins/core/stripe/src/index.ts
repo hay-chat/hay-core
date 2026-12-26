@@ -57,11 +57,11 @@ export const STRIPE_TOOL_RISK: ToolRiskSpec = {
     create_refund: "refund",
     cancel_subscription: "cancel",
     create_coupon: "discount",
-    create_customer: "customer_update",
     // Catalogue and payment links are the business's to make: held for approval.
     create_product: "destructive",
     create_price: "destructive",
     create_payment_link: "destructive",
+    create_customer: "destructive",
     // Submitting dispute evidence cannot be taken back: always held for approval.
     update_dispute: "destructive",
   },

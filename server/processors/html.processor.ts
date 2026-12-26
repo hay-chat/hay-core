@@ -8,6 +8,28 @@ import { createLogger } from "@server/lib/logger";
 
 const logger = createLogger("html-processor");
 
+/**
+ * Replace every span running from an `open` match to the next `close` match, in
+ * one pass over the text. Both patterns must be global.
+ */
+function replaceSpans(
+  text: string,
+  open: RegExp,
+  close: RegExp,
+  replace: (span: string) => string,
+): string {
+  let result = "";
+  let copied = 0;
+  for (let start = open.exec(text); start; start = open.exec(text)) {
+    close.lastIndex = open.lastIndex;
+    // Without a closing match here, no later span can close either.
+    if (!close.exec(text)) break;
+    result += text.slice(copied, start.index) + replace(text.slice(start.index, close.lastIndex));
+    copied = open.lastIndex = close.lastIndex;
+  }
+  return result + text.slice(copied);
+}
+
 export class HtmlProcessor extends BaseProcessor {
   supportedTypes = ["text/html", "application/xhtml+xml"];
   private turndown: TurndownService;
@@ -38,7 +60,7 @@ export class HtmlProcessor extends BaseProcessor {
    * that are useless for text embeddings and can be hundreds of KB each.
    */
   private stripNonUrlImages(html: string): string {
-    return html.replace(/<img\b[^>]*>/gi, (match) => {
+    return replaceSpans(html, /<img\b/gi, />/g, (match) => {
       const srcMatch = match.match(/\bsrc\s*=\s*["']([^"']*?)["']/i);
       if (!srcMatch) return "";
       const src = srcMatch[1];
@@ -87,11 +109,11 @@ export class HtmlProcessor extends BaseProcessor {
 
   private extractTextFromHtml(html: string): string {
     // Remove script and style elements
-    let text = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
-    text = text.replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "");
+    let text = replaceSpans(html, /<script\b/gi, /<\/script>/gi, () => "");
+    text = replaceSpans(text, /<style\b/gi, /<\/style>/gi, () => "");
 
     // Remove HTML tags
-    text = text.replace(/<[^>]+>/g, " ");
+    text = replaceSpans(text, /<(?!>)/g, />/g, () => " ");
 
     // Decode HTML entities
     text = text.replace(/&nbsp;/g, " ");

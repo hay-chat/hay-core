@@ -10,6 +10,7 @@ import { customersRouter } from "../../routes/v1/customers";
 import { playbooksRouter } from "../../routes/v1/playbooks";
 import { assistantRouter } from "../../routes/v1/organizations/assistant";
 import { auditLogsRouter } from "../../routes/v1/audit-logs";
+import { organizationsRouter } from "../../routes/v1/organizations";
 import { ApiTokenScope } from "../../types/api-token-scopes";
 import { auditLogService } from "../../services/audit-log.service";
 import { organizationService } from "../../services/organization.service";
@@ -147,6 +148,37 @@ describe("audit log coverage", () => {
       where: { originalOrganizationId: orgId },
     });
     expect(JSON.stringify(rows)).not.toContain("A very private tone");
+  });
+
+  it("records AI and security setting changes without the provider key", async () => {
+    const organizations = organizationsRouter.createCaller(ctx);
+    const rows = async () =>
+      AppDataSource.getRepository(AuditLog).find({
+        where: { originalOrganizationId: orgId, action: "security.setting.change" },
+      });
+    const apiKey = "sk-audit-coverage-secret";
+
+    await organizations.updateAiRegion({ region: "default" });
+    await organizations.updateAiDisclosure({ label: "Bot" });
+    await organizations.updateConversationCloseTimes({ closeMinutes: { web: 60 } });
+    await organizations.updateMediaSettings({ caseEmail: "cases@example.com" });
+    await organizations.updateSettings({ testModeDefault: true });
+    await organizations.updateLlmConfig({
+      chat: {
+        provider: "openai-compatible",
+        vendor: "openai",
+        apiKey,
+        tiers: { easy: "e", medium: "m", hard: "h" },
+      },
+      embedding: { model: "text-embedding-3-small" },
+    });
+
+    const trail = await rows();
+    expect(trail).toHaveLength(6);
+    const stored = JSON.stringify(trail);
+    expect(stored).not.toContain(apiKey);
+    expect(stored).not.toContain("apiKeyEncrypted");
+    expect(stored).not.toContain("cases@example.com");
   });
 
   it("records the organization's deletion and keeps the trail afterwards", async () => {

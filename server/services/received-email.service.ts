@@ -1,5 +1,6 @@
 import { createLogger } from "@server/lib/logger";
 import { normalizeEmailAddressKey } from "@server/lib/svix-signature";
+import { pluginRegistryRepository } from "@server/repositories/plugin-registry.repository";
 import { pluginWebhookRouteRepository } from "@server/repositories/plugin-webhook-route.repository";
 
 const logger = createLogger("received-email");
@@ -184,6 +185,11 @@ export const receivedEmailService = {
    * that belongs to another organization is reported exactly like an unknown one.
    */
   async get(emailId: string, pluginId: string, organizationId: string): Promise<ReceivedEmail> {
+    // Plugins write their own routing keys, so a key proves ownership only for a core plugin.
+    const plugin = await pluginRegistryRepository.findByPluginId(pluginId);
+    if (plugin?.sourceType !== "core") {
+      throw new ReceivedEmailError("Email not found", "not_found");
+    }
     const email = toEmail(await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`));
     if (!(await addressedToOrganization(email, pluginId, organizationId))) {
       logger.warn(

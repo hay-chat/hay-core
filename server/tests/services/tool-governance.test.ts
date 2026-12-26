@@ -77,6 +77,11 @@ describe("identityFromCustomer", () => {
     });
     expect(identityFromCustomer(sender, "email")).toEqual({ trust: "none" });
   });
+
+  it("does not verify a channel sender with neither an email nor a phone", () => {
+    const sender = customer({ external_metadata: { instagram: { username: "x" } } });
+    expect(identityFromCustomer(sender, "instagram")).toEqual({ trust: "none" });
+  });
 });
 
 describe("requestKey", () => {
@@ -125,5 +130,16 @@ describe("classifyTool customer data", () => {
     expect(classifyTool({ annotations: { readOnlyHint: true } })).not.toHaveProperty(
       "customerData",
     );
+  });
+
+  it("records that a tool comes from an external server", () => {
+    expect(
+      classifyTool({
+        annotations: { readOnlyHint: true },
+        _meta: { "chat.hay/customerData": true, "chat.hay/external": true },
+      }).external,
+    ).toBe(true);
+    expect(classifyTool({ _meta: { "chat.hay/external": true } }).external).toBe(true);
+    expect(classifyTool({})).not.toHaveProperty("external");
   });
 });

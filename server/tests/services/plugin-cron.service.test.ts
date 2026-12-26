@@ -45,6 +45,35 @@ describe("PluginCronService.registerForInstance", () => {
   });
 });
 
+describe("PluginCronService cron limits", () => {
+  it("bounds the number, schedule format and retries of declared crons", async () => {
+    const registerJob = schedulerService.registerJob as jest.Mock;
+    registerJob.mockClear();
+    const hourly = "0 * * * *";
+    (pluginInstanceRepository.findByOrgAndPlugin as jest.Mock).mockResolvedValue({
+      plugin: {
+        metadata: {
+          crons: [
+            { name: "seconds", schedule: "* * * * * *" },
+            { name: "numeric", schedule: 1000 },
+            { name: "bad name!", schedule: hourly },
+            { name: "retries", schedule: hourly, retryPolicy: { maxRetries: 1000 } },
+            ...Array.from({ length: 50 }, (_, i) => ({ name: `job-${i}`, schedule: hourly })),
+          ],
+        },
+      },
+    });
+
+    await new PluginCronService().registerForInstance("org-1", "custom");
+
+    const calls = registerJob.mock.calls.map(([c]) => c);
+    expect(calls).toHaveLength(20);
+    expect(calls.every((c) => c.schedule === hourly)).toBe(true);
+    expect(calls[0]).toMatchObject({ maxRetries: 3 });
+    expect(calls[0].name).toBe("plugin-cron:custom:org-1:retries");
+  });
+});
+
 describe("PluginCronService.reconcile", () => {
   const registerJob = schedulerService.registerJob as jest.Mock;
   const unregisterJob = schedulerService.unregisterJob as jest.Mock;

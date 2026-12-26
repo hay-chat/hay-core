@@ -6,6 +6,7 @@ import type { ListParams } from "./middleware/pagination";
 import type { Request } from "express";
 import { createLogger } from "@server/lib/logger";
 import { getClientIp } from "@server/lib/client-ip";
+import { isCanonicalUuid } from "@server/lib/validation/uuid";
 
 const logger = createLogger("trpc-context");
 
@@ -60,7 +61,8 @@ export const createContext = async ({
   }
 
   // Extract organizationId from header
-  const organizationId = (req.headers["x-organization-id"] as string | null) || null;
+  const header = req.headers["x-organization-id"];
+  const organizationId = typeof header === "string" && isCanonicalUuid(header) ? header : null;
 
   const ipAddress = getClientIp(req.headers, req.socket.remoteAddress);
 

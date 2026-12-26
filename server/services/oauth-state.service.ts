@@ -5,8 +5,14 @@ import { createLogger } from "@server/lib/logger";
 
 const logger = createLogger("oauth-state");
 
-const STATE_TTL_SECONDS = 600; // 10 minutes
+export const STATE_TTL_SECONDS = 600; // 10 minutes
 const STATE_KEY_PREFIX = "oauth:state:";
+
+/**
+ * A flow in progress, as kept until its callback. `bindingHash`, set by plugin connects, is
+ * the SHA-256 of a secret held only by the browser that started the flow.
+ */
+export type StoredOAuthState = OAuthState & { bindingHash?: string };
 
 export class OAuthStateService {
   /**
@@ -28,7 +34,7 @@ export class OAuthStateService {
   /**
    * Store OAuth state in Redis
    */
-  async storeState(state: OAuthState): Promise<string> {
+  async storeState(state: StoredOAuthState): Promise<string> {
     const nonce = state.nonce;
     const key = `${STATE_KEY_PREFIX}${nonce}`;
     const value = JSON.stringify(state);
@@ -52,7 +58,7 @@ export class OAuthStateService {
    * Retrieve and delete OAuth state from Redis
    * State is one-time use - deleted after retrieval
    */
-  async retrieveState(nonce: string): Promise<OAuthState | null> {
+  async retrieveState(nonce: string): Promise<StoredOAuthState | null> {
     const key = `${STATE_KEY_PREFIX}${nonce}`;
 
     try {
@@ -67,7 +73,7 @@ export class OAuthStateService {
         return null;
       }
 
-      const state = JSON.parse(value) as OAuthState;
+      const state = JSON.parse(value) as StoredOAuthState;
       logger.debug(`Retrieved OAuth state for nonce: ${nonce.substring(0, 8)}...`);
       return state;
     } catch (error) {

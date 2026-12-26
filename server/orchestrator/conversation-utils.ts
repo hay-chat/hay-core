@@ -8,6 +8,8 @@ import { PromptService } from "@server/services/prompt.service";
 import { createLogger } from "@server/lib/logger";
 import { getAiReplyBlocker, recheckAiReply } from "./reply-guard";
 import { closureCopy } from "./closure-copy";
+import { checkReplyMedia } from "./reply-media";
+import { fenceData } from "@server/services/core/prompt-data";
 import type { Conversation } from "@server/database/entities/conversation.entity";
 import { DEFAULT_LANGUAGE, languageName, normalizeLanguage } from "@server/types/language.types";
 import { resetSummaryTranslations } from "@server/services/conversation-translations.service";
@@ -57,7 +59,7 @@ export async function generateConversationTitle(
 
     const prompt = await promptService.getPrompt(
       "conversation/title-generation",
-      { conversationContext },
+      { conversationContext: fenceData(conversationContext) },
       { conversationId, organizationId },
     );
 
@@ -158,7 +160,7 @@ export async function generateHandoffSummary(
     const prompt = await promptService.getPrompt(
       "conversation/handoff-summary",
       {
-        conversationContext,
+        conversationContext: fenceData(conversationContext),
         languageName: languageName(summaryLanguage, summaryLanguage.startsWith("pt") ? "pt" : "en"),
       },
       { conversationId, organizationId, language: summaryLanguage },
@@ -243,7 +245,7 @@ export async function sendInactivityWarning(
     const prompt = await promptService.getPrompt(
       "conversation/inactivity-check",
       {
-        conversationContext,
+        conversationContext: fenceData(conversationContext),
         languageName: languageName(customerLanguage(messages, conversation)),
       },
       { conversationId: conversation.id, organizationId },
@@ -265,7 +267,7 @@ export async function sendInactivityWarning(
     }
 
     // Add the warning message to the conversation
-    await conversation.addMessage({
+    const warning = {
       content: response.trim(),
       type: MessageType.BOT_AGENT,
       sender: "system",
@@ -273,7 +275,8 @@ export async function sendInactivityWarning(
         isInactivityWarning: true,
         warningTimestamp: getUTCNow().toISOString(),
       },
-    });
+    };
+    await conversation.addMessage(await checkReplyMedia(conversation, warning, log));
 
     log.debug("Sent inactivity warning");
     return true;
@@ -341,7 +344,7 @@ export async function closeInactiveConversation(
         const prompt = await promptService.getPrompt(
           "conversation/closure-message",
           {
-            conversationContext,
+            conversationContext: fenceData(conversationContext),
             languageName: languageName(customerLanguage(messages, conversation)),
           },
           { conversationId: conversation.id, organizationId },
@@ -364,7 +367,7 @@ export async function closeInactiveConversation(
       }
 
       // Add closure message
-      await conversation.addMessage({
+      const closure = {
         content: closureMessage.trim(),
         type: MessageType.BOT_AGENT,
         sender: "system",
@@ -372,7 +375,8 @@ export async function closeInactiveConversation(
           reason: "inactivity_timeout",
           inactivity_duration_ms: timeSinceLastMessage,
         },
-      });
+      };
+      await conversation.addMessage(await checkReplyMedia(conversation, closure, log));
     }
 
     // Provisionally resolved. The repository records the close and the close
@@ -467,7 +471,7 @@ export async function validateConversationClosure(
     const validationPrompt = await promptService.getPrompt(
       "conversation/closure-validation",
       {
-        transcript,
+        transcript: fenceData(transcript),
         detectedIntent,
         hasActivePlaybook,
       },
