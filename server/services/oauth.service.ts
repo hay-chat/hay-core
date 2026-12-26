@@ -4,7 +4,6 @@ import { pluginWebhookRouteRepository } from "../repositories/plugin-webhook-rou
 import { pluginManagerService } from "./plugin-manager.service";
 import crypto from "crypto";
 import type { Request, Response } from "express";
-import { authConfig } from "../config/auth.config";
 import { oauthStateService, STATE_TTL_SECONDS } from "./oauth-state.service";
 import { watchStoreConnection } from "./store-connection-events";
 import { resolveConfigWithEnv, resolveConfigForWorker } from "../lib/config-resolver";
@@ -14,7 +13,7 @@ import {
   oauthEndpointPolicy,
   type OAuthEndpointPolicy,
 } from "../lib/oauth-endpoint";
-import { getApiUrl } from "../config/env";
+import { config, getApiUrl } from "../config/env";
 import type {
   OAuthTokenData,
   OAuthManifestConfig,
@@ -57,8 +56,9 @@ const redirectUriBase = (): string =>
 function bindingCookieOptions() {
   return {
     httpOnly: true,
-    secure: authConfig.session.secure,
-    sameSite: authConfig.session.sameSite === "none" ? ("none" as const) : ("lax" as const),
+    // Read when a cookie is set, the same values the session cookie uses.
+    secure: config.domain.useSSL,
+    sameSite: config.authCookie.sameSite === "none" ? ("none" as const) : ("lax" as const),
     // Without a trailing slash, so the cookie also reaches `/oauth/callback/<pluginId>`.
     path: new URL(redirectUriBase()).pathname.replace(/\/+$/, "") || "/",
   };
