@@ -38,6 +38,7 @@ import { Document, DocumentationStatus, DocumentVisibility } from "../../entitie
 import { Organization } from "../../entities/organization.entity";
 import { Upload } from "../../entities/upload.entity";
 import { WebchatSettings } from "../../database/entities/webchat-settings.entity";
+import { rateLimitService } from "../../services/rate-limit.service";
 import { storageService } from "../../services/storage.service";
 import { User } from "../../entities/user.entity";
 import { UserOrganization } from "../../entities/user-organization.entity";
@@ -45,6 +46,7 @@ import { AuthUser } from "../../lib/auth/AuthUser";
 import { documentsRouter } from "../../routes/v1/documents";
 import { helpCenterRouter } from "../../routes/v1/help-center";
 import {
+  RELEASED_SUBDOMAIN_HOLD_DAYS,
   helpCenterService,
   verifyPreviewToken,
 } from "../../services/help-center/help-center.service";
@@ -123,6 +125,25 @@ async function createDocument(
       status: DocumentationStatus.PUBLISHED,
       visibility,
     }),
+  );
+}
+
+/** The released addresses on record, as `label:organization`, in label order. */
+async function releasedSubdomains(): Promise<string[]> {
+  const rows: Array<{ subdomain: string; organization_id: string }> = await AppDataSource.query(
+    `SELECT subdomain, organization_id FROM help_center_released_subdomains
+      WHERE organization_id = ANY($1::uuid[]) ORDER BY subdomain`,
+    [[ORG_A, ORG_B]],
+  );
+  return rows.map((row) => `${row.subdomain}:${row.organization_id}`);
+}
+
+/** Pretend the address was released that many days ago. */
+async function ageRelease(subdomain: string, days: number): Promise<void> {
+  await AppDataSource.query(
+    `UPDATE help_center_released_subdomains
+        SET released_at = now() - $2::int * interval '1 day' WHERE subdomain = $1`,
+    [subdomain, days],
   );
 }
 
@@ -205,6 +226,12 @@ async function cleanup() {
   clearHelpCenterHostCache();
   const organizationIds = [ORG_A, ORG_B];
   await AppDataSource.getRepository(HelpCenter).delete({ organizationId: In(organizationIds) });
+  // Deleting a help center releases its address; forget those, so no label stays held
+  // for a test organization in this database.
+  await AppDataSource.query(
+    `DELETE FROM help_center_released_subdomains WHERE organization_id = ANY($1::uuid[])`,
+    [organizationIds],
+  );
   await AppDataSource.getRepository(Document).delete({ organizationId: In(organizationIds) });
   const users = AppDataSource.getRepository(User);
   const rows = await users
@@ -447,6 +474,145 @@ describe("help center administration", () => {
       // Moving to another reserved label is still refused.
       expect(await codeOf(caller.update({ subdomain: "console" }))).toBe("BAD_REQUEST");
       expect((await helpCenterOf(ORG_A)).subdomain).toBe("portal");
+    });
+
+    describe("an address that was given up", () => {
+      const TAKEN = { available: false, reason: "taken" };
+
+      // These tests change addresses more often than an organization may in a day.
+      beforeEach(() => {
+        jest
+          .spyOn(rateLimitService, "checkKeyRateLimit")
+          .mockResolvedValue({ limited: false, remaining: 1, resetAt: new Date() });
+      });
+
+      it("is kept from other organizations, with the same answer as one in use", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        await createHelpCenter(ORG_B, "globex", adminB);
+        const a = await asAdminA();
+        const b = await asAdminB();
+        const inUse = await b.checkSubdomain({ subdomain: "acme" });
+
+        await a.update({ subdomain: "acme-answers" });
+        expect(await releasedSubdomains()).toEqual([`acme:${ORG_A}`]);
+
+        expect(inUse).toEqual(TAKEN);
+        expect(await b.checkSubdomain({ subdomain: "acme" })).toEqual(inUse);
+        expect(await b.checkSubdomain({ subdomain: " ACME " })).toEqual(inUse);
+        expect(await codeOf(b.update({ subdomain: "acme" }))).toBe("CONFLICT");
+        expect((await helpCenterOf(ORG_B)).subdomain).toBe("globex");
+        // Nobody serves the old address meanwhile.
+        expect((await resolveHelpCenterHost("acme.help.test")).kind).toBe("unknown");
+      });
+
+      it("cannot be used for a new help center of another organization", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        await (await asAdminA()).update({ subdomain: "acme-answers" });
+
+        const b = await asAdminB();
+        expect(
+          await codeOf(b.create({ name: "Globex", subdomain: "acme", defaultLanguage: "en" })),
+        ).toBe("CONFLICT");
+        expect(
+          await AppDataSource.getRepository(HelpCenter).countBy({ organizationId: ORG_B }),
+        ).toBe(0);
+      });
+
+      it("can be taken back at once by the organization that had it", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        const a = await asAdminA();
+        await a.update({ subdomain: "acme-answers" });
+
+        expect(await a.checkSubdomain({ subdomain: "acme" })).toEqual({ available: true });
+        expect((await a.update({ subdomain: "acme" })).subdomain).toBe("acme");
+        // Back in use, so no longer on record; the address it left now is.
+        expect(await releasedSubdomains()).toEqual([`acme-answers:${ORG_A}`]);
+        expect(await (await asAdminB()).checkSubdomain({ subdomain: "acme-answers" })).toEqual(
+          TAKEN,
+        );
+      });
+
+      it("is free for anyone once the hold is over", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        await (await asAdminA()).update({ subdomain: "acme-answers" });
+        const b = await asAdminB();
+
+        await ageRelease("acme", RELEASED_SUBDOMAIN_HOLD_DAYS - 1);
+        expect(await b.checkSubdomain({ subdomain: "acme" })).toEqual(TAKEN);
+
+        await ageRelease("acme", RELEASED_SUBDOMAIN_HOLD_DAYS + 1);
+        expect(await b.checkSubdomain({ subdomain: "acme" })).toEqual({ available: true });
+        const created = await b.create({
+          name: "Globex",
+          subdomain: "acme",
+          defaultLanguage: "en",
+        });
+        expect(created.subdomain).toBe("acme");
+        expect(await releasedSubdomains()).toEqual([]);
+        // It is Globex's now: the organization that once had it is held off like anyone else.
+        expect(await (await asAdminA()).checkSubdomain({ subdomain: "acme" })).toEqual(TAKEN);
+      });
+
+      it("stays held when the organization that had it is deleted", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        await AppDataSource.getRepository(UserOrganization).delete({ organizationId: ORG_A });
+        await purgeAuditLogs("organization_id = $1 OR original_organization_id = $1", [ORG_A]);
+        await AppDataSource.getRepository(Organization).delete({ id: ORG_A });
+
+        expect(await AppDataSource.getRepository(HelpCenter).countBy({ subdomain: "acme" })).toBe(
+          0,
+        );
+        expect(await releasedSubdomains()).toEqual([`acme:${ORG_A}`]);
+        expect(await (await asAdminB()).checkSubdomain({ subdomain: "acme" })).toEqual(TAKEN);
+      });
+
+      it("is forgotten by the daily job only after the hold", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        const a = await asAdminA();
+        await a.update({ subdomain: "acme-two" });
+        await a.update({ subdomain: "acme-three" });
+        await ageRelease("acme", RELEASED_SUBDOMAIN_HOLD_DAYS + 1);
+
+        await helpCenterService.deleteExpiredReleasedSubdomains();
+        expect(await releasedSubdomains()).toEqual([`acme-two:${ORG_A}`]);
+      });
+
+      it("does not stand in the way of the rules for reserved and malformed labels", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        // An address taken before its label was reserved, then given up.
+        await AppDataSource.getRepository(HelpCenter).update(
+          { organizationId: ORG_A },
+          { subdomain: "portal" },
+        );
+        await (await asAdminA()).update({ subdomain: "acme" });
+        expect(await releasedSubdomains()).toEqual([`portal:${ORG_A}`]);
+
+        for (const caller of [await asAdminA(), await asAdminB()]) {
+          expect(await caller.checkSubdomain({ subdomain: "portal" })).toEqual({
+            available: false,
+            reason: "reserved",
+          });
+        }
+      });
+
+      it("holds nothing back while the table's migration has not run yet", async () => {
+        await createHelpCenter(ORG_A, "acme", adminA);
+        await (await asAdminA()).update({ subdomain: "acme-answers" });
+        const query = AppDataSource.query.bind(AppDataSource);
+        jest
+          .spyOn(AppDataSource, "query")
+          .mockImplementation(((sql: string, parameters?: unknown[]) =>
+            sql.includes("help_center_released_subdomains")
+              ? Promise.reject(
+                  Object.assign(new Error("relation does not exist"), { code: "42P01" }),
+                )
+              : query(sql, parameters)) as typeof AppDataSource.query);
+
+        expect(await (await asAdminB()).checkSubdomain({ subdomain: "acme" })).toEqual({
+          available: true,
+        });
+        await expect(helpCenterService.deleteExpiredReleasedSubdomains()).resolves.toBeUndefined();
+      });
     });
 
     it("saves the hero, scheme and corner settings and refuses values that are not ours", async () => {

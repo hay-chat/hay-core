@@ -35,10 +35,16 @@ import {
 const logger = createLogger("help-center");
 
 const POSTGRES_UNIQUE_VIOLATION = "23505";
+const POSTGRES_UNDEFINED_TABLE = "42P01";
 const PREVIEW_TOKEN_TTL_SECONDS = 60 * 60;
 /** A verified domain stops routing after this many failed daily re-checks in a row. */
 const CUSTOM_DOMAIN_MAX_FAILURES = 3;
 const SUBDOMAIN_CHANGES_PER_DAY = 5;
+/**
+ * How long an address that was given up is kept from other organizations, so
+ * links to it that are still around cannot lead to someone else's site.
+ */
+export const RELEASED_SUBDOMAIN_HOLD_DAYS = 90;
 
 export interface HelpCenterActor {
   userId: string;
@@ -70,6 +76,19 @@ export interface HelpCenterCollectionView {
 
 function isUniqueViolation(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === POSTGRES_UNIQUE_VIOLATION;
+}
+
+/**
+ * Runs a statement on `help_center_released_subdomains`. Code is deployed before
+ * its migration runs, so until the table exists the statement finds nothing.
+ */
+async function queryReleasedSubdomains<Row>(sql: string, parameters: unknown[]): Promise<Row[]> {
+  try {
+    return await AppDataSource.query(sql, parameters);
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code === POSTGRES_UNDEFINED_TABLE) return [];
+    throw error;
+  }
 }
 
 /** The stored theme with defaults filled in. */
@@ -188,10 +207,43 @@ export class HelpCenterService {
       return { available: false, reason: "reserved" };
     }
     const existing = await this.helpCenters.findOne({ where: { subdomain } });
-    if (existing && existing.organizationId !== organizationId) {
+    if (existing) {
+      return existing.organizationId === organizationId
+        ? { available: true }
+        : { available: false, reason: "taken" };
+    }
+    // Given up by another organization not long ago: the same answer as an address in
+    // use, so the reply does not tell who had it or when.
+    if (await this.isHeldForAnotherOrganization(subdomain, organizationId)) {
       return { available: false, reason: "taken" };
     }
     return { available: true };
+  }
+
+  /**
+   * True while an address another organization gave up is still kept for it
+   * (RELEASED_SUBDOMAIN_HOLD_DAYS). The organization that had it is never held off.
+   */
+  private async isHeldForAnotherOrganization(
+    subdomain: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    const rows = await queryReleasedSubdomains(
+      `SELECT 1 FROM help_center_released_subdomains
+        WHERE subdomain = $1 AND organization_id <> $2
+          AND released_at > now() - $3::int * interval '1 day'`,
+      [subdomain, organizationId, RELEASED_SUBDOMAIN_HOLD_DAYS],
+    );
+    return rows.length > 0;
+  }
+
+  /** Daily job: forget the released addresses whose hold is over. */
+  async deleteExpiredReleasedSubdomains(): Promise<void> {
+    await queryReleasedSubdomains(
+      `DELETE FROM help_center_released_subdomains
+        WHERE released_at <= now() - $1::int * interval '1 day'`,
+      [RELEASED_SUBDOMAIN_HOLD_DAYS],
+    );
   }
 
   private async assertSubdomainFree(input: string, organizationId: string): Promise<string> {
