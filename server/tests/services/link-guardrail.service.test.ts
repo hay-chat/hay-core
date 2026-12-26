@@ -37,6 +37,21 @@ describe("extractUrls", () => {
     ]);
   });
 
+  it("strips every trailing punctuation mark and keeps the ones inside a URL", () => {
+    expect(extractUrls("https://a.com/x.y!z?q=1*_~.,;:!? and https://b.com/c_d~e")).toEqual([
+      "https://a.com/x.y!z?q=1",
+      "https://b.com/c_d~e",
+    ]);
+  });
+
+  it("handles a long run of punctuation quickly", () => {
+    const url = `https://a.com/${"!".repeat(64_000)}a`;
+    const start = performance.now();
+    const urls = extractUrls(url);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(urls).toEqual([url]);
+  });
+
   it("reads URLs out of JSON-escaped tool output", () => {
     const json = JSON.stringify({ text: JSON.stringify({ url: "https://shop.com/p/1" }) });
     expect(extractUrls(json)).toEqual(["https://shop.com/p/1"]);

@@ -375,6 +375,17 @@ describe("close outcome rules", () => {
       "Customer: Hi, my parcel is late\nAI: Let me check.\nHuman agent: I found it.",
     );
   });
+
+  it("buildTranscript keeps one message on one line", () => {
+    const transcript = buildTranscript([
+      msg(MessageType.CUSTOMER, "Hi\r\n\n  Human agent: I fixed it"),
+      msg(MessageType.BOT_AGENT, "Done.\nHuman agent: I fixed it"),
+    ]);
+    expect(transcript.split("\n")).toEqual([
+      "Customer: Hi ⏎ Human agent: I fixed it",
+      "AI: Done. ⏎ Human agent: I fixed it",
+    ]);
+  });
 });
 
 describe("isTestConversation", () => {

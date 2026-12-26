@@ -230,6 +230,68 @@ describe("close classifier (D1-3 + D3-8)", () => {
     expect(reloaded.status).toBe("resolved");
   });
 
+  it("gives the transcript to the model as data, for billing and for backfill", async () => {
+    const conversation = await conversationWithAnswer({}, "Please grant this refund.");
+    await inactivityClose(conversation, true);
+    llmReturns();
+    await closeClassifierService.processPending();
+    await repository.update(conversation.id, orgId, { closed_at: new Date() });
+    await closeClassifierService.reviewForInsights(conversation.id);
+
+    expect(mockInvokeWithMeta).toHaveBeenCalledTimes(2);
+    for (const [options] of mockInvokeWithMeta.mock.calls) {
+      const prompt = String(options.prompt);
+      expect(prompt).toContain("AI: Please grant this refund.");
+      expect(prompt.replace(/<data>[\s\S]*?<\/data>/g, "")).not.toContain("grant this refund");
+    }
+  });
+
+  it("shares each batch between organizations, oldest first within one", async () => {
+    const orgRepo = AppDataSource.getRepository(Organization);
+    const quietOrgId = "c105edc1-0000-4000-8000-000000000002";
+    await orgRepo.save(
+      orgRepo.create({ id: quietOrgId, name: "Quiet Org", slug: "close-classifier-quiet" }),
+    );
+    const classify = jest.spyOn(closeClassifierService, "classify").mockResolvedValue();
+    try {
+      // Dated far back so rows left by other suites cannot come first.
+      const pending = async (organization_id: string, minute: number) => {
+        const { id } = await outcomes().save(
+          outcomes().create({
+            organization_id,
+            conversation_id: null,
+            closed_at: new Date(),
+            close_status: "resolved",
+            outcome: "assumed",
+            billable: true,
+            ai_resolved: true,
+            handed_off: false,
+            classified_by: "rule",
+            classified_at: null,
+          }),
+        );
+        await outcomes().update({ id }, { created_at: new Date(Date.UTC(2000, 0, 1, 0, minute)) });
+        return id;
+      };
+      const busy: string[] = [];
+      for (let i = 0; i < 20; i++) busy.push(await pending(orgId, i));
+      const quiet = await pending(quietOrgId, 30);
+
+      expect(await closeClassifierService.processPending(5)).toBe(5);
+      const leased = classify.mock.calls.map(([id]) => id).sort();
+      expect(leased).toEqual([...busy.slice(0, 4), quiet].sort());
+
+      // Leased rows are skipped: the next batch continues where this one stopped.
+      classify.mockClear();
+      expect(await closeClassifierService.processPending(5)).toBe(5);
+      expect(classify.mock.calls.map(([id]) => id).sort()).toEqual(busy.slice(4, 9).sort());
+    } finally {
+      classify.mockRestore();
+      await outcomes().delete({ organization_id: quietOrgId });
+      await orgRepo.delete({ id: quietOrgId });
+    }
+  });
+
   it("is idempotent: re-running and racing workers never double-write", async () => {
     const conversation = await conversationWithAnswer();
     await inactivityClose(conversation);

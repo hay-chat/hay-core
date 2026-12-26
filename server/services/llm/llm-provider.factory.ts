@@ -6,8 +6,10 @@
  * Mirrors the git-connection provider registry.
  *
  * - No orgId (OSS / system tasks) → the env default bundle (today's exact behavior).
- * - orgId with `settings.llm` → that org's configured chat provider; BYO keys are
- *   decrypted here and never persisted/logged.
+ * - orgId with `settings.llm` and its own key → that org's configured chat provider;
+ *   BYO keys are decrypted here and never persisted/logged.
+ * - orgId with `settings.llm` and no key → the default bundle, with the org's tier
+ *   choice kept only where it names a model the operator already runs.
  * - Embeddings are ALWAYS managed (env/Hay key, OpenAI-compatible) regardless of the
  *   org's chat provider — Anthropic/Grok have no embeddings, and the pgvector column
  *   is pinned to one dimension.
@@ -25,14 +27,14 @@ import { config } from "@server/config/env";
 import { createLogger } from "@server/lib/logger";
 import { decryptValue } from "@server/lib/auth/utils/encryption";
 import { organizationRepository } from "@server/repositories/organization.repository";
-import { ssrfPinnedFetch } from "@server/utils/ssrf";
+import { cappedPinnedFetch } from "@server/utils/capped-fetch";
 import {
   OpenAICompatibleProvider,
   OPENAI_COMPATIBLE_CAPABILITIES,
 } from "./openai-compatible.provider";
 import { AnthropicChatProvider } from "./anthropic.provider";
 import { GeminiChatProvider } from "./gemini.provider";
-import { EU_TIERS, PROVIDER_TIER_DEFAULTS } from "./tier-maps";
+import { EU_TIERS, PROVIDER_TIER_DEFAULTS, managedTiers } from "./tier-maps";
 import { assertOrgChatEndpoint } from "./org-chat-endpoint";
 import {
   AiRegionUnavailableError,
@@ -50,12 +52,23 @@ import type {
 
 const logger = createLogger("llm-factory");
 
+const TIERS = ["hard", "medium", "easy"] as const;
+
+/**
+ * Ceiling on one response from an organization's own endpoint. Streamed replies go
+ * through the same fetch, so this is well above the largest legitimate reply.
+ */
+export const TENANT_LLM_MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+const tenantEndpointFetch = cappedPinnedFetch(TENANT_LLM_MAX_RESPONSE_BYTES);
+
 export interface ResolvedLlmBundle {
   chat: ChatProvider;
   embedding: EmbeddingProvider;
   tiers: TierModelMap;
   /** Where this bundle's calls are processed. Emitted on every usage event. */
   region: AiRegion;
+  /** True on the operator's endpoints (default and EU); false on an organization's own. */
+  managed: boolean;
 }
 
 /** A managed OpenAI endpoint (key + base URL) for SDK calls outside the bundle, e.g. audio. */
@@ -165,6 +178,7 @@ class LLMProviderFactory {
         embedding,
         tiers: PROVIDER_TIER_DEFAULTS["openai-compatible"],
         region: "default",
+        managed: true,
       };
     }
     return this.defaultBundle;
@@ -186,7 +200,13 @@ class LLMProviderFactory {
         capabilities: OPENAI_COMPATIBLE_CAPABILITIES.openai,
         embeddingDimensions: config.openai.models.embedding.dimensions,
       });
-      this.euBundle = { chat: provider, embedding: provider, tiers: EU_TIERS, region: "eu" };
+      this.euBundle = {
+        chat: provider,
+        embedding: provider,
+        tiers: EU_TIERS,
+        region: "eu",
+        managed: true,
+      };
     }
     return this.euBundle;
   }
@@ -215,29 +235,45 @@ class LLMProviderFactory {
     const llm: OrgLlmConfig | undefined = org?.settings?.llm;
     if (!llm) return this.getDefaultBundle();
 
+    const { provider, apiKeyEncrypted, baseUrl } = llm.chat;
+    assertOrgChatEndpoint({ provider, baseUrl, hasOwnKey: !!apiKeyEncrypted });
+
+    // No key of its own: the default bundle (endpoint, key and models the operator runs).
+    if (!apiKeyEncrypted) {
+      const base = this.getDefaultBundle();
+      const tiers = managedTiers(llm.chat.tiers);
+      const stored = llm.chat.tiers;
+      if (stored && TIERS.some((tier) => stored[tier] !== tiers[tier])) {
+        logger.warn(
+          { organizationId, stored, tiers },
+          "Stored models are not included on the managed key; using the default tier models",
+        );
+      }
+      return TIERS.every((tier) => tiers[tier] === base.tiers[tier]) ? base : { ...base, tiers };
+    }
+
     return {
-      chat: this.buildChatProvider(llm),
+      chat: this.buildChatProvider(llm.chat, apiKeyEncrypted),
       embedding: this.buildManagedEmbeddingProvider(),
-      tiers: llm.chat.tiers ?? PROVIDER_TIER_DEFAULTS[llm.chat.provider],
+      tiers: llm.chat.tiers ?? PROVIDER_TIER_DEFAULTS[provider],
       region: "default",
+      managed: false,
     };
   }
 
-  private buildChatProvider(llm: OrgLlmConfig): ChatProvider {
-    const { provider, apiKeyEncrypted, baseUrl, vendor } = llm.chat;
-    assertOrgChatEndpoint({ provider, baseUrl, hasOwnKey: !!apiKeyEncrypted });
-    const tenantFetch = baseUrl ? ssrfPinnedFetch : undefined;
-    // BYO key decrypted only here; the env/Hay key only reaches the managed endpoint.
-    const apiKey = apiKeyEncrypted ? decryptValue(apiKeyEncrypted) : config.openai.apiKey;
+  /** An organization's own endpoint; the key is decrypted only here. */
+  private buildChatProvider(chat: OrgLlmConfig["chat"], apiKeyEncrypted: string): ChatProvider {
+    const { provider, baseUrl, vendor } = chat;
+    const tenantFetch = baseUrl ? tenantEndpointFetch : undefined;
+    const apiKey = decryptValue(apiKeyEncrypted);
 
     switch (provider) {
       case "openai-compatible":
         return new OpenAICompatibleProvider({
           id: "openai-compatible",
           apiKey,
-          // The managed key belongs to OPENAI_BASE_URL's project; a BYO key without a
-          // base URL talks to api.openai.com.
-          baseURL: baseUrl || (apiKeyEncrypted ? undefined : config.openai.baseUrl || undefined),
+          // Without a base URL the organization's key talks to api.openai.com.
+          baseURL: baseUrl,
           capabilities: OPENAI_COMPATIBLE_CAPABILITIES[vendor ?? "openai"],
           fetch: tenantFetch,
         });

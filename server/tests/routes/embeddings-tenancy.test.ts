@@ -1,8 +1,8 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 
 /**
- * embeddings router: needs document permissions, only links chunks to the
- * caller's own documents, and bounds what one call may embed. Retrieval takes
+ * embeddings router: needs document permissions, offers no document-less writes,
+ * and stops searching once the organization's AI budget is spent. Retrieval takes
  * the document from the row's document_id column, not from chunk metadata.
  */
 
@@ -34,10 +34,9 @@ jest.mock("@server/services/llm/llm-provider.factory", () => ({
 }));
 jest.mock("@server/services/llm/usage-sink", () => ({ emitUsage: () => undefined }));
 
-const mockDocumentFind =
-  jest.fn<(id: string, orgId: string) => Promise<Record<string, unknown> | null>>();
-jest.mock("@server/repositories/document.repository", () => ({
-  documentRepository: { findByIdAndOrganization: mockDocumentFind },
+const mockOverBudget = jest.fn<(orgId: string) => Promise<boolean>>();
+jest.mock("@server/services/llm/org-usage-budget", () => ({
+  isOrgOverBudget: mockOverBudget,
 }));
 
 import { embeddingsRouter } from "@server/routes/v1/embeddings";
@@ -69,35 +68,25 @@ describe("embeddings router", () => {
     mockQuery.mockResolvedValue([{ id: "e1" }]);
   });
 
-  it("a viewer cannot add embeddings", async () => {
-    await expect(callerAs("viewer").add({ content: "x" })).rejects.toMatchObject({
-      code: "FORBIDDEN",
+  it("offers no procedure that writes or removes chunks directly", () => {
+    const procedures = Object.keys(embeddingsRouter._def.procedures);
+    expect(procedures).not.toContain("add");
+    expect(procedures).not.toContain("deleteByDocument");
+  });
+
+  it("refuses a search once the AI budget is spent, before embedding the query", async () => {
+    mockOverBudget.mockResolvedValue(true);
+    await expect(callerAs("member").search({ query: "q" })).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "AI_BUDGET_REACHED",
     });
+    expect(mockOverBudget).toHaveBeenCalledWith(ORG_ID);
+    expect(mockEmbed).not.toHaveBeenCalled();
   });
 
-  it("refuses a document from another organization", async () => {
-    mockDocumentFind.mockResolvedValue(null);
-    await expect(
-      callerAs("member").add({ content: "x", documentId: DOC_ID }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    expect(mockDocumentFind).toHaveBeenCalledWith(DOC_ID, ORG_ID);
-    expect(mockQuery).not.toHaveBeenCalled();
-  });
-
-  it("links chunks to a document of the caller's organization", async () => {
-    mockDocumentFind.mockResolvedValue({ id: DOC_ID });
-    await callerAs("member").add({ content: "x", documentId: DOC_ID });
-    expect(mockQuery).toHaveBeenCalledWith(
-      expect.stringContaining("INSERT INTO embeddings"),
-      expect.arrayContaining([ORG_ID, DOC_ID]),
-    );
-  });
-
-  it("bounds the number of chunks", async () => {
-    const chunks = Array.from({ length: 101 }, () => ({ content: "x" }));
-    await expect(callerAs("member").add({ content: "x", chunks })).rejects.toMatchObject({
-      code: "BAD_REQUEST",
-    });
+  it("searches while the organization is within budget", async () => {
+    mockOverBudget.mockResolvedValue(false);
+    await expect(callerAs("member").search({ query: "q" })).resolves.toMatchObject({ count: 1 });
   });
 });
 

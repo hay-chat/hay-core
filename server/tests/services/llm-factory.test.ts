@@ -32,8 +32,16 @@ jest.mock("@server/lib/logger", () => ({
   createLogger: () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
 }));
 
-import { llmProviderFactory } from "../../services/llm/llm-provider.factory";
-import { ssrfPinnedFetch } from "../../utils/ssrf";
+const cappedFetch = jest.fn() as unknown as typeof fetch;
+const cappedPinnedFetch = jest.fn((_maxBytes: number) => cappedFetch);
+jest.mock("@server/utils/capped-fetch", () => ({
+  cappedPinnedFetch: (maxBytes: number) => cappedPinnedFetch(maxBytes),
+}));
+
+import {
+  llmProviderFactory,
+  TENANT_LLM_MAX_RESPONSE_BYTES,
+} from "../../services/llm/llm-provider.factory";
 
 function orgWithLlm(llm: OrgLlmConfig) {
   return { settings: { llm } };
@@ -62,6 +70,43 @@ describe("LLMProviderFactory.forOrganization", () => {
     expect(bundle.tiers).toEqual(PROVIDER_TIER_DEFAULTS["openai-compatible"]);
   });
 
+  describe("organization on the included key", () => {
+    const defaults = PROVIDER_TIER_DEFAULTS["openai-compatible"];
+    const keyless = (tiers: OrgLlmConfig["chat"]["tiers"]) =>
+      orgWithLlm({
+        chat: { provider: "openai-compatible", tiers },
+        embedding: { provider: "openai-compatible", model: "text-embedding-3-small" },
+      });
+
+    it("serves the default tiers when the stored models are not included ones", async () => {
+      findById.mockResolvedValue(keyless({ easy: "o1", medium: "o1", hard: "o1" }));
+      const bundle = await llmProviderFactory.forOrganization("org-keyless-other");
+      expect(bundle.tiers).toEqual(defaults);
+      expect(bundle.managed).toBe(true);
+      await expect(llmProviderFactory.usesManagedDefault("org-keyless-other")).resolves.toBe(true);
+    });
+
+    it("keeps a stored choice among the included models, on the default endpoint", async () => {
+      const tiers = { easy: defaults.hard, medium: defaults.hard, hard: defaults.hard };
+      findById.mockResolvedValue(keyless(tiers));
+      const base = await llmProviderFactory.forOrganization();
+      const bundle = await llmProviderFactory.forOrganization("org-keyless-included");
+      expect(bundle.tiers).toEqual(tiers);
+      expect(bundle.chat).toBe(base.chat);
+      expect(bundle.managed).toBe(true);
+    });
+
+    it("replaces only the tiers that are not included", async () => {
+      findById.mockResolvedValue(keyless({ easy: defaults.hard, medium: "o1", hard: "gpt-4" }));
+      const bundle = await llmProviderFactory.forOrganization("org-keyless-mixed");
+      expect(bundle.tiers).toEqual({
+        easy: defaults.hard,
+        medium: defaults.medium,
+        hard: defaults.hard,
+      });
+    });
+  });
+
   it("builds a BYO openai-compatible provider, decrypting the key inside the factory", async () => {
     findById.mockResolvedValue(
       orgWithLlm({
@@ -87,7 +132,7 @@ describe("LLMProviderFactory.forOrganization", () => {
     );
   });
 
-  it("connects to an org's base URL through the address-checking fetch", async () => {
+  it("connects to an org's base URL through the address-checking, size-capped fetch", async () => {
     findById.mockResolvedValue(
       orgWithLlm({
         chat: {
@@ -103,9 +148,11 @@ describe("LLMProviderFactory.forOrganization", () => {
     expect(openaiCtor).toHaveBeenCalledWith(
       expect.objectContaining({
         baseURL: "https://llm.example.com/v1",
-        fetch: ssrfPinnedFetch,
+        fetch: cappedFetch,
       }),
     );
+    expect(cappedPinnedFetch).toHaveBeenCalledWith(TENANT_LLM_MAX_RESPONSE_BYTES);
+    expect(TENANT_LLM_MAX_RESPONSE_BYTES).toBe(10 * 1024 * 1024);
   });
 
   it.each([

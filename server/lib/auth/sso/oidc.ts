@@ -1,7 +1,7 @@
 import * as crypto from "crypto";
 import * as jwt from "jsonwebtoken";
 import { config } from "@server/config/env";
-import { safeFetch } from "@server/utils/ssrf";
+import { readBodyCapped, safeFetch } from "@server/utils/ssrf";
 
 /**
  * OpenID Connect authorization code flow with PKCE, for a provider an
@@ -68,6 +68,9 @@ export function normalizeIssuer(issuer: string): string {
   return issuer.trim().replace(/\/+$/, "");
 }
 
+/** Asks for uncompressed JSON, so the size limit applies to what is actually sent. */
+const JSON_HEADERS = { accept: "application/json", "accept-encoding": "identity" };
+
 /** Providers are reached over https; plain http only where private hosts are allowed on purpose. */
 export function assertAcceptableProviderUrl(raw: string): URL {
   let url: URL;
@@ -100,10 +103,7 @@ async function request(url: string, init: RequestInit): Promise<Response> {
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
-  const declared = Number(response.headers.get("content-length") ?? 0);
-  if (declared > MAX_RESPONSE_BYTES) throw new Error("Response is too large");
-  const text = await response.text();
-  if (text.length > MAX_RESPONSE_BYTES) throw new Error("Response is too large");
+  const text = (await readBodyCapped(response, MAX_RESPONSE_BYTES)).toString("utf8");
   const parsed: unknown = JSON.parse(text);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error("Response is not a JSON object");
@@ -123,7 +123,7 @@ export async function discoverProvider(issuer: string): Promise<ProviderMetadata
   const expected = normalizeIssuer(issuer);
   try {
     const response = await request(`${expected}/.well-known/openid-configuration`, {
-      headers: { accept: "application/json" },
+      headers: JSON_HEADERS,
     });
     if (!response.ok)
       throw new OidcError("discovery_failed", `Discovery answered ${response.status}`);
@@ -193,7 +193,7 @@ export async function exchangeCode(params: {
     const response = await request(params.provider.tokenEndpoint, {
       method: "POST",
       headers: {
-        accept: "application/json",
+        ...JSON_HEADERS,
         "content-type": "application/x-www-form-urlencoded",
         authorization: `Basic ${basic}`,
       },
@@ -220,7 +220,7 @@ export async function exchangeCode(params: {
 
 async function fetchSigningKeys(jwksUri: string): Promise<crypto.webcrypto.JsonWebKey[]> {
   try {
-    const response = await request(jwksUri, { headers: { accept: "application/json" } });
+    const response = await request(jwksUri, { headers: JSON_HEADERS });
     if (!response.ok) throw new Error(`JWKS answered ${response.status}`);
     const body = await readJson(response);
     if (!Array.isArray(body.keys)) throw new Error("JWKS has no keys");

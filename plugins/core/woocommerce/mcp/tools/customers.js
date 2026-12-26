@@ -8,21 +8,23 @@
 
 const { z } = require("zod");
 const { wcApi, wcList } = require("../lib/client");
-const { callerIdentity, lookupFor, verifiedEmail } = require("@hay/plugin-sdk/identity");
+const {
+  callerIdentity,
+  lookupFor,
+  phoneKey,
+  samePhone,
+  verifiedEmail,
+} = require("@hay/plugin-sdk/identity");
 const { ok, fail, toolError } = require("../lib/format");
 const { summarizeOrder } = require("../lib/orders");
 
 const sameEmail = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
-const digits = (s) => String(s || "").replace(/\D/g, "");
-/** The part of a phone number that survives formatting differences. */
-const phoneKey = (phone) => digits(phone).slice(-8);
 
 /** Orders whose billing email/phone actually matches (search is fuzzy). */
 function filterOrders(orders, { email, phone }) {
-  const key = phoneKey(phone);
   return orders.filter((o) => {
     if (email && sameEmail(o.billing?.email, email)) return true;
-    if (key && digits(o.billing?.phone).endsWith(key)) return true;
+    if (phone && samePhone(o.billing?.phone, phone)) return true;
     return false;
   });
 }

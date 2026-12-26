@@ -3,6 +3,7 @@ import { Message, MessageType } from "@server/database/entities/message.entity";
 import { config } from "@server/config/env";
 import { createLogger } from "@server/lib/logger";
 import { llmProviderFactory } from "@server/services/llm/llm-provider.factory";
+import { currentTurnSignal } from "@server/services/llm/turn-deadline";
 import { emitUsage } from "@server/services/llm/usage-sink";
 import { modelFlags } from "@server/services/llm/model-catalog";
 import { describeAttachmentsForAgent } from "@server/services/media-analysis/agent-view";
@@ -49,6 +50,35 @@ const logger = createLogger("llm");
 /** One extra attempt for a non-streaming chat call that hung or hit an overloaded vendor. */
 const CHAT_ATTEMPTS = 2;
 const CHAT_RETRY_DELAY_MS = 1000;
+const CHAT_TIMEOUT_MS = 30000;
+
+type LlmBundle = Awaited<ReturnType<typeof llmProviderFactory.forOrganization>>;
+
+interface ChatLimits {
+  attempts: number;
+  timeoutMs: number;
+  /** Whether a call that ran into our timeout is tried again. */
+  retryTimeouts: boolean;
+}
+
+/**
+ * Attempts and per-call timeout of a non-streaming chat call. An organization's own
+ * endpoint is tried again when the vendor answers that it is busy, but not after it
+ * hung past the timeout, so a slow one cannot hold a worker slot twice as long.
+ */
+function chatLimits(bundle: LlmBundle): ChatLimits {
+  return bundle.managed
+    ? { attempts: CHAT_ATTEMPTS, timeoutMs: CHAT_TIMEOUT_MS, retryTimeouts: true }
+    : {
+        attempts: CHAT_ATTEMPTS,
+        timeoutMs: config.llm.ownEndpointTimeoutMs,
+        retryTimeouts: false,
+      };
+}
+
+/** A vendor's own answer (an HTTP status), as opposed to a call we gave up on. */
+const isVendorAnswer = (error: unknown): boolean =>
+  typeof (error as { status?: unknown } | null)?.status === "number";
 
 /**
  * Provider failures worth another attempt: a call that hung past our timeout, or
@@ -119,7 +149,7 @@ function systemNoteForModel(message: Message): string {
 export class LLMService {
   /** Resolve the org's provider bundle and build the provider-neutral request. */
   private async resolveChat(options: ChatOptions): Promise<{
-    bundle: Awaited<ReturnType<typeof llmProviderFactory.forOrganization>>;
+    bundle: LlmBundle;
     request: ChatRequest;
     organizationId?: string;
     tier: ModelTier;
@@ -139,6 +169,8 @@ export class LLMService {
 
     const bundle = await llmProviderFactory.forOrganization(organizationId);
     const resolvedModel = model ?? bundle.tiers[tier];
+    // Inside a queued turn, every call also ends at the turn's deadline.
+    const turnSignal = currentTurnSignal();
 
     const request: ChatRequest = {
       model: resolvedModel,
@@ -146,7 +178,7 @@ export class LLMService {
       temperature,
       maxTokens: max_tokens,
       flags: modelFlags(resolvedModel),
-      signal,
+      signal: signal && turnSignal ? AbortSignal.any([signal, turnSignal]) : (signal ?? turnSignal),
       ...(jsonSchema && {
         structured: {
           schema: jsonSchema as Record<string, unknown>,
@@ -185,7 +217,7 @@ export class LLMService {
           .catch(() => undefined);
         return streamResponse.stream as T;
       } catch (error) {
-        throw this.wrapError(error, "chat response");
+        throw this.turnDeadlineError() ?? this.wrapError(error, "chat response");
       }
     }
 
@@ -204,8 +236,9 @@ export class LLMService {
     let result: ChatResult;
     let repaired: boolean;
     try {
-      const first = await this.chatWithRetry(bundle.chat, request);
-      result = await this.coerceStructured(bundle.chat, request, first);
+      const limits = chatLimits(bundle);
+      const first = await this.chatWithRetry(bundle.chat, request, limits);
+      result = await this.coerceStructured(bundle.chat, request, first, limits.timeoutMs);
       repaired = result !== first;
     } catch (error) {
       logger.warn(
@@ -213,7 +246,7 @@ export class LLMService {
         "LLM chat failed",
       );
       if (error instanceof StructuredOutputError) throw error;
-      throw this.wrapError(error, "chat response");
+      throw this.turnDeadlineError() ?? this.wrapError(error, "chat response");
     }
 
     emitUsage({
@@ -264,6 +297,7 @@ export class LLMService {
     provider: ChatProvider,
     request: ChatRequest,
     result: ChatResult,
+    timeoutMs: number,
   ): Promise<ChatResult> {
     if (!request.structured) return result;
     const name = request.structured.name ?? "structured_response";
@@ -295,7 +329,7 @@ export class LLMService {
       ...request,
       messages: buildRepairMessages(request.messages, result.content, first.errors),
     };
-    const repaired = await this.runWithTimeout(30000, repairReq, (req) => provider.chat(req));
+    const repaired = await this.runWithTimeout(timeoutMs, repairReq, (req) => provider.chat(req));
     const summedUsage = sumUsage(result.usage, repaired.usage);
 
     const second = validateJsonString(schema, repaired.content);
@@ -344,17 +378,24 @@ export class LLMService {
     }
   }
 
-  private async chatWithRetry(provider: ChatProvider, request: ChatRequest): Promise<ChatResult> {
+  private async chatWithRetry(
+    provider: ChatProvider,
+    request: ChatRequest,
+    { attempts, timeoutMs, retryTimeouts }: ChatLimits,
+  ): Promise<ChatResult> {
     for (let attempt = 1; ; attempt++) {
       try {
         return await withSpan(
           "llm chat",
           { "llm.provider": provider.id, "llm.model": request.model, "llm.operation": "chat" },
-          () => this.runWithTimeout(30000, request, (req) => provider.chat(req)),
+          () => this.runWithTimeout(timeoutMs, request, (req) => provider.chat(req)),
         );
       } catch (error) {
         const retry =
-          attempt < CHAT_ATTEMPTS && !request.signal?.aborted && isTransientLlmError(error);
+          attempt < attempts &&
+          !request.signal?.aborted &&
+          isTransientLlmError(error) &&
+          (retryTimeouts || isVendorAnswer(error));
         if (!retry) throw error;
         logger.warn(
           { err: error, attempt, model: request.model },
@@ -363,6 +404,14 @@ export class LLMService {
         await new Promise((resolve) => setTimeout(resolve, CHAT_RETRY_DELAY_MS));
       }
     }
+  }
+
+  /** The reason a call failed when the turn it belongs to has passed its deadline. */
+  private turnDeadlineError(): Error | undefined {
+    const turnSignal = currentTurnSignal();
+    return turnSignal?.aborted && turnSignal.reason instanceof Error
+      ? turnSignal.reason
+      : undefined;
   }
 
   private wrapError(error: unknown, what: string, timeoutLabel = "LLM provider timeout"): Error {

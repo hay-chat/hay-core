@@ -33,6 +33,7 @@ import { AppDataSource } from "@server/database/data-source";
 import { createLogger } from "@server/lib/logger";
 import { LLMService } from "@server/services/core/llm.service";
 import { PromptService } from "@server/services/prompt.service";
+import { fenceData } from "@server/services/core/prompt-data";
 import { redactInsightText } from "@server/services/close-classification/close-classifier.service";
 import { insightRunsService } from "./insight-runs.service";
 import {
@@ -48,6 +49,7 @@ const CANDIDATE_LOOKBACK_DAYS = 90;
 const MAX_SNIPPETS = 10;
 const MAX_PARAPHRASES = 5;
 const MAX_NAMING_MEMBERS = 15;
+const COSINE_CALLS_PER_SLICE = 5000;
 
 // ─── Pure helpers (unit-tested) ─────────────────────────────────────────────
 
@@ -74,6 +76,19 @@ export function cosine(a: number[], b: number[]): number {
   }
   if (na === 0 || nb === 0) return 0;
   return dot / Math.sqrt(na * nb);
+}
+
+/**
+ * For long in-memory passes: call after each comparison and await the result
+ * when there is one, so the event loop gets a turn every
+ * COSINE_CALLS_PER_SLICE comparisons and the API process keeps serving.
+ */
+function eventLoopYielder(): () => Promise<void> | null {
+  let calls = 0;
+  return () =>
+    ++calls % COSINE_CALLS_PER_SLICE === 0
+      ? new Promise<void>((resolve) => setImmediate(resolve))
+      : null;
 }
 
 /** Mean of two weighted centroids (sizes are the weights). */
@@ -117,12 +132,13 @@ export interface Assignment {
  * Step 1: assign issues to clusters (mutates `clusters`, appends new ones).
  * Joins need the same polarity; the best match above `joinThreshold` wins.
  */
-export function assignIssues(
+export async function assignIssues(
   issues: WorkingIssue[],
   clusters: WorkingCluster[],
   joinThreshold: number,
   newKey: () => string,
-): Assignment[] {
+): Promise<Assignment[]> {
+  const breathe = eventLoopYielder();
   const assignments: Assignment[] = [];
   for (const issue of issues) {
     let best: WorkingCluster | null = null;
@@ -130,6 +146,8 @@ export function assignIssues(
     for (const cluster of clusters) {
       if (cluster.mergedInto || cluster.polarity !== issue.polarity) continue;
       const sim = cosine(issue.vector, cluster.centroid);
+      const pause = breathe();
+      if (pause) await pause;
       if (sim > bestSim) {
         bestSim = sim;
         best = cluster;
@@ -166,39 +184,81 @@ export interface Merge {
 /**
  * Step 2: merge clusters with the same signature above `mergeThreshold`,
  * the smaller into the larger, until no pair qualifies (mutates `clusters`).
+ * The most similar pair goes first; a tie goes to the earliest pair in list
+ * order. Each row remembers its best later partner, so a merge only rescans
+ * the rows it affected.
  */
-export function mergeClusters(clusters: WorkingCluster[], mergeThreshold: number): Merge[] {
+export async function mergeClusters(
+  clusters: WorkingCluster[],
+  mergeThreshold: number,
+): Promise<Merge[]> {
   const merges: Merge[] = [];
-  let merged = true;
-  while (merged) {
-    merged = false;
-    let bestPair: [WorkingCluster, WorkingCluster, number] | null = null;
-    const live = clusters.filter((c) => !c.mergedInto);
-    for (let i = 0; i < live.length; i++) {
-      for (let j = i + 1; j < live.length; j++) {
-        const a = live[i];
-        const b = live[j];
-        if (signatureOf(a.polarity, a.actionType) !== signatureOf(b.polarity, b.actionType)) {
-          continue;
-        }
-        const sim = cosine(a.centroid, b.centroid);
-        if (sim >= mergeThreshold && (!bestPair || sim > bestPair[2])) bestPair = [a, b, sim];
+  const breathe = eventLoopYielder();
+  const signatures = clusters.map((c) => signatureOf(c.polarity, c.actionType));
+  // bestPartner[i]: the most similar live cluster after i, or -1 when none qualifies.
+  const bestPartner = clusters.map(() => -1);
+  const bestSimilarity = clusters.map(() => 0);
+  const comparable = (i: number, j: number) =>
+    !clusters[j].mergedInto && signatures[i] === signatures[j];
+
+  const offer = async (i: number, j: number): Promise<void> => {
+    const sim = cosine(clusters[i].centroid, clusters[j].centroid);
+    const pause = breathe();
+    if (pause) await pause;
+    if (
+      sim >= mergeThreshold &&
+      (bestPartner[i] === -1 ||
+        sim > bestSimilarity[i] ||
+        (sim === bestSimilarity[i] && j < bestPartner[i]))
+    ) {
+      bestPartner[i] = j;
+      bestSimilarity[i] = sim;
+    }
+  };
+  const scanRow = async (i: number): Promise<void> => {
+    bestPartner[i] = -1;
+    for (let j = i + 1; j < clusters.length; j++) {
+      if (comparable(i, j)) await offer(i, j);
+    }
+  };
+
+  for (let i = 0; i < clusters.length; i++) {
+    if (!clusters[i].mergedInto) await scanRow(i);
+  }
+
+  for (;;) {
+    let first = -1;
+    for (let i = 0; i < clusters.length; i++) {
+      if (bestPartner[i] !== -1 && (first === -1 || bestSimilarity[i] > bestSimilarity[first])) {
+        first = i;
       }
     }
-    if (bestPair) {
-      const [a, b, sim] = bestPair;
-      // Keep the larger; on a tie keep the one that already exists in the DB.
-      const keepA = a.size > b.size || (a.size === b.size && (a.id !== null || b.id === null));
-      const into = keepA ? a : b;
-      const from = keepA ? b : a;
-      into.centroid = mergeCentroids(into.centroid, into.size, from.centroid, from.size);
-      into.size += from.size;
-      from.mergedInto = into.key;
-      merges.push({ fromKey: from.key, intoKey: into.key, similarity: sim });
-      merged = true;
+    if (first === -1) return merges;
+
+    const second = bestPartner[first];
+    const similarity = bestSimilarity[first];
+    const a = clusters[first];
+    const b = clusters[second];
+    // Keep the larger; on a tie keep the one that already exists in the DB.
+    const keepA = a.size > b.size || (a.size === b.size && (a.id !== null || b.id === null));
+    const into = keepA ? a : b;
+    const from = keepA ? b : a;
+    into.centroid = mergeCentroids(into.centroid, into.size, from.centroid, from.size);
+    into.size += from.size;
+    from.mergedInto = into.key;
+    merges.push({ fromKey: from.key, intoKey: into.key, similarity });
+
+    // Only pairs involving `into` (moved) or `from` (gone) have changed.
+    const kept = keepA ? first : second;
+    const gone = keepA ? second : first;
+    bestPartner[gone] = -1;
+    for (let k = 0; k < clusters.length; k++) {
+      if (k === kept || clusters[k].mergedInto) continue;
+      if (bestPartner[k] === kept || bestPartner[k] === gone) await scanRow(k);
+      else if (k < kept && comparable(k, kept)) await offer(k, kept);
     }
+    await scanRow(kept);
   }
-  return merges;
 }
 
 export interface ClusterStats {
@@ -388,20 +448,21 @@ export class InsightClusteringService {
       vector: parseVector(row.embedding),
     }));
 
-    const assignments = assignIssues(
+    const assignments = await assignIssues(
       issues,
       clusters,
       thresholds.joinThreshold,
       () => `new-${keySeq++}`,
     );
-    const merges = mergeClusters(clusters, thresholds.mergeThreshold);
+    const merges = await mergeClusters(clusters, thresholds.mergeThreshold);
 
     // Persist new clusters (including ones merged away in this run: insert the
     // survivor only, and point members at it).
-    const resolveKey = (key: string): string => {
-      let cluster = clusters.find((c) => c.key === key)!;
-      while (cluster.mergedInto) cluster = clusters.find((c) => c.key === cluster.mergedInto)!;
-      return cluster.key;
+    const byKey = new Map(clusters.map((c) => [c.key, c]));
+    const survivorOf = (key: string): WorkingCluster => {
+      let cluster = byKey.get(key)!;
+      while (cluster.mergedInto) cluster = byKey.get(cluster.mergedInto)!;
+      return cluster;
     };
     const touched = new Set<string>();
     for (const cluster of clusters) {
@@ -424,7 +485,7 @@ export class InsightClusteringService {
         result.created++;
       }
     }
-    const idOf = (key: string): string => clusters.find((c) => c.key === resolveKey(key))!.id!;
+    const idOf = (key: string): string => survivorOf(key).id!;
 
     for (const assignment of assignments) {
       const clusterId = idOf(assignment.clusterKey);
@@ -439,7 +500,7 @@ export class InsightClusteringService {
     }
 
     for (const merge of merges) {
-      const from = clusters.find((c) => c.key === merge.fromKey)!;
+      const from = byKey.get(merge.fromKey)!;
       const intoId = idOf(merge.intoKey);
       if (from.id === null) continue; // never persisted: its members already point at the survivor
       await manager.query(
@@ -706,18 +767,20 @@ export class InsightClusteringService {
           actionType: cluster.action_type,
           area: cluster.area ?? "",
           count: String(cluster.size),
-          issues: members
-            .map((m, i) =>
-              [
-                `${i + 1}. ${m.summary}`,
-                m.root_cause ? `   Root cause: ${m.root_cause}` : null,
-                m.detail ? `   Detail: ${m.detail}` : null,
-                m.paraphrase ? `   Customer: ${m.paraphrase}` : null,
-              ]
-                .filter(Boolean)
-                .join("\n"),
-            )
-            .join("\n"),
+          issues: fenceData(
+            members
+              .map((m, i) =>
+                [
+                  `${i + 1}. ${m.summary}`,
+                  m.root_cause ? `   Root cause: ${m.root_cause}` : null,
+                  m.detail ? `   Detail: ${m.detail}` : null,
+                  m.paraphrase ? `   Customer: ${m.paraphrase}` : null,
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+              )
+              .join("\n"),
+          ),
         },
         { organizationId },
       );

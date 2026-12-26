@@ -13,6 +13,7 @@ const startPluginWorker = jest.fn();
 const retrieveState = jest.fn();
 const storeState = jest.fn();
 const resolveConfigWithEnv = jest.fn();
+const recordAudit = jest.fn();
 
 // Provider token endpoints are reached through the SSRF-safe fetch; here it
 // forwards to the faked global fetch, recording the options it was given.
@@ -49,6 +50,9 @@ jest.mock("@server/services/oauth-state.service", () => ({
     generateNonce: () => "nonce-123",
     generatePKCE: () => ({ codeVerifier: "verifier", codeChallenge: "challenge" }),
   },
+}));
+jest.mock("@server/services/audit-log.service", () => ({
+  auditLogService: { record: recordAudit },
 }));
 jest.mock("@server/lib/config-resolver", () => ({
   resolveConfigWithEnv,
@@ -1701,6 +1705,30 @@ describe("oauthService browser binding", () => {
       error: "This connection was not started in this browser. Start it again from Hay.",
     });
     expectNothingConnected();
+    // toEqual on the whole row: it carries no state, binding, code or query parameter.
+    expect(recordAudit.mock.calls).toEqual([
+      [
+        {
+          organizationId: "org-1",
+          userId: "u-1",
+          action: "plugin.oauth.callback_refused",
+          resource: "plugin",
+          metadata: { pluginId: "p", bindingProvided: !!binding },
+        },
+      ],
+    ]);
+  });
+
+  it("records no refusal for the browser that started the connect", async () => {
+    retrieveState.mockResolvedValue(startedState());
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "biz-token" }))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
+
+    expect(result.success).toBe(true);
+    expect(recordAudit).not.toHaveBeenCalled();
   });
 
   it("refuses a callback for a state that was stored without a binding", async () => {

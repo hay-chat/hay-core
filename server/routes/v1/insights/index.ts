@@ -1,6 +1,7 @@
 import { t, scopedProcedure } from "@server/trpc";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { insightRunsService } from "@server/services/insights/insight-runs.service";
 import { insightBackfillService } from "@server/services/insights/insight-backfill.service";
@@ -45,14 +46,24 @@ export const insightsRouter = t.router({
     )
     .query(async ({ ctx, input }) => {
       const organizationId = ctx.organizationId!;
-      // The first visit to the page enables Insights: backfill the last 30 days (D3-18).
-      await insightBackfillService.request(organizationId);
       const [result, backfill, thresholds] = await Promise.all([
         insightsService.list(organizationId, { ...input, includeArchiveSuggested: true }),
         insightBackfillService.status(organizationId),
         getOrganizationThresholds(organizationId),
       ]);
       return { ...result, backfill, minClusterSize: thresholds.minClusterSize };
+    }),
+
+  /**
+   * The first visit to the page enables Insights: backfill the last 30 days (D3-18).
+   * It starts AI reviews, so reading the list does not and API tokens cannot.
+   */
+  enable: scopedProcedure(RESOURCES.ANALYTICS, ACTIONS.READ)
+    .use(requireSignedInUser)
+    .mutation(async ({ ctx }) => {
+      const organizationId = ctx.organizationId!;
+      await insightBackfillService.request(organizationId);
+      return insightBackfillService.status(organizationId);
     }),
 
   get: scopedProcedure(RESOURCES.ANALYTICS, ACTIONS.READ)

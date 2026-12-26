@@ -118,6 +118,7 @@ export type AuditAction =
   | "plugin.delete"
   | "plugin.git_install"
   | "plugin.git_sync"
+  | "plugin.oauth.callback_refused"
   | "git_connection.connect"
   | "git_connection.remove"
   | "customer.delete"

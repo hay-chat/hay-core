@@ -79,13 +79,59 @@ export function renderProductList(
     .join("\n\n");
 }
 
-/** "[text](url)" → "text (url)", or just the url when the text is the url. */
+/**
+ * "[text](url)" → "text (url)", or just the url when the text is the url.
+ * Every part is bounded: message text is untrusted and can be very long.
+ */
 function inlineLinks(text: string): string {
   return text
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (_m, _alt: string, url: string) => url)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, (_m, label: string, url: string) =>
-      label.trim() === url ? url : `${label} (${url})`,
+    .replace(
+      /!\[([^\]\n]{0,1000})\]\(([^)\s]{1,2048})(?:\s[^)]{0,1000})?\)/g,
+      (_m, _alt: string, url: string) => url,
+    )
+    .replace(
+      /\[([^\]\n]{1,1000})\]\(([^)\s]{1,2048})(?:\s[^)]{0,1000})?\)/g,
+      (_m, label: string, url: string) => (label.trim() === url ? url : `${label} (${url})`),
     );
+}
+
+/**
+ * Removes code fences, keeping the code. An opening fence pairs with the next one
+ * after its first line, else with the last one on that line (the code is dropped).
+ * Scans with indexOf so that it stays linear when a fence is never closed.
+ */
+function stripCodeFences(text: string): string {
+  let out = "";
+  let done = 0;
+  for (let open = text.indexOf("```"); open >= 0; open = text.indexOf("```", done)) {
+    const newline = text.indexOf("\n", open + 3);
+    const lineEnd = newline < 0 ? text.length : newline;
+    const bodyStart = newline < 0 ? text.length : newline + 1;
+    let close = text.indexOf("```", bodyStart);
+    let code = "";
+    if (close >= 0) {
+      code = text.slice(bodyStart, close).trimEnd();
+    } else {
+      close = text.lastIndexOf("```", lineEnd);
+      if (close < open + 3) break;
+    }
+    out += text.slice(done, open) + code;
+    done = close + 3;
+  }
+  return out + text.slice(done);
+}
+
+/**
+ * "## Title ##" → heading("Title"); any other line is returned unchanged.
+ * Parsed in steps because one pattern for the whole line is super-linear.
+ */
+function renderHeading(line: string, heading: (title: string) => string): string {
+  const marker = /^\s{0,3}#{1,6}\s+(?=\S)/.exec(line);
+  if (!marker) return line;
+  const rest = line.slice(marker[0].length).trimEnd();
+  // A title made only of "#" keeps one of them.
+  const title = rest.replace(/(?<!#)#+$/, "").trimEnd() || "#";
+  return /[\r\u2028\u2029]/.test(title) ? line : heading(title);
 }
 
 /** Line-level Markdown: headings, quotes, rules and bullets. */
@@ -94,8 +140,7 @@ function stripBlocks(text: string, heading: (title: string) => string): string {
     .split("\n")
     .filter((line) => !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) // horizontal rules
     .map((line) =>
-      line
-        .replace(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/, (_m, title: string) => heading(title))
+      renderHeading(line, heading)
         .replace(/^\s{0,3}>\s?/, "")
         .replace(/^(\s*)[-*+]\s+/, "$1• "),
     )
@@ -108,8 +153,7 @@ const UNDERSCORE_EMPHASIS = /(^|[\s(])_(?!\s)([^_\n]+?)_(?=[\s).,!?:;]|$)/gm;
 
 /** Markdown → plain text. */
 export function stripMarkdown(text: string): string {
-  let out = text.replace(/```[^\n]*\n?([\s\S]*?)```/g, (_m, code: string) => code.trimEnd());
-  out = inlineLinks(out);
+  let out = inlineLinks(stripCodeFences(text));
   out = stripBlocks(out, (title) => title);
   out = out
     .replace(/\*\*(?!\s)([^*\n]+?)\*\*/g, "$1")

@@ -13,7 +13,7 @@
 
 import { roleFromLabel, TranscriptImportError, type TestTranscript } from "./test-transcript";
 
-const PREFIX = /^\s*([\p{L}\- ]{2,20})\s*:\s?(.*)$/u;
+const PREFIX = /^([\p{L}\- ]{2,20})\s*:\s?(.*)$/u;
 
 export function parsePastedTranscripts(content: string): TestTranscript[] {
   const blocks = content.replace(/\r\n/g, "\n").split(/\n\s*-{3,}\s*\n|\n\s*\n\s*\n/);
@@ -23,7 +23,7 @@ export function parsePastedTranscripts(content: string): TestTranscript[] {
     const transcript: TestTranscript = { turns: [] };
     for (const line of block.split("\n")) {
       if (/^\s*-{3,}\s*$/.test(line)) continue;
-      const match = PREFIX.exec(line);
+      const match = PREFIX.exec(line.trimStart());
       const role = match ? roleFromLabel(match[1]) : null;
       if (match && role) {
         transcript.turns.push({ role, text: match[2] });

@@ -846,6 +846,26 @@ export class PrivacyService {
       await manager.query(`DELETE FROM push_subscriptions WHERE user_id = $1`, [userId]);
       await manager.query(`DELETE FROM auth_codes WHERE user_id = $1`, [userId]);
       await manager.query(`DELETE FROM notification_deliveries WHERE user_id = $1`, [userId]);
+      // Second factors, single sign-on and provisioning identities, MCP
+      // connections. An explicit list: their cascade never fires because the
+      // user row is kept, and other cascading tables hold organization data.
+      for (const table of [
+        "user_mfa",
+        "user_webauthn_credentials",
+        "sso_identities",
+        "scim_group_members",
+        "scim_users",
+        "mcp_oauth_grants",
+      ]) {
+        await manager.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
+      }
+      await manager.query(`UPDATE mcp_oauth_authorizations SET user_id = NULL WHERE user_id = $1`, [
+        userId,
+      ]);
+      // The rating stays with the organization.
+      await manager.query(`UPDATE message_feedback SET reviewer_id = NULL WHERE reviewer_id = $1`, [
+        userId,
+      ]);
       // API tokens they created stop working with their memberships.
       await manager.query(`UPDATE api_keys SET is_active = false WHERE created_by_user_id = $1`, [
         userId,
@@ -904,7 +924,13 @@ export class PrivacyService {
       user.firstName = null as unknown as undefined;
       user.lastName = null as unknown as undefined;
       user.avatarUrl = null as unknown as undefined;
-      user.pendingEmail = null;
+      user.interfaceLanguage = null;
+      user.translationLanguage = null;
+      user.lastLoginAt = null as unknown as undefined;
+      user.lastSeenAt = null as unknown as undefined;
+      user.permissions = [];
+      user.clearEmailVerification();
+      user.clearPasswordReset();
       user.metadata = null as unknown as undefined;
       user.organizationId = null as unknown as undefined;
       user.password = "deleted";
@@ -1211,14 +1237,16 @@ export class PrivacyService {
   }
 
   /**
-   * Erase a customer from the dashboard (Customers → Delete): the same erasure
-   * a verified customer deletion request runs. Returns false when the customer
-   * is not in the organization. `actor` is who asked, for the audit log.
+   * Erase a customer outside a privacy request (Customers → Delete, or a replay
+   * after a restore): the same erasure a verified customer deletion request
+   * runs. Returns false when the customer is not in the organization. `actor`
+   * is who asked and `source` where from, for the audit log.
    */
   async eraseCustomer(
     customerId: string,
     organizationId: string,
     actor?: { userId?: string; ipAddress?: string; userAgent?: string },
+    source: "dashboard" | "erasure_replay" = "dashboard",
   ): Promise<boolean> {
     const customer = await AppDataSource.getRepository(Customer).findOne({
       where: { id: customerId, organization_id: organizationId },
@@ -1234,7 +1262,7 @@ export class PrivacyService {
       organizationId,
       action: "privacy.deletion.complete",
       resource: "customer",
-      metadata: { customerId, source: "dashboard" },
+      metadata: { customerId, source },
     });
     return true;
   }

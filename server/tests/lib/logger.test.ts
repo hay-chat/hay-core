@@ -91,6 +91,29 @@ describe("PII Redaction", () => {
     });
   });
 
+  describe("redactString on long unbroken input", () => {
+    it.each([
+      ["a single repeated character", "a".repeat(65_536)],
+      ["a repeated token prefix", "eyJ".repeat(21_845)],
+    ])("stays fast for %s", (_label, input) => {
+      const start = performance.now();
+      redactString(input);
+      expect(performance.now() - start).toBeLessThan(1000);
+    });
+
+    it("still redacts an address inside a sentence", () => {
+      expect(redactString("mail bob@example.com now")).toBe("mail [EMAIL_REDACTED] now");
+    });
+
+    it.each([
+      ['"', '"'],
+      ["token=", ""],
+    ])("still redacts a JWT after %s", (before, after) => {
+      const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOiIxMjMifQ.dummysignature12345";
+      expect(redactString(`${before}${jwt}${after}`)).toBe(`${before}[TOKEN_REDACTED]${after}`);
+    });
+  });
+
   describe("REDACT_PATHS", () => {
     it("includes common credential fields", () => {
       expect(REDACT_PATHS).toContain("password");

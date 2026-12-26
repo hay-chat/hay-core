@@ -347,7 +347,7 @@ When a deletion request is confirmed, the following actions are taken:
 
 ### Account Access
 
-- **Sessions and access:** The user's sessions, push subscriptions, auth codes, organization memberships and pending invitations are deleted and the token version is bumped, so no device stays signed in. User references on other records are cleared.
+- **Sessions and access:** The user's sessions, push subscriptions, auth codes, organization memberships and pending invitations are deleted, as are second-factor secrets and recovery codes, passkeys, single sign-on and SCIM identities, SCIM group memberships and MCP connections (if the organization's identity provider still lists the person, it may provision them again). The token version is bumped, so no device stays signed in. User references on other records are cleared.
 - **API Keys:** API keys belong to the organization, not to a user, and are **not** deleted with a user account. Organization owners manage them under Settings → API keys; key creation, revocation and deletion are recorded in the audit log.
 
 ### Soft Deletion

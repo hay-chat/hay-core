@@ -17,6 +17,8 @@ jest.mock("../../services/insights/insight-embedding.service", () => ({
   insightEmbeddingService: { embedPending: () => mockEmbedPending() },
 }));
 
+import { insightsRouter } from "../../routes/v1/insights";
+import type { Context } from "../../trpc/context";
 import { InsightBackfillService } from "../../services/insights/insight-backfill.service";
 import {
   getOrganizationThresholds,
@@ -183,6 +185,26 @@ describe("insights backfill and tuning hooks (D3-18)", () => {
     await service.request(orgId);
     expect(await service.processPending(10)).toBe(0);
     expect(mockInvokeWithMeta).not.toHaveBeenCalled();
+  });
+
+  it("starts only when a signed-in person enables it, not on reading the list", async () => {
+    const caller = (authMethod: string) =>
+      insightsRouter.createCaller({
+        user: { id: "user-1", authMethod, hasScope: () => true, getRole: () => "owner" },
+        organizationId: orgId,
+        req: { headers: {} },
+        res: {},
+      } as unknown as Context);
+
+    const listed = await caller("apikey").list({});
+    expect(listed.backfill.requestedAt).toBeNull();
+    expect((await service.status(orgId)).requestedAt).toBeNull();
+    await expect(caller("apikey").enable()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await service.status(orgId)).requestedAt).toBeNull();
+
+    const status = await caller("jwt").enable();
+    expect(status.running).toBe(true);
+    expect((await service.status(orgId)).requestedAt).toEqual(status.requestedAt);
   });
 
   it("keeps going when one review fails", async () => {

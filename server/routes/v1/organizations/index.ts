@@ -53,6 +53,7 @@ import {
   EMBEDDING_MODEL_CATALOG,
   DEFAULT_TIER_MAP,
 } from "@server/services/llm/model-catalog";
+import { MANAGED_CHAT_MODELS, PROVIDER_TIER_DEFAULTS } from "@server/services/llm/tier-maps";
 import { UserOrganization } from "@server/entities/user-organization.entity";
 import { User } from "@server/entities/user.entity";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
@@ -143,10 +144,11 @@ const confidenceGuardrailSchema = z.object({
   confirmSwitchOff: z.literal(ESCALATION_OFF_CONFIRMATION).optional(),
 });
 
+const tierModelId = z.string().min(1).max(128);
 const tierModelSchema = z.object({
-  easy: z.string().min(1),
-  medium: z.string().min(1),
-  hard: z.string().min(1),
+  easy: tierModelId,
+  medium: tierModelId,
+  hard: tierModelId,
 });
 
 const updateLlmConfigSchema = z.object({
@@ -160,7 +162,7 @@ const updateLlmConfigSchema = z.object({
     clearApiKey: z.boolean().optional(),
     tiers: tierModelSchema,
   }),
-  embedding: z.object({ model: z.string().min(1) }),
+  embedding: z.object({ model: z.enum(EMBEDDING_MODEL_CATALOG as [string, ...string[]]) }),
 });
 
 /** D4-4 / D4-9: which AI write actions wait and who approves. Expiry stays at 48 h. */
@@ -411,6 +413,9 @@ export const organizationsRouter = t.router({
     chatModels: CHAT_MODEL_CATALOG,
     embeddingModels: EMBEDDING_MODEL_CATALOG,
     defaultTiers: DEFAULT_TIER_MAP,
+    // What an organization without its own key can choose, and its starting tiers.
+    managedChatModels: [...MANAGED_CHAT_MODELS],
+    managedTiers: PROVIDER_TIER_DEFAULTS["openai-compatible"],
   })),
 
   // Read the org's LLM provider config. The encrypted BYO key is never returned —
@@ -485,6 +490,18 @@ export const organizationsRouter = t.router({
           });
         }
         throw error;
+      }
+
+      // The included key only serves the models the operator runs.
+      if (
+        !apiKeyEncrypted &&
+        Object.values(input.chat.tiers).some((model) => !MANAGED_CHAT_MODELS.has(model))
+      ) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message:
+            "Choose one of the included models, or add your own API key to use another model",
+        });
       }
 
       const llm: OrgLlmConfig = {

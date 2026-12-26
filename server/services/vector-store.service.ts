@@ -258,6 +258,7 @@ export class VectorStoreService {
         1 - (embedding <=> $1::vector) as similarity
       FROM embeddings
       WHERE "organization_id" = $2
+        AND "document_id" IS NOT NULL
       ORDER BY embedding <=> $1::vector
       LIMIT $3
     `;

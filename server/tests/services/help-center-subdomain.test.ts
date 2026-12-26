@@ -71,6 +71,37 @@ describe("help center subdomain rules", () => {
       },
     );
 
+    it.each([
+      "signin",
+      "sign-in",
+      "signup",
+      "sso",
+      "secure",
+      "verify",
+      "password",
+      "payments",
+      "official",
+      "webchat",
+      "widget",
+      "mcp",
+      "oauth",
+      "webhooks",
+      "hay-chat",
+      "hay-anything",
+      "hayapp",
+      "hayai",
+      "haysupport",
+      "hayhelp-center",
+    ])("reserves %s, which could pass for the platform", (label) => {
+      expect(subdomainProblem(label)).toBe("reserved");
+    });
+
+    it("leaves ordinary names that start with the same letters", () => {
+      expect(subdomainProblem("hayloft")).toBeNull();
+      expect(subdomainProblem("haystack")).toBeNull();
+      expect(subdomainProblem("acme")).toBeNull();
+    });
+
     it("does not reserve labels that merely contain a reserved word", () => {
       expect(subdomainProblem("apiary")).toBeNull();
       expect(subdomainProblem("my-api")).toBeNull();

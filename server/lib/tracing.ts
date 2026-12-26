@@ -68,7 +68,7 @@ export function sanitizeAttributes(attributes: SpanAttributes): Record<string, A
       clean[key] = value;
     } else {
       clean[key] =
-        SENSITIVE_VALUE.test(value) || value.length > MAX_VALUE_LENGTH ? REDACTED : value;
+        value.length > MAX_VALUE_LENGTH || SENSITIVE_VALUE.test(value) ? REDACTED : value;
     }
   }
   return clean;

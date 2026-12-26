@@ -1021,6 +1021,15 @@ export class OAuthService {
         { pluginId, organizationId, userId: oauthState.userId, bindingProvided: !!binding },
         "OAuth callback refused: not the browser that started the connect",
       );
+      // Imported here: the audit log loads the data source, which reads config on load.
+      const { auditLogService } = await import("@server/services/audit-log.service");
+      await auditLogService.record({
+        organizationId,
+        userId: oauthState.userId,
+        action: "plugin.oauth.callback_refused",
+        resource: "plugin",
+        metadata: { pluginId, bindingProvided: !!binding },
+      });
       return {
         success: false,
         error: "This connection was not started in this browser. Start it again from Hay.",

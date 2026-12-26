@@ -16,8 +16,9 @@ export function sanitizeContent(content: string): string {
   // Collapse runs of 3+ blank lines into 2 (preserves markdown structure)
   sanitized = sanitized.replace(/\n{3,}/g, "\n\n");
 
-  // Trim trailing whitespace on each line
-  sanitized = sanitized.replace(/[^\S\n]+$/gm, "");
+  // Trim trailing whitespace on each line. A match may only start at the beginning
+  // of a whitespace run, which keeps this linear.
+  sanitized = sanitized.replace(/(?<![^\S\n])[^\S\n]+$/gm, "");
 
   sanitized = sanitized.trim();
 

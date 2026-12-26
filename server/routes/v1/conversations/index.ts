@@ -24,6 +24,7 @@ import { createListProcedure } from "@server/trpc/procedures/list";
 import { ConversationRepository } from "@server/repositories/conversation.repository";
 import { messageApprovalService } from "../../../services/message-approval.service";
 import { createLogger } from "@server/lib/logger";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 import { agentAvatarUrl, agentFirstName } from "../../../services/webchat/public-message";
 import { announceAgentRead } from "../../../services/widget-events.service";
 import { decodeBase64 } from "../../../services/webchat/widget-attachments";
@@ -815,6 +816,7 @@ export const conversationsRouter = t.router({
    * limits the work to those messages (e.g. new arrivals).
    */
   translateMessages: scopedProcedure(RESOURCES.MESSAGES, ACTIONS.READ)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         conversationId: z.string().uuid(),
@@ -823,6 +825,7 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       const conversation = await conversationRepository.findByIdAndOrganization(
         input.conversationId,
         ctx.organizationId!,
@@ -876,8 +879,10 @@ export const conversationsRouter = t.router({
         // conversation, so the newest customer message sets its language here.
         const newestCustomer = untranslated.filter((m) => m.type === MessageType.CUSTOMER).pop();
         const detected = newestCustomer && translated.get(newestCustomer.id)?.sourceLanguage;
+        // Changing the conversation takes more than the right to read it.
         if (
           newestCustomer &&
+          ctx.user!.hasScope(RESOURCES.MESSAGES, ACTIONS.CREATE) &&
           shouldAdoptLanguage(newestCustomer.content, detected, conversation.language)
         ) {
           try {
@@ -909,6 +914,7 @@ export const conversationsRouter = t.router({
    * reader's language, translated in one batch and cached per conversation.
    */
   translateTexts: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.READ)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         conversationIds: z.array(z.string().uuid()).min(1).max(100),
@@ -917,6 +923,7 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       try {
         return await translateConversationTexts({
           organizationId: ctx.organizationId!,

@@ -24,14 +24,16 @@
  * "Custom…" option that reveals a free-text field. Custom state is derived purely
  * from whether the current value is one of the presets, so there's no internal
  * state to get out of sync when the preset list changes (e.g. provider switches).
+ * With `presetsOnly` there is no "Custom…" option and no free-text field.
  */
 const props = defineProps<{
   modelValue: string;
   options: string[];
   label?: string;
   helperText?: string;
-  customLabel: string;
-  customPlaceholder: string;
+  customLabel?: string;
+  customPlaceholder?: string;
+  presetsOnly?: boolean;
 }>();
 
 const emit = defineEmits<{ "update:modelValue": [string] }>();
@@ -39,12 +41,14 @@ const emit = defineEmits<{ "update:modelValue": [string] }>();
 const CUSTOM = "__custom__";
 
 // A value that isn't a known preset (including empty) is shown as custom.
-const isCustom = computed(() => !props.options.includes(props.modelValue));
+const isCustom = computed(() => !props.presetsOnly && !props.options.includes(props.modelValue));
 
-const selectOptions = computed(() => [
-  ...props.options.map((o) => ({ label: o, value: o })),
-  { label: props.customLabel, value: CUSTOM },
-]);
+const selectOptions = computed(() => {
+  const presets = props.options.map((o) => ({ label: o, value: o }));
+  return props.presetsOnly
+    ? presets
+    : [...presets, { label: props.customLabel ?? "", value: CUSTOM }];
+});
 
 function onSelect(value: string | number | boolean) {
   // Picking "Custom…" clears the value so the free-text field starts empty;

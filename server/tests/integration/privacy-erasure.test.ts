@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, jest } from "@je
 import * as crypto from "crypto";
 
 const storedFiles = new Map<string, Buffer>();
+const downloadCalls: Array<{ id: string; requireScanCleared?: boolean }> = [];
 jest.mock("../../services/storage.service", () => {
   const actual = jest.requireActual("../../services/storage.service") as Record<string, unknown>;
   return {
@@ -33,7 +34,8 @@ jest.mock("../../services/storage.service", () => {
         storedFiles.set(upload.id, options.buffer);
         return { upload, url: `/v1/media/${upload.id}` };
       },
-      download: async (id: string) => {
+      download: async (id: string, options: { requireScanCleared?: boolean } = {}) => {
+        downloadCalls.push({ id, ...options });
         const buffer = storedFiles.get(id);
         if (!buffer) throw new Error(`Upload not found: ${id}`);
         const { Upload } = await import("../../entities/upload.entity");
@@ -158,6 +160,7 @@ describe("privacy requests: jobs, exports and erasure", () => {
     await cleanup();
     sentEmails.length = 0;
     storedFiles.clear();
+    downloadCalls.length = 0;
     const { rateLimitService } = await import("@server/services/rate-limit.service");
     await rateLimitService.resetRateLimit(STAFF_EMAIL, "email", "privacy-request");
     await rateLimitService.resetRateLimit("10.0.0.9", "ip", "privacy-request");
@@ -263,7 +266,7 @@ describe("privacy requests: jobs, exports and erasure", () => {
   }
 
   it("erases a staff user everywhere through a queued deletion job", async () => {
-    await seedCustomer();
+    const { conversationId } = await seedCustomer();
     await AppDataSource.query(
       `INSERT INTO sessions (user_id, expires_at, last_activity, ip_address, user_agent)
        VALUES ($1, now() + interval '1 day', now(), '10.1.2.3', 'Agent')`,
@@ -294,6 +297,7 @@ describe("privacy requests: jobs, exports and erasure", () => {
        VALUES ($1, 'erasure-key-hash', 'Staff key', '[]'::jsonb, true, $2)`,
       [ORG_A, userId],
     );
+    const oauthClientId = await seedSignInRecords(conversationId);
     const tokenVersionBefore = (await User.findOneByOrFail({ id: userId })).tokenVersion;
 
     const { requestId } = await privacyService.requestDeletion(STAFF_EMAIL, "10.0.0.9", "UA");
@@ -336,7 +340,114 @@ describe("privacy requests: jobs, exports and erasure", () => {
       [ORG_A],
     );
     expect(key.is_active).toBe(false);
+
+    const [signIn] = await AppDataSource.query(
+      `SELECT
+         (SELECT count(*)::int FROM user_mfa WHERE user_id = $1) AS mfa,
+         (SELECT count(*)::int FROM user_webauthn_credentials WHERE user_id = $1) AS passkeys,
+         (SELECT count(*)::int FROM sso_identities WHERE user_id = $1) AS sso,
+         (SELECT count(*)::int FROM scim_users WHERE user_id = $1) AS scim,
+         (SELECT count(*)::int FROM scim_group_members WHERE user_id = $1) AS scim_groups,
+         (SELECT count(*)::int FROM mcp_oauth_grants WHERE user_id = $1) AS grants,
+         (SELECT count(*)::int FROM mcp_oauth_authorizations WHERE user_id = $1) AS authorizations,
+         (SELECT count(*)::int FROM message_feedback WHERE reviewer_id = $1) AS reviewed`,
+      [userId],
+    );
+    expect(signIn).toEqual({
+      mfa: 0,
+      passkeys: 0,
+      sso: 0,
+      scim: 0,
+      scim_groups: 0,
+      grants: 0,
+      authorizations: 0,
+      reviewed: 0,
+    });
+    // The organization keeps its rating; only the link to the person goes.
+    const [ratings] = await AppDataSource.query(
+      `SELECT count(*)::int AS n FROM message_feedback WHERE organization_id = $1`,
+      [ORG_A],
+    );
+    expect(ratings.n).toBe(1);
+    const [row] = await AppDataSource.query(
+      `SELECT last_login_at, last_seen_at, interface_language, translation_language,
+         email_verification_token_hash, email_verification_expires_at,
+         password_reset_token_hash, password_reset_expires_at, permissions
+       FROM users WHERE id = $1`,
+      [userId],
+    );
+    expect(row).toEqual({
+      last_login_at: null,
+      last_seen_at: null,
+      interface_language: null,
+      translation_language: null,
+      email_verification_token_hash: null,
+      email_verification_expires_at: null,
+      password_reset_token_hash: null,
+      password_reset_expires_at: null,
+      permissions: [],
+    });
+    await AppDataSource.query(`DELETE FROM mcp_oauth_clients WHERE id = $1`, [oauthClientId]);
   });
+
+  /** Second factors, federated identities, MCP connections and a rating tied to the staff user. */
+  async function seedSignInRecords(conversationId: string): Promise<string> {
+    await AppDataSource.query(
+      `UPDATE users SET last_login_at = now(), last_seen_at = now(), interface_language = 'pt',
+         translation_language = 'pt', email_verification_token_hash = 'ev',
+         email_verification_expires_at = now(), password_reset_token_hash = 'pr',
+         password_reset_expires_at = now(), permissions = '["conversations:read"]'::jsonb
+       WHERE id = $1`,
+      [userId],
+    );
+    await AppDataSource.query(`INSERT INTO user_mfa (user_id, secret) VALUES ($1, 'enc')`, [
+      userId,
+    ]);
+    await AppDataSource.query(
+      `INSERT INTO user_webauthn_credentials (user_id, credential_id, public_key, name, device_type)
+       VALUES ($1, $2, '\\x01', 'Laptop', 'singleDevice')`,
+      [userId, crypto.randomUUID()],
+    );
+    await AppDataSource.query(
+      `INSERT INTO sso_identities (organization_id, user_id, issuer, subject)
+       VALUES ($1, $2, 'https://idp.example.com', $3)`,
+      [ORG_A, userId, STAFF_EMAIL],
+    );
+    await AppDataSource.query(
+      `INSERT INTO scim_users (organization_id, user_id, external_id) VALUES ($1, $2, $3)`,
+      [ORG_A, userId, STAFF_EMAIL],
+    );
+    const [group] = await AppDataSource.query(
+      `INSERT INTO scim_groups (organization_id, display_name) VALUES ($1, 'Support') RETURNING id`,
+      [ORG_A],
+    );
+    await AppDataSource.query(
+      `INSERT INTO scim_group_members (organization_id, group_id, user_id) VALUES ($1, $2, $3)`,
+      [ORG_A, group.id, userId],
+    );
+    const [client] = await AppDataSource.query(
+      `INSERT INTO mcp_oauth_clients (redirect_uris, registration)
+       VALUES ('["https://client.example.com/cb"]'::jsonb, '{}'::jsonb) RETURNING id`,
+    );
+    await AppDataSource.query(
+      `INSERT INTO mcp_oauth_grants (organization_id, user_id, client_id, scopes, access_token_hash,
+         access_expires_at, refresh_token_hash, refresh_expires_at)
+       VALUES ($1, $2, $3, '[]'::jsonb, $4, now(), $5, now())`,
+      [ORG_A, userId, client.id, crypto.randomUUID(), crypto.randomUUID()],
+    );
+    await AppDataSource.query(
+      `INSERT INTO mcp_oauth_authorizations (request_hash, client_id, redirect_uri, code_challenge,
+         scopes, expires_at, user_id, organization_id)
+       VALUES ($1, $2, 'https://client.example.com/cb', 'c', '[]'::jsonb, now(), $3, $4)`,
+      [crypto.randomUUID(), client.id, userId, ORG_A],
+    );
+    await AppDataSource.query(
+      `INSERT INTO message_feedback (message_id, organization_id, reviewer_id, rating)
+       SELECT id, $1, $2, 'good' FROM messages WHERE conversation_id = $3 LIMIT 1`,
+      [ORG_A, userId, conversationId],
+    );
+    return client.id;
+  }
 
   it("refuses to confirm the deletion of an organization's only owner", async () => {
     await AppDataSource.query(
@@ -417,6 +528,9 @@ describe("privacy requests: jobs, exports and erasure", () => {
     const zip = buffer.toString("latin1");
     expect(zip).toContain("uploads/avatars/");
     expect(zip).not.toContain("uploads/documents/");
+    // Files the virus scan is holding stay out of exports.
+    expect(downloadCalls).not.toEqual([]);
+    expect(downloadCalls.every((call) => call.requireScanCleared)).toBe(true);
   });
 
   it("answers a deletion request for an unknown email without sending anything", async () => {

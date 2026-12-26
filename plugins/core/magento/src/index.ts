@@ -167,6 +167,14 @@ export default defineHayPlugin((globalCtx) => ({
       return;
     }
 
+    if (!URL.canParse(baseUrl) || new URL(baseUrl).protocol !== "https:") {
+      ctx.logger.warn(
+        "Magento Base URL is not a valid https:// URL - MCP tools are not available. " +
+          "Update it in the plugin settings.",
+      );
+      return;
+    }
+
     try {
       // Start local MCP server with credentials using SDK's stdio method
       await ctx.mcp.startLocalStdio({

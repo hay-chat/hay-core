@@ -32,6 +32,7 @@ export const setupRouter = t.router({
 
   /** Guesses the business type from the website. Null when the site can't be read. */
   inferBusinessType: update()
+    .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(z.object({ website: z.string().trim().min(1).max(2048) }))
     .mutation(async ({ ctx, input }): Promise<{ businessType: BusinessType | null }> => ({
       businessType: await setup.inferBusinessType(orgId(ctx), input.website),
@@ -70,6 +71,7 @@ export const setupRouter = t.router({
 
   /** Runs the readiness check. Omit `questionIds` to check everything that needs it. */
   checkQuestions: update()
+    .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(z.object({ questionIds: z.array(z.string().min(1).max(255)).max(30).optional() }))
     .mutation(({ ctx, input }): Promise<SetupBoard> =>
       setup.checkQuestions(orgId(ctx), input.questionIds),
@@ -81,6 +83,7 @@ export const setupRouter = t.router({
    * link). Rechecks once.
    */
   updateQuestion: update()
+    .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(
       z.object({
         questionId: z.string().min(1).max(255),
@@ -112,6 +115,7 @@ export const setupRouter = t.router({
     ),
 
   addQuestion: update()
+    .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(z.object({ text: z.string().trim().min(1).max(500) }))
     .mutation(({ ctx, input }): Promise<SetupBoard> => setup.addQuestion(orgId(ctx), input.text)),
 

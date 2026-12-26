@@ -81,4 +81,15 @@ describe("VectorStoreService embedding via provider", () => {
     );
     expect(mockQuery).not.toHaveBeenCalled();
   });
+
+  it("only searches chunks that belong to a document", async () => {
+    mockEmbed.mockResolvedValue(embeddingResult(1536));
+    mockQuery.mockResolvedValue([]);
+    await store.initialize();
+    mockQuery.mockClear();
+
+    await store.search("org-1", "q", 5);
+
+    expect(mockQuery.mock.calls[0][0]).toContain('"document_id" IS NOT NULL');
+  });
 });

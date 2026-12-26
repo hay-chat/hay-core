@@ -46,6 +46,18 @@ function s3ServerSideEncryption(): "AES256" | "aws:kms" | undefined {
   return process.env.S3_ENDPOINT?.includes("amazonaws.com") ? "AES256" : undefined;
 }
 
+/** A whole number of at least 1 from the environment, or the default when unset or invalid. */
+function positiveInt(value: string | undefined, fallback: number): number {
+  const parsed = parseInt(value ?? "", 10);
+  return parsed >= 1 ? parsed : fallback;
+}
+
+// Conversation turns one server process runs at once (RabbitMQ prefetch).
+const ORCHESTRATOR_CONCURRENCY = Math.max(
+  1,
+  parseInt(process.env.ORCHESTRATOR_CONCURRENCY || "8", 10) || 8,
+);
+
 export const config = {
   env: process.env.NODE_ENV || "development",
   isDevelopment: process.env.NODE_ENV === "development",
@@ -252,7 +264,18 @@ export const config = {
     // Conversation turns one server process runs at once (RabbitMQ prefetch).
     // A turn mostly waits on remote LLM calls, so this is bounded by the LLM
     // provider's rate limits and the DB pool, not by CPU.
-    concurrency: Math.max(1, parseInt(process.env.ORCHESTRATOR_CONCURRENCY || "8", 10) || 8),
+    concurrency: ORCHESTRATOR_CONCURRENCY,
+    // Turns one organization may run at once, so one busy organization cannot hold
+    // every slot. A message over the share waits in the retry queue.
+    perOrgConcurrency: positiveInt(
+      process.env.ORCHESTRATOR_PER_ORG_CONCURRENCY,
+      Math.max(1, Math.floor(ORCHESTRATOR_CONCURRENCY / 2)),
+    ),
+    // The same, for an organization whose chat runs on its own key or endpoint.
+    ownEndpointConcurrency: positiveInt(process.env.ORCHESTRATOR_OWN_ENDPOINT_CONCURRENCY, 2),
+    // Longest one queued turn may keep calling the model. Past it, the turn's model
+    // calls are cancelled and the turn ends as a failed turn.
+    turnDeadlineMs: positiveInt(process.env.ORCHESTRATOR_TURN_DEADLINE_MS, 120_000),
   },
 
   // Web Push (VAPID). All three must be set for push alerts to be enabled;
@@ -334,6 +357,11 @@ export const config = {
     apiKey: process.env.LLM_API_KEY || "",
     /** Tokens an organization's AI may use per UTC day before it hands off. 0 turns this off. */
     orgDailyTokenBudget: Number(process.env.LLM_ORG_DAILY_TOKEN_BUDGET ?? 20_000_000),
+    /**
+     * Timeout of one chat call to an organization's own key or endpoint. Such a call is
+     * tried again when the vendor says it is busy, but not after it hung.
+     */
+    ownEndpointTimeoutMs: positiveInt(process.env.LLM_OWN_ENDPOINT_TIMEOUT_MS, 30_000),
   },
 
   /**

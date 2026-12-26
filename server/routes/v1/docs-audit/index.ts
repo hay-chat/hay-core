@@ -8,6 +8,7 @@ import { JobStatus, JobPriority } from "@server/entities/job.entity";
 import { docsAuditService } from "@server/services/docs-audit.service";
 import { AUDIT_LANGUAGES } from "@server/services/docs-audit.copy";
 import { createLogger } from "@server/lib/logger";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 
 const logger = createLogger("docs-audit");
 
@@ -29,6 +30,7 @@ export const docsAuditRouter = t.router({
         .optional(),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       const organizationId = ctx.organizationId!;
       const language = input?.language ?? "en";
 

@@ -12,7 +12,7 @@ jest.mock("@server/repositories/plugin-instance.repository", () => ({
 jest.mock("@server/services/plugin-tools.service", () => ({ fetchAndStoreTools: jest.fn() }));
 jest.mock("@server/services/oauth.service", () => ({ oauthService: {} }));
 
-import { PluginRunnerService } from "@server/services/plugin-runner.service";
+import { PluginRunnerService, workerOutputLines } from "@server/services/plugin-runner.service";
 import type { WorkerInfo } from "@server/types/plugin-sdk.types";
 
 type Internals = {
@@ -45,5 +45,26 @@ describe("PluginRunnerService.startWorker", () => {
     await expect(runner.startWorker("o", "p")).rejects.toThrow("spawn failed");
     await expect(runner.startWorker("o", "p")).resolves.toEqual({});
     expect(startNewWorker).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("workerOutputLines", () => {
+  it("returns each non-empty line on its own", () => {
+    expect(workerOutputLines(Buffer.from("first\r\n\n  second\n"))).toEqual(["first", "second"]);
+  });
+
+  it("caps the length of a line", () => {
+    const [line, next] = workerOutputLines(Buffer.from(`${"a".repeat(20_000)}\nb`));
+
+    expect(line).toHaveLength(8192);
+    expect(next).toBe("b");
+  });
+
+  it("redacts embedded JSON fields before cutting a line", () => {
+    const [line] = workerOutputLines(
+      Buffer.from(`${"a".repeat(8170)} {"apiKey":"${"s".repeat(100)}"}`),
+    );
+
+    expect(line).not.toContain("sss");
   });
 });

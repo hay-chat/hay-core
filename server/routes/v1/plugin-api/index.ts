@@ -98,7 +98,17 @@ const requireRouteCapability =
     next();
   };
 
-const recipients = z.array(z.string().email()).max(50).optional();
+/**
+ * One bare mailbox. Not `.email()`, which refuses the internationalised addresses the email
+ * channel receives mail from and has to reply to.
+ */
+const recipientAddress = z
+  .string()
+  .min(3)
+  .max(320)
+  .regex(/^[^@\s\p{Cc}<>",;:]+@[^@\s\p{Cc}<>",;:]+$/u, "Invalid email");
+
+const recipients = z.array(recipientAddress).max(50).optional();
 
 /** Plain strings only: the mail library also accepts objects naming a file or URL to load. */
 const sendEmailSchema = z

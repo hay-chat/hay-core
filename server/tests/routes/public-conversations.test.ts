@@ -838,7 +838,7 @@ describe("publicConversations.create pre-chat form", () => {
 
   it.each([
     ["an oversized answer", { name: "x".repeat(10_000) }],
-    ["an oversized field name", { ["x".repeat(65)]: "a" }],
+    ["an oversized field name", { ["x".repeat(201)]: "a" }],
     ["too many fields", Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`f${i}`, "a"]))],
   ])("refuses %s at the input", async (_label, response) => {
     await expect(

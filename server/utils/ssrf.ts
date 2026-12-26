@@ -206,3 +206,29 @@ export async function safeFetch(url: string | URL, init: SafeFetchInit): Promise
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
 }
+
+/**
+ * Reads a response body from an untrusted server, holding at most `maxBytes`
+ * (counted after decompression). Throws, and cancels the stream, past that.
+ */
+export async function readBodyCapped(response: Response, maxBytes: number): Promise<Buffer> {
+  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Response is too large");
+  }
+  if (!response.body) return Buffer.alloc(0);
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks);
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new Error("Response is too large");
+    }
+    chunks.push(value);
+  }
+}

@@ -31,7 +31,12 @@ jest.mock("@server/lib/logger", () => ({
 }));
 
 import { config } from "@server/config/env";
-import { isOrgOverBudget, recordOrgUsage } from "@server/services/llm/org-usage-budget";
+import {
+  LlmBudgetExceededError,
+  assertOrgWithinBudget,
+  isOrgOverBudget,
+  recordOrgUsage,
+} from "@server/services/llm/org-usage-budget";
 import type { UsageEvent } from "@server/services/llm/usage-sink";
 
 const budgetConfig = config.llm as { orgDailyTokenBudget: number };
@@ -66,6 +71,32 @@ describe("org usage budget", () => {
   it("ignores events with no organization or no tokens", async () => {
     recordOrgUsage(usage(undefined, 5000));
     recordOrgUsage(usage("org-1", 0));
+    await flush();
+    expect(mockStore.size).toBe(0);
+  });
+
+  it("refuses further work once the budget is spent", async () => {
+    recordOrgUsage(usage("org-1", 999));
+    await flush();
+    await expect(assertOrgWithinBudget("org-1")).resolves.toBeUndefined();
+
+    recordOrgUsage(usage("org-1", 1));
+    await flush();
+    const refused = assertOrgWithinBudget("org-1");
+    await expect(refused).rejects.toBeInstanceOf(LlmBudgetExceededError);
+    await expect(assertOrgWithinBudget("org-1")).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "AI_BUDGET_REACHED",
+    });
+
+    mockConnected = false;
+    await expect(assertOrgWithinBudget("org-1")).resolves.toBeUndefined();
+  });
+
+  it("ignores a token count no single call can report", async () => {
+    for (const totalTokens of [1e15, 2_000_001, Infinity, NaN, -5]) {
+      recordOrgUsage(usage("org-1", totalTokens));
+    }
     await flush();
     expect(mockStore.size).toBe(0);
   });

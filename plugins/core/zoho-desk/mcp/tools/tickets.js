@@ -35,6 +35,7 @@ const {
   ticketsOf,
   loadTicket,
 } = require("../lib/desk");
+const { takeTicketSlot } = require("../lib/ticket-cap");
 
 const ticketRef = {
   ticket: z
@@ -297,6 +298,7 @@ function registerTicketTools(server) {
         ...(phone ? { phone } : {}),
         ...(priority ? { priority } : {}),
       };
+      takeTicketSlot(identity, { email, phone });
       const created = await zdApi("POST", "/tickets", { body: ticket });
       const comment = [
         unverified ? UNVERIFIED_NOTE : null,

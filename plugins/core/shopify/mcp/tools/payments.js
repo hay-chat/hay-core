@@ -7,7 +7,7 @@
 // email carries Shopify's checkout link, so it is the payment link, not a receipt.
 
 const { z } = require("zod");
-const { matchIdentity, hasIdentity } = require("@hay/plugin-sdk/identity");
+const { matchIdentity, hasIdentity, callerIdentity } = require("@hay/plugin-sdk/identity");
 const { shopifyGql } = require("../lib/client");
 const { orderNotFound } = require("./orders");
 const { ok, fail, toolError, toGid, assertNoUserErrors } = require("../lib/format");
@@ -63,7 +63,7 @@ function registerPaymentTools(server) {
       email: z.string().optional().describe("Email the customer gave you in this conversation."),
       phone: z.string().optional().describe("Phone the customer gave you in this conversation."),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         if (!hasIdentity(args)) {
           throw toolError(
@@ -74,7 +74,7 @@ function registerPaymentTools(server) {
         }
         const id = toGid("Order", args.order_id);
         const { order } = await shopifyGql(PAYMENT_LINK_CONTEXT, { id });
-        if (!order) throw await orderNotFound(args.order_id);
+        if (!order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         const matchedBy = matchIdentity(identityOnOrder(order), args);
         if (!matchedBy) {
           throw toolError(

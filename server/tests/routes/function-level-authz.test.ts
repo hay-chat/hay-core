@@ -264,7 +264,7 @@ describe("spend limits", () => {
     "documents.suggestEdits",
     "playbooks.suggestEdits",
     "playbooks.generateInstructions",
-    "embeddings.add",
+    "embeddings.search",
     "setup.generatePlaybooks",
     "replays.start",
     "replays.startForInsight",

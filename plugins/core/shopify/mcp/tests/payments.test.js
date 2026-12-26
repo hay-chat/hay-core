@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockShopify } = require("./harness");
+const { createFakeServer, mockShopify, NOBODY, STAFF } = require("./harness");
 const { registerPaymentTools } = require("../tools/payments");
 
 function order(overrides = {}) {
@@ -73,5 +73,33 @@ describe("shopify_send_payment_link", () => {
     const res = await server.call("shopify_send_payment_link", { order_id: "1" });
     expect(res.data.code).toBe("BAD_INPUT");
     expect(calls).toHaveLength(0);
+  });
+
+  it("tells staff when the unknown order id belongs to a customer", async () => {
+    mockShopify({
+      ...handlers(null),
+      ProbeCustomer: () => ({
+        customer: { id: "gid://shopify/Customer/9", displayName: "Ana Lima" },
+      }),
+    });
+    const res = await server.call(
+      "shopify_send_payment_link",
+      { order_id: "9", email: "ana@example.com" },
+      STAFF,
+    );
+    expect(res.data.code).toBe("NOT_FOUND");
+    expect(res.data.message).toMatch(/belongs to customer "Ana Lima"/);
+  });
+
+  it("gives everyone else the generic not-found message", async () => {
+    const { calls } = mockShopify(handlers(null));
+    const res = await server.call(
+      "shopify_send_payment_link",
+      { order_id: "9", email: "ana@example.com" },
+      NOBODY,
+    );
+    expect(res.data.code).toBe("NOT_FOUND");
+    expect(res.data.message).toMatch(/Order 9 not found/);
+    expect(calls.map((c) => c.op)).not.toContain("ProbeCustomer");
   });
 });

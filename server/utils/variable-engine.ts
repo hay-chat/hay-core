@@ -154,7 +154,7 @@ export class VariableEngine {
     }
 
     // Handle equality ({{#if variable eq "value"}})
-    const eqMatch = condition.match(/^(.+?)\s+eq\s+"([^"]*)"$/);
+    const eqMatch = condition.trim().match(/^(\S+)\s+eq\s+"([^"]*)"$/);
     if (eqMatch) {
       const [, varPath, compareValue] = eqMatch;
       const value = this.getNestedValue(variables, varPath.trim());

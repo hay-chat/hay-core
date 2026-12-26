@@ -110,7 +110,7 @@
           />
 
           <Input
-            v-model="form.byo"
+            v-model="byoChoice"
             type="switch"
             :label="$t('llmSettings.chat.byo')"
             :hint="$t('llmSettings.chat.byoHint')"
@@ -139,6 +139,7 @@
           <ModelSelect
             v-model="form.tiers.hard"
             :options="chatModelOptions"
+            :presets-only="!form.byo"
             :label="$t('llmSettings.tiers.hard')"
             :helper-text="$t('llmSettings.tiers.hardHelper')"
             :custom-label="$t('llmSettings.modelCustom')"
@@ -147,6 +148,7 @@
           <ModelSelect
             v-model="form.tiers.medium"
             :options="chatModelOptions"
+            :presets-only="!form.byo"
             :label="$t('llmSettings.tiers.medium')"
             :helper-text="$t('llmSettings.tiers.mediumHelper')"
             :custom-label="$t('llmSettings.modelCustom')"
@@ -155,6 +157,7 @@
           <ModelSelect
             v-model="form.tiers.easy"
             :options="chatModelOptions"
+            :presets-only="!form.byo"
             :label="$t('llmSettings.tiers.easy')"
             :helper-text="$t('llmSettings.tiers.easyHelper')"
             :custom-label="$t('llmSettings.modelCustom')"
@@ -175,8 +178,7 @@
             :options="embeddingOptions"
             :label="$t('llmSettings.embedding.model')"
             :helper-text="$t('llmSettings.embedding.modelHelper')"
-            :custom-label="$t('llmSettings.modelCustom')"
-            :custom-placeholder="$t('llmSettings.modelCustomPlaceholder')"
+            presets-only
           />
         </CardContent>
       </Card>
@@ -197,6 +199,9 @@ interface ModelCatalog {
   chatModels: Record<ModelFamily, string[]>;
   embeddingModels: string[];
   defaultTiers: Record<ModelFamily, TierMap>;
+  /** What an organization without its own key can choose, and its starting tiers. */
+  managedChatModels: string[];
+  managedTiers: TierMap;
 }
 
 // A single, flat provider choice in the UI; mapped to the backend's {provider, vendor}.
@@ -229,16 +234,32 @@ const catalog = ref<ModelCatalog | null>(null);
 
 const EMPTY_TIERS: TierMap = { hard: "", medium: "", easy: "" };
 
-/** Tier defaults for a UI choice; "custom" has no presets. */
-function tierDefaultsFor(choice: ProviderChoice): TierMap {
-  if (choice === "custom" || choice === "custom-tools" || !catalog.value) return { ...EMPTY_TIERS };
+/**
+ * Tier defaults for a UI choice; "custom" has no presets. Without the organization's
+ * own key only the included models are served, whatever the provider choice.
+ */
+function tierDefaultsFor(choice: ProviderChoice, byo: boolean): TierMap {
+  if (!catalog.value) return { ...EMPTY_TIERS };
+  if (!byo) return { ...catalog.value.managedTiers };
+  if (choice === "custom" || choice === "custom-tools") return { ...EMPTY_TIERS };
   return { ...catalog.value.defaultTiers[choice] };
 }
 
 /** Preset chat models for a UI choice ("custom" offers none — free text only). */
-function chatModelsFor(choice: ProviderChoice): string[] {
-  if (choice === "custom" || choice === "custom-tools" || !catalog.value) return [];
+function chatModelsFor(choice: ProviderChoice, byo: boolean): string[] {
+  if (!catalog.value) return [];
+  if (!byo) return catalog.value.managedChatModels;
+  if (choice === "custom" || choice === "custom-tools") return [];
   return catalog.value.chatModels[choice];
+}
+
+/** What the server serves for a stored tier choice when the organization has no key. */
+function includedTiers(tiers: TierMap): TierMap {
+  if (!catalog.value) return { ...tiers };
+  const { managedChatModels, managedTiers } = catalog.value;
+  const pick = (tier: keyof TierMap) =>
+    managedChatModels.includes(tiers[tier]) ? tiers[tier] : managedTiers[tier];
+  return { hard: pick("hard"), medium: pick("medium"), easy: pick("easy") };
 }
 
 function defaults(): LlmForm {
@@ -247,7 +268,7 @@ function defaults(): LlmForm {
     baseUrl: "",
     byo: false,
     apiKey: "",
-    tiers: tierDefaultsFor("openai"),
+    tiers: tierDefaultsFor("openai", false),
     embeddingModel: "text-embedding-3-small",
   };
 }
@@ -310,7 +331,17 @@ const providerChoice = computed<ProviderChoice>({
   get: () => form.value.selection,
   set: (v) => {
     form.value.selection = v;
-    form.value.tiers = tierDefaultsFor(v);
+    form.value.tiers = tierDefaultsFor(v, form.value.byo);
+  },
+});
+
+// Bound to the key switch. Like the provider, the setter resets the tier models,
+// because the two modes offer different models.
+const byoChoice = computed<boolean>({
+  get: () => form.value.byo,
+  set: (v) => {
+    form.value.byo = v;
+    form.value.tiers = tierDefaultsFor(form.value.selection, v);
   },
 });
 
@@ -319,7 +350,7 @@ const showBaseUrl = computed(() =>
   ["mistral", "grok", "custom", "custom-tools"].includes(form.value.selection),
 );
 
-const chatModelOptions = computed(() => chatModelsFor(form.value.selection));
+const chatModelOptions = computed(() => chatModelsFor(form.value.selection, form.value.byo));
 const embeddingOptions = computed(() => catalog.value?.embeddingModels ?? []);
 
 function toProviderVendor(sel: ProviderChoice): { provider: Provider; vendor?: Vendor } {
@@ -358,15 +389,17 @@ async function load() {
         baseUrl: config.chat.baseUrl ?? "",
         byo: config.chat.hasApiKey,
         apiKey: "",
-        tiers: { ...config.chat.tiers },
-        embeddingModel: config.embedding.model,
+        tiers: config.chat.hasApiKey ? { ...config.chat.tiers } : includedTiers(config.chat.tiers),
+        embeddingModel: embeddingOptions.value.includes(config.embedding.model)
+          ? config.embedding.model
+          : defaults().embeddingModel,
       };
       form.value = f;
       hasApiKey.value = config.chat.hasApiKey;
     } else {
       // No saved config — start from the provider's preset defaults (now that the
       // catalog is loaded, defaults() ran before it was available).
-      form.value.tiers = tierDefaultsFor("openai");
+      form.value.tiers = tierDefaultsFor("openai", false);
     }
     original.value = JSON.parse(JSON.stringify(form.value));
   } catch (error) {

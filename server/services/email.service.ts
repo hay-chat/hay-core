@@ -17,6 +17,9 @@ import { DEFAULT_LANGUAGE } from "@server/types/language.types";
 
 const logger = createLogger("email");
 
+/** The retry queue is held in memory, so it has a ceiling. */
+const MAX_QUEUE_SIZE = 500;
+
 /** Display names come from merchant config; keep them from breaking the quoted From phrase. */
 function sanitizeDisplayName(name: string): string {
   return name.replace(/["\\\r\n]/g, "").trim() || "Support";
@@ -209,7 +212,9 @@ export class EmailService {
       // Add to retry queue unless the caller handles failures itself.
       if (options.retry !== false) {
         const queueItem = this.addToQueue(options);
-        logger.debug({ queueItemId: queueItem.id }, "Added to retry queue");
+        if (queueItem) {
+          logger.debug({ queueItemId: queueItem.id }, "Added to retry queue");
+        }
       }
 
       return {
@@ -327,7 +332,12 @@ export class EmailService {
   /**
    * Add email to retry queue
    */
-  private addToQueue(options: EmailOptions): EmailQueueItem {
+  private addToQueue(options: EmailOptions): EmailQueueItem | null {
+    if (this.emailQueue.size >= MAX_QUEUE_SIZE) {
+      logger.warn({ queueSize: this.emailQueue.size }, "Retry queue is full, email not queued");
+      return null;
+    }
+
     const id = uuidv4();
     const queueItem: EmailQueueItem = {
       id,
@@ -351,12 +361,14 @@ export class EmailService {
     }
 
     const processRetries = async () => {
-      for (const [id, item] of this.emailQueue.entries()) {
+      // A snapshot: mail queued during this pass waits for the next one.
+      for (const [id, item] of [...this.emailQueue.entries()]) {
         if (item.status === "retry" && item.attempts < item.maxAttempts) {
           item.attempts++;
 
           try {
-            const result = await this.sendEmail(item.options);
+            // The queued item tracks its own attempts; a failed retry must not queue a copy.
+            const result = await this.sendEmail({ ...item.options, retry: false });
             if (result.success) {
               item.status = "sent" as EmailStatus;
               item.sentAt = new Date();

@@ -20,6 +20,13 @@ import { escalateHandler } from "./escalate.js";
  *      into the plugin config along with a random webhook secret.
  *   3. User assigns the bot to one or more inboxes in Chatwoot.
  */
+const isHttpsUrl = (value: string): boolean =>
+  URL.canParse(value) && new URL(value).protocol === "https:";
+
+const NOT_HTTPS =
+  "Chatwoot Base URL is not a valid https:// URL — channel disabled. " +
+  "Update it in the plugin settings.";
+
 export default defineHayPlugin((globalCtx) => {
   const { logger } = globalCtx;
 
@@ -174,6 +181,11 @@ export default defineHayPlugin((globalCtx) => {
         return;
       }
 
+      if (!isHttpsUrl(baseUrl)) {
+        ctx.logger.warn(NOT_HTTPS);
+        return;
+      }
+
       chatwootApi = new ChatwootApi({
         baseUrl,
         accountId,
@@ -205,6 +217,14 @@ export default defineHayPlugin((globalCtx) => {
         webhookSecret = null;
         defaultEscalationTeamId = null;
         ctx.logger.info("Chatwoot plugin config updated — credentials cleared, channel disabled");
+        return;
+      }
+
+      if (!isHttpsUrl(baseUrl)) {
+        chatwootApi = null;
+        webhookSecret = null;
+        defaultEscalationTeamId = null;
+        ctx.logger.warn(NOT_HTTPS);
         return;
       }
 

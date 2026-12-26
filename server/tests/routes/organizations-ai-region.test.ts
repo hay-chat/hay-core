@@ -159,7 +159,8 @@ describe("organizations AI region", () => {
   });
 
   it("still saves a custom AI provider for default-region orgs", async () => {
-    await expect(caller().updateLlmConfig(llmInput)).resolves.toEqual({ success: true });
+    const ownKey = { ...llmInput, chat: { ...llmInput.chat, apiKey: "sk-test" } };
+    await expect(caller().updateLlmConfig(ownKey)).resolves.toEqual({ success: true });
     expect(mockPatch).toHaveBeenCalled();
   });
 });

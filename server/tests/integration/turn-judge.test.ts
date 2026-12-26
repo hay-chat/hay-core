@@ -190,6 +190,13 @@ describe("harness judging", () => {
     expect(mockInvoke).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: orgId, tier: "medium" }),
     );
+    // Conversation text and both replies reach the judge as data.
+    const prompt = String((mockInvoke.mock.calls[0][0] as { prompt: string }).prompt);
+    const outsideData = prompt.replace(/<data>[\s\S]*?<\/data>/g, "");
+    for (const text of ["Cancel order 1001", "I've requested", "Done, it's cancelled."]) {
+      expect(prompt).toContain(text);
+      expect(outsideData).not.toContain(text);
+    }
   });
 
   it("a judge failure leaves the item completed with passed unknown", async () => {

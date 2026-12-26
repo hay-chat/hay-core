@@ -410,6 +410,12 @@ describe("erasure completeness", () => {
       expect(await exists("customers", erased)).toBe(false);
       expect(await exists("customers", untouched)).toBe(true);
       expect(await ledgerCount(erased)).toBe(1);
+      const audit: Array<{ source: string }> = await AppDataSource.query(
+        `SELECT metadata->>'source' AS source FROM audit_logs
+         WHERE organization_id = $1 AND metadata->>'customerId' = $2`,
+        [ORG, erased],
+      );
+      expect(audit.map((row) => row.source).sort()).toEqual(["dashboard", "erasure_replay"]);
 
       expect(await findPendingErasures()).toEqual([]);
     });

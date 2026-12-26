@@ -10,6 +10,7 @@
  */
 import { AppDataSource } from "@server/database/data-source";
 import type { HelpCenter } from "@server/database/entities/help-center.entity";
+import { createLogger } from "@server/lib/logger";
 import { idRange } from "./render/urls";
 
 export type HelpCenterScope = Pick<HelpCenter, "id" | "organizationId">;
@@ -36,8 +37,26 @@ export interface PublicArticle extends PublicArticleSummary {
   collection: { id: string; title: string };
 }
 
+/** An article page shows at most this many characters of its document. */
+export const ARTICLE_MAX_LENGTH = 1_000_000;
 export const SEARCH_QUERY_MAX_LENGTH = 100;
 const SEARCH_RESULT_LIMIT = 20;
+/** Search reads the start of each article and is cancelled after this long. */
+const SEARCH_CONTENT_LENGTH = 200_000;
+const SEARCH_TIMEOUT_MS = 3_000;
+/** Postgres "query_canceled", raised when the statement timeout runs out. */
+const QUERY_CANCELLED = "57014";
+
+const logger = createLogger("help-center-content");
+
+/**
+ * Searches under way per help center. A few may overlap, so ordinary visitors
+ * are not turned away, but one site cannot hold the whole connection pool.
+ */
+const MAX_CONCURRENT_SEARCHES = 3;
+const searching = new Map<string, number>();
+
+export class SearchBusyError extends Error {}
 
 /** The visibility rule. `$1` is the help center id, `$2` its organization id. */
 const VISIBLE_DOCUMENT = `d.status = 'published' AND d.visibility = 'public'`;
@@ -145,7 +164,9 @@ export async function getArticle(
   const range = idRange(documentId8);
   if (!range) return null;
   const rows: ArticleRow[] = await AppDataSource.query(
-    `SELECT d.id, d.title, d.description, d.content, d.import_method, d.created_at, d.updated_at,
+    `SELECT d.id, d.title, d.description,
+            left(d.content, ${ARTICLE_MAX_LENGTH + 1}) AS content,
+            d.import_method, d.created_at, d.updated_at,
             c.id AS collection_id, c.title AS collection_title
      ${FROM_VISIBLE_ARTICLES} AND d.id BETWEEN $3 AND $4
      LIMIT 2`,
@@ -181,10 +202,40 @@ export function likePattern(query: string): string {
   return `%${query.replace(/[\\%_]/g, "\\$&")}%`;
 }
 
+interface SearchRow {
+  id: string;
+  title: string | null;
+  description: string | null;
+  updated_at: Date;
+}
+
+/** The matching rows; none when the search runs out of time. */
+async function searchRows(scope: HelpCenterScope, query: string): Promise<SearchRow[]> {
+  try {
+    return await AppDataSource.transaction(async (manager) => {
+      await manager.query(`SET LOCAL statement_timeout = ${SEARCH_TIMEOUT_MS}`);
+      return manager.query(
+        `SELECT d.id, d.title, d.description, d.updated_at
+         ${FROM_VISIBLE_ARTICLES}
+           AND (d.title ILIKE $3 ESCAPE '\\'
+             OR left(d.content, ${SEARCH_CONTENT_LENGTH}) ILIKE $3 ESCAPE '\\')
+         ORDER BY (d.title ILIKE $3 ESCAPE '\\') DESC NULLS LAST, d.title, d.id
+         LIMIT ${SEARCH_RESULT_LIMIT}`,
+        [scope.id, scope.organizationId, likePattern(query)],
+      );
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code !== QUERY_CANCELLED) throw error;
+    logger.warn({ helpCenterId: scope.id }, "A help center search ran out of time");
+    return [];
+  }
+}
+
 /**
  * Visible articles whose title or content contains the query, title matches
  * first. Plain keyword matching: a public page must not spend embeddings or
- * model calls on anonymous traffic.
+ * model calls on anonymous traffic. Throws SearchBusyError while the
+ * help center already has its share of searches running.
  */
 export async function searchArticles(
   scope: HelpCenterScope,
@@ -192,25 +243,22 @@ export async function searchArticles(
 ): Promise<PublicArticleSummary[]> {
   const query = normalizeSearchQuery(input);
   if (!query) return [];
-  const rows: Array<{
-    id: string;
-    title: string | null;
-    description: string | null;
-    updated_at: Date;
-  }> = await AppDataSource.query(
-    `SELECT d.id, d.title, d.description, d.updated_at
-     ${FROM_VISIBLE_ARTICLES}
-       AND (d.title ILIKE $3 ESCAPE '\\' OR d.content ILIKE $3 ESCAPE '\\')
-     ORDER BY (d.title ILIKE $3 ESCAPE '\\') DESC NULLS LAST, d.title, d.id
-     LIMIT ${SEARCH_RESULT_LIMIT}`,
-    [scope.id, scope.organizationId, likePattern(query)],
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title ?? "",
-    description: row.description,
-    updatedAt: row.updated_at,
-  }));
+  const running = searching.get(scope.id) ?? 0;
+  if (running >= MAX_CONCURRENT_SEARCHES) throw new SearchBusyError();
+  searching.set(scope.id, running + 1);
+  try {
+    const rows = await searchRows(scope, query);
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title ?? "",
+      description: row.description,
+      updatedAt: row.updated_at,
+    }));
+  } finally {
+    const left = (searching.get(scope.id) ?? 1) - 1;
+    if (left > 0) searching.set(scope.id, left);
+    else searching.delete(scope.id);
+  }
 }
 
 /**

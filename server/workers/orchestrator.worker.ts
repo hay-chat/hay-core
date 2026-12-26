@@ -7,6 +7,8 @@ import { config } from "@server/config/env";
 import { rabbitmqService } from "@server/services/rabbitmq.service";
 import { ConversationRepository } from "@server/repositories/conversation.repository";
 import { simulationHarnessService } from "@server/services/simulation/simulation-harness.service";
+import { llmProviderFactory } from "@server/services/llm/llm-provider.factory";
+import { runWithTurnDeadline, TurnDeadlineExceededError } from "@server/services/llm/turn-deadline";
 import {
   orchestratorQueueService,
   ORCHESTRATOR_QUEUES,
@@ -30,6 +32,8 @@ export class OrchestratorWorker {
   private orchestrator?: Orchestrator;
   private initialized = false;
   private consuming = false;
+  /** Turns in progress per organization. */
+  private readonly running = new Map<string, number>();
 
   private async initialize(): Promise<void> {
     if (this.initialized) {
@@ -82,6 +86,27 @@ export class OrchestratorWorker {
     void runAsSystem("orchestrator inactivity check", () => this.checkInactivity());
   }
 
+  /**
+   * Turns an organization may run at once in this process. One on its own key or
+   * endpoint gets the smaller share; when that cannot be read the ordinary share
+   * applies and the turn itself reports the error.
+   */
+  private async slotsFor(organizationId: string): Promise<number> {
+    const { perOrgConcurrency, ownEndpointConcurrency } = config.orchestrator;
+    try {
+      const { managed } = await llmProviderFactory.forOrganization(organizationId);
+      return managed ? perOrgConcurrency : Math.min(perOrgConcurrency, ownEndpointConcurrency);
+    } catch {
+      return perOrgConcurrency;
+    }
+  }
+
+  private releaseSlot(organizationId: string): void {
+    const remaining = (this.running.get(organizationId) ?? 1) - 1;
+    if (remaining > 0) this.running.set(organizationId, remaining);
+    else this.running.delete(organizationId);
+  }
+
   private async startConsuming(): Promise<void> {
     if (this.consuming) return;
     this.consuming = true;
@@ -90,6 +115,24 @@ export class OrchestratorWorker {
       ORCHESTRATOR_QUEUES.PROCESS,
       async (msg) => {
         const data = rabbitmqService.parseMessage<OrchestratorMessage>(msg);
+
+        // An organization at its share waits, so the other slots stay free for others.
+        // If the message cannot be put back, it runs now rather than being lost.
+        const slots = await this.slotsFor(data.organizationId);
+        if ((this.running.get(data.organizationId) ?? 0) >= slots) {
+          const deferred = await orchestratorQueueService.enqueueDeferred(data).catch((err) => {
+            logger.error({ err, conversationId: data.conversationId }, "Failed to defer message");
+            return false;
+          });
+          if (deferred) {
+            rabbitmqService.ack(msg);
+            logger.debug(
+              { conversationId: data.conversationId, organizationId: data.organizationId, slots },
+              "Organization at its share of worker slots, deferred",
+            );
+            return;
+          }
+        }
 
         // Info level on purpose: queue wait is part of the customer's wait.
         logger.info(
@@ -102,20 +145,23 @@ export class OrchestratorWorker {
           "Processing conversation from queue",
         );
 
+        this.running.set(data.organizationId, (this.running.get(data.organizationId) ?? 0) + 1);
         try {
           // Every log line of this run carries the conversation id.
-          await withLogContext({ conversationId: data.conversationId }, async () => {
-            if (data.trigger === "approval_decided") {
-              await this.orchestrator!.processApprovalDecision(data.conversationId);
-            } else if (data.trigger === "simulation") {
-              // Never throws: a failed simulation fails its item, without retries.
-              await simulationHarnessService.runItem(data.conversationId, (id) =>
-                this.orchestrator!.processConversation(id),
-              );
-            } else {
-              await this.orchestrator!.processConversation(data.conversationId);
-            }
-          });
+          await withLogContext({ conversationId: data.conversationId }, () =>
+            runWithTurnDeadline(config.orchestrator.turnDeadlineMs, async () => {
+              if (data.trigger === "approval_decided") {
+                await this.orchestrator!.processApprovalDecision(data.conversationId);
+              } else if (data.trigger === "simulation") {
+                // Never throws: a failed simulation fails its item, without retries.
+                await simulationHarnessService.runItem(data.conversationId, (id) =>
+                  this.orchestrator!.processConversation(id),
+                );
+              } else {
+                await this.orchestrator!.processConversation(data.conversationId);
+              }
+            }),
+          );
           rabbitmqService.ack(msg);
           logger.debug(
             { conversationId: data.conversationId },
@@ -141,7 +187,10 @@ export class OrchestratorWorker {
           }
 
           try {
-            if (currentAttempt >= MAX_RETRY_ATTEMPTS) {
+            // A turn that ran out of time is not tried again: it would hold a slot
+            // for as long once more.
+            const pastDeadline = error instanceof TurnDeadlineExceededError;
+            if (pastDeadline || currentAttempt >= MAX_RETRY_ATTEMPTS) {
               await orchestratorQueueService.enqueueDead(data, errorMessage);
               rabbitmqService.ack(msg);
               logger.error(
@@ -152,7 +201,9 @@ export class OrchestratorWorker {
                   maxAttempts: MAX_RETRY_ATTEMPTS,
                   error: errorMessage,
                 },
-                "Max retry attempts reached, moved to dead queue",
+                pastDeadline
+                  ? "Turn passed its deadline, moved to dead queue"
+                  : "Max retry attempts reached, moved to dead queue",
               );
               return;
             }
@@ -183,6 +234,8 @@ export class OrchestratorWorker {
             // Fallback: route via queue dead-letter configuration.
             rabbitmqService.nack(msg, false);
           }
+        } finally {
+          this.releaseSlot(data.organizationId);
         }
       },
       { prefetch: config.orchestrator.concurrency },

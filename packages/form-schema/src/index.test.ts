@@ -50,6 +50,22 @@ describe("formSchemaSchema", () => {
     expect(parsed.fields[0]?.validation).toEqual({ max: 50 });
   });
 
+  const textFields = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ name: `f${i}`, label: "F", type: "text" }));
+
+  it("accepts at most 64 fields", () => {
+    expect(formSchemaSchema.safeParse({ id: "f", fields: textFields(64) }).success).toBe(true);
+    const over = formSchemaSchema.safeParse({ id: "f", fields: textFields(65) });
+    expect(over.error?.issues[0]?.message).toBe("A form can have at most 64 fields");
+  });
+
+  it("accepts a field name of at most 200 characters", () => {
+    const withName = (name: string) => ({ id: "f", fields: [{ name, label: "X", type: "text" }] });
+    expect(formSchemaSchema.safeParse(withName("x".repeat(200))).success).toBe(true);
+    const over = formSchemaSchema.safeParse(withName("x".repeat(201)));
+    expect(over.error?.issues[0]?.message).toBe("Field name must be at most 200 characters");
+  });
+
   it("rejects select fields with no options", () => {
     const bad = {
       ...sample,

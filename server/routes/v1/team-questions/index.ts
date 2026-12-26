@@ -19,6 +19,8 @@ import { verifyAnswerToken } from "@server/services/team-questions/answer-token"
 import { LANGUAGE_CODES, isLanguageCode } from "@server/types/language.types";
 import { userRepository } from "@server/repositories/user.repository";
 import { createLogger } from "@server/lib/logger";
+import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 
 const logger = createLogger("team-questions-route");
 
@@ -106,6 +108,7 @@ export const teamQuestionsRouter = t.router({
 
   /** The listed questions in the reader's translation language (translated once, cached). */
   translate: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.READ)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         questionIds: z.array(z.string().uuid()).min(1).max(100),
@@ -117,6 +120,7 @@ export const teamQuestionsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       try {
         return await teamQuestionService.translateForReader({
           organizationId: ctx.organizationId!,

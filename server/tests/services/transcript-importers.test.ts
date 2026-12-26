@@ -86,6 +86,24 @@ describe("transcript importers", () => {
       expect(result[0].turns[0].text).toBe("Note: it's urgent");
     });
 
+    it("reads indented role labels and leaves other lines as they are", () => {
+      const pasted = "  Customer : hi  \n\t Agent:hello\n   more\nOrder status: late";
+      const [first] = parsePastedTranscripts(pasted);
+      expect(first.turns.map((t) => [t.role, t.text])).toEqual([
+        ["customer", "hi  "],
+        ["agent", "hello\n   more\nOrder status: late"],
+      ]);
+    });
+
+    it("handles a long run of whitespace quickly", () => {
+      const pasted = `Customer: hi\n${" ".repeat(16_000)}x`;
+      const start = performance.now();
+      const [first] = parsePastedTranscripts(pasted);
+      expect(performance.now() - start).toBeLessThan(500);
+      expect(first.turns).toHaveLength(1);
+      expect(first.turns[0].text.endsWith(" x")).toBe(true);
+    });
+
     it("asks for role prefixes when a conversation has none", () => {
       expect(() => parsePastedTranscripts("hello there")).toThrow(TranscriptImportError);
     });

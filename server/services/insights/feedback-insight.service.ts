@@ -26,6 +26,7 @@ import { Message } from "@server/database/entities/message.entity";
 import { Conversation } from "@server/database/entities/conversation.entity";
 import { LLMService } from "@server/services/core/llm.service";
 import { PromptService } from "@server/services/prompt.service";
+import { fenceData } from "@server/services/core/prompt-data";
 import { createLogger } from "@server/lib/logger";
 import { isTestConversation } from "@server/services/close-classification/outcome-rules";
 import { insightRunsService } from "./insight-runs.service";
@@ -158,7 +159,10 @@ export class FeedbackInsightService {
     return true;
   }
 
-  /** Lease and enrich up to `limit` pending feedback issues. */
+  /**
+   * Lease and enrich up to `limit` pending feedback issues. Organizations take
+   * turns (each one's oldest first), so one backlog cannot hold up the rest.
+   */
   async enrichPending(limit = 5): Promise<EnrichmentRunResult[]> {
     const [rows]: [Array<{ id: string; enrich_attempts: number }>, number] =
       await AppDataSource.query(
@@ -166,13 +170,21 @@ export class FeedbackInsightService {
          SET enrich_claimed_until = now() + ($2 || ' milliseconds')::interval,
              enrich_attempts = enrich_attempts + 1
          WHERE id IN (
-           SELECT id FROM insight_issues
-           WHERE enriched_at IS NULL
-             AND source = 'user_feedback'
-             AND (enrich_claimed_until IS NULL OR enrich_claimed_until < now())
-           ORDER BY created_at ASC
+           SELECT o.id FROM insight_issues o
+           JOIN (
+             SELECT id, row_number() OVER (PARTITION BY organization_id ORDER BY created_at) AS rn
+               FROM insight_issues
+              WHERE enriched_at IS NULL
+                AND source = 'user_feedback'
+                AND (enrich_claimed_until IS NULL OR enrich_claimed_until < now())
+           ) ranked ON ranked.id = o.id
+           -- Repeated on the locked row so it is re-checked if another worker just took it.
+           WHERE o.enriched_at IS NULL
+             AND o.source = 'user_feedback'
+             AND (o.enrich_claimed_until IS NULL OR o.enrich_claimed_until < now())
+           ORDER BY ranked.rn, o.created_at
            LIMIT $1
-           FOR UPDATE SKIP LOCKED
+           FOR UPDATE OF o SKIP LOCKED
          )
          RETURNING id, enrich_attempts`,
         [limit, String(LEASE_MS)],
@@ -221,10 +233,10 @@ export class FeedbackInsightService {
         "insights/feedback-enrichment",
         {
           rating,
-          comment,
+          comment: comment ? fenceData(comment) : "",
           byVisitor: feedback?.source === FeedbackSource.VISITOR,
-          context: buildTranscript(before) || "(no earlier messages)",
-          ratedReply: message.content?.trim() || "(empty)",
+          context: fenceData(buildTranscript(before) || "(no earlier messages)"),
+          ratedReply: fenceData(message.content?.trim() || "(empty)"),
         },
         // The owner reads the result: their language, not the shopper's.
         { organizationId: issue.organization_id },

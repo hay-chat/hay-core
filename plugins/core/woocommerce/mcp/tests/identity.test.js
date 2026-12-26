@@ -6,6 +6,10 @@ const { createFakeServer, mockFetch, verified, NOBODY } = require("./harness");
 const { registerCustomerTools } = require("../tools/customers");
 const toolRisk = require("../tool-risk");
 
+process.env.WORDPRESS_SITE_URL = "https://store.test";
+process.env.WOOCOMMERCE_CONSUMER_KEY = "ck";
+process.env.WOOCOMMERCE_CONSUMER_SECRET = "cs";
+
 // Customer lookups answer only for the customer Hay.chat verified (see @hay/plugin-sdk/identity).
 const LOOKUPS = [
   ["woocommerce_find_customer", { email: "bruno@example.com" }],
@@ -61,5 +65,30 @@ describe("customer lookups are bound to the verified customer", () => {
     expect(res.isError).toBe(true);
     expect(res.text).toMatch(/not the verified customer/);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("orders found by phone", () => {
+  const order = (phone) => ({
+    id: 1,
+    number: "1",
+    billing: { email: "bruno@example.com", phone },
+    line_items: [],
+  });
+  const find = (stored) => {
+    mockFetch([{ path: /\/orders$/, reply: () => [order(stored)] }]);
+    return server.call(
+      "woocommerce_find_customer",
+      { phone: "+5521987654321" },
+      verified({ phone: "+5521987654321" }),
+    );
+  };
+
+  it("ignores a number that only shares its last digits", async () => {
+    expect((await find("+55 (11) 98765-4321")).data.found).toBe(false);
+  });
+
+  it.each(["+55 (21) 98765-4321", "98765-4321"])("keeps the same number (%s)", async (stored) => {
+    expect((await find(stored)).data.found).toBe(true);
   });
 });

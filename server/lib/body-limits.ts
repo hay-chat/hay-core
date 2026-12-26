@@ -21,7 +21,6 @@ export const DEFAULT_BODY_LIMIT_BYTES = 1024 * 1024;
 /** tRPC procedures (or whole routers, ending in ".") that accept base64 files. */
 const UPLOAD_PROCEDURES = [
   "documents.",
-  "embeddings.",
   "pluginApi.",
   "testTranscripts.",
   "auth.uploadAvatar",

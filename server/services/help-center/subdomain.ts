@@ -46,7 +46,34 @@ const RESERVED_SUBDOMAINS = new Set([
   "custom",
   "ns1",
   "ns2",
+  "signin",
+  "sign-in",
+  "signup",
+  "sign-up",
+  "register",
+  "sso",
+  "secure",
+  "verify",
+  "password",
+  "portal",
+  "console",
+  "payments",
+  "checkout",
+  "invoice",
+  "trust",
+  "legal",
+  "privacy",
+  "team",
+  "official",
+  "webchat",
+  "widget",
+  "mcp",
+  "oauth",
+  "webhooks",
 ]);
+
+/** Names that read as a service of the platform, such as "hay-login" or "haysupport". */
+const PLATFORM_LOOKALIKE = /^hay(-|chat|app|ai|support|help)/;
 
 const LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 
@@ -63,7 +90,11 @@ export function subdomainProblem(label: string): SubdomainProblem | null {
   if (!LABEL_PATTERN.test(label)) return "invalid_characters";
   // "xn--" labels are punycode: they can render as look-alikes of another name.
   if (label.startsWith("xn--")) return "invalid_characters";
-  if (RESERVED_SUBDOMAINS.has(label) || label.startsWith(CUSTOM_DOMAIN_TARGET_PREFIX)) {
+  if (
+    RESERVED_SUBDOMAINS.has(label) ||
+    PLATFORM_LOOKALIKE.test(label) ||
+    label.startsWith(CUSTOM_DOMAIN_TARGET_PREFIX)
+  ) {
     return "reserved";
   }
   return null;

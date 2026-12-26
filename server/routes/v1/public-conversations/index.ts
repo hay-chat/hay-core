@@ -61,6 +61,8 @@ import {
   extractCustomerFields,
   FORM_ANSWER_MAX_LENGTH,
   type FormSchema,
+  FORM_FIELD_NAME_MAX_LENGTH,
+  FORM_MAX_FIELDS,
 } from "@hay/form-schema";
 
 import {
@@ -87,12 +89,10 @@ const conversationService = new ConversationService();
 // Ceiling on the JSON a widget may send as metadata or page context in one call.
 const PUBLIC_JSON_MAX_BYTES = 64 * 1024;
 
-const FORM_MAX_FIELDS = 64;
-
 // The answers to a form, bounded before anything reads them.
 const formResponseInput = z
   .record(
-    z.string().max(64),
+    z.string().max(FORM_FIELD_NAME_MAX_LENGTH),
     z.union([z.string().max(FORM_ANSWER_MAX_LENGTH), z.number(), z.boolean(), z.null()]),
   )
   .refine((response) => Object.keys(response).length <= FORM_MAX_FIELDS, "Too many fields");

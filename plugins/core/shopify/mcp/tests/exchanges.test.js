@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockShopify } = require("./harness");
+const { createFakeServer, mockShopify, NOBODY, STAFF } = require("./harness");
 const { registerExchangeTools } = require("../tools/exchanges");
 const { resetScopeCache } = require("../lib/scopes");
 
@@ -317,5 +317,37 @@ describe("shopify_create_exchange", () => {
     expect(res.data.code).toBe("PROVIDER_REFUSED");
     expect(res.data.message).toMatch(/created but not processed/);
     expect(res.data.details.returnId).toBe("gid://shopify/Return/7");
+  });
+});
+
+describe.each([
+  ["shopify_swap_order_item", "SwapContext", ARGS],
+  ["shopify_create_exchange", "ExchangeContext", EX_ARGS],
+])("%s with an unknown order id", (tool, contextOp, args) => {
+  let server;
+  beforeEach(() => {
+    resetScopeCache();
+    server = createFakeServer();
+    registerExchangeTools(server);
+  });
+
+  it("tells staff when the id belongs to a customer", async () => {
+    mockShopify({
+      [contextOp]: () => ({ order: null }),
+      ProbeCustomer: () => ({
+        customer: { id: "gid://shopify/Customer/1", displayName: "Ana Lima" },
+      }),
+    });
+    const res = await server.call(tool, args, STAFF);
+    expect(res.data.code).toBe("NOT_FOUND");
+    expect(res.data.message).toMatch(/belongs to customer "Ana Lima"/);
+  });
+
+  it("gives everyone else the generic not-found message", async () => {
+    const { calls } = mockShopify({ OrderContacts: () => ({ order: null }) });
+    const res = await server.call(tool, args, NOBODY);
+    expect(res.data.code).toBe("NOT_FOUND");
+    expect(res.data.message).toMatch(/Order 1 not found/);
+    expect(calls.map((c) => c.op)).not.toContain("ProbeCustomer");
   });
 });

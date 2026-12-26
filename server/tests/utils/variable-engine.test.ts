@@ -28,3 +28,26 @@ describe("VariableEngine substituted values", () => {
     expect(VariableEngine.render("a {{missing}} b {{/if}}", {})).toBe("a  b ");
   });
 });
+
+describe("VariableEngine equality conditions", () => {
+  const template = '{{#if a.b eq "x y"}}yes{{else}}no{{/if}}';
+
+  it.each([
+    [template, { a: { b: "x y" } }, "yes"],
+    [template, { a: { b: "z" } }, "no"],
+    ['{{#if   a.b   eq   "x"   }}yes{{else}}no{{/if}}', { a: { b: "x" } }, "yes"],
+    ['{{#if n eq "2"}}yes{{else}}no{{/if}}', { n: 2 }, "yes"],
+    ['{{#if v eq ""}}yes{{else}}no{{/if}}', { v: "" }, "yes"],
+    ["{{#if a.b}}yes{{else}}no{{/if}}", { a: { b: "x" } }, "yes"],
+  ])("renders %s with %j", (source, variables, expected) => {
+    expect(VariableEngine.render(source, variables)).toBe(expected);
+  });
+
+  it("handles a long run of whitespace in a condition quickly", () => {
+    const source = `{{#if a${"\t".repeat(64_000)}b}}yes{{else}}no{{/if}}`;
+    const start = performance.now();
+    const result = VariableEngine.render(source, {});
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(result).toBe("no");
+  });
+});

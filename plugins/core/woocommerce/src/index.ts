@@ -311,6 +311,16 @@ export default defineHayPlugin((globalCtx) => ({
     }
 
     try {
+      normalizeSiteUrl(siteUrl);
+    } catch {
+      ctx.logger.warn(
+        "WooCommerce Site URL is not a valid https:// URL - MCP tools and catalog sync are not " +
+          "available. Update it in the plugin settings.",
+      );
+      return;
+    }
+
+    try {
       await ctx.mcp.startLocalStdio({
         id: "woocommerce-mcp",
         command: "node",

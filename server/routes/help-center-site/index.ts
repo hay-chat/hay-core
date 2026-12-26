@@ -43,6 +43,7 @@ import {
   listCollections,
   normalizeSearchQuery,
   recordArticleFeedback,
+  SearchBusyError,
   searchArticles,
 } from "@server/services/help-center/public-content";
 import { renderArticleBody } from "@server/services/help-center/render/article-body";
@@ -72,6 +73,7 @@ import { canonicalUrl } from "@server/services/help-center/urls";
 import { rateLimitService } from "@server/services/rate-limit.service";
 import { storageService } from "@server/services/storage.service";
 import { webchatSettingsService } from "@server/services/webchat/webchat-settings.service";
+import { stripTrailingSlashes } from "@server/utils/url-path";
 
 const logger = createLogger("help-center-site");
 
@@ -392,14 +394,19 @@ async function handleSite(
       return sendText(res, 429, "text/plain", "Too many requests", NO_STORE);
     }
     const query = normalizeSearchQuery(firstString(req.query.q));
-    const [view, results] = await Promise.all([loadingView, searchArticles(helpCenter, query)]);
+    const searched = searchArticles(helpCenter, query).catch((error: unknown) => {
+      if (error instanceof SearchBusyError) return null;
+      throw error;
+    });
+    const [view, results] = await Promise.all([loadingView, searched]);
+    if (!results) return sendText(res, 429, "text/plain", "Too many requests", NO_STORE);
     if (!view) return notFound(view);
     return sendPage(res, 200, view, renderSearchPage(view, query, results));
   }
 
   // "/articles/x/" is "/articles/x". Only page addresses: a redirect built from any other
   // path ("//evil.example/") could send the visitor off the site.
-  const withoutSlash = path.replace(/\/+$/, "");
+  const withoutSlash = stripTrailingSlashes(path);
   if (withoutSlash !== path && PAGE_ADDRESS.test(withoutSlash)) {
     const view = await loadingView;
     if (!view) return notFound(view);

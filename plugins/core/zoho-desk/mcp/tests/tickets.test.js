@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const { createFakeServer, mockFetch, verified, NOBODY } = require("./harness");
 const { registerTicketTools } = require("../tools/tickets");
 const { timing } = require("../lib/client");
+const { resetTicketCaps } = require("../lib/ticket-cap");
 
 const TICKET_ID = "1892000000042034";
 const CONTACT_ID = "1892000000042032";
@@ -113,6 +114,7 @@ beforeEach(() => {
   process.env.ZOHO_DESK_ACCESS_TOKEN = "tok";
   delete process.env.ZOHO_DESK_DEFAULT_DEPARTMENT;
   timing.backoffMs = 0;
+  resetTicketCaps();
   server = createFakeServer();
   registerTicketTools(server);
 });
@@ -525,5 +527,42 @@ describe("zoho_desk_update_ticket", () => {
     const res = await server.call("zoho_desk_update_ticket", { ticket: "101", status: "closed" }, OTHER);
     expect(error(res).code).toBe("PRECONDITION");
     expect(writes(calls)).toEqual([]);
+  });
+});
+
+describe("zoho_desk_create_ticket hourly limit", () => {
+  const create = (args, customer) =>
+    server.call("zoho_desk_create_ticket", { subject: "Hi", summary: "Q", ...args }, customer);
+  const ticketPosts = (calls) => writes(calls).filter((c) => c.path === "/api/v1/tickets");
+
+  it("opens at most 3 tickets per email or phone", async () => {
+    const { calls } = mockFetch(routes());
+    for (let i = 0; i < 3; i++) {
+      expect((await create({ email: "x@y.com" }, NOBODY)).isError).toBe(false);
+      const byPhone = await create({ phone: "+55 11 91111-2222", name: "Bo Li" }, NOBODY);
+      expect(byPhone.isError).toBe(false);
+    }
+    for (const args of [{ email: " X@Y.com " }, { phone: "+5511911112222", name: "Bo Li" }]) {
+      const res = await create(args, NOBODY);
+      expect(error(res)).toMatchObject({
+        code: "PRECONDITION",
+        details: { reason: "TICKET_LIMIT" },
+      });
+    }
+    expect(ticketPosts(calls)).toHaveLength(6);
+  });
+
+  it("opens at most 30 tickets for unverified callers, without blocking a verified one", async () => {
+    const { calls } = mockFetch(routes());
+    for (let i = 0; i < 30; i++) await create({ email: `u${i}@y.com` }, NOBODY);
+    const res = await create({ email: "u30@y.com" }, NOBODY);
+    expect(error(res).details.reason).toBe("TICKET_LIMIT");
+    expect((await create({}, ANA)).isError).toBe(false);
+    expect(ticketPosts(calls)).toHaveLength(31);
+  });
+
+  it("does not limit staff", async () => {
+    mockFetch(routes());
+    for (let i = 0; i < 4; i++) expect((await create({ email: "x@y.com" })).isError).toBe(false);
   });
 });

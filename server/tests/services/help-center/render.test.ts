@@ -2,14 +2,19 @@
  * The help center's rendering helpers, without a database: escaping, page
  * addresses, article bodies, theme variables, robots.txt and the sitemap.
  */
-import { describe, it, expect } from "@jest/globals";
+import { describe, it, expect, jest, afterEach } from "@jest/globals";
 import { DEFAULT_HELP_CENTER_THEME } from "../../../database/entities/help-center.entity";
 import { likePattern, normalizeSearchQuery } from "../../../services/help-center/public-content";
 import {
   prepareForPage,
+  renderArticleBody,
+  renderCacheSize,
   sanitizedArticleHtml,
 } from "../../../services/help-center/render/article-body";
+import * as htmlHelpers from "../../../services/help-center/render/html";
 import { html, raw, scriptJson } from "../../../services/help-center/render/html";
+import * as workers from "../../../processors/run-worker";
+import { DocumentRejectedError } from "../../../processors/base.processor";
 import {
   renderArticlePage,
   renderCollectionPage,
@@ -207,6 +212,96 @@ describe("article body", () => {
     expect(rendered).not.toMatch(/<script/i);
     expect(rendered.startsWith("<p>")).toBe(true);
   }, 15000);
+});
+
+describe("article size and render cache", () => {
+  const href = (target: string) => target;
+  const upload = (id: string, content: string) => ({
+    id,
+    updatedAt: new Date("2026-01-01T00:00:00Z"),
+    content,
+    importMethod: "upload",
+  });
+  const view: SiteView = {
+    name: "Acme",
+    language: "en",
+    canonicalBase: "https://help.test",
+    theme: DEFAULT_HELP_CENTER_THEME,
+    logoUrl: null,
+    socialImageUrl: null,
+    heroImageUrl: null,
+    noindex: false,
+    nonce: "n",
+    preview: null,
+    webchat: null,
+  };
+  const page = (content: string, body: string) =>
+    renderArticlePage(
+      view,
+      {
+        ...upload("0a1b2c3d-0000-0000-0000-000000000000", content),
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+        title: "Long",
+        description: null,
+        collection: { id: "1a1b2c3d-0000-0000-0000-000000000000", title: "C" },
+      },
+      raw(body),
+    );
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("shows only the start of an oversized article, and says so", async () => {
+    const content = "word ".repeat(600_000);
+    const body = await renderArticleBody(upload("oversized", content), "org", href);
+    expect(body.value.length).toBeLessThan(1_300_000);
+    expect(page(content, body.value)).toContain(siteStrings("en").articleTooLong);
+    expect(page("short", "<p>short</p>")).not.toContain(siteStrings("en").articleTooLong);
+  });
+
+  it("keeps the render cache within its size budget", async () => {
+    const content = "a".repeat(1_000_000);
+    for (let index = 0; index < 60; index++) {
+      await renderArticleBody(upload(`large-${index}`, content), "org", href);
+    }
+    expect(renderCacheSize()).toBeGreaterThan(0);
+    expect(renderCacheSize()).toBeLessThanOrEqual(50_000_000);
+  });
+
+  it("builds the description from the start of the body only", () => {
+    const excerpt = jest.spyOn(htmlHelpers, "textExcerpt");
+    page("long", `<p>${"word ".repeat(200_000)}</p>`);
+    expect(excerpt).toHaveBeenCalled();
+    expect(excerpt.mock.calls[0][0].length).toBeLessThanOrEqual(20_000);
+    expect((excerpt.mock.results[0].value as string).length).toBeLessThanOrEqual(160);
+  });
+
+  it("parses again after a passing worker failure, once a short hold is over", async () => {
+    const run = jest
+      .spyOn(workers, "runWorker")
+      .mockRejectedValueOnce(new DocumentRejectedError("busy"))
+      .mockResolvedValue("<h2>Parsed</h2>");
+    const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const article = upload("transient", "## Parsed");
+    expect((await renderArticleBody(article, "org", href)).value).not.toContain("<h2>");
+    now.mockReturnValue(1_000_000 + 31_000);
+    expect((await renderArticleBody(article, "org", href)).value).toContain("<h2>");
+    now.mockReturnValue(1_000_000 + 3_600_000);
+    await renderArticleBody(article, "org", href);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares one parse between concurrent views of an article", async () => {
+    const run = jest.spyOn(workers, "runWorker").mockResolvedValue("<p>once</p>");
+    const article = upload("concurrent", "once");
+    const views = await Promise.all([
+      renderArticleBody(article, "org", href),
+      renderArticleBody(article, "org", href),
+    ]);
+    expect(views.map((body) => body.value)).toEqual(["<p>once</p>", "<p>once</p>"]);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("theme variables", () => {

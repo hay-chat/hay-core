@@ -111,3 +111,13 @@ describe("tracing enabled", () => {
     });
   });
 });
+
+describe("sanitizeAttributes on long values", () => {
+  it("redacts an over-long value without pattern matching it", () => {
+    const start = performance.now();
+    const clean = sanitizeAttributes({ "hay.tool": "eyJ-".repeat(16_384) });
+
+    expect(clean["hay.tool"]).toBe("[redacted]");
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});

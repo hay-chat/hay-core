@@ -51,7 +51,7 @@ const CACHE_MAX_ENTRIES = 2000;
 const MARKDOWN_LINK = /\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*\)/gi;
 // Backslash too: tool outputs are matched as JSON text, where quotes are escaped.
 const BARE_URL = /https?:\/\/[^\s<>"'`)\]\\]+/gi;
-const TRAILING_PUNCTUATION = /[.,;:!?*_~]+$/;
+const TRAILING_PUNCTUATION = /(?<![.,;:!?*_~])[.,;:!?*_~]+$/;
 
 /** Every http(s) URL in the text, in order, without duplicates. */
 export function extractUrls(text: string): string[] {
