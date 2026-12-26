@@ -23,7 +23,7 @@ import {
   socketIdentifyProofTarget,
   verifyDPoPForRequest,
 } from "@server/services/webchat/dpop-proof.service";
-import { getClientIp } from "@server/lib/client-ip";
+import { getClientIp, rateLimitIp } from "@server/lib/client-ip";
 import { isPageToolsOrigin, requestHostname } from "@server/lib/webchat-origin";
 import { webchatSettingsService } from "./webchat/webchat-settings.service";
 import {
@@ -466,12 +466,13 @@ export class WebSocketService {
    */
   private handleConnection(ws: WebSocket, req: IncomingMessage): void {
     const ip = getClientIp(req.headers, req.socket.remoteAddress);
-    const openFromIp = this.connectionsPerIp.get(ip) ?? 0;
+    const ipKey = rateLimitIp(ip);
+    const openFromIp = this.connectionsPerIp.get(ipKey) ?? 0;
     if (openFromIp >= MAX_CONNECTIONS_PER_IP) {
       ws.close(CLOSE_POLICY_VIOLATION, "Too many connections");
       return;
     }
-    this.connectionsPerIp.set(ip, openFromIp + 1);
+    this.connectionsPerIp.set(ipKey, openFromIp + 1);
 
     const clientId = this.generateClientId();
     // Read from the path alone: the Host header is client input and need not parse.
@@ -554,8 +555,8 @@ export class WebSocketService {
 
   /**
    * Close signed-in dashboard sockets whose user was disabled, changed password,
-   * lost the organization or had the session revoked. A failed lookup keeps the
-   * sockets open until the next pass.
+   * lost the organization (or it was suspended) or had the session revoked. A
+   * failed lookup keeps the sockets open until the next pass.
    */
   private async revalidateDashboardClients(): Promise<void> {
     const watched = [...this.clients.entries()].filter(([, c]) => c.dashboardIdentity);
@@ -590,6 +591,7 @@ export class WebSocketService {
       const allowed =
         isDashboardUserAllowed(usersById.get(identity.userId), identity) &&
         !!membership &&
+        !membership.organization?.suspendedAt &&
         (!identity.sessionId || liveSessionIds.has(identity.sessionId)) &&
         (await passesSsoPolicy(identity, membership));
       if (allowed) continue;
@@ -661,6 +663,21 @@ export class WebSocketService {
       return;
     }
 
+    if (decoded.sid) {
+      const session = await AppDataSource.getRepository(Session).findOne({
+        where: {
+          id: decoded.sid,
+          userId: decoded.userId,
+          revokedAt: IsNull(),
+          expiresAt: MoreThan(new Date()),
+        },
+      });
+      if (!session) {
+        logger.warn({ clientId }, "WebSocket session is no longer active");
+        return;
+      }
+    }
+
     // The `org` query parameter is only a request: confirm the user is an
     // active member before streaming that organization's events.
     const membership = await AppDataSource.getRepository(UserOrganization).findOne({
@@ -669,6 +686,10 @@ export class WebSocketService {
     });
     if (!membership) {
       logger.warn({ clientId }, "WebSocket client is not a member of the requested organization");
+      return;
+    }
+    if (membership.organization?.suspendedAt) {
+      logger.warn({ clientId }, "WebSocket client's organization is suspended");
       return;
     }
     const ssoOrganizationId = decoded.sso;
@@ -977,7 +998,7 @@ export class WebSocketService {
     }
 
     // Per IP before DPoP so a flood never reaches signature verification.
-    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: client.ip }])) {
+    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: rateLimitIp(client.ip) }])) {
       this.sendError(client, "RATE_LIMITED");
       return;
     }
@@ -1014,6 +1035,17 @@ export class WebSocketService {
           return;
         }
         this.sendError(client, dpopVerification.error || "DPoP validation failed");
+        return;
+      }
+
+      // Imported on first use: the route module reaches the tRPC router, which
+      // imports back into this service.
+      const { assertWebchatAvailable } = await import("@server/routes/v1/public-conversations");
+      try {
+        await assertWebchatAvailable(conversation.organization_id);
+      } catch (error) {
+        if (!(error instanceof TRPCError)) throw error;
+        this.sendError(client, error.message);
         return;
       }
 
@@ -1107,9 +1139,10 @@ export class WebSocketService {
     if (!client) return;
 
     clearTimeout(client.attachTimer);
-    const openFromIp = (this.connectionsPerIp.get(client.ip) ?? 1) - 1;
-    if (openFromIp > 0) this.connectionsPerIp.set(client.ip, openFromIp);
-    else this.connectionsPerIp.delete(client.ip);
+    const ipKey = rateLimitIp(client.ip);
+    const openFromIp = (this.connectionsPerIp.get(ipKey) ?? 1) - 1;
+    if (openFromIp > 0) this.connectionsPerIp.set(ipKey, openFromIp);
+    else this.connectionsPerIp.delete(ipKey);
 
     this.detachFromConversation(clientId, client);
 

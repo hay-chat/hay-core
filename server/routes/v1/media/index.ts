@@ -1,11 +1,12 @@
 import { Router, type Request, type Response } from "express";
+import { extname } from "path";
 import { pipeline } from "stream/promises";
 import { TRPCError } from "@trpc/server";
 import { requireAuth } from "@server/lib/auth/middleware";
 import { createLogger } from "@server/lib/logger";
 import { runAsSystem, runInOrganization } from "@server/database/organization-context";
 import { Upload } from "@server/entities/upload.entity";
-import { storageService } from "@server/services/storage.service";
+import { nameWithStoredExtension, storageService } from "@server/services/storage.service";
 import {
   DOCUMENT_IMAGES_FOLDER,
   isUuid,
@@ -180,7 +181,10 @@ async function serveUpload(req: Request, res: Response, upload: Upload): Promise
 
   res.set({
     "Content-Type": upload.mimeType,
-    "Content-Disposition": contentDisposition(upload.mimeType, upload.originalName),
+    "Content-Disposition": contentDisposition(
+      upload.mimeType,
+      nameWithStoredExtension(upload.originalName, extname(upload.filename)),
+    ),
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy":
       "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",

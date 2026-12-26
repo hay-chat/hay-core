@@ -27,6 +27,9 @@ import { Job, JobPriority, JobStatus } from "@server/entities/job.entity";
 import { auditLogService } from "./audit-log.service";
 import { CONVERSATION_MEDIA_FOLDER, storageService } from "./storage.service";
 import { signMediaUrl } from "./media-url.service";
+import { isScanCleared } from "./media-scan.service";
+import type { ScanStatus } from "@server/entities/upload.entity";
+import type { OrganizationSettings } from "@server/types/organization-settings.types";
 import { createLogger } from "@server/lib/logger";
 import { csvCell } from "@server/lib/csv";
 
@@ -427,7 +430,7 @@ export class OrganizationExportService {
       for (;;) {
         const rows: Row[] = await AppDataSource.query(
           `SELECT u.id, u.original_name, u.mime_type, u.size, u.conversation_id, u.message_id,
-                  u.created_at
+                  u.created_at, u.scan_status
              FROM uploads u
             WHERE u.organization_id = $1 AND u.folder = $2
               AND (
@@ -450,14 +453,17 @@ export class OrganizationExportService {
             : [organizationId, CONVERSATION_MEDIA_FOLDER],
         );
         for (const row of rows) {
+          const { scan_status: scanStatus, ...listed } = row;
           const id = String(row.id);
           const size = Number(row.size) || 0;
-          const entry: Row = { ...row, file: null, included: false, reason: null };
-          if (totalBytes + size > maxBytes) {
+          const entry: Row = { ...listed, file: null, included: false, reason: null };
+          if (!isScanCleared(scanStatus as ScanStatus | null)) {
+            entry.reason = "held_by_virus_scan";
+          } else if (totalBytes + size > maxBytes) {
             entry.reason = "export_size_limit";
           } else {
             try {
-              const { buffer } = await storageService.download(id);
+              const { buffer } = await storageService.download(id, { requireScanCleared: true });
               const file = `attachments/${id}-${safeFileName(String(row.original_name ?? ""))}`;
               await fs.mkdir(path.join(dir, "attachments"), { recursive: true });
               await fs.writeFile(path.join(dir, file), buffer);
@@ -492,7 +498,8 @@ export class OrganizationExportService {
          FROM organizations WHERE id = $1`,
       [organizationId],
     )) as Row[];
-    return row ?? null;
+    if (!row) return null;
+    return { ...row, settings: withoutSecrets(row.settings as OrganizationSettings | null) };
   }
 
   private async deleteOlderExports(organizationId: string, keepJobId: string): Promise<void> {
@@ -532,6 +539,16 @@ export class OrganizationExportService {
     for (const job of jobs) await this.deleteExportFile(job);
     return jobs.length;
   }
+}
+
+/** Settings as exported: the AI provider key is replaced by whether one is set. */
+function withoutSecrets(settings: OrganizationSettings | null) {
+  if (!settings?.llm?.chat?.apiKeyEncrypted) return settings;
+  const { apiKeyEncrypted, ...chat } = settings.llm.chat;
+  return {
+    ...settings,
+    llm: { ...settings.llm, chat: { ...chat, hasApiKey: !!apiKeyEncrypted } },
+  };
 }
 
 /** A file name safe inside a ZIP on any OS. */

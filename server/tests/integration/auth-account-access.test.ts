@@ -66,7 +66,7 @@ import { organizationsRouter } from "../../routes/v1/organizations";
 import { invitationsRouter } from "../../routes/v1/invitations";
 import { internalRouter } from "../../routes/v1/internal";
 import { INTERNAL_SECRET_HEADER } from "../../trpc/middleware/internal";
-import type { Context } from "../../trpc/context";
+import { createContext, type Context } from "../../trpc/context";
 
 const DOMAIN = "account-access.test";
 const ORG_ID = "ac0e0000-0000-4000-8000-000000000001";
@@ -670,6 +670,59 @@ describe("account access", () => {
           .createCaller(publicCtx())
           .exchangeAuthCode({ code, redirectUri: "https://billing.example.com/callback" }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("ended sessions", () => {
+    /** The request context a real access token gets. */
+    const tokenCtx = (accessToken: string) =>
+      createContext({
+        req: { headers: { authorization: `Bearer ${accessToken}` }, socket: {} },
+        res: {},
+      } as unknown as Parameters<typeof createContext>[0]);
+
+    async function twoSessions(local: string) {
+      const user = await createMember(local, "member");
+      // auth.me's output schema needs a join date.
+      await AppDataSource.getRepository(UserOrganization).update(
+        { userId: user.id },
+        { joinedAt: new Date() },
+      );
+      const signIn = async () => {
+        const result = await authRouter
+          .createCaller(publicCtx())
+          .login({ email: user.email, password: PASSWORD });
+        if (result.mfaRequired) throw new Error("unexpected MFA challenge");
+        return result.accessToken;
+      };
+      return { user, first: await signIn(), second: await signIn() };
+    }
+
+    async function expectRefused(accessToken: string) {
+      const caller = authRouter.createCaller(await tokenCtx(accessToken));
+      await expect(caller.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await expect(
+        caller.generateAuthCode({ redirectUri: "https://billing.example.com/portal" }),
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    }
+
+    it("refuses the access token of a session ended from another device", async () => {
+      const { first, second } = await twoSessions("revoke-others");
+      await expect(authRouter.createCaller(await tokenCtx(second)).me()).resolves.toBeTruthy();
+
+      await authRouter.createCaller(await tokenCtx(first)).revokeAllOtherSessions();
+
+      await expectRefused(second);
+      await expect(authRouter.createCaller(await tokenCtx(first)).me()).resolves.toBeTruthy();
+    });
+
+    it("refuses the access token of an expired session", async () => {
+      const { user, first } = await twoSessions("expired-session");
+      await AppDataSource.getRepository(Session).update(
+        { userId: user.id },
+        { expiresAt: new Date(Date.now() - 1000) },
+      );
+      await expectRefused(first);
     });
   });
 

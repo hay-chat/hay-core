@@ -32,6 +32,7 @@ import { config, getDashboardUrl } from "@server/config/env";
 import { StorageService } from "@server/services/storage.service";
 import { handleUpload } from "@server/lib/upload-helper";
 import { assertPasswordNotBreached, newPasswordSchema } from "@server/lib/auth/password-policy";
+import { ORGANIZATION_NAME_MAX_LENGTH, personNameSchema } from "@server/lib/auth/name-policy";
 import { clearRefreshCookies, readRefreshCookie } from "@server/lib/auth/session-cookie";
 import { rateLimitService, type RateLimitScope } from "@server/services/rate-limit.service";
 import { rateLimitMiddleware } from "@server/trpc/middleware/rate-limit";
@@ -83,9 +84,9 @@ const registerSchema = z
     email: z.string().email(),
     password: newPasswordSchema,
     confirmPassword: z.string().max(128),
-    firstName: z.string().max(255).optional(),
-    lastName: z.string().max(255).optional(),
-    organizationName: z.string().max(255).optional(),
+    firstName: personNameSchema.optional(),
+    lastName: personNameSchema.optional(),
+    organizationName: z.string().max(ORGANIZATION_NAME_MAX_LENGTH).optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",
@@ -786,12 +787,18 @@ export const authRouter = t.router({
         });
       }
 
-      // Load all user organizations (multi-org support)
-      const organizations = await getUserOrganizations(user.id);
+      // Load all user organizations (multi-org support). A single sign-on session
+      // only sees the organization it is limited to.
+      const { ssoOrganizationId } = ctx.user!;
+      const memberships = await getUserOrganizations(user.id);
+      const organizations = ssoOrganizationId
+        ? memberships.filter((org) => org.id === ssoOrganizationId)
+        : memberships;
 
       // Determine active organization
       // Use the one from context if available, otherwise use most recently accessed or legacy
-      let activeOrganizationId = ctx.user!.organizationId || user.organizationId;
+      let activeOrganizationId =
+        ssoOrganizationId || ctx.user!.organizationId || user.organizationId;
       if (!activeOrganizationId && organizations.length > 0) {
         const mostRecent = organizations.reduce((prev, current) => {
           if (!prev.lastAccessedAt) return current;
@@ -864,7 +871,7 @@ export const authRouter = t.router({
   /** Where this account is signed in, for the profile page. */
   listSessions: protectedProcedureWithoutOrg.query(async ({ ctx }) => {
     const user = requireSessionUser(ctx);
-    const sessions = await authSessionService.listActive(user.id);
+    const sessions = await authSessionService.listActive(user.id, user.ssoOrganizationId);
     return sessions.map((session) => ({
       id: session.id,
       createdAt: session.createdAt,
@@ -876,12 +883,16 @@ export const authRouter = t.router({
     }));
   }),
 
-  /** Sign out one device. Its access token keeps working until it expires (15 minutes). */
+  /** Sign out one device. Its access token stops working at once. */
   revokeSession: protectedProcedureWithoutOrg
     .input(z.object({ sessionId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const user = requireSessionUser(ctx);
-      const revoked = await authSessionService.revokeForUser(user.id, input.sessionId);
+      const revoked = await authSessionService.revokeForUser(
+        user.id,
+        input.sessionId,
+        user.ssoOrganizationId,
+      );
       if (!revoked) throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
       await auditLogService.record({
         userId: user.id,
@@ -900,7 +911,11 @@ export const authRouter = t.router({
     if (!user.sessionId) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "Refresh your session and try again" });
     }
-    const revoked = await authSessionService.revokeOthers(user.id, user.sessionId);
+    const revoked = await authSessionService.revokeOthers(
+      user.id,
+      user.sessionId,
+      user.ssoOrganizationId,
+    );
     await auditLogService.record({
       userId: user.id,
       action: "user.session_revoke_others",
@@ -1017,8 +1032,8 @@ export const authRouter = t.router({
   updateProfile: protectedProcedure
     .input(
       z.object({
-        firstName: z.string().optional(),
-        lastName: z.string().optional(),
+        firstName: personNameSchema.optional(),
+        lastName: personNameSchema.optional(),
         /** Dashboard UI language; null follows the browser. */
         interfaceLanguage: z.enum(INTERFACE_LANGUAGES).nullable().optional(),
         /** Language this person reads conversations in; null turns translation off. */

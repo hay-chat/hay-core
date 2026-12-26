@@ -131,7 +131,11 @@ export class CustomerService {
    * Deleting a customer erases them: conversations, messages, media and embeddings included.
    * Refused while any of their conversations is on legal hold.
    */
-  async deleteCustomer(customerId: string, organizationId: string): Promise<boolean> {
+  async deleteCustomer(
+    customerId: string,
+    organizationId: string,
+    actor?: { userId?: string; ipAddress?: string; userAgent?: string },
+  ): Promise<boolean> {
     const held = await AppDataSource.getRepository(Conversation).count({
       where: { customer_id: customerId, organization_id: organizationId, legal_hold: true },
     });
@@ -144,7 +148,7 @@ export class CustomerService {
     }
 
     const { privacyService } = await import("./privacy.service");
-    return await privacyService.eraseCustomer(customerId, organizationId);
+    return await privacyService.eraseCustomer(customerId, organizationId, actor);
   }
 
   /**

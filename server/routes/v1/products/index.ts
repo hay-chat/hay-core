@@ -1,4 +1,4 @@
-import { t, scopedProcedure, authenticatedProcedure } from "@server/trpc";
+import { t, scopedProcedure } from "@server/trpc";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { AppDataSource } from "@server/database/data-source";
@@ -212,7 +212,7 @@ export const productsRouter = t.router({
       return { product, variants };
     }),
 
-  stats: authenticatedProcedure.query(async ({ ctx }) => {
+  stats: scopedProcedure(RESOURCES.PRODUCTS, ACTIONS.READ).query(async ({ ctx }) => {
     const organizationId = ctx.organizationId;
     if (!organizationId) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "Organization ID is required" });
@@ -231,7 +231,7 @@ export const productsRouter = t.router({
    * core-owned sources get static labels. Drives the dashboard source filter so
    * it only ever shows sources that exist, never a hardcoded plugin roster.
    */
-  sources: authenticatedProcedure.query(async ({ ctx }) => {
+  sources: scopedProcedure(RESOURCES.PRODUCTS, ACTIONS.READ).query(async ({ ctx }) => {
     const organizationId = ctx.organizationId;
     if (!organizationId) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "Organization ID is required" });

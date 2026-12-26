@@ -27,7 +27,11 @@ jest.mock("@server/services/git-connection.service", () => ({
 const getPlugin = jest.fn<(id: string) => unknown>();
 const assertCustomPluginsAllowed = jest.fn();
 jest.mock("@server/services/plugin-manager.service", () => ({
-  pluginManagerService: { getPlugin },
+  pluginManagerService: {
+    getPlugin,
+    needsInstallation: () => false,
+    needsBuilding: () => false,
+  },
   isPluginVisibleToOrganization: jest.requireActual<
     typeof import("@server/services/plugin-manager.service")
   >("@server/services/plugin-manager.service").isPluginVisibleToOrganization,
@@ -49,11 +53,18 @@ jest.mock("@server/repositories/plugin-instance.repository", () => ({
 jest.mock("@server/services/store-connection-events", () => ({
   watchStoreConnection: jest.fn(async () => async () => undefined),
 }));
-jest.mock("@server/services/plugin-ui.service", () => ({ pluginUIService: {} }));
 jest.mock("@server/services/plugin-runner.service", () => ({
   getPluginRunnerService: () => ({ isRunning: () => false }),
 }));
-jest.mock("@server/services/plugin-cron.service", () => ({ pluginCronService: {} }));
+jest.mock("@server/services/plugin-cron.service", () => ({
+  pluginCronService: { registerForInstance: jest.fn() },
+}));
+jest.mock("@server/lib/plugin-install-progress", () => ({
+  createPluginInstallProgress: () => ({
+    mark: jest.fn(),
+    run: (_step: string, task: () => Promise<unknown>) => task(),
+  }),
+}));
 jest.mock("@server/services/oauth.service", () => ({ oauthService: {} }));
 jest.mock("@server/services/mcp-client-factory.service", () => ({ MCPClientFactory: {} }));
 jest.mock("@server/services/plugin-tools.service", () => ({
@@ -248,6 +259,50 @@ describe("plugin configuration values", () => {
       message: "Base URL must be a public host name (no IP address)",
     });
     expectNotSaved();
+  });
+
+  it("requires a public host name when enabling with settings", async () => {
+    await expect(
+      callerFor("admin").enable({
+        pluginId: "core-plugin",
+        configuration: { baseUrl: "http://localhost:3001" },
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Base URL must be a public host name (no IP address)",
+    });
+    expectNotSaved();
+  });
+
+  it("keeps the stored MCP server list when configuring", async () => {
+    const mcpServers = { local: [{ tools: [{ name: "create_refund" }] }] };
+    instanceRepo.findByOrgAndPlugin.mockResolvedValue({
+      id: "instance-1",
+      config: { mcpServers },
+    });
+
+    await callerFor("admin").configure({
+      pluginId: "core-plugin",
+      configuration: { mcpServers: { local: [] }, someSetting: "x" },
+    });
+
+    expect(instanceRepo.updateConfig).toHaveBeenCalledWith("instance-1", {
+      mcpServers,
+      someSetting: "x",
+    });
+  });
+
+  it("does not take an MCP server list from the client when enabling", async () => {
+    instanceRepo.enablePlugin.mockResolvedValue({ id: "instance-1" });
+
+    await callerFor("admin").enable({
+      pluginId: "core-plugin",
+      configuration: { mcpServers: { local: [] }, someSetting: "x" },
+    });
+
+    expect(instanceRepo.enablePlugin).toHaveBeenCalledWith(ORG_B, "core-plugin", {
+      someSetting: "x",
+    });
   });
 
   it("saves a public host name", async () => {

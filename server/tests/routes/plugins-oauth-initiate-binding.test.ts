@@ -31,7 +31,6 @@ jest.mock("@server/repositories/plugin-instance.repository", () => ({
 jest.mock("@server/services/store-connection-events", () => ({
   watchStoreConnection: jest.fn(),
 }));
-jest.mock("@server/services/plugin-ui.service", () => ({ pluginUIService: {} }));
 jest.mock("@server/services/plugin-runner.service", () => ({
   getPluginRunnerService: jest.fn(),
 }));

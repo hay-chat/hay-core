@@ -56,7 +56,10 @@ import {
 import { UserOrganization } from "@server/entities/user-organization.entity";
 import { User } from "@server/entities/user.entity";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
-import { assertCanGrantMembership } from "@server/lib/auth/membership-grants";
+import {
+  assertCanGrantMembership,
+  revokeApiTokensIfNotAllowed,
+} from "@server/lib/auth/membership-grants";
 import {
   loosensActionApproval,
   moneyApprovalSwitchedOff,
@@ -1201,6 +1204,7 @@ export const organizationsRouter = t.router({
           userOrg.permissions = input.permissions;
         }
         await userOrgRepository.save(userOrg);
+        await revokeApiTokensIfNotAllowed(manager, userOrg);
 
         // Log audit event
         await auditLogService.logMemberRoleChange(

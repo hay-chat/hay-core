@@ -16,6 +16,7 @@ import { ApiKey } from "@server/entities/apikey.entity";
 import { User } from "@server/entities/user.entity";
 import { UserOrganization } from "@server/entities/user-organization.entity";
 import { getApiUrl } from "@server/config/env";
+import { revokeApiTokensIfNotAllowed } from "@server/lib/auth/membership-grants";
 import { hashPassword } from "@server/lib/auth/utils/hashing";
 import { compileFilter, type FilterColumn } from "@server/lib/scim/filter";
 import { ScimError } from "@server/lib/scim/errors";
@@ -333,6 +334,20 @@ export class ScimService {
     if (email.length > 255 || !EMAIL_PATTERN.test(email)) {
       throw new ScimError(400, "userName must be the person's email address", "invalidValue");
     }
+    if (!(await this.hasVerifiedDomain(manager, organizationId, email))) {
+      throw new ScimError(
+        400,
+        "The email domain is not verified for this organization",
+        "invalidValue",
+      );
+    }
+  }
+
+  private async hasVerifiedDomain(
+    manager: EntityManager,
+    organizationId: string,
+    email: string,
+  ): Promise<boolean> {
     const proven = await manager
       .getRepository(SsoDomain)
       .createQueryBuilder("domain")
@@ -340,13 +355,7 @@ export class ScimService {
       .andWhere("domain.domain = :domain", { domain: emailDomainOf(email) })
       .andWhere("domain.verified_at IS NOT NULL")
       .getCount();
-    if (proven === 0) {
-      throw new ScimError(
-        400,
-        "The email domain is not verified for this organization",
-        "invalidValue",
-      );
-    }
+    return proven > 0;
   }
 
   private async connectionOf(manager: EntityManager, organizationId: string) {
@@ -476,6 +485,14 @@ export class ScimService {
               throw new ScimError(
                 400,
                 "This address belongs to an account used in other organizations and cannot be changed here",
+                "mutability",
+              );
+            }
+            // Only a mailbox this organization already controls may be renamed by it.
+            if (!(await this.hasVerifiedDomain(manager, organizationId, user.email))) {
+              throw new ScimError(
+                400,
+                "This address is not on a domain verified for this organization and cannot be changed here",
                 "mutability",
               );
             }
@@ -923,6 +940,7 @@ export class ScimService {
       const previous = membership.role;
       membership.role = role;
       await AppDataSource.getRepository(UserOrganization).save(membership);
+      await revokeApiTokensIfNotAllowed(AppDataSource.manager, membership);
       logger.info(
         { organizationId, userId, from: previous, to: role },
         "SCIM group changed a role",

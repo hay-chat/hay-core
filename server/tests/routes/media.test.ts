@@ -10,7 +10,7 @@ import { TRPCError } from "@trpc/server";
  */
 
 jest.mock("@server/config/env", () => ({
-  config: { jwt: { secret: "media-route-test-secret" } },
+  config: { jwt: { secret: "media-route-test-secret" }, storage: { s3: {} } },
   getApiUrl: () => "https://api.example.test",
 }));
 
@@ -24,6 +24,7 @@ jest.mock("@server/entities/upload.entity", () => ({ Upload: { findOne: mockFind
 
 const mockDownload = jest.fn<(upload: unknown, range?: [number, number]) => Promise<Readable>>();
 jest.mock("@server/services/storage.service", () => ({
+  ...jest.requireActual<object>("@server/services/storage.service"),
   storageService: { openReadStream: mockDownload },
 }));
 
@@ -58,6 +59,7 @@ const upload = (overrides: Record<string, unknown> = {}) => ({
   organizationId: ORG_ID,
   folder: "conversation-media",
   mimeType: "image/jpeg",
+  filename: `${UPLOAD_ID}.jpg`,
   originalName: "foto ação.jpg",
   size: BYTES.length,
   ...overrides,
@@ -172,13 +174,29 @@ describe("GET /v1/media/:id", () => {
   });
 
   it("forces a download for non-media types and SVG", async () => {
-    mockFindOne.mockResolvedValue(upload({ mimeType: "application/pdf", originalName: "a.pdf" }));
+    mockFindOne.mockResolvedValue(
+      upload({ mimeType: "application/pdf", filename: "a.pdf", originalName: "a.pdf" }),
+    );
     let response = await fetch(`${baseUrl}${signedPath()}`);
     expect(response.headers.get("content-disposition")).toMatch(/^attachment;/);
 
-    mockFindOne.mockResolvedValue(upload({ mimeType: "image/svg+xml", originalName: "a.svg" }));
+    mockFindOne.mockResolvedValue(
+      upload({ mimeType: "image/svg+xml", filename: "a.svg", originalName: "a.svg" }),
+    );
     response = await fetch(`${baseUrl}${signedPath()}`);
     expect(response.headers.get("content-disposition")).toMatch(/^attachment;/);
+  });
+
+  it("names the download after the stored type, whatever name the row holds", async () => {
+    mockFindOne.mockResolvedValue(
+      upload({ mimeType: "application/pdf", filename: `${UPLOAD_ID}.pdf`, originalName: "x.hta" }),
+    );
+
+    const response = await fetch(`${baseUrl}${signedPath()}`);
+
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="x.hta.pdf"; filename*=UTF-8''x.hta.pdf`,
+    );
   });
 
   it("answers 401 without credentials and 404 for a bad signature", async () => {

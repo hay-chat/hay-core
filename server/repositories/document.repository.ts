@@ -160,27 +160,6 @@ export class DocumentRepository extends BaseRepository<Document> {
       .map((row: { externalId: string | null }) => row.externalId)
       .filter((externalId): externalId is string => externalId !== null);
   }
-
-  /**
-   * Apply document-specific includes/relations
-   */
-  protected override applyIncludes(
-    queryBuilder: SelectQueryBuilder<Document>,
-    include?: string[],
-  ): void {
-    if (!include || include.length === 0) return;
-
-    include.forEach((relation) => {
-      switch (relation) {
-        case "organization":
-          queryBuilder.leftJoinAndSelect("entity.organization", "organization");
-          break;
-        default:
-          // Try to apply generic relation
-          super.applyIncludes(queryBuilder, [relation]);
-      }
-    });
-  }
 }
 
 export const documentRepository = new DocumentRepository();

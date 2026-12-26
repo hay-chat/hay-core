@@ -14,7 +14,8 @@ for (const method of [
   "where",
   "andWhere",
   "orderBy",
-  "leftJoinAndSelect",
+  "leftJoin",
+  "addSelect",
   "skip",
   "take",
   "select",
@@ -24,6 +25,12 @@ for (const method of [
     return queryBuilder;
   };
 }
+const joinedAndSelected: string[] = [];
+queryBuilder.leftJoinAndSelect = (expression: unknown) => {
+  sql.push(String(expression));
+  joinedAndSelected.push(String(expression));
+  return queryBuilder;
+};
 queryBuilder.getCount = async () => 0;
 queryBuilder.getMany = async () => [];
 
@@ -142,12 +149,51 @@ describe("list query identifiers", () => {
   it("list input schemas refuse non-identifier field names", () => {
     for (const schema of [baseListInputSchema, conversationListInputSchema]) {
       expect(schema.safeParse({ select: ["id; --"] }).success).toBe(false);
-      expect(schema.safeParse({ include: ["a b"] }).success).toBe(false);
       expect(schema.safeParse({ select: ["id", "title"] }).success).toBe(true);
     }
+    expect(conversationListInputSchema.safeParse({ include: ["a b"] }).success).toBe(false);
     expect(baseListInputSchema.safeParse({ sorting: { orderBy: "x;" } }).success).toBe(false);
     expect(
       baseListInputSchema.safeParse({ search: { query: "q", searchFields: ["a'"] } }).success,
     ).toBe(false);
+  });
+});
+
+describe("list query includes", () => {
+  beforeEach(() => {
+    sql.length = 0;
+    joinedAndSelected.length = 0;
+  });
+
+  it.each(repositories)("%s repository refuses the organization relation", async (_name, make) => {
+    await expect(
+      make().paginateQuery(params({ include: ["organization"] }), ORG_ID),
+    ).rejects.toThrow("Invalid relation name");
+    expect(sql).not.toContain("entity.organization");
+  });
+
+  it("customers refuse to join conversations", async () => {
+    await expect(
+      new CustomerRepository().paginateQuery(params({ include: ["conversations"] }), ORG_ID),
+    ).rejects.toThrow("Invalid relation name");
+  });
+
+  it("conversations join only display fields of the assigned user", async () => {
+    await new ConversationRepository().paginateQuery(params({ include: ["assignedUser"] }), ORG_ID);
+    expect(sql).toContain("entity.assignedUser");
+    expect(sql).toContain(
+      "assignedUser.id,assignedUser.firstName,assignedUser.lastName,assignedUser.email,assignedUser.avatarUrl",
+    );
+    // leftJoin + addSelect, never a full-row leftJoinAndSelect
+    expect(joinedAndSelected).not.toContain("entity.assignedUser");
+  });
+
+  it("the conversation list schema allows only the supported relations", () => {
+    expect(conversationListInputSchema.safeParse({ include: ["organization"] }).success).toBe(
+      false,
+    );
+    expect(
+      conversationListInputSchema.safeParse({ include: ["assignedUser", "messages"] }).success,
+    ).toBe(true);
   });
 });

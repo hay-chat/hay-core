@@ -1,6 +1,15 @@
 import { TRPCError } from "@trpc/server";
+import type { EntityManager } from "typeorm";
+import { ApiKey } from "@server/entities/apikey.entity";
+import type { UserOrganization } from "@server/entities/user-organization.entity";
 import type { AuthUser } from "@server/lib/auth/AuthUser";
-import { getDefaultScopesForRole, parseScope, validateScopes } from "@server/types/scopes";
+import {
+  ACTIONS,
+  RESOURCES,
+  getDefaultScopesForRole,
+  parseScope,
+  validateScopes,
+} from "@server/types/scopes";
 
 /**
  * Check that the caller may give a member (or invitee) this role and these
@@ -63,4 +72,24 @@ export function assertCanGrantMembership(
       message: `Cannot grant permissions you don't have: ${notHeld.join(", ")}`,
     });
   }
+}
+
+/**
+ * API tokens follow their creator: once a membership no longer allows creating
+ * them, the ones that member made in this organization are switched off. Call
+ * after saving a role or permission change.
+ */
+export async function revokeApiTokensIfNotAllowed(
+  manager: EntityManager,
+  membership: UserOrganization,
+): Promise<void> {
+  if (membership.isActive && membership.hasScope(RESOURCES.API_KEYS, ACTIONS.CREATE)) return;
+  await manager.getRepository(ApiKey).update(
+    {
+      organizationId: membership.organizationId,
+      createdByUserId: membership.userId,
+      isActive: true,
+    },
+    { isActive: false },
+  );
 }

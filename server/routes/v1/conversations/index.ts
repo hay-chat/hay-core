@@ -594,7 +594,14 @@ export const conversationsRouter = t.router({
         .where("conversation.organization_id = :organizationId", { organizationId })
         .andWhere("conversation.deleted_at IS NULL")
         .andWhere("conversation.id IN (:...ids)", { ids })
-        .leftJoinAndSelect("conversation.assignedUser", "assignedUser")
+        .leftJoin("conversation.assignedUser", "assignedUser")
+        .addSelect([
+          "assignedUser.id",
+          "assignedUser.firstName",
+          "assignedUser.lastName",
+          "assignedUser.email",
+          "assignedUser.avatarUrl",
+        ])
         .leftJoinAndSelect("conversation.customer", "customer")
         .leftJoinAndSelect("conversation.messages", "messages")
         .orderBy("conversation.updated_at", "DESC")

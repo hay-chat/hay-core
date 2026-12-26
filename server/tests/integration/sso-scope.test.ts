@@ -367,4 +367,69 @@ describe("single sign-on session scope", () => {
       expect(verifyToken<{ sso?: string }>(next.accessToken).sso).toBe(ORG_A);
     });
   });
+
+  describe("account-wide endpoints", () => {
+    /** A user of both organizations with one password session and one SSO session for A. */
+    async function twoSessions(local: string) {
+      const user = await createUser(local, [
+        [ORG_A, "member"],
+        [ORG_B, "member"],
+      ]);
+      // auth.me's output schema needs a join date.
+      await AppDataSource.getRepository(UserOrganization).update(
+        { userId: user.id },
+        { joinedAt: new Date() },
+      );
+      // A legacy home organization outside the single sign-on limit.
+      await AppDataSource.getRepository(User).update(user.id, { organizationId: ORG_B });
+      const sessionId = async (ssoOrganizationId?: string) =>
+        verifyToken<{ sid: string }>((await tokenFor(user, ssoOrganizationId)).accessToken).sid;
+      const password = await sessionId();
+      const sso = await sessionId(ORG_A);
+      const caller = (id: string, ssoOrganizationId?: string) =>
+        authRouter.createCaller(
+          ctxFor({
+            user: new AuthUser(user, "jwt", { sessionId: id, ssoOrganizationId }),
+          }),
+        );
+      return { password, sso, scoped: caller(sso, ORG_A), full: caller(password) };
+    }
+
+    const isLive = async (id: string) =>
+      !(await AppDataSource.getRepository(Session).findOneByOrFail({ id })).revokedAt;
+
+    it("shows an SSO session only its own organization and sessions", async () => {
+      const { sso, password, scoped, full } = await twoSessions("view");
+
+      const me = await scoped.me();
+      expect(me.organizations.map((org) => org.id)).toEqual([ORG_A]);
+      expect(me.activeOrganizationId).toBe(ORG_A);
+      expect((await scoped.listSessions()).map((s) => s.id)).toEqual([sso]);
+
+      expect((await full.me()).organizations).toHaveLength(2);
+      expect((await full.listSessions()).map((s) => s.id).sort()).toEqual([password, sso].sort());
+    });
+
+    it("lets an SSO session end only sessions of its organization", async () => {
+      const { password, sso, scoped } = await twoSessions("end");
+      const user = await AppDataSource.getRepository(User).findOneByOrFail({
+        email: `end@${DOMAIN}`,
+      });
+      const otherSso = verifyToken<{ sid: string }>((await tokenFor(user, ORG_A)).accessToken).sid;
+
+      await expect(scoped.revokeSession({ sessionId: password })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+      await expect(scoped.revokeAllOtherSessions()).resolves.toEqual({ revoked: 1 });
+      expect(await isLive(otherSso)).toBe(false);
+      expect(await isLive(sso)).toBe(true);
+      expect(await isLive(password)).toBe(true);
+    });
+
+    it("lets a password session end every other session", async () => {
+      const { sso, full } = await twoSessions("all");
+      await expect(full.revokeAllOtherSessions()).resolves.toEqual({ revoked: 1 });
+      expect(await isLive(sso)).toBe(false);
+    });
+  });
 });

@@ -1594,7 +1594,9 @@ export class PrivacyService {
     anyOrganization = false,
   ): Promise<Buffer | null> {
     try {
-      const { buffer, upload } = await storageService.download(uploadId);
+      const { buffer, upload } = await storageService.download(uploadId, {
+        requireScanCleared: true,
+      });
       if (!anyOrganization && upload.organizationId !== organizationId) return null;
       return buffer;
     } catch (err) {

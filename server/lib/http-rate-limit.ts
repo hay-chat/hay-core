@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { rateLimitIp } from "@server/lib/client-ip";
 import { rateLimitService } from "@server/services/rate-limit.service";
 
 /**
@@ -112,7 +113,7 @@ export async function httpIpRateLimit(
 
   for (const limit of limits) {
     const result = await rateLimitService.checkKeyRateLimit(
-      `http:${limit.bucket}:ip:${req.ip ?? "unknown"}`,
+      `http:${limit.bucket}:ip:${rateLimitIp(req.ip ?? "unknown")}`,
       limit.max,
       WINDOW_SECONDS,
     );

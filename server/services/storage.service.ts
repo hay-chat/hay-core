@@ -13,7 +13,7 @@ import {
   sanitizeConversationMedia,
   sanitizePublicImage,
 } from "./media-sanitizer.service";
-import { initialScanStatus, startScan } from "./media-scan.service";
+import { initialScanStatus, isScanCleared, startScan } from "./media-scan.service";
 
 /** Folder for files received from shoppers through channels; see media-sanitizer.service. */
 export const CONVERSATION_MEDIA_FOLDER = "conversation-media";
@@ -72,6 +72,27 @@ const CONTAINER_TYPES: Record<string, Set<string>> = {
 const DECLARED_ALIASES: Record<string, string> = {
   "application/x-zip-compressed": "application/zip",
 };
+
+/** Other extensions a sender's file name may keep for a stored extension. */
+const EXTENSION_ALIASES: Record<string, string[]> = {
+  ".jpg": [".jpeg"],
+  ".txt": [".text", ".log", ".md"],
+  ".mp4": [".m4v"],
+  ".ogg": [".oga", ".opus"],
+  ".mov": [".qt"],
+};
+
+/**
+ * The name a file is downloaded under: the sender's name, with the stored
+ * type's extension added when its own extension says something else.
+ */
+export function nameWithStoredExtension(originalName: string, storedExtension: string): string {
+  const own = path.extname(originalName).toLowerCase();
+  if (own === storedExtension || EXTENSION_ALIASES[storedExtension]?.includes(own)) {
+    return originalName;
+  }
+  return originalName + storedExtension;
+}
 
 /** A file refused for its content or size; the message is safe to show the uploader. */
 export class UploadRejectedError extends Error {}
@@ -214,7 +235,7 @@ export class StorageService {
       options.folder === CONVERSATION_MEDIA_FOLDER ? initialScanStatus(mimeType) : null;
     const upload = await Upload.create({
       filename,
-      originalName: options.originalName,
+      originalName: nameWithStoredExtension(options.originalName, extension),
       path: filePath,
       mimeType,
       size: buffer.length,
@@ -233,13 +254,20 @@ export class StorageService {
   }
 
   /**
-   * Download file from storage and return buffer
+   * Download file from storage and return buffer. With `requireScanCleared`, a
+   * file the virus scan holds is refused; copies handed to people must set it.
    */
-  async download(uploadId: string): Promise<{ buffer: Buffer; upload: Upload }> {
+  async download(
+    uploadId: string,
+    options: { requireScanCleared?: boolean } = {},
+  ): Promise<{ buffer: Buffer; upload: Upload }> {
     // 1. Fetch upload record
     const upload = await Upload.findOne({ where: { id: uploadId } });
     if (!upload) {
       throw new Error(`Upload not found: ${uploadId}`);
+    }
+    if (options.requireScanCleared && !isScanCleared(upload.scanStatus)) {
+      throw new Error("Upload held by the virus scan");
     }
 
     // 2. Download from storage

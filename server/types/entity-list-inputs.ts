@@ -66,6 +66,10 @@ export const conversationFiltersSchema = z
 // Conversation list input schema
 export const conversationListInputSchema = baseListInputSchema.extend({
   filters: conversationFiltersSchema,
+  include: z
+    .array(z.enum(["messages", "assignedUser"]))
+    .max(2)
+    .optional(),
   sorting: z
     .object({
       orderBy: z.enum(["created_at", "updated_at", "title", "status"]).default("created_at"),
@@ -92,7 +96,7 @@ export const playbookFiltersSchema = z
 
 // Playbook list input schema. Every part has a default, so the input may be left out.
 export const playbookListInputSchema = baseListInputSchema
-  .omit({ include: true, select: true })
+  .omit({ select: true })
   .extend({
     filters: playbookFiltersSchema,
     sorting: z

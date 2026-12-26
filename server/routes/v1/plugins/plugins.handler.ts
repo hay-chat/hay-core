@@ -12,7 +12,6 @@ import {
 } from "@server/services/plugin-manager.service";
 import { pluginRegistryRepository } from "@server/repositories/plugin-registry.repository";
 import { pluginInstanceRepository } from "@server/repositories/plugin-instance.repository";
-import { pluginUIService } from "@server/services/plugin-ui.service";
 import { getPluginRunnerService } from "@server/services/plugin-runner.service";
 import { pluginCronService } from "@server/services/plugin-cron.service";
 import { decryptConfig, hasEncryptedWrapper, isEncrypted } from "@server/lib/auth/utils/encryption";
@@ -55,6 +54,7 @@ const logger = createLogger("plugins");
 
 /** Installing, enabling and configuring plugins is reserved for plugin managers (admins). */
 const pluginManageProcedure = scopedProcedure(RESOURCES.PLUGINS, ACTIONS.MANAGE);
+const pluginReadProcedure = scopedProcedure(RESOURCES.PLUGINS, ACTIONS.READ);
 
 interface PluginHealthCheckResult {
   success: boolean;
@@ -69,6 +69,30 @@ interface PluginHealthCheckResult {
 function assertNoEncryptedValues(values: Record<string, unknown>): void {
   if (hasEncryptedWrapper(values)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid configuration value" });
+  }
+}
+
+/** `mcpServers` is written by core from what the plugin worker reports, never by a client. */
+function withoutServerOwnedKeys({
+  mcpServers: _mcpServers,
+  ...values
+}: Record<string, unknown>): Record<string, unknown> {
+  return values;
+}
+
+/** Settings that pick the host the plugin talks to must name a public host. */
+function assertPublicHostSettings(
+  manifest: HayPluginManifest,
+  configSchema: Record<string, ConfigFieldDescriptor> | undefined,
+  values: Record<string, unknown>,
+): void {
+  const [invalidHostKey] = invalidEgressConfigKeys(manifest.network?.egress, values);
+  if (invalidHostKey) {
+    const label = configSchema?.[invalidHostKey]?.label || invalidHostKey;
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `${label} must be a public host name (no IP address)`,
+    });
   }
 }
 
@@ -106,6 +130,7 @@ export const getAllPlugins = authenticatedProcedure
   .input(z.object({ locale: z.string().optional() }).optional())
   .query(async ({ ctx, input }) => {
     const locale = input?.locale ?? "en";
+    const canReadPlugins = ctx.user!.hasScope(RESOURCES.PLUGINS, ACTIONS.READ);
 
     // Get plugins visible to this organization (core + org's custom)
     const plugins = await pluginRegistryRepository.findByOrganization(ctx.organizationId!);
@@ -150,7 +175,6 @@ export const getAllPlugins = authenticatedProcedure
           installed: plugin.installed,
           built: plugin.built,
           enabled: enabledPluginIds.has(plugin.id),
-          configSchema, // Runtime config schema from metadata
           hasConfiguration: Object.keys(configSchema).length > 0,
           hasCustomUI: !!manifest.ui?.configuration,
           capabilities, // From manifest
@@ -158,16 +182,20 @@ export const getAllPlugins = authenticatedProcedure
           sourceType: plugin.sourceType,
           isCustom: plugin.sourceType === "custom",
           uploadedAt: plugin.uploadedAt,
-          uploadedBy: plugin.uploadedBy,
           status: plugin.status || PluginStatus.AVAILABLE, // Include status field
-          metadata: plugin.metadata, // Include full metadata
-          // Git-sourced plugin fields
-          gitRepoFullName: plugin.gitRepoFullName,
-          gitBranch: plugin.gitBranch,
-          gitLastCommitSha: plugin.gitLastCommitSha,
-          gitLastSyncAt: plugin.gitLastSyncAt,
-          gitSyncError: plugin.gitSyncError,
-          gitAvailableCommitSha: plugin.gitAvailableCommitSha,
+          // Settings schema and source details are for roles that can read plugins.
+          ...(canReadPlugins && {
+            configSchema, // Runtime config schema from metadata
+            uploadedBy: plugin.uploadedBy,
+            metadata: plugin.metadata, // Include full metadata
+            // Git-sourced plugin fields
+            gitRepoFullName: plugin.gitRepoFullName,
+            gitBranch: plugin.gitBranch,
+            gitLastCommitSha: plugin.gitLastCommitSha,
+            gitLastSyncAt: plugin.gitLastSyncAt,
+            gitSyncError: plugin.gitSyncError,
+            gitAvailableCommitSha: plugin.gitAvailableCommitSha,
+          }),
         };
 
         return result;
@@ -454,6 +482,7 @@ export const enablePlugin = pluginManageProcedure
   )
   .mutation(async ({ ctx, input }) => {
     if (input.configuration) assertNoEncryptedValues(input.configuration);
+    const configuration = withoutServerOwnedKeys(input.configuration ?? {});
 
     const plugin = pluginManagerService.getPlugin(input.pluginId);
 
@@ -473,6 +502,12 @@ export const enablePlugin = pluginManageProcedure
     }
 
     assertPluginCodeAllowed(plugin.sourceType);
+
+    const manifest = plugin.manifest as HayPluginManifest;
+    const configSchema = (plugin.metadata?.configSchema ?? manifest.configSchema) as
+      Record<string, ConfigFieldDescriptor> | undefined;
+    const settings = dropManagedOverrides(configuration, configSchema, configEnvAllowList(plugin));
+    assertPublicHostSettings(manifest, configSchema, settings);
 
     const progress = createPluginInstallProgress(
       ctx.organizationId!,
@@ -506,12 +541,7 @@ export const enablePlugin = pluginManageProcedure
       const instance = await pluginInstanceRepository.enablePlugin(
         ctx.organizationId!,
         input.pluginId,
-        dropManagedOverrides(
-          input.configuration || {},
-          (plugin.metadata?.configSchema ?? (plugin.manifest as HayPluginManifest).configSchema) as
-            Record<string, ConfigFieldDescriptor> | undefined,
-          configEnvAllowList(plugin),
-        ),
+        settings,
       );
 
       logger.info({ pluginName: plugin.name }, "Plugin successfully enabled");
@@ -538,7 +568,6 @@ export const enablePlugin = pluginManageProcedure
       progress.mark("enable", "done");
 
       // For MCP plugins, start the worker immediately so it can register its MCP servers
-      const manifest = plugin.manifest as any;
       const capabilities = Array.isArray(manifest.capabilities) ? manifest.capabilities : [];
 
       if (capabilities.includes("mcp")) {
@@ -746,8 +775,9 @@ export const configurePlugin = pluginManageProcedure
     const configSchema = metadata?.configSchema || manifest.configSchema;
     // Managed values are read-only unless the instance allows overriding them.
     const allowedEnv = configEnvAllowList(plugin);
+    const configuration = withoutServerOwnedKeys(input.configuration);
     const submitted = dropManagedOverrides(
-      input.configuration,
+      configuration,
       configSchema as Record<string, ConfigFieldDescriptor> | undefined,
       allowedEnv,
     );
@@ -795,21 +825,14 @@ export const configurePlugin = pluginManageProcedure
       }
     }
 
-    // Settings that pick the host the plugin talks to must name a public host.
-    const [invalidHostKey] = invalidEgressConfigKeys(manifest.network?.egress, {
-      ...config,
-      ...(authState?.credentials ?? {}),
-    });
-    if (invalidHostKey) {
-      const label = configSchema?.[invalidHostKey]?.label || invalidHostKey;
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: `${label} must be a public host name (no IP address)`,
-      });
-    }
+    assertPublicHostSettings(
+      manifest,
+      configSchema as Record<string, ConfigFieldDescriptor> | undefined,
+      { ...config, ...(authState?.credentials ?? {}) },
+    );
 
     // Validate auth if auth fields changed
-    if (metadata && authState && hasAuthChanges(input.configuration, metadata)) {
+    if (metadata && authState && hasAuthChanges(configuration, metadata)) {
       logger.info({ pluginName: plugin.name }, "Auth fields changed, validating credentials");
 
       try {
@@ -957,31 +980,6 @@ export const configurePlugin = pluginManageProcedure
   });
 
 /**
- * Get UI template for plugin configuration
- */
-export const getPluginUITemplate = pluginManageProcedure
-  .input(
-    z.object({
-      pluginId: z.string(),
-    }),
-  )
-  .query(async ({ input }) => {
-    const template = await pluginUIService.getConfigurationTemplate(input.pluginId);
-
-    if (!template) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `No UI template found for plugin ${input.pluginId}`,
-      });
-    }
-
-    return {
-      template,
-      type: "vue",
-    };
-  });
-
-/**
  * Get all available MCP tools from enabled plugins
  *
  * Hybrid approach:
@@ -989,7 +987,7 @@ export const getPluginUITemplate = pluginManageProcedure
  * - Fall back to database cache when workers offline
  * - Background refresh of cache when fetching from worker
  */
-export const getMCPTools = authenticatedProcedure.query(async ({ ctx }) => {
+export const getMCPTools = pluginReadProcedure.query(async ({ ctx }) => {
   // Get all enabled plugin instances for this organization
   const instances = await pluginInstanceRepository.findByOrganization(ctx.organizationId!);
   const enabledInstances = instances.filter((i) => i.enabled);
@@ -1684,7 +1682,7 @@ export const callPluginUiRoute = pluginManageProcedure
 /**
  * Check if OAuth is available for a plugin
  */
-export const isOAuthAvailable = authenticatedProcedure
+export const isOAuthAvailable = pluginReadProcedure
   .input(
     z.object({
       pluginId: z.string(),
@@ -1738,7 +1736,7 @@ export const isOAuthAvailable = authenticatedProcedure
 /**
  * Get OAuth connection status
  */
-export const getOAuthStatus = authenticatedProcedure
+export const getOAuthStatus = pluginReadProcedure
   .input(
     z.object({
       pluginId: z.string(),
@@ -1887,7 +1885,7 @@ export const getPluginTranslations = authenticatedProcedure
  * Short-lived URLs of a plugin's UI bundle (`ui.js`, `style.css`) for the
  * caller's organization. The `/plugins/ui/*` route serves nothing without one.
  */
-export const getPluginUiAssetUrls = authenticatedProcedure
+export const getPluginUiAssetUrls = pluginReadProcedure
   .input(z.object({ pluginId: z.string() }))
   .query(async ({ ctx, input }) => {
     const plugin = await pluginRegistryRepository.findByPluginId(input.pluginId);

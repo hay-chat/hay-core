@@ -27,6 +27,7 @@ const mockUserFindOne = jest.fn<(options: unknown) => Promise<unknown>>();
 const mockUserFind = jest.fn<(options: unknown) => Promise<unknown[]>>();
 const mockUserOrgFind = jest.fn<(options: unknown) => Promise<unknown[]>>();
 const mockSessionFind = jest.fn<(options: unknown) => Promise<unknown[]>>();
+const mockSessionFindOne = jest.fn<(options: unknown) => Promise<unknown>>();
 jest.mock("@server/entities/user.entity", () => ({ User: class MockUser {} }));
 jest.mock("@server/entities/session.entity", () => ({ Session: class MockSession {} }));
 jest.mock("@server/entities/user-organization.entity", () => ({ UserOrganization: class {} }));
@@ -34,7 +35,12 @@ jest.mock("@server/database/data-source", () => ({
   AppDataSource: {
     isInitialized: false,
     getRepository: (entity: { name?: string }) => ({
-      findOne: entity.name === "MockUser" ? mockUserFindOne : mockUserOrgFindOne,
+      findOne:
+        entity.name === "MockUser"
+          ? mockUserFindOne
+          : entity.name === "MockSession"
+            ? mockSessionFindOne
+            : mockUserOrgFindOne,
       find:
         entity.name === "MockUser"
           ? mockUserFind
@@ -96,7 +102,13 @@ jest.mock("@server/services/public-widget-limits", () => ({
   isPublicWidgetRateLimited: mockRateLimited,
 }));
 
+const mockAssertWebchatAvailable = jest.fn<(organizationId: string) => Promise<void>>();
+jest.mock("@server/routes/v1/public-conversations", () => ({
+  assertWebchatAvailable: mockAssertWebchatAvailable,
+}));
+
 import * as jwt from "jsonwebtoken";
+import { TRPCError } from "@trpc/server";
 import { getDatabaseContext } from "@server/database/organization-context";
 import { WebSocketService } from "@server/services/websocket.service";
 
@@ -294,6 +306,39 @@ describe("WebSocket public writes require DPoP", () => {
     expect(mockVerifyDPoP).toHaveBeenCalledTimes(1); // the identify proof only
     expect(conversation.addMessage).not.toHaveBeenCalled();
     expect(ws.last()).toEqual({ type: "error", error: "Invalid message content" });
+  });
+
+  it("refuses a message once webchat is no longer available", async () => {
+    const conversation = webConversation();
+    mockConversationRepo.findById.mockResolvedValue(conversation);
+    let context: unknown;
+    mockAssertWebchatAvailable.mockImplementationOnce(async () => {
+      context = getDatabaseContext();
+      throw new TRPCError({ code: "FORBIDDEN", message: "Webchat is not available" });
+    });
+    const { ws, send } = connect(service);
+
+    await send(identifyFrame());
+    await send(validFrame);
+
+    expect(mockAssertWebchatAvailable).toHaveBeenCalledWith(ORG_ID);
+    expect(context).toEqual({ kind: "organization", organizationId: ORG_ID });
+    expect(conversation.addMessage).not.toHaveBeenCalled();
+    expect(ws.last()).toEqual({ type: "error", error: "Webchat is not available" });
+  });
+
+  it("counts IPv6 senders by their /64", async () => {
+    mockConversationRepo.findById.mockResolvedValue(webConversation());
+    const { send } = connect(service, `org=${ORG_ID}`, {
+      "x-forwarded-for": "2001:db8:1:2:aaaa::1",
+    });
+
+    await send(identifyFrame());
+    await send(validFrame);
+
+    expect(mockRateLimited).toHaveBeenCalledWith([
+      { rule: "messagePerIp", id: "2001:db8:1:2::/64" },
+    ]);
   });
 
   it("rate limits per proxied client IP before verifying the proof", async () => {
@@ -497,6 +542,19 @@ describe("WebSocket connection lifecycle", () => {
     expect(ws.closedWith).toBe(1008);
     expect(service.getConnectionCount()).toBe(100);
   });
+
+  it("shares the connection cap across an IPv6 /64 and frees it on close", () => {
+    const service = new WebSocketService();
+    const from = (address: string) =>
+      connect(service, `org=${ORG_ID}`, { "x-forwarded-for": address });
+    const open = Array.from({ length: 100 }, (_, i) => from(`2001:db8:1:2::${i + 1}`));
+
+    expect(from("2001:db8:1:2:ffff::1").ws.closedWith).toBe(1008);
+    expect(from("2001:db8:1:3::1").ws.closedWith).toBeUndefined();
+
+    open[0]!.ws.emit("close");
+    expect(from("2001:db8:1:2:ffff::2").ws.closedWith).toBeUndefined();
+  });
 });
 
 describe("WebSocket dashboard authentication", () => {
@@ -522,6 +580,31 @@ describe("WebSocket dashboard authentication", () => {
     service = new WebSocketService();
     mockUserFindOne.mockResolvedValue(activeUser);
     mockUserOrgFindOne.mockResolvedValue({ id: "membership-1" });
+    mockSessionFindOne.mockResolvedValue({ id: "session-1" });
+  });
+
+  it("does not stream a suspended organization's events", async () => {
+    mockUserOrgFindOne.mockResolvedValue({
+      id: "membership-1",
+      organization: { suspendedAt: new Date() },
+    });
+    const { ws, send, clientId } = connect(service);
+    await send({ type: "auth", token: sign({}) });
+
+    expect(orgMembers(service).get(ORG_ID)?.has(clientId) ?? false).toBe(false);
+    expect(ws.closedWith).toBe(1008);
+  });
+
+  it("rejects a token whose session is no longer live", async () => {
+    mockSessionFindOne.mockResolvedValue(null);
+    const { ws, send, clientId } = connect(service);
+    await send({ type: "auth", token: sign({ sid: "session-1" }) });
+
+    expect(mockSessionFindOne).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: "session-1", userId: "user-1" }),
+    });
+    expect(orgMembers(service).get(ORG_ID)?.has(clientId) ?? false).toBe(false);
+    expect(ws.closedWith).toBe(1008);
   });
 
   it("streams org events to an active member of the requested org", async () => {
@@ -603,6 +686,13 @@ describe("WebSocket dashboard authentication", () => {
         () => mockUserFind.mockResolvedValue([{ ...activeUser, isActive: false }]),
       ],
       ["the membership ended", () => mockUserOrgFind.mockResolvedValue([])],
+      [
+        "the organization was suspended",
+        () =>
+          mockUserOrgFind.mockResolvedValue([
+            { ...membership, organization: { suspendedAt: new Date() } },
+          ]),
+      ],
       ["the session was revoked", () => mockSessionFind.mockResolvedValue([])],
     ])("closes the socket once %s", async (_label, change) => {
       const { ws, send, clientId } = connect(service);

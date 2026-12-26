@@ -137,7 +137,7 @@ describe("trpcRetryAfterMeta", () => {
 });
 
 describe("httpIpRateLimit", () => {
-  function run(path: string, method = "POST") {
+  function run(path: string, method = "POST", ip = "203.0.113.7") {
     const res = {
       statusCode: 200,
       headers: {} as Record<string, string>,
@@ -151,9 +151,10 @@ describe("httpIpRateLimit", () => {
       json: jest.fn(),
     };
     const next = jest.fn();
-    return httpIpRateLimit({ path, method, ip: "203.0.113.7" } as never, res as never, next).then(
-      () => ({ res, next }),
-    );
+    return httpIpRateLimit({ path, method, ip } as never, res as never, next).then(() => ({
+      res,
+      next,
+    }));
   }
 
   beforeEach(() => {
@@ -177,6 +178,14 @@ describe("httpIpRateLimit", () => {
     const { next } = await run("/v1/publicConversations.create");
     expect(next).toHaveBeenCalled();
     expect(checkKeyRateLimit.mock.calls[0][0]).toBe("http:public-conversations:ip:203.0.113.7");
+  });
+
+  it("counts IPv6 clients by their /64", async () => {
+    checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
+    await run("/v1/publicConversations.create", "POST", "2001:db8:1:2:aaaa::1");
+    expect(checkKeyRateLimit.mock.calls[0][0]).toBe(
+      "http:public-conversations:ip:2001:db8:1:2::/64",
+    );
   });
 
   it("counts token-link procedures and OAuth callbacks per client IP", async () => {

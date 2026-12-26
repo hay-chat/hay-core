@@ -26,12 +26,16 @@ const sameEmail = (a, b) =>
 
 const digits = (s) => String(s || "").replace(/\D/g, "");
 
-/** The part of a phone number that survives formatting differences (+55, spaces, area code). */
+/** The last 8 digits of a phone number, for building search queries (not for matching). */
 const phoneKey = (phone) => digits(phone).slice(-8);
 
+/**
+ * Same number, ignoring formatting. The shorter one (at least 8 digits, e.g.
+ * stored without country or area code) must be the end of the longer one.
+ */
 const samePhone = (a, b) => {
-  const ka = phoneKey(a);
-  return ka.length === 8 && ka === phoneKey(b);
+  const [short, long] = [digits(a), digits(b)].sort((x, y) => x.length - y.length);
+  return short.length >= 8 && long.endsWith(short);
 };
 
 /**

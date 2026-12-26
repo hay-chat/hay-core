@@ -716,13 +716,7 @@ async function startServer() {
     await orchestratorWorker.start();
     logger.info("Orchestrator worker started");
 
-    // Initialize plugin pages management (plugin system already initialized)
     try {
-      // Initialize plugin pages management
-      const { pluginPagesService } = await import("./services/plugin-pages.service");
-      await runAsSystem("plugin pages startup", () => pluginPagesService.initialize());
-      logger.info("Plugin pages synced with dashboard");
-
       const { initPluginIsolation } = await import("@server/services/plugin-isolation.service");
       await initPluginIsolation();
 

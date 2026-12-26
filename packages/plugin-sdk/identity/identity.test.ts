@@ -14,10 +14,24 @@ import {
 describe("identity", () => {
   const onOrder = { emails: ["Ana@Example.com", null], phones: ["+55 (11) 98765-4321"] };
 
-  it("matches email case-insensitively and phone by its last 8 digits", () => {
+  it("matches email case-insensitively and phone ignoring formatting", () => {
     expect(matchIdentity(onOrder, { email: " ana@example.com " })).toBe("email");
     expect(matchIdentity(onOrder, { phone: "11987654321" })).toBe("phone");
     expect(matchIdentity(onOrder, { email: "x@y.z", phone: "1234" })).toBeNull();
+  });
+
+  it("matches a shorter number only when it is the end of the longer one", () => {
+    expect(samePhone("+5511987654321", "(11) 98765-4321")).toBe(true);
+    expect(samePhone("98765-4321", "+5511987654321")).toBe(true);
+    const caller = {
+      trust: "verified",
+      source: "channel",
+      externalId: null,
+      email: null,
+      phone: "+5521987654321",
+    };
+    expect(ownsRecord(caller, { emails: [], phones: ["+5511987654321"] })).toBe(false);
+    expect(ownsRecord(caller, { emails: [], phones: ["+55 (21) 98765-4321"] })).toBe(true);
   });
 
   it("needs a real email or a phone with at least 8 digits", () => {

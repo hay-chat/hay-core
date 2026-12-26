@@ -741,6 +741,32 @@ describe("SCIM", () => {
       expect(outside.status).toBe(400);
     });
 
+    it("renames only an account whose current address is on a verified domain", async () => {
+      const outsider = await createUser(`contractor@${DOMAIN_B}`, [[ORG_A, "member"]]);
+      const rename = () =>
+        scim("PATCH", `/Users/${outsider.id}`, {
+          body: patch([{ op: "replace", path: "userName", value: `contractor@${DOMAIN}` }]),
+        });
+      const expectRefused = async () => {
+        const res = await rename();
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({ scimType: "mutability" });
+        const after = await AppDataSource.getRepository(User).findOneOrFail({
+          where: { id: outsider.id },
+        });
+        expect(after.email).toBe(`contractor@${DOMAIN_B}`);
+      };
+
+      await expectRefused();
+
+      // Recording an external id does not change the rule.
+      const linked = await scim("PATCH", `/Users/${outsider.id}`, {
+        body: patch([{ op: "replace", value: { externalId: "ext-outsider" } }]),
+      });
+      expect(linked.status).toBe(200);
+      await expectRefused();
+    });
+
     it("changes nothing on the account of a person who also belongs to another organization", async () => {
       const shared = await createUser(`dual@${DOMAIN}`, [
         [ORG_A, "member"],
@@ -1073,9 +1099,10 @@ describe("SCIM", () => {
       await expect(
         authenticate(asRequest(`Bearer ${plain.accessToken}`, ORG_B)),
       ).resolves.toBeTruthy();
-      await expect(
-        authenticate(asRequest(`Bearer ${scopedA.accessToken}`, ORG_A)),
-      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      // The single sign-on session for this organization is revoked, and its token with it.
+      await expect(authenticate(asRequest(`Bearer ${scopedA.accessToken}`, ORG_A))).rejects.toThrow(
+        "Token has been revoked",
+      );
       // The API key the person made is gone.
       await expect(authenticate(asRequest(`ApiKey ${keyText}`, ORG_A))).rejects.toThrow();
       // A new socket with the old token is refused for this organization.
@@ -1179,6 +1206,31 @@ describe("SCIM", () => {
       expect((await scim("POST", "/Groups", { body: { displayName: "Staff" } })).status).toBe(409);
       expect((await scim("DELETE", `/Groups/${created.body.id}`)).status).toBe(204);
       expect((await scim("GET", `/Groups/${created.body.id}`)).status).toBe(404);
+    });
+
+    it("turn off a person's API tokens when a group change lowers their role", async () => {
+      await mapRoles();
+      const a = await provision("tokens");
+      const created = await scim<GroupResource>("POST", "/Groups", {
+        body: { displayName: "Admins", members: [{ value: a.id }] },
+      });
+      expect(await roleOf(a.id)).toBe("admin");
+      const keys = AppDataSource.getRepository(ApiKey);
+      const key = await keys.save(
+        keys.create({
+          organizationId: ORG_A,
+          createdByUserId: a.id,
+          name: "admin token",
+          keyHash: "scim-role-change-key",
+          scopes: [],
+          isActive: true,
+        }),
+      );
+
+      expect((await scim("DELETE", `/Groups/${created.body.id}`)).status).toBe(204);
+
+      expect(await roleOf(a.id)).toBe("viewer");
+      expect((await keys.findOneByOrFail({ id: key.id })).isActive).toBe(false);
     });
 
     it("give members the role their name maps to, through the sign-in mapping", async () => {

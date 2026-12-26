@@ -546,20 +546,20 @@ export class ConversationRepository extends BaseRepository<Conversation> {
         case "messages":
           queryBuilder.leftJoinAndSelect("entity.messages", "messages");
           break;
-        case "organization":
-          queryBuilder.leftJoinAndSelect("entity.organization", "organization");
-          break;
         case "assignedUser":
-          queryBuilder.leftJoinAndSelect("entity.assignedUser", "assignedUser");
+          queryBuilder
+            .leftJoin("entity.assignedUser", "assignedUser")
+            .addSelect([
+              "assignedUser.id",
+              "assignedUser.firstName",
+              "assignedUser.lastName",
+              "assignedUser.email",
+              "assignedUser.avatarUrl",
+            ]);
           break;
         default:
-          // Try to apply generic relation
           assertSafeIdentifier(relation, "relation name");
-          try {
-            queryBuilder.leftJoinAndSelect(`entity.${relation}`, relation);
-          } catch (error) {
-            logger.warn({ relation }, "Invalid relation for Conversation entity");
-          }
+          throw new Error(`Invalid relation name: ${relation}`);
       }
     });
   }

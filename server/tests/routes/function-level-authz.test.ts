@@ -34,6 +34,8 @@ import { jobRepository } from "@server/repositories/job.repository";
 import { auditLogService } from "@server/services/audit-log.service";
 import { dataRetentionService } from "@server/services/data-retention.service";
 import { privacyService } from "@server/services/privacy.service";
+import { pluginRegistryRepository } from "@server/repositories/plugin-registry.repository";
+import { pluginInstanceRepository } from "@server/repositories/plugin-instance.repository";
 
 type Procedure = (input?: unknown) => Promise<unknown>;
 
@@ -78,7 +80,6 @@ describe("viewer is refused", () => {
     "customerPrivacy.requestDeletion",
     "customerPrivacy.getStatus",
     "customerPrivacy.listRequests",
-    "plugins.getUITemplate",
     "plugins.testConnection",
     "plugins.callUiRoute",
     "conversations.addSecrets",
@@ -90,6 +91,71 @@ describe("viewer is refused", () => {
     "evidencePacks.generate",
   ])("%s", async (path) => {
     await expect(call(jwt("viewer"), path, {})).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+describe("plugin and product details", () => {
+  const callerWithoutScopes = () =>
+    callerFor({
+      authMethod: "apikey",
+      hasScope: (resource: string) => resource === "customers",
+      getRole: () => "viewer",
+    });
+
+  it.each([
+    ["products.stats", undefined],
+    ["products.sources", undefined],
+    ["plugins.getMCPTools", undefined],
+    ["plugins.oauth.status", { pluginId: "p" }],
+    ["plugins.oauth.isAvailable", { pluginId: "p" }],
+    ["plugins.getUiAssetUrls", { pluginId: "p" }],
+    ["plugins.setupStatus", { pluginId: "p" }],
+  ])("%s needs a read scope", async (path, input) => {
+    await expect(call(callerWithoutScopes(), path, input)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  describe("plugins.getAll", () => {
+    const details = [
+      "metadata",
+      "configSchema",
+      "uploadedBy",
+      "gitRepoFullName",
+      "gitBranch",
+      "gitLastCommitSha",
+      "gitLastSyncAt",
+      "gitSyncError",
+      "gitAvailableCommitSha",
+    ];
+
+    beforeEach(() => {
+      jest.spyOn(pluginRegistryRepository, "findByOrganization").mockResolvedValue([
+        {
+          id: "row-1",
+          pluginId: "private-plugin",
+          name: "Private",
+          manifest: {},
+          metadata: { configSchema: { apiKey: { type: "string" } } },
+          uploadedBy: "user-2",
+          gitRepoFullName: "acme/plugin",
+        },
+      ] as never);
+      jest.spyOn(pluginInstanceRepository, "findByOrganization").mockResolvedValue([]);
+    });
+
+    it("lists plugins without their settings and source details", async () => {
+      const [plugin] = (await call(jwt("viewer"), "plugins.getAll")) as object[];
+
+      expect(plugin).toMatchObject({ id: "private-plugin", hasConfiguration: true });
+      for (const key of details) expect(plugin).not.toHaveProperty(key);
+    });
+
+    it("includes them with plugins:read", async () => {
+      const [plugin] = (await call(jwt("member"), "plugins.getAll")) as object[];
+
+      for (const key of details) expect(plugin).toHaveProperty(key);
+    });
   });
 });
 
@@ -255,7 +321,11 @@ describe("legal hold", () => {
 
     await call(jwt("member"), "customers.delete", { id: conversationId });
 
-    expect(erase).toHaveBeenCalledWith(conversationId, "org-1");
+    expect(erase).toHaveBeenCalledWith(
+      conversationId,
+      "org-1",
+      expect.objectContaining({ userId: "user-1" }),
+    );
   });
 
   it.each([true, false])("audits setting the hold to %s", async (legalHold) => {
