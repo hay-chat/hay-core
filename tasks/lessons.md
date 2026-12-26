@@ -89,3 +89,9 @@
 - Failure mode: a 64-character limit was put on form field names. Field names are generated from the field's label, so a form with a long question as a label could no longer be saved or submitted.
 - Detection signal: the limit is on a value users never type directly; a realistic fixture (a full-sentence label) fails validation.
 - Prevention rule: before bounding a field, find where its values come from and size the limit to the longest value the product itself produces; enforce the same limit where it is saved and where it is submitted.
+
+## `@` in a dashboard translation
+
+- Failure mode: a locale string naming the npm package `@hay-chat/server-sdk` broke message compilation in every locale (vue-i18n reads `@` as a linked message).
+- Detection signal: `dashboard/tests/locale-messages.test.ts` fails with "Invalid linked format".
+- Prevention rule: write a literal `@` in locale files as `{'@'}`, and run the dashboard locale tests after adding strings.

@@ -8,6 +8,7 @@ import { initContext, getContext } from "./useWidgetContext";
 import { generateKeypair, storeKeypair, getKeypair, createDPoPProof } from "./useDPoP";
 import { safeStorage, useConsent } from "./useConsent";
 import { debugLog } from "@/utils/debug";
+import { currentCustomerIdentity } from "@/utils/customerIdentity";
 import { resumeConversationId } from "@/utils/resume";
 import type {
   AgentActivity,
@@ -302,7 +303,7 @@ export function useChat(config: HayChatConfig, options: UseChatOptions = {}) {
       const conversationData = await conversation.createConversation(
         newKeypair.publicJwk,
         getContext(),
-        { externalId: config.customerExternalId, signature: config.customerExternalIdSignature },
+        await currentCustomerIdentity(config),
         challengeResult,
         preChatPayload,
       );

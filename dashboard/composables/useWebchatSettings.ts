@@ -147,6 +147,7 @@ export function createWebchatSettings() {
   const lastSeenOrigin = ref<string | null>(null);
   const underAttack = ref<UnderAttackState>({ active: false, until: null, source: null });
   const underAttackHours = ref(4);
+  const requireExpiringIdentity = ref(false);
 
   // Uploads come back as a path on the API; website icons may be absolute.
   const { getApiUrl } = useDomain();
@@ -175,6 +176,7 @@ export function createWebchatSettings() {
     lastSeenOrigin.value = settings.lastSeenOrigin;
     underAttack.value = settings.underAttack;
     underAttackHours.value = settings.underAttackHours;
+    requireExpiringIdentity.value = settings.requireExpiringIdentity;
   }
 
   /** Re-reads the saved settings without throwing away unsaved edits. */
@@ -375,6 +377,29 @@ export function createWebchatSettings() {
     }
   }
 
+  // Customer identity (D1): acts straight away, like the secret it sits next to.
+  const settingRequireExpiringIdentity = ref(false);
+
+  async function setRequireExpiringIdentity(required: boolean) {
+    settingRequireExpiringIdentity.value = true;
+    try {
+      const result = await Hay.webchat.setRequireExpiringIdentity.mutate({ required });
+      requireExpiringIdentity.value = result.requireExpiringIdentity;
+      toast.success(
+        t(
+          result.requireExpiringIdentity
+            ? "webchat.install.requireExpiringOn"
+            : "webchat.install.requireExpiringOff",
+        ),
+      );
+    } catch (error) {
+      console.error("Failed to change the identity signature requirement:", error);
+      toast.error(t("webchat.saveFailed"));
+    } finally {
+      settingRequireExpiringIdentity.value = false;
+    }
+  }
+
   return {
     form,
     saved,
@@ -393,6 +418,8 @@ export function createWebchatSettings() {
     lastSeenOrigin,
     underAttack,
     underAttackHours,
+    requireExpiringIdentity,
+    settingRequireExpiringIdentity,
     logoBusy,
     avatarBusy,
     launcherIconBusy,
@@ -407,6 +434,7 @@ export function createWebchatSettings() {
     uploadLauncherIcon,
     removeLauncherIcon,
     toggleUnderAttack,
+    setRequireExpiringIdentity,
   };
 }
 

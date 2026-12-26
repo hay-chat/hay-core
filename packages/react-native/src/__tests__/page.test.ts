@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chatPageHtml,
   conversationStartedDoneScript,
+  customerIdentityScript,
   opensOutsideChat,
   parseChatPageMessage,
   privateContextScript,
@@ -25,11 +26,13 @@ describe("chatPageHtml", () => {
     const html = chatPageHtml({
       ...options,
       customerExternalId: "user-7",
+      customerExternalIdExpiresAt: 1800003600,
       customerExternalIdSignature: "abc123",
       context: { plan: "pro" },
       startClosed: true,
     });
     expect(html).toContain('"customerExternalId":"user-7"');
+    expect(html).toContain('"customerExternalIdExpiresAt":1800003600');
     expect(html).toContain('"customerExternalIdSignature":"abc123"');
     expect(html).toContain('"context":{"plan":"pro"}');
     expect(html).toContain("startClosed: true");
@@ -204,5 +207,50 @@ describe("private context", () => {
     expect(privateContextScript(undefined)).toBeNull();
     expect(privateContextScript({ n: 5, empty: "" } as never)).toBeNull();
     expect(privateContextScript({ n: 5, ok: "v" } as never)).toContain('{"ok":"v"}');
+  });
+});
+
+describe("customer identity", () => {
+  const fresh = { externalId: "user-7", expiresAt: 1800007200, signature: "fresh" };
+  const identity = {
+    customerExternalId: "user-7",
+    customerExternalIdExpiresAt: 1800007200,
+    customerExternalIdSignature: "fresh",
+  };
+
+  function loadPage() {
+    const html = chatPageHtml({
+      ...options,
+      customerExternalId: "user-7",
+      customerExternalIdExpiresAt: 1800003600,
+      customerExternalIdSignature: "old",
+    });
+    const start = html.indexOf("<script>") + "<script>".length;
+    const win: Record<string, any> = {
+      ReactNativeWebView: { postMessage: () => {} },
+      addEventListener: () => {},
+    };
+    new Function("window", html.slice(start, html.indexOf("</script>", start)))(win);
+    return win;
+  }
+
+  it("a fresh signature sent before widget.js is up replaces the one in the config", () => {
+    const win = loadPage();
+    new Function("window", customerIdentityScript(fresh)!)(win);
+    expect(win.HayChat.config).toMatchObject(identity);
+  });
+
+  it("goes to the running chat once widget.js is up", () => {
+    const win = loadPage();
+    const set: unknown[] = [];
+    win.HayChat.setCustomer = (value: unknown) => set.push(value);
+    new Function("window", customerIdentityScript(fresh)!)(win);
+    expect(set).toEqual([identity]);
+    expect(win.HayChat.config.customerExternalIdSignature).toBe("old");
+  });
+
+  it("sends nothing without a signed customer", () => {
+    expect(customerIdentityScript(undefined)).toBeNull();
+    expect(customerIdentityScript({ externalId: "user-7" })).toBeNull();
   });
 });

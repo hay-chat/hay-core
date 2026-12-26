@@ -31,6 +31,7 @@ function page({ readyState = "complete", existingTag = null } = {}) {
     Object.assign((window.HayChat ??= {}), {
       addContext: record("addContext"),
       addPrivateContext: record("addPrivateContext"),
+      setCustomer: record("setCustomer"),
       grantConsent: record("grantConsent"),
       revokeConsent: record("revokeConsent"),
       registerTool: record("registerTool"),
@@ -72,6 +73,7 @@ test("calls made before the widget has loaded run in order once it has", async (
   const loaded = hay.init(config);
   hay.registerTool(tool);
   hay.setTeaserMessage("Hi");
+  hay.setCustomer(null);
   assert.equal(hay.highlight("#cart"), false);
   assert.deepEqual(calls, []);
 
@@ -84,6 +86,7 @@ test("calls made before the widget has loaded run in order once it has", async (
     ["addContext", "plan", "pro"],
     ["registerTool", tool],
     ["setTeaserMessage", "Hi"],
+    ["setCustomer", null],
     ["grantConsent"],
   ]);
   assert.equal(hay.highlight("#cart", "Cart"), true);
@@ -190,7 +193,7 @@ test("the types match the widget's", () => {
     members(sdk, "export interface HayChatApi {"),
     members(widget, "HayChat?: {").filter((m) => !["config", "tools"].includes(m)),
   );
-  for (const name of ["EmbeddedOptions", "PageTool"]) {
+  for (const name of ["CustomerIdentity", "EmbeddedOptions", "PageTool"]) {
     const start = `export interface ${name} {`;
     assert.deepEqual(members(sdk, start), members(widget, start));
   }

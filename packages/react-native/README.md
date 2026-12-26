@@ -40,13 +40,26 @@ keyboard handling you give your other screens.
 ### Signed-in customers
 
 ```tsx
-<HayChat ... customer={{ externalId: user.id, signature: user.haySignature }} />
+<HayChat
+  ...
+  customer={{
+    externalId: identity.customerExternalId,
+    expiresAt: identity.customerExternalIdExpiresAt,
+    signature: identity.customerExternalIdSignature,
+  }}
+/>
 ```
 
-`signature` is the hex HMAC-SHA256 of `externalId`, keyed with the identity secret from Channels >
-Webchat > Install > Signed-in customers. Compute it on your server and send it to the app with the rest of the user's
-profile. Never put the secret in the app: anything shipped in an app can be read out of it.
-Without a signature the visitor is anonymous.
+`identity` is what `signCustomerIdentity(identitySecret, user.id)` from `@hay-chat/server-sdk`
+returned on your server; send it to the app with the rest of the user's profile. The identity secret
+is under Channels > Webchat > Install > Signed-in customers. Never put it in the app: anything
+shipped in an app can be read out of it.
+
+The signature expires (after 1 hour by default, 24 hours at most). Fetch a fresh identity from your
+server before it does, for example when the app comes back to the foreground, and pass it in the
+same prop: a new `signature` and `expiresAt` for the same `externalId` update the running chat
+without reloading it. With an expired or missing signature the visitor is anonymous. A `signature`
+with no `expiresAt` (the HMAC of the id alone) is deprecated.
 
 ### Unread badge
 
@@ -65,7 +78,7 @@ arrives after the app is closed shows the next time the chat is opened.
 | Prop | |
 | --- | --- |
 | `organizationId`, `baseUrl`, `origin` | Required, see above. |
-| `customer` | `{ externalId, signature }` for a signed-in customer. |
+| `customer` | `{ externalId, expiresAt, signature }` for a signed-in customer. |
 | `context` | Non-sensitive facts for the assistant (plan, current screen, cart). |
 | `privateContext` | Private values for your plugins, such as `{ bearerToken: token }`. See below. |
 | `locale` | The chat's language, e.g. `"pt-br"`. Defaults to the device's. |
@@ -75,8 +88,8 @@ arrives after the app is closed shows the next time the chat is opened.
 | `onReady`, `onClose`, `onUnreadChange` | The chat is ready, was closed by the visitor, or has unread replies. |
 | `onConversationStarted` | Called with `{ id }` on the visitor's first message. Return a promise to hold that message (up to 15 s) while your server attaches data with `@hay-chat/server-sdk`. |
 
-Changing `customer`, `context`, `locale` or the appearance props reloads the chat. Changing
-`privateContext` does not.
+Changing the customer's `externalId`, `context`, `locale` or the appearance props reloads the chat.
+Changing `privateContext`, or the customer's `signature` and `expiresAt`, does not.
 
 ### Private context (signed-in user's token)
 

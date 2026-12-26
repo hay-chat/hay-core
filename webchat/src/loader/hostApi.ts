@@ -2,7 +2,7 @@ import { addPrivateContext } from "@/utils/privateContext";
 import type { HostCall, ModelContext, PageTool } from "@/types";
 
 /**
- * window.HayChat.addContext / grantConsent / revokeConsent / registerTool work
+ * window.HayChat.addContext / setCustomer / grantConsent / revokeConsent / registerTool work
  * from the moment widget.js runs. Until the chat chunk loads, calls are recorded
  * and replayed in order when it mounts; the chunk then takes the functions over.
  */
@@ -11,6 +11,9 @@ export function installHostApi(): HostCall[] {
   const hayChat = (window.HayChat ??= {});
   hayChat.addContext = (key, value) => {
     calls.push({ name: "addContext", args: [key, value] });
+  };
+  hayChat.setCustomer = (identity) => {
+    calls.push({ name: "setCustomer", args: [identity] });
   };
   // Not recorded: the chat reads the same object (utils/privateContext.ts).
   hayChat.addPrivateContext = addPrivateContext;

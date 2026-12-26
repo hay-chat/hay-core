@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
-import { Hay } from "../dist/index.js";
+import { Hay, customerIdentitySignature, signCustomerIdentity } from "../dist/index.js";
+
+// Also checked by the server's own tests (webchat-identity.test.ts), so what
+// this package signs is what the server verifies.
+const vectors = JSON.parse(
+  readFileSync(new URL("./identity-vectors.json", import.meta.url), "utf8"),
+);
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -68,4 +75,51 @@ test("refuses a base URL that would send the API key in the clear", () => {
   assert.throws(() => new Hay({ ...config, baseUrl: "not a url" }), /valid URL/);
   assert.doesNotThrow(() => new Hay({ ...config, baseUrl: "http://localhost:3001" }));
   assert.doesNotThrow(() => new Hay({ ...config, baseUrl: "https://hay.example.com" }));
+});
+
+test("signs a customer identity the way the server verifies it", () => {
+  for (const vector of vectors.cases) {
+    assert.equal(
+      customerIdentitySignature(
+        vectors.secret,
+        vector.customerExternalId,
+        vector.customerExternalIdExpiresAt,
+      ),
+      vector.customerExternalIdSignature,
+    );
+  }
+});
+
+test("signCustomerIdentity expires in an hour unless told otherwise", () => {
+  const before = Math.floor(Date.now() / 1000);
+  const identity = signCustomerIdentity("secret", "user-1");
+  const after = Math.floor(Date.now() / 1000);
+
+  assert.equal(identity.customerExternalId, "user-1");
+  assert.ok(identity.customerExternalIdExpiresAt >= before + 3600);
+  assert.ok(identity.customerExternalIdExpiresAt <= after + 3600);
+  assert.equal(
+    identity.customerExternalIdSignature,
+    customerIdentitySignature("secret", "user-1", identity.customerExternalIdExpiresAt),
+  );
+  assert.deepEqual(Object.keys(identity).sort(), [
+    "customerExternalId",
+    "customerExternalIdExpiresAt",
+    "customerExternalIdSignature",
+  ]);
+
+  const short = signCustomerIdentity("secret", "user-1", { expiresInSeconds: 300 });
+  assert.ok(short.customerExternalIdExpiresAt <= after + 301);
+});
+
+test("signCustomerIdentity refuses a missing secret or id and a lifetime past 24 hours", () => {
+  assert.throws(() => signCustomerIdentity("", "user-1"), /are required/);
+  assert.throws(() => signCustomerIdentity("secret", ""), /are required/);
+  for (const expiresInSeconds of [0, -5, 1.5, 86401, Number.NaN]) {
+    assert.throws(
+      () => signCustomerIdentity("secret", "user-1", { expiresInSeconds }),
+      /1 to 86400/,
+    );
+  }
+  assert.doesNotThrow(() => signCustomerIdentity("secret", "user-1", { expiresInSeconds: 86400 }));
 });

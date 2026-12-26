@@ -1,6 +1,7 @@
-import type { HayChatApi, HayChatConfig, PageTool } from "./types.js";
+import type { CustomerIdentity, HayChatApi, HayChatConfig, PageTool } from "./types.js";
 
 export type {
+  CustomerIdentity,
   EmbeddedOptions,
   HayChatApi,
   HayChatConfig,
@@ -111,6 +112,14 @@ export function addContext(key: string, value: unknown): void {
  */
 export function addPrivateContext(values: Record<string, string>): void {
   call((api) => api.addPrivateContext?.(values));
+}
+
+/**
+ * Replace the signed-in customer: a fresh signature before the old one
+ * expires, another customer after a login, or null after a logout.
+ */
+export function setCustomer(identity: CustomerIdentity | null): void {
+  call((api) => api.setCustomer?.(identity));
 }
 
 /** Signal the visitor's consent for device storage, e.g. from a cookie banner. */

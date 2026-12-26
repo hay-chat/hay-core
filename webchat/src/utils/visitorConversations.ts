@@ -3,6 +3,7 @@
 // storage have anything to list.
 import { createDPoPProof, listKeypairs } from "@/composables/useDPoP";
 import { useConsent } from "@/composables/useConsent";
+import { currentCustomerIdentity } from "@/utils/customerIdentity";
 import { agentFirstName, agentSystemEvent } from "@/utils/agentNotice";
 import type { HayChatConfig, Message, VisitorConversation } from "@/types";
 
@@ -21,8 +22,8 @@ export async function listMyConversations(config: HayChatConfig): Promise<Visito
     const keys = (await listKeypairs())
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, MAX_PROOFS);
-    const signedIn = Boolean(config.customerExternalId && config.customerExternalIdSignature);
-    if (keys.length === 0 && !signedIn) return [];
+    const customer = await currentCustomerIdentity(config);
+    if (keys.length === 0 && !customer.customerExternalId) return [];
 
     // No nonce: listing is read-only and must not spend the conversations' nonces.
     const conversations = await Promise.all(
@@ -37,12 +38,7 @@ export async function listMyConversations(config: HayChatConfig): Promise<Visito
       body: JSON.stringify({
         organizationId: config.organizationId,
         conversations,
-        ...(signedIn
-          ? {
-              customerExternalId: config.customerExternalId,
-              customerExternalIdSignature: config.customerExternalIdSignature,
-            }
-          : {}),
+        ...customer,
       }),
     });
     if (!response.ok) return [];

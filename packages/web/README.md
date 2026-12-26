@@ -52,6 +52,19 @@ consent mode and so on. Your editor lists them from the `HayChatConfig` type, an
 [Webchat Embed Reference](https://hay.chat/docs/technical/webchat-embed/) describes each one.
 An option you leave out uses the value from the dashboard.
 
+For a signed-in customer, spread what `signCustomerIdentity` from `@hay-chat/server-sdk` returned on
+your server into the options. The signature expires (1 hour by default), so in an app that stays
+open add `refreshCustomerIdentity`, a function that fetches a fresh identity from your server:
+
+```ts
+init({
+  organizationId: "YOUR_ORG_ID",
+  baseUrl: "https://hay.example.com",
+  ...identity, // customerExternalId, customerExternalIdExpiresAt, customerExternalIdSignature
+  refreshCustomerIdentity: () => fetch("/api/hay-identity").then((response) => response.json()),
+});
+```
+
 ## Functions
 
 Each one can be called before the chat has loaded: the call runs once it has.
@@ -60,6 +73,7 @@ Each one can be called before the chat has loaded: the call runs once it has.
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `addContext(key, value)`                      | Add or update public context the AI can read.                                                                    |
 | `addPrivateContext(values)`                   | Hand plugins private values, such as a bearer token, that the AI never sees.                                     |
+| `setCustomer(identity)`                       | Replace the signed-in customer with a freshly signed identity, or pass `null` after a logout.                    |
 | `grantConsent()` / `revokeConsent()`          | Give or withdraw consent for device storage, for example from a cookie banner.                                   |
 | `setTeaserMessage(message)`                   | Show or replace the message next to the chat button. An empty string removes it.                                 |
 | `registerTool(tool)` / `unregisterTool(name)` | Register a page tool the AI may call in this browser. Needs **Allow page actions** in the dashboard.             |

@@ -37,6 +37,44 @@ a web page or an app.
 
 Each call throws if the API refuses it, with the status and the response in the message.
 
+## Identify a signed-in customer in the webchat
+
+The widget links a conversation to one of your customers only when your server signed that
+customer's id. `signCustomerIdentity` returns the three fields the widget config takes:
+
+```js
+import { signCustomerIdentity } from "@hay-chat/server-sdk";
+
+// On your server, for the signed-in user, on every page load.
+const identity = signCustomerIdentity(process.env.HAY_IDENTITY_SECRET, user.id);
+// { customerExternalId, customerExternalIdExpiresAt, customerExternalIdSignature }
+```
+
+```html
+<script>
+  window.HayChat = { config: { organizationId: "...", baseUrl: "...", ...identity } };
+</script>
+```
+
+The signature works for 1 hour by default. Pass `{ expiresInSeconds }` for another lifetime, up to
+24 hours (the server refuses anything longer). When it expires the visitor becomes anonymous again,
+so for pages that stay open longer than the lifetime give the widget a `refreshCustomerIdentity`
+function that fetches a fresh identity from your server, or call `window.HayChat.setCustomer(...)`.
+
+The identity secret is under Channels > Webchat > Install in the dashboard. It is not the API key,
+and like the API key it must stay on your server.
+
+The earlier form, a signature of the id alone with no expiry, is deprecated. It still works until
+you turn on "Require expiring signatures" next to the secret. To sign without this package:
+
+```
+key       = HMAC-SHA256(key: "hay-webchat-identity-v2", message: identitySecret)
+signature = hex(HMAC-SHA256(key, expiresAt + "\n" + customerExternalId))
+```
+
+where `expiresAt` is Unix seconds written in decimal digits, also sent as
+`customerExternalIdExpiresAt`.
+
 Full guide: [Context API](https://hay.chat/docs/technical/context-api/).
 
 ## Releasing (maintainers)

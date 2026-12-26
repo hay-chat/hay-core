@@ -81,6 +81,16 @@
       </Button>
     </div>
     <p class="text-sm text-neutral-500">{{ $t("webchat.install.replaceSecretNow") }}</p>
+    <Input
+      id="webchat-require-expiring-identity"
+      :model-value="state.requireExpiringIdentity.value"
+      type="switch"
+      :label="$t('webchat.install.requireExpiring')"
+      :hint="$t('webchat.install.requireExpiringHint')"
+      :disabled="state.settingRequireExpiringIdentity.value"
+      data-testid="webchat-require-expiring-identity"
+      @update:model-value="changeRequireExpiring(Boolean($event))"
+    />
   </section>
 
   <section class="space-y-4 py-6">
@@ -104,6 +114,15 @@
       :rows="3"
     />
   </section>
+
+  <ConfirmDialog
+    v-model:open="requireExpiringOpen"
+    :title="$t('webchat.install.requireExpiringTitle')"
+    :description="$t('webchat.install.requireExpiringDescription')"
+    :confirm-text="$t('webchat.install.requireExpiringConfirm')"
+    :loading="state.settingRequireExpiringIdentity.value"
+    @confirm="confirmRequireExpiring"
+  />
 
   <ConfirmDialog
     v-model:open="rotateOpen"
@@ -227,5 +246,19 @@ async function rotateSecret() {
   } finally {
     rotating.value = false;
   }
+}
+
+// Refusing the old signatures can sign customers out of a website that still
+// sends them, so turning it on asks first. Turning it off is always safe.
+const requireExpiringOpen = ref(false);
+
+function changeRequireExpiring(required: boolean) {
+  if (required) requireExpiringOpen.value = true;
+  else void state.setRequireExpiringIdentity(false);
+}
+
+async function confirmRequireExpiring() {
+  await state.setRequireExpiringIdentity(true);
+  requireExpiringOpen.value = false;
 }
 </script>

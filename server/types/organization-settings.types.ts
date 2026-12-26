@@ -507,6 +507,7 @@ export interface OrganizationSettings {
   setup?: SetupSettings; // In-app setup answers and readiness checks
   mfaRequired?: boolean; // Every member must use two-factor authentication
   ssoEnforced?: boolean; // Members must sign in through the organization's identity provider
+  webchatRequireExpiringIdentity?: boolean; // Refuse webchat customer identity signatures that never expire
   assistantAvatarPreset?: AssistantAvatarPreset; // The assistant's icon when no avatar is uploaded; missing = "sparkle"
   [key: string]: unknown;
 }

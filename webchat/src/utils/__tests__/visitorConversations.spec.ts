@@ -94,6 +94,18 @@ describe("listMyConversations", () => {
     });
   });
 
+  it("sends the signature's expiry with it", async () => {
+    markInteraction();
+    keys.list = [];
+    const identity = {
+      customerExternalId: "cust-9",
+      customerExternalIdExpiresAt: Math.floor(Date.now() / 1000) + 3600,
+      customerExternalIdSignature: "sig",
+    };
+    await listMyConversations({ ...config, ...identity });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject(identity);
+  });
+
   it("asks nothing with no keys and no signed customer", async () => {
     markInteraction();
     keys.list = [];
