@@ -89,3 +89,9 @@
 - Failure mode: a 64-character limit was put on form field names. Field names are generated from the field's label, so a form with a long question as a label could no longer be saved or submitted.
 - Detection signal: the limit is on a value users never type directly; a realistic fixture (a full-sentence label) fails validation.
 - Prevention rule: before bounding a field, find where its values come from and size the limit to the longest value the product itself produces; enforce the same limit where it is saved and where it is submitted.
+
+## An index the planner never picks
+
+- Failure mode: trigram indexes were added for the help center search, with expressions matching the query exactly, and the planner still read every article: joined from the help center's side, a primary-key lookup per article plus a "cheap" `ILIKE` filter always costed less than the index (Postgres does not know the filter reads 200 KB of text per row). A global trigram index would also have made a common word cost every tenant's matches.
+- Detection signal: `EXPLAIN (ANALYZE)` on a table of realistic size (tens of thousands of rows, some large) shows the same plan and timing before and after the index. On a test table of a few hundred rows the plan says nothing either way.
+- Prevention rule: an index change is done when `EXPLAIN (ANALYZE)` on realistic data shows it used, with timings before and after. For tenant data, lead the index with the tenant column (btree_gin for GIN) and shape the statement so the indexed table is filtered on its own first. A plan test on a small table must rule out the cheaper plans and assert the `Index Cond`, not just the index name: a partial index can be scanned whole without its expression matching.

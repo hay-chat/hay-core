@@ -131,6 +131,8 @@ async function cleanup(): Promise<void> {
     "help_center_articles",
     "help_center_collections",
     "help_centers",
+    // Deleting a help center releases its address; forget that too.
+    "help_center_released_subdomains",
     "documents",
     "webchat_settings",
   ]) {
@@ -337,6 +339,40 @@ describe("help center site", () => {
       const byContent = await request(HOST, "/search?q=editor+body");
       expect(byContent.body).toContain(DOCS.editor.title);
       expect(byContent.body).not.toContain(DOCS.visible.title);
+    });
+
+    it("searches titles and text for a query too short for the search index", async () => {
+      // Two characters: only the visible article's text has "nk" (in "link").
+      for (const query of ["nk", "NK"]) {
+        const results = await request(HOST, `/search?q=${query}`);
+        expect(results.status).toBe(200);
+        expect(results.body).toContain(DOCS.visible.title);
+        expect(results.body).not.toContain(DOCS.editor.title);
+        for (const hidden of HIDDEN) expect(results.body).not.toContain(hidden.title);
+      }
+      // One character, found in both titles; hidden documents stay hidden.
+      const one = await request(HOST, "/search?q=z");
+      expect(one.body).toContain(DOCS.visible.title);
+      expect(one.body).toContain(DOCS.editor.title);
+      for (const hidden of HIDDEN) expect(one.body).not.toContain(hidden.title);
+      expect((await request(HOST, "/search?q=qx")).body).toContain("No results");
+    });
+
+    it("matches whatever the case of the query, and lists title matches first", async () => {
+      for (const query of ["EDITOR", "Editor+ZEBRAcorn", "eDiToR+bOdY"]) {
+        const results = await request(HOST, `/search?q=${query}`);
+        expect(results.body).toContain(DOCS.editor.title);
+        expect(results.body).not.toContain(DOCS.visible.title);
+      }
+      expect((await request(HOST, "/search?q=STEPS")).body).toContain(DOCS.visible.title);
+
+      // "p" is in one title ("password") and only in the text of the other article ("<p>"),
+      // whose title would otherwise sort first.
+      const results = await request(HOST, "/search?q=p");
+      expect(results.body.indexOf(DOCS.visible.title)).toBeGreaterThan(-1);
+      expect(results.body.indexOf(DOCS.visible.title)).toBeLessThan(
+        results.body.indexOf(DOCS.editor.title),
+      );
     });
 
     it("treats wildcard characters in a search as plain text", async () => {

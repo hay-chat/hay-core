@@ -35,6 +35,9 @@ export enum ImportMethod {
 
 @Entity("documents")
 @Index(["documentSourceId", "externalId"], { unique: true })
+// Trigram (pg_trgm + btree_gin) GIN indexes for the help center search; TypeORM can't express them.
+@Index("idx_documents_public_title_trgm", { synchronize: false })
+@Index("idx_documents_public_content_trgm", { synchronize: false })
 export class Document extends OrganizationScopedEntity {
   @Column({ type: "varchar", nullable: true })
   title!: string;
