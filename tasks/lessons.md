@@ -95,3 +95,9 @@
 - Failure mode: a locale string naming the npm package `@hay-chat/server-sdk` broke message compilation in every locale (vue-i18n reads `@` as a linked message).
 - Detection signal: `dashboard/tests/locale-messages.test.ts` fails with "Invalid linked format".
 - Prevention rule: write a literal `@` in locale files as `{'@'}`, and run the dashboard locale tests after adding strings.
+- 
+## An index the planner never picks
+
+- Failure mode: trigram indexes were added for the help center search, with expressions matching the query exactly, and the planner still read every article: joined from the help center's side, a primary-key lookup per article plus a "cheap" `ILIKE` filter always costed less than the index (Postgres does not know the filter reads 200 KB of text per row). A global trigram index would also have made a common word cost every tenant's matches.
+- Detection signal: `EXPLAIN (ANALYZE)` on a table of realistic size (tens of thousands of rows, some large) shows the same plan and timing before and after the index. On a test table of a few hundred rows the plan says nothing either way.
+- Prevention rule: an index change is done when `EXPLAIN (ANALYZE)` on realistic data shows it used, with timings before and after. For tenant data, lead the index with the tenant column (btree_gin for GIN) and shape the statement so the indexed table is filtered on its own first. A plan test on a small table must rule out the cheaper plans and assert the `Index Cond`, not just the index name: a partial index can be scanned whole without its expression matching.

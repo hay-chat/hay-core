@@ -51,6 +51,7 @@ import { SsoIdentity } from "./entities/sso-identity.entity";
 import { HelpCenter } from "./entities/help-center.entity";
 import { HelpCenterCollection } from "./entities/help-center-collection.entity";
 import { HelpCenterArticle } from "./entities/help-center-article.entity";
+import { HelpCenterReleasedSubdomain } from "./entities/help-center-released-subdomain.entity";
 import { InsightIssue } from "./entities/insight-issue.entity";
 import { PushSubscription } from "./entities/push-subscription.entity";
 import { NotificationDelivery } from "./entities/notification-delivery.entity";
@@ -217,6 +218,7 @@ export const AppDataSource = new DataSource({
     HelpCenter,
     HelpCenterCollection,
     HelpCenterArticle,
+    HelpCenterReleasedSubdomain,
   ],
   migrations: __filename.includes("dist")
     ? [__dirname + "/migrations/*.js"] // Production: compiled JS files in same relative location
