@@ -1,5 +1,13 @@
 import type { FormSchema } from "@hay/form-schema";
 
+/** The signed-in customer: what `signCustomerIdentity` (@hay-chat/server-sdk) returns. */
+export interface CustomerIdentity {
+  customerExternalId: string;
+  customerExternalIdSignature: string;
+  /** Unix seconds. Missing only in the deprecated form that never expires. */
+  customerExternalIdExpiresAt?: number;
+}
+
 export interface HayChatConfig {
   organizationId: string;
   baseUrl: string;
@@ -32,11 +40,28 @@ export interface HayChatConfig {
    */
   customerExternalId?: string;
   /**
-   * hex HMAC-SHA256 of `customerExternalId`, keyed with the organization's
-   * identity secret (Settings > Webchat). Compute it on your server, never in
-   * the browser, so the secret is never exposed.
+   * When `customerExternalIdSignature` stops working, in Unix seconds. Your
+   * server chooses it (at most 24 hours ahead) and signs it with the id. After
+   * it the visitor is anonymous until the page gives a fresh signature
+   * (`refreshCustomerIdentity` or `window.HayChat.setCustomer`).
+   */
+  customerExternalIdExpiresAt?: number;
+  /**
+   * The signature your server computed for `customerExternalId` and
+   * `customerExternalIdExpiresAt` with the organization's identity secret
+   * (Channels > Webchat > Install); `signCustomerIdentity` in
+   * @hay-chat/server-sdk returns all three. Never compute it in the browser:
+   * the secret must not be exposed. A signature of the id alone, with no
+   * expiry, is deprecated.
    */
   customerExternalIdSignature?: string;
+  /**
+   * Called when the signature is about to expire (or has) and the widget needs
+   * the customer again, typically much later on a page that stayed open. Fetch
+   * a fresh identity from your server and return it; return null if the visitor
+   * signed out. If it fails, the visitor is anonymous, and the chat still works.
+   */
+  refreshCustomerIdentity?: () => CustomerIdentity | null | Promise<CustomerIdentity | null>;
   /** Locale for widget UI strings (e.g. "en-us", "pt-br", "fr-fr"). Auto-detected from browser if omitted. */
   locale?: string;
   /**
@@ -259,6 +284,7 @@ export interface ModelContext {
 /** A host API call made before the chat chunk loaded, replayed in order. */
 export type HostCall =
   | { name: "addContext"; args: [key: string, value: unknown] }
+  | { name: "setCustomer"; args: [identity: CustomerIdentity | null] }
   | { name: "grantConsent"; args: [] }
   | { name: "revokeConsent"; args: [] }
   | { name: "registerTool"; args: [tool: PageTool] }
@@ -383,6 +409,12 @@ declare global {
        * not proof of identity: your API must validate the token.
        */
       addPrivateContext?: (values: Record<string, string>) => void;
+      /**
+       * Replace the signed-in customer: a fresh signature before the old one
+       * expires, another customer after a login, or null after a logout.
+       * Applies to conversations started from now on.
+       */
+      setCustomer?: (identity: CustomerIdentity | null) => void;
       /** Signal visitor consent (typically from a host-site cookie banner). Unlocks persistent storage. */
       grantConsent?: () => void;
       /** Withdraw visitor consent. Wipes persistent `hay-*` storage; session state stays until tab close. */

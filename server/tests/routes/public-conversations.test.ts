@@ -89,8 +89,9 @@ jest.mock("@server/repositories/customer.repository", () => ({
   })),
 }));
 
+type IdentityClaim = { customerExternalId?: string; signature?: string; expiresAt?: number };
 const mockVerifiedCustomerExternalId = jest.fn<
-  (orgId: string, id?: string, signature?: string) => Promise<string | null>
+  (orgId: string, claim: IdentityClaim) => Promise<string | null>
 >(async () => null);
 jest.mock("@server/services/webchat/webchat-identity.service", () => ({
   verifiedCustomerExternalId: mockVerifiedCustomerExternalId,
@@ -714,11 +715,11 @@ describe("publicConversations.create customer link (D1)", () => {
       customerExternalIdSignature: "a".repeat(64),
     });
 
-    expect(mockVerifiedCustomerExternalId).toHaveBeenCalledWith(
-      ORG_ID,
-      "ana@shop.com",
-      "a".repeat(64),
-    );
+    expect(mockVerifiedCustomerExternalId).toHaveBeenCalledWith(ORG_ID, {
+      customerExternalId: "ana@shop.com",
+      signature: "a".repeat(64),
+      expiresAt: undefined,
+    });
     expect(mockFindByExternalId).toHaveBeenCalledWith("ana@shop.com", ORG_ID);
     expect(mockCreateConversation).toHaveBeenCalledWith(
       ORG_ID,
@@ -1273,7 +1274,11 @@ describe("publicConversations.listMine (C3)", () => {
       customerExternalIdSignature: "sig",
     });
 
-    expect(mockVerifiedCustomerExternalId).toHaveBeenCalledWith(ORG_ID, "ext-1", "sig");
+    expect(mockVerifiedCustomerExternalId).toHaveBeenCalledWith(ORG_ID, {
+      customerExternalId: "ext-1",
+      signature: "sig",
+      expiresAt: undefined,
+    });
     expect(mockFindVisitorConversations).toHaveBeenCalledWith(
       ORG_ID,
       { conversationIds: [], customerId: "customer-1" },
@@ -1310,6 +1315,120 @@ describe("publicConversations.listMine (C3)", () => {
         conversations: Array.from({ length: 21 }, () => ({ conversationId: mine, proof: "p" })),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("publicConversations customer identity forms", () => {
+  const SECRET = "org-identity-secret";
+  const identity = jest.requireActual<
+    typeof import("@server/services/webchat/webchat-identity.service")
+  >("@server/services/webchat/webchat-identity.service");
+  let requireExpiring = false;
+  const inAnHour = () => Math.floor(Date.now() / 1000) + 3600;
+  const expiring = (id: string, expiresAt: number) => ({
+    customerExternalId: id,
+    customerExternalIdExpiresAt: expiresAt,
+    customerExternalIdSignature: identity.signExpiringCustomerExternalId(SECRET, id, expiresAt),
+  });
+  const legacy = (id: string) => ({
+    customerExternalId: id,
+    customerExternalIdSignature: identity.signCustomerExternalId(SECRET, id),
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    requireExpiring = false;
+    mockFindOrganization.mockResolvedValue({ id: ORG_ID, suspendedAt: null, settings: {} });
+    mockIsEnabled.mockResolvedValue(true);
+    mockGetSettings.mockResolvedValue({ allowedDomains: ["*"] });
+    mockRateLimited.mockResolvedValue(false);
+    mockFindByExternalId.mockResolvedValue({ id: "customer-ana" });
+    mockFindVisitorConversations.mockResolvedValue([]);
+    // The route's input goes through the real check, with a fixed secret.
+    mockVerifiedCustomerExternalId.mockImplementation(async (_organizationId, claim) =>
+      identity.checkCustomerIdentity(SECRET, claim, {
+        requireExpiring,
+        nowSeconds: Math.floor(Date.now() / 1000),
+      }).valid
+        ? (claim.customerExternalId ?? null)
+        : null,
+    );
+  });
+
+  afterAll(() => {
+    mockVerifiedCustomerExternalId.mockReset();
+    mockVerifiedCustomerExternalId.mockResolvedValue(null);
+  });
+
+  const createdFor = async (claim: Record<string, unknown>) => {
+    await callerFor().create({ ...createInput, ...claim });
+    return (mockCreateConversation.mock.calls[0][1] as { customer_id: string | null }).customer_id;
+  };
+  const listedFor = async (claim: Record<string, unknown>) => {
+    await callerFor().listMine({ organizationId: ORG_ID, ...claim });
+    const call = mockFindVisitorConversations.mock.calls[0] as unknown as [
+      string,
+      { customerId: string | null },
+    ];
+    return call[1].customerId;
+  };
+
+  it("create links the customer for an expiring signature", async () => {
+    expect(await createdFor(expiring("ana@shop.com", inAnHour()))).toBe("customer-ana");
+  });
+
+  it("create leaves an expired or far-future signature anonymous", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    expect(await createdFor(expiring("ana@shop.com", now - 3600))).toBeNull();
+    mockCreateConversation.mockClear();
+    expect(await createdFor(expiring("ana@shop.com", now + 30 * 86400))).toBeNull();
+    expect(mockFindByExternalId).not.toHaveBeenCalled();
+  });
+
+  it("create refuses an expiry that was changed after signing", async () => {
+    const claim = expiring("ana@shop.com", inAnHour());
+    expect(
+      await createdFor({
+        ...claim,
+        customerExternalIdExpiresAt: claim.customerExternalIdExpiresAt + 600,
+      }),
+    ).toBeNull();
+  });
+
+  it("create links a legacy signature until the organization requires an expiry", async () => {
+    expect(await createdFor(legacy("ana@shop.com"))).toBe("customer-ana");
+
+    requireExpiring = true;
+    mockCreateConversation.mockClear();
+
+    expect(await createdFor(legacy("ana@shop.com"))).toBeNull();
+    mockCreateConversation.mockClear();
+    expect(await createdFor(expiring("ana@shop.com", inAnHour()))).toBe("customer-ana");
+  });
+
+  it("listMine lists the customer's conversations for an expiring signature only until it expires", async () => {
+    expect(await listedFor(expiring("ana@shop.com", inAnHour()))).toBe("customer-ana");
+    mockFindVisitorConversations.mockClear();
+    expect(
+      await listedFor(expiring("ana@shop.com", Math.floor(Date.now() / 1000) - 3600)),
+    ).toBeNull();
+  });
+
+  it("listMine follows the organization's switch for the legacy form", async () => {
+    expect(await listedFor(legacy("ana@shop.com"))).toBe("customer-ana");
+    requireExpiring = true;
+    mockFindVisitorConversations.mockClear();
+    expect(await listedFor(legacy("ana@shop.com"))).toBeNull();
+  });
+
+  it("refuses an expiry that is not a whole number", async () => {
+    await expect(
+      callerFor().listMine({
+        organizationId: ORG_ID,
+        ...legacy("ana@shop.com"),
+        customerExternalIdExpiresAt: 1.5,
+      }),
+    ).rejects.toThrow();
   });
 });
 

@@ -31,7 +31,10 @@ import { SHOPPING_EVENT_TYPES } from "@server/database/entities/shopping-event.e
 import { recordProductClick } from "@server/services/shopping-events.service";
 import { webchatSettingsService } from "../../../services/webchat/webchat-settings.service";
 import { recordWebchatConsent } from "../../../services/webchat/consent-record.service";
-import { verifiedCustomerExternalId } from "../../../services/webchat/webchat-identity.service";
+import {
+  verifiedCustomerExternalId,
+  type CustomerIdentityClaim,
+} from "../../../services/webchat/webchat-identity.service";
 import { toPublicAttachments, toPublicMessage } from "../../../services/webchat/public-message";
 import {
   PUBLIC_WIDGET_LIMITS,
@@ -98,6 +101,28 @@ const formResponseInput = z
   .refine((response) => Object.keys(response).length <= FORM_MAX_FIELDS, "Too many fields");
 
 // Schema for creating a public conversation with public JWK
+// The store's customer id, linked only when signed by the store's server with
+// the organization's identity secret (D1, webchat-identity.service). With
+// `customerExternalIdExpiresAt` (Unix seconds) the signature is the expiring
+// form; without it, the deprecated one that never expires.
+const customerIdentityInput = {
+  customerExternalId: z.string().max(255).optional(),
+  customerExternalIdSignature: z.string().max(128).optional(),
+  customerExternalIdExpiresAt: z.number().int().positive().optional(),
+};
+
+function customerIdentityClaim(input: {
+  customerExternalId?: string;
+  customerExternalIdSignature?: string;
+  customerExternalIdExpiresAt?: number;
+}): CustomerIdentityClaim {
+  return {
+    customerExternalId: input.customerExternalId,
+    signature: input.customerExternalIdSignature,
+    expiresAt: input.customerExternalIdExpiresAt,
+  };
+}
+
 const createPublicConversationSchema = z.object({
   organizationId: z.string().uuid(),
   publicJwk: z.object({
@@ -122,10 +147,7 @@ const createPublicConversationSchema = z.object({
   // HayChat.addPrivateContext: usable by plugins, never shown to the AI. Any
   // shape is accepted and sanitized (private-context.ts), so a bad value cannot fail the call.
   privateContext: z.unknown().optional(),
-  // The store's customer id, linked only when signed by the store's server
-  // with the organization's identity secret (D1, webchat-identity.service).
-  customerExternalId: z.string().max(255).optional(),
-  customerExternalIdSignature: z.string().max(128).optional(),
+  ...customerIdentityInput,
   isPlayground: z.boolean().optional().default(false),
   // Token from a rendered challenge@1 contribution, or the error code when the
   // challenge could not run. Checked by plugin gates before the conversation exists.
@@ -183,8 +205,7 @@ const listMineSchema = z.object({
     .max(LIST_MINE_LIMIT)
     .optional()
     .default([]),
-  customerExternalId: z.string().max(255).optional(),
-  customerExternalIdSignature: z.string().max(128).optional(),
+  ...customerIdentityInput,
 });
 
 // Schema for submitting a CSAT rating
@@ -349,12 +370,8 @@ export const publicConversationsRouter = t.router({
         // wrongly signed, the visitor is anonymous (a fresh customer).
         const customerExternalId = await verifiedCustomerExternalId(
           organizationId,
-          input.customerExternalId,
-          input.customerExternalIdSignature,
+          customerIdentityClaim(input),
         );
-        if (input.customerExternalId && !customerExternalId) {
-          logger.info({ organizationId }, "Ignored an unsigned or invalid customerExternalId");
-        }
         const signedCustomer = customerExternalId
           ? await customerRepository.findByExternalId(customerExternalId, organizationId)
           : null;
@@ -977,8 +994,7 @@ export const publicConversationsRouter = t.router({
 
       const customerExternalId = await verifiedCustomerExternalId(
         organizationId,
-        input.customerExternalId,
-        input.customerExternalIdSignature,
+        customerIdentityClaim(input),
       );
       const customer = customerExternalId
         ? await customerRepository.findByExternalId(customerExternalId, organizationId)

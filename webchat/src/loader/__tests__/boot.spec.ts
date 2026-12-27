@@ -378,6 +378,12 @@ describe("widget loader", () => {
     window.HayChat!.addContext!("cart", { items: 2 });
     window.HayChat!.grantConsent!();
     window.HayChat!.addPrivateContext!({ bearerToken: "token-before" });
+    const customer = {
+      customerExternalId: "ana@shop.com",
+      customerExternalIdExpiresAt: 1800003600,
+      customerExternalIdSignature: "ab".repeat(32),
+    };
+    window.HayChat!.setCustomer!(customer);
 
     button()!.click();
     await loader.chatReady();
@@ -389,6 +395,7 @@ describe("widget loader", () => {
     expect(chunk.mountChat.mock.calls[0][0].hostCalls).toEqual([
       { name: "addContext", args: ["cart", { items: 2 }] },
       { name: "grantConsent", args: [] },
+      { name: "setCustomer", args: [customer] },
     ]);
   });
 

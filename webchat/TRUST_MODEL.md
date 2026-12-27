@@ -35,6 +35,11 @@ A visitor is anonymous unless the site says otherwise.
 - `customerExternalId` identifies a customer only when it comes with `customerExternalIdSignature`,
   computed on the site's server with the organization's identity secret. The secret must never reach
   the browser.
+- The signature covers the id and an expiry (`customerExternalIdExpiresAt`, at most 24 hours ahead),
+  so a copied pair stops working. The server decides whether it has expired; the widget only asks
+  the page for a fresh one (`refreshCustomerIdentity`, `HayChat.setCustomer`) and warns. An expired
+  signature makes the visitor anonymous. Signatures of the id alone never expire: they are
+  deprecated, and refused once the organization turns on "Require expiring signatures".
 
 ## Message content is untrusted
 

@@ -4,6 +4,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import {
   chatPageHtml,
   conversationStartedDoneScript,
+  customerIdentityScript,
   opensOutsideChat,
   parseChatPageMessage,
   privateContextScript,
@@ -22,11 +23,15 @@ export interface HayChatProps {
    */
   origin: string;
   /**
-   * The signed-in customer. `signature` is the hex HMAC-SHA256 of `externalId`
-   * keyed with your identity secret, computed on your server: the secret must
-   * never ship inside the app. Without a signature the visitor is anonymous.
+   * The signed-in customer, as your server signed it with your identity secret
+   * (`signCustomerIdentity` in @hay-chat/server-sdk): `externalId`, `expiresAt`
+   * (Unix seconds) and `signature`. The secret must never ship inside the app.
+   * The signature expires, so pass a fresh one before it does: a new
+   * `signature` and `expiresAt` for the same `externalId` update the running
+   * chat without reloading it. Without a valid signature the visitor is
+   * anonymous. A signature with no `expiresAt` is the deprecated form.
    */
-  customer?: { externalId: string; signature?: string };
+  customer?: { externalId: string; signature?: string; expiresAt?: number };
   /** Non-sensitive context for the assistant (plan, screen, cart...). */
   context?: Record<string, unknown>;
   /**
@@ -93,7 +98,9 @@ export function HayChat(props: HayChatProps) {
         organizationId,
         baseUrl,
         customerExternalId: customer?.externalId,
-        customerExternalIdSignature: customer?.signature,
+        // The signature as it is now: a fresher one reaches the page by script.
+        customerExternalIdExpiresAt: latest.current.customer?.expiresAt,
+        customerExternalIdSignature: latest.current.customer?.signature,
         context: JSON.parse(contextJson) ?? undefined,
         locale,
         brandColor,
@@ -107,7 +114,6 @@ export function HayChat(props: HayChatProps) {
       organizationId,
       baseUrl,
       customer?.externalId,
-      customer?.signature,
       contextJson,
       locale,
       brandColor,
@@ -116,6 +122,13 @@ export function HayChat(props: HayChatProps) {
       waitForConversationStarted,
     ],
   );
+
+  // A freshly signed identity for the same customer reaches the running page
+  // by script: signatures expire, and renewing one must not reload the chat.
+  useEffect(() => {
+    const script = customerIdentityScript(latest.current.customer);
+    if (script) webView.current?.injectJavaScript(script);
+  }, [customer?.signature, customer?.expiresAt]);
 
   // Private values reach the running page by script, never through `html`: a
   // refreshed token must not reload the chat. The page keeps them until widget.js is up.

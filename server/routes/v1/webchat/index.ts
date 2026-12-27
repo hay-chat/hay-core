@@ -9,6 +9,7 @@ import { config } from "@server/config/env";
 import { z } from "zod";
 import { webchatSettingsService } from "@server/services/webchat/webchat-settings.service";
 import { organizationRepository } from "@server/repositories/organization.repository";
+import { organizationService } from "@server/services/organization.service";
 import { customAiLabel, isAiLabelShown } from "@server/services/ai-disclosure";
 import {
   WEBCHAT_LAUNCHER_ICONS,
@@ -105,8 +106,10 @@ export const webchatRouter = router({
   getSettings: scopedProcedure("webchat", "read").query(async ({ ctx }) => {
     const settings = await webchatSettingsService.getSettings(ctx.organizationId!);
     webchatSettingsService.importBrandingIfNeverDone(settings);
+    const organization = await organizationRepository.findById(ctx.organizationId!);
     return {
       ...(await webchatSettingsService.toView(settings)),
+      requireExpiringIdentity: organization?.settings?.webchatRequireExpiringIdentity === true,
       underAttack: stateOf(settings),
       underAttackHours: config.underAttack.hours,
     };
@@ -246,6 +249,20 @@ export const webchatRouter = router({
   ),
 
   /**
+   * Refuse customer identity signatures that never expire (the legacy form).
+   * Off until the store's server signs with an expiry. Sits with the secret.
+   */
+  setRequireExpiringIdentity: scopedProcedure(RESOURCES.API_KEYS, ACTIONS.UPDATE)
+    .input(z.object({ required: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      await organizationService.patchSettings(ctx.organizationId!, {
+        webchatRequireExpiringIdentity: input.required,
+      });
+      auditIdentitySetting(ctx, { requireExpiringIdentity: input.required });
+      return { requireExpiringIdentity: input.required };
+    }),
+
+  /**
    * Get public configuration for the widget (no auth required)
    * Used by the widget to fetch configuration on load
    */
@@ -324,13 +341,20 @@ function auditIdentitySecret(
   ctx: { user?: { id: string } | null; organizationId?: string | null; ipAddress?: string },
   change: "revealed" | "rotated",
 ): void {
+  auditIdentitySetting(ctx, { identitySecret: change });
+}
+
+function auditIdentitySetting(
+  ctx: { user?: { id: string } | null; organizationId?: string | null; ipAddress?: string },
+  changes: Record<string, unknown>,
+): void {
   auditLogService
     .log({
       userId: ctx.user?.id,
       organizationId: ctx.organizationId ?? undefined,
       action: "security.setting.change",
       resource: "webchat_identity_secret",
-      changes: { identitySecret: change },
+      changes,
       ipAddress: ctx.ipAddress,
     })
     .catch((error) => logger.warn({ err: error }, "Could not audit the identity secret"));

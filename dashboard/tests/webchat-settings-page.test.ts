@@ -74,6 +74,7 @@ const saved = {
   lastSeenOrigin: null,
   underAttack: { active: false, until: null, source: null },
   underAttackHours: 4,
+  requireExpiringIdentity: false,
 };
 
 const mountPage = () =>

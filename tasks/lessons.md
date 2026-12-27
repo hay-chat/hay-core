@@ -90,6 +90,12 @@
 - Detection signal: the limit is on a value users never type directly; a realistic fixture (a full-sentence label) fails validation.
 - Prevention rule: before bounding a field, find where its values come from and size the limit to the longest value the product itself produces; enforce the same limit where it is saved and where it is submitted.
 
+## `@` in a dashboard translation
+
+- Failure mode: a locale string naming the npm package `@hay-chat/server-sdk` broke message compilation in every locale (vue-i18n reads `@` as a linked message).
+- Detection signal: `dashboard/tests/locale-messages.test.ts` fails with "Invalid linked format".
+- Prevention rule: write a literal `@` in locale files as `{'@'}`, and run the dashboard locale tests after adding strings.
+- 
 ## An index the planner never picks
 
 - Failure mode: trigram indexes were added for the help center search, with expressions matching the query exactly, and the planner still read every article: joined from the help center's side, a primary-key lookup per article plus a "cheap" `ILIKE` filter always costed less than the index (Postgres does not know the filter reads 200 KB of text per row). A global trigram index would also have made a common word cost every tenant's matches.

@@ -12,6 +12,7 @@ export interface ChatPageOptions {
   /** The Hay API, without a trailing slash. */
   baseUrl: string;
   customerExternalId?: string;
+  customerExternalIdExpiresAt?: number;
   customerExternalIdSignature?: string;
   context?: Record<string, unknown>;
   locale?: string;
@@ -103,6 +104,17 @@ export function chatPageHtml(options: ChatPageOptions): string {
       if (Object.prototype.hasOwnProperty.call(values, key)) privatePending[key] = values[key];
     }
   };
+  // A freshly signed customer identity (the signature expires) arrives the
+  // same way: before widget.js has run it goes into the config it will read.
+  window.__haySetCustomer = function (identity) {
+    if (window.HayChat && typeof window.HayChat.setCustomer === "function") {
+      window.HayChat.setCustomer(identity);
+      return;
+    }
+    config.customerExternalId = identity.customerExternalId;
+    config.customerExternalIdExpiresAt = identity.customerExternalIdExpiresAt;
+    config.customerExternalIdSignature = identity.customerExternalIdSignature;
+  };
   // An async script holds up the load event, so widget.js has run by then.
   window.addEventListener("load", function () {
     var values = privatePending;
@@ -171,4 +183,21 @@ export function privateContextScript(values: Record<string, unknown> | undefined
   );
   if (Object.keys(strings).length === 0) return null;
   return `window.__hayAddPrivateContext && window.__hayAddPrivateContext(${scriptJson(strings)}); true;`;
+}
+
+/**
+ * JavaScript for `injectJavaScript` that hands the page a freshly signed
+ * identity for the customer it already has, without reloading the chat.
+ * Null when there is nothing signed to hand over.
+ */
+export function customerIdentityScript(
+  customer: { externalId: string; signature?: string; expiresAt?: number } | undefined,
+): string | null {
+  if (!customer?.externalId || !customer.signature) return null;
+  const identity = {
+    customerExternalId: customer.externalId,
+    customerExternalIdExpiresAt: customer.expiresAt,
+    customerExternalIdSignature: customer.signature,
+  };
+  return `window.__haySetCustomer && window.__haySetCustomer(${scriptJson(identity)}); true;`;
 }
