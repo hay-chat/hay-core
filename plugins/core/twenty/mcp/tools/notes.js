@@ -9,6 +9,7 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { createLink, listLinks } = require("../lib/links");
 const { ok, fail, unwrapData, buildBlockNote } = require("../lib/format");
 
 function summarizeNote(note) {
@@ -22,11 +23,8 @@ function summarizeNote(note) {
   };
 }
 
-async function listNotesForTarget(targetFilter, limit) {
-  const targetsRes = await twentyApi("GET", "/noteTargets", {
-    query: { filter: targetFilter, limit: limit ?? 50 },
-  });
-  const targets = targetsRes?.data?.noteTargets ?? [];
+async function listNotesForTarget(type, targetId, limit) {
+  const targets = await listLinks("noteTargets", type, targetId, limit ?? 50);
   const noteIds = [...new Set(targets.map((t) => t.noteId).filter(Boolean))];
   if (noteIds.length === 0) return [];
 
@@ -65,11 +63,11 @@ function registerNoteTools(server) {
         const note = unwrapData(res);
         const attachments = [];
         if (note?.id && personId) {
-          await twentyApi("POST", "/noteTargets", { body: { noteId: note.id, personId } });
+          await createLink("noteTargets", { noteId: note.id }, "person", personId);
           attachments.push({ personId });
         }
         if (note?.id && companyId) {
-          await twentyApi("POST", "/noteTargets", { body: { noteId: note.id, companyId } });
+          await createLink("noteTargets", { noteId: note.id }, "company", companyId);
           attachments.push({ companyId });
         }
         return ok({ note, attachments });
@@ -88,7 +86,7 @@ function registerNoteTools(server) {
     },
     async ({ personId, limit }) => {
       try {
-        return ok(await listNotesForTarget(`personId[eq]:${personId}`, limit));
+        return ok(await listNotesForTarget("person", personId, limit));
       } catch (err) {
         return fail(err);
       }
@@ -104,7 +102,7 @@ function registerNoteTools(server) {
     },
     async ({ companyId, limit }) => {
       try {
-        return ok(await listNotesForTarget(`companyId[eq]:${companyId}`, limit));
+        return ok(await listNotesForTarget("company", companyId, limit));
       } catch (err) {
         return fail(err);
       }
