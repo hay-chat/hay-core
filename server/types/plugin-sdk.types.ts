@@ -274,6 +274,13 @@ export interface AuthState {
    * `tokenHostFromCallbackParam`). The refresh goes there. Not a secret.
    */
   oauthTokenOrigin?: string;
+
+  /**
+   * Set when core renews this connection with application-only tokens: the token
+   * endpoint of the account that was authorized, the only one core will request
+   * a token from. Written by core only; keep it when rewriting the auth state.
+   */
+  appGrant?: { tokenUrl: string };
 }
 
 /** External account an OAuth connection belongs to, as reported by the plugin. */
@@ -403,6 +410,13 @@ export interface AuthMethodDescriptor {
 
   /** For OAuth2 auth: grant_type sent with the code exchange (defaults to "authorization_code"). */
   codeGrantType?: string;
+
+  /** For OAuth2 auth: application-only access with a signed client assertion (see the SDK type). */
+  clientAssertion?: {
+    privateKeyEnv: string;
+    codeExchangeParams?: Record<string, string>;
+    existingTokenCheck?: { url: string; header: string };
+  };
 
   /** For OAuth2 auth: one-time token transform run after the code exchange (e.g. short→long). */
   tokenExchange?: OAuthTokenOpDescriptor;

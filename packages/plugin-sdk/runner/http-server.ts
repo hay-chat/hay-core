@@ -350,6 +350,7 @@ export class PluginHttpServer {
                 tokenRequestEnvHeaders: method.tokenRequestEnvHeaders,
                 tokenHostFromCallbackParam: method.tokenHostFromCallbackParam,
                 codeGrantType: method.codeGrantType,
+                clientAssertion: method.clientAssertion,
               };
             }
           }),

@@ -114,11 +114,11 @@ export async function issueCredential(params: {
   } else {
     const expiresAt = instance.authState?.credentials?.expiresAt;
     const accountKey = `${organizationId}:${pluginId}`;
-    if (
+    const expiring =
       instance.authMethod === "oauth" &&
       typeof expiresAt === "number" &&
-      expiresAt - nowSeconds() < REFRESH_WINDOW_SECONDS
-    ) {
+      expiresAt - nowSeconds() < REFRESH_WINDOW_SECONDS;
+    if (expiring || oauthService.awaitsApplicationToken(plugin, instance)) {
       if ((refreshRetryAt.get(accountKey) ?? 0) > Date.now()) {
         refreshFailed = true;
       } else {

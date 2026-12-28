@@ -70,7 +70,9 @@ const refreshToken = jest.fn(async (org: string, id: string, _options?: object) 
   };
   return null;
 });
-jest.mock("@server/services/oauth.service", () => ({ oauthService: { refreshToken } }));
+jest.mock("@server/services/oauth.service", () => ({
+  oauthService: { refreshToken, awaitsApplicationToken: () => false },
+}));
 
 let issueCredential: typeof import("@server/services/plugin-credential.service").issueCredential;
 
