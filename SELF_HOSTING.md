@@ -235,6 +235,55 @@ Limits to know about:
 - Private-network targets (a self-hosted service on your LAN) are refused by the proxy. Reach them through a public host name.
 - Plugins that open raw TCP connections (not HTTP) have no route. None of the bundled plugins do.
 
+## Website imports
+
+Importing a website can render its pages in a headless Chromium, so content
+drawn by JavaScript is captured. The pages are written by whoever owns the
+site, so that browser is kept away from everything else:
+
+- `browser` runs Chromium with no network at all (`network_mode: none`), no
+  application code and no secrets. The server drives it over a unix socket
+  (`browser-run` volume). It can't reach the server, the database, Redis,
+  RabbitMQ, the host or your local network.
+- `browser-egress` is the browser's only way out, over a second unix socket
+  (`browser-egress-run` volume). For every connection it resolves the name
+  itself, refuses anything that is not a public internet address (loopback,
+  private ranges, link-local and cloud metadata, shared address space, IPv6
+  unique-local, multicast, IPv4-mapped) and connects to the address it checked.
+  It carries HTTPS on port 443 only. It sits on a network of its own
+  (`browser-egress`) that no other service joins, so it has no route to the
+  datastores either.
+
+Chromium is started with the proxy as its only route (`--proxy-server`,
+`--proxy-bypass-list=<-loopback>`, no local name resolution, no QUIC or WebRTC
+sockets). Before it renders anything the server loads a check page that only
+Hay's egress proxy answers; if the browser isn't using the proxy, website
+imports fall back to the page's static HTML and the server logs "The browser is
+not sending its traffic through Hay's browser egress proxy".
+
+Only `https://` pages are rendered. Pages on `http://`, or on a port other than
+443, are still imported from their static HTML.
+
+Refused connections are logged by `browser-egress` with the host, port and
+reason (`docker compose logs browser-egress`), never the full URL.
+
+Keep it this way: leave `browser` on `network_mode: none`, and don't attach
+`browser-egress` to your reverse proxy's network or to any network shared with
+datastores or other applications.
+
+**Running the browser differently.** `CHROME_REMOTE_URL` says where the browser
+is: `unix:/path/to/devtools.sock` (the default here) or `http://host:port` for a
+Chromium DevTools endpoint on a private network. Unset, the server launches
+Chromium inside its own container and runs the egress proxy in-process; the
+address rules still apply, but the browser then shares the server's container
+and network, so prefer the separate container. A browser you start yourself must
+use the flags in `scripts/browser-entrypoint.sh` and reach a `browser-egress`
+proxy (`node dist/browser-egress/main.js`; set `BROWSER_EGRESS_LISTEN` to a port
+number to listen on TCP instead of the socket). Nothing else should be reachable
+from it: the server only checks that the proxy is in use, not what else the
+browser's network allows. Imports report an error while a configured remote
+browser is unreachable; Hay doesn't fall back to a local one.
+
 ## Custom plugins
 
 Custom plugins are off unless `ALLOW_CUSTOM_PLUGINS=true`. In production the server refuses to start with them on and `PLUGIN_ISOLATION` unset, because the plugin code would then run with the server's own access. Turn on [plugin isolation](#plugin-isolation), or, on a single-tenant install where you trust everyone who can upload a plugin, set `ALLOW_UNISOLATED_CUSTOM_PLUGINS=true` to accept that.
@@ -275,6 +324,15 @@ The `migrate` container applies new database migrations before the server
 restarts. **Back up first** (below): some migrations can't be reverted. Read the
 [release notes](https://github.com/hay-chat/hay-core/releases) before upgrading;
 Hay is pre-1.0 and releases may include breaking changes.
+
+Upgrading from a version whose `browser` container was on a Docker network:
+nothing to configure. `docker compose up -d --build` rebuilds the browser image,
+starts the new `browser-egress` container and creates two small volumes. If you
+copied or edited `compose.yml`, take the new `browser`, `browser-egress` and
+`server` definitions (the server no longer joins a `browser` network and
+`CHROME_REMOTE_URL` is now `unix:/run/hay-browser/devtools.sock`). The old
+`hay_browser` network is left behind unused; `docker network prune` removes it.
+See [Website imports](#website-imports).
 
 Upgrading from a version that ran as root or without a Redis password: add
 `REDIS_PASSWORD` to `selfhost/.env`. The containers now run as an unprivileged
@@ -390,11 +448,8 @@ failure can be found with `docker compose logs server | grep <id>`.
   low and every visitor appears to come from your proxy's IP, so rate limits are
   shared between them. Too high and visitors can spoof their IP with an
   `X-Forwarded-For` header. The server logs a warning at startup when it is unset.
-- **Website imports:** pages are rendered in the separate `browser` container,
-  which has no secrets and can't reach the databases. Without it, set
-  `CHROME_REMOTE_URL` to your own Chromium's DevTools URL, or unset it to run
-  Chromium inside the server container. Imports report an error while a configured
-  remote browser is unreachable; Hay doesn't fall back to a local one.
+- **Website imports:** see [Website imports](#website-imports) for the browser
+  and its egress proxy, and for running your own.
 
 ## Troubleshooting
 
@@ -411,6 +466,11 @@ failure can be found with `docker compose logs server | grep <id>`.
   `OPENAI_API_KEY`.
 - **The AI never replies:** check RabbitMQ is healthy (`docker compose ps`) and
   look for OpenAI errors in `docker compose logs server`.
+- **Website imports miss content drawn by JavaScript:** the browser isn't
+  rendering. `docker compose ps browser browser-egress` should show both healthy;
+  `docker compose logs server | grep -i browser` says whether the browser was
+  unreachable or not using the egress proxy, and
+  `docker compose logs browser-egress` lists refused destinations.
 - **Can't log in after signing up:** email verification is on but email isn't
   being sent. Set `REQUIRE_EMAIL_VERIFICATION=false`, or configure SMTP, then
   verify existing users with

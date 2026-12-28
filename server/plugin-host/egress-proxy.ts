@@ -8,15 +8,17 @@
  * name that changes between check and connect gains nothing.
  */
 import http, { type IncomingMessage, type ServerResponse } from "http";
-import net, { isIP, type Socket } from "net";
-import dns from "dns";
+import { isIP, type Socket } from "net";
 import {
-  parseAllowRule,
-  isAllowed,
-  isBlockedAddress,
-  validHost,
-  type AllowRule,
-} from "./egress-policy";
+  directConnect,
+  openTunnel,
+  resolvePublicAddress,
+  systemLookup,
+  type CheckedAddress,
+  type Connect,
+  type Lookup,
+} from "../utils/checked-dial";
+import { parseAllowRule, isAllowed, validHost, type AllowRule } from "./egress-policy";
 import { log } from "./log";
 
 export interface WorkerGrant {
@@ -46,18 +48,8 @@ export const DEFAULT_LIMITS: EgressLimits = {
   maxDurationMs: 15 * 60_000,
 };
 
-const LOOKUP_TIMEOUT_MS = 5_000;
 const MAX_PROXY_CONNECTIONS = 1024;
 const HEADERS_TIMEOUT_MS = 10_000;
-
-type Lookup = (host: string) => Promise<string[]>;
-/** Opens the connection to an address the proxy already validated. Replaceable in tests. */
-type Connect = (address: string, port: number) => Socket;
-
-const systemLookup: Lookup = async (host) => {
-  const results = await dns.promises.lookup(host, { all: true, verbatim: true });
-  return results.map((result) => result.address);
-};
 
 export class EgressProxy {
   private readonly grants = new Map<string, Grant>();
@@ -66,7 +58,7 @@ export class EgressProxy {
   constructor(
     private readonly limits: EgressLimits = DEFAULT_LIMITS,
     private readonly lookup: Lookup = systemLookup,
-    private readonly connect: Connect = (address, port) => net.connect({ host: address, port }),
+    private readonly connect: Connect = directConnect,
   ) {}
 
   grant(token: string, worker: WorkerGrant): void {
@@ -144,18 +136,14 @@ export class EgressProxy {
     if (!isAllowed(grant.rules, name, port)) return deny("host not declared by the plugin");
     if (grant.active + grant.pending >= this.limits.maxConnectionsPerWorker)
       return deny("too many connections");
-    let addresses: string[];
+    let checked: CheckedAddress;
     grant.pending++;
     try {
-      addresses = await this.lookupWithTimeout(name);
-    } catch {
-      return deny("name did not resolve");
+      checked = await resolvePublicAddress(name, this.lookup);
     } finally {
       grant.pending--;
     }
-    if (addresses.length === 0) return deny("name did not resolve");
-    const internal = addresses.find(isBlockedAddress);
-    if (internal) return deny("resolves to a non-public address", internal);
+    if ("denied" in checked) return deny(checked.denied, checked.detail);
     this.decisions.allowed++;
     log.info("egress allow", {
       kind,
@@ -164,19 +152,7 @@ export class EgressProxy {
       host,
       port,
     });
-    return { address: addresses[0] };
-  }
-
-  private async lookupWithTimeout(name: string): Promise<string[]> {
-    let timer: NodeJS.Timeout | undefined;
-    const expired = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("name lookup timed out")), LOOKUP_TIMEOUT_MS);
-    });
-    try {
-      return await Promise.race([this.lookup(name), expired]);
-    } finally {
-      clearTimeout(timer);
-    }
+    return { address: checked.address };
   }
 
   private async handleConnect(req: IncomingMessage, client: Socket, head: Buffer): Promise<void> {
@@ -196,23 +172,7 @@ export class EgressProxy {
     grant!.active++;
     // Registered first, so the slot is released however the tunnel ends.
     client.once("close", () => grant!.active--);
-    const upstream = this.connect(result.address, Number(target[2]));
-    const closeOnce = (): void => {
-      upstream.destroy();
-      client.destroy();
-    };
-    upstream.once("connect", () => {
-      client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      if (head.length) upstream.write(head);
-      upstream.pipe(client);
-      client.pipe(upstream);
-    });
-    upstream.on("error", closeOnce);
-    upstream.on("close", closeOnce);
-    client.on("close", closeOnce);
-    for (const socket of [upstream, client])
-      socket.setTimeout(this.limits.idleTimeoutMs, closeOnce);
-    setTimeout(closeOnce, this.limits.maxDurationMs).unref();
+    openTunnel(client, head, this.connect(result.address, Number(target[2])), this.limits);
   }
 
   private async handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {

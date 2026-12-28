@@ -84,25 +84,32 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && npm cache clean --force
 
 # ---- browser: isolated Chromium for website imports (docker build --target) -
-# Holds no application code or secrets. Chromium only listens on loopback in new
-# headless mode, so socat exposes it on the sidecar's private network. Docker's
-# default seccomp profile blocks the namespaces Chromium's sandbox needs, so the
-# container boundary and the unprivileged user are the isolation here.
+# Holds no application code or secrets and runs with no network: the server
+# drives it over one unix socket and the browser-egress proxy, its only way out,
+# is behind another (see scripts/browser-entrypoint.sh). Docker's default seccomp
+# profile blocks the namespaces Chromium's sandbox needs, so the container
+# boundary and the unprivileged user are the isolation here.
+# The socket directories are owned by uid 10001 here and in the app image: named
+# volumes copy owner and mode on first use, whichever container starts first.
 FROM chromium AS browser
 RUN apt-get update && apt-get install -y --no-install-recommends socat \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 10001 --create-home --shell /usr/sbin/nologin chrome
+    && useradd --uid 10001 --create-home --shell /usr/sbin/nologin chrome \
+    && mkdir -p /run/hay-browser /run/hay-browser-egress \
+    && chown chrome:chrome /run/hay-browser /run/hay-browser-egress \
+    && chmod 0750 /run/hay-browser /run/hay-browser-egress
+COPY --chmod=0755 scripts/browser-entrypoint.sh /usr/local/bin/browser-entrypoint
 USER chrome
-EXPOSE 9223
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=5 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:9222/json/version').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-ENTRYPOINT ["sh", "-c", "socat TCP-LISTEN:9223,fork,reuseaddr TCP:127.0.0.1:9222 & exec chromium --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --disable-extensions --disable-background-networking --disable-default-apps --disable-sync --no-first-run --force-webrtc-ip-handling-policy=disable_non_proxied_udp --remote-debugging-port=9222 --user-data-dir=/tmp/chrome about:blank"]
+  CMD ["node", "-e", "require('http').get({socketPath:'/run/hay-browser/devtools.sock',path:'/json/version'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+ENTRYPOINT ["browser-entrypoint"]
 
 # ---- runtime ----------------------------------------------------------------
 FROM chromium
 WORKDIR /app
 # Website imports use this local Chromium unless CHROME_REMOTE_URL points at the
-# browser sidecar. A container can't use Chromium's sandbox (see above).
+# browser sidecar. A container can't use Chromium's sandbox (see above). Either
+# way Chromium's traffic goes through the browser egress proxy.
 ENV CHROME_EXECUTABLE_PATH=/usr/bin/chromium
 ENV CHROME_DISABLE_SANDBOX=true
 
@@ -118,14 +125,18 @@ COPY --from=build /out /app
 # /run/hay is how the server and the plugin-host container reach each other
 # (named volumes copy these owners and modes on first use): 0711 so plugin
 # workers can pass through to the API socket, but not list it.
+# /run/hay-browser and /run/hay-browser-egress hold the browser sidecar's
+# DevTools socket and its egress proxy's socket (same owner as in that image).
 RUN mkdir -p /app/plugins/custom /app/server/server/uploads /data/uploads /app/dashboard/pages/plugins \
       /run/hay/api /run/hay/ctl /run/hay/w /run/hay-egress/pub /run/hay-egress/ctl \
+      /run/hay-browser /run/hay-browser-egress \
     && chown -R hay:hay /app/plugins/custom /app/server/server/uploads /data/uploads /app/dashboard/pages \
-      /run/hay /run/hay-egress \
+      /run/hay /run/hay-egress /run/hay-browser /run/hay-browser-egress \
     && chmod 0711 /run/hay /run/hay-egress \
     && chmod 0771 /run/hay/w \
     && chmod 0755 /run/hay/api /run/hay-egress/pub \
-    && chmod 0770 /run/hay/ctl /run/hay-egress/ctl
+    && chmod 0770 /run/hay/ctl /run/hay-egress/ctl \
+    && chmod 0750 /run/hay-browser /run/hay-browser-egress
 
 ENV NODE_ENV=production
 # Core plugins are compiled above and the image has no build tools.

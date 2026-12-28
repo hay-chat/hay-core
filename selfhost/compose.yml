@@ -27,7 +27,7 @@ x-hay-env: &hay-env
   LOCAL_UPLOAD_PATH: /data/uploads
   # Caddy is the one proxy in front of the server.
   TRUST_PROXY: ${TRUST_PROXY:-1}
-  CHROME_REMOTE_URL: http://browser:9223
+  CHROME_REMOTE_URL: unix:/run/hay-browser/devtools.sock
   API_DOMAIN: ${HAY_DOMAIN:?set HAY_DOMAIN in .env}
   DASHBOARD_DOMAIN: ${HAY_DOMAIN}
   BASE_DOMAIN: ${HAY_DOMAIN}
@@ -118,7 +118,10 @@ services:
       - uploads:/data/uploads
 
   # Renders websites for knowledge-base imports, away from the app and its
-  # secrets. On its own network, so it can't reach postgres, redis or rabbitmq.
+  # secrets. It has no network at all: the server drives it over a unix socket,
+  # and the browser-egress proxy (another unix socket) is its only way out. So it
+  # can't reach the server, postgres, redis, rabbitmq or the host's network.
+  # Keep it on no network (network_mode: none).
   browser:
     image: hay-browser:local
     build:
@@ -126,10 +129,47 @@ services:
       dockerfile: Dockerfile
       target: browser
     restart: unless-stopped
+    network_mode: none
     security_opt:
       - no-new-privileges:true
+    volumes:
+      - browser-run:/run/hay-browser
+      - browser-egress-run:/run/hay-browser-egress
+    depends_on:
+      browser-egress: { condition: service_started }
+
+  # The only way out for the browser. Resolves each name itself, refuses
+  # internal addresses, and connects to the address it checked; HTTPS on port
+  # 443 only. On a network of its own, so it has no route to the server, the
+  # database, Redis or RabbitMQ.
+  browser-egress:
+    <<: *hay
+    command: ["node", "dist/browser-egress/main.js"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 256
+    cpus: 1
+    environment:
+      NODE_ENV: production
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get({socketPath:'/run/hay-browser-egress/proxy.sock',path:'http://127.0.0.1/hay-browser-egress'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - browser-egress-run:/run/hay-browser-egress
     networks:
-      - browser
+      - browser-egress
 
   server:
     <<: *hay
@@ -147,9 +187,7 @@ services:
       - uploads:/data/uploads
       - plugin-run:/run/hay
       - custom-plugins:/app/plugins/custom
-    networks:
-      - default
-      - browser
+      - browser-run:/run/hay-browser
     depends_on:
       uploads-perms: { condition: service_completed_successfully }
       browser: { condition: service_started }
@@ -349,7 +387,9 @@ volumes:
   plugin-run:
   plugin-egress-run:
   custom-plugins:
+  browser-run:
+  browser-egress-run:
 
 networks:
-  browser:
   egress:
+  browser-egress:
