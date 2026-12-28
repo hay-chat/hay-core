@@ -8,6 +8,8 @@ module.exports = {
   moduleNameMapper: {
     "^@server/(.*)$": "<rootDir>/$1",
     "^@plugins/(.*)$": "<rootDir>/../plugins/$1",
+    // See tests/helpers/domutils-compat.ts.
+    "^domutils$": "<rootDir>/tests/helpers/domutils-compat.ts",
     // ESM-only; see tests/helpers/puppeteer-stub.ts.
     "^(puppeteer-core|@puppeteer/browsers)$": "<rootDir>/tests/helpers/puppeteer-stub.ts",
     // pdfkit's font data loader reads import.meta.url in its Node build, which
@@ -46,7 +48,7 @@ module.exports = {
   // parse5 8 and its cheerio adapters (root package.json overrides) are ESM only too.
   // The optional prefix also matches a copy nested under another package.
   transformIgnorePatterns: [
-    "/node_modules/(?!(.*/node_modules/)?(parse5|parse5-htmlparser2-tree-adapter|parse5-parser-stream|linkedom|cssomnom|uhyphen|css-select|css-what|boolbase|nth-check|html-escaper|htmlparser2|domhandler|domutils|domelementtype|dom-serializer|entities|file-type|marked|strtok3|token-types|@tokenizer|@borewit|uint8array-extras|uuid|web-push|https-proxy-agent|agent-base|proxy-agent-negotiate|archiver|is-stream|zip-stream|compress-commons|crc32-stream|@noble|fontkit|brotli|dfa|restructure|unicode-properties|unicode-trie|linebreak|png-js)/)",
+    "/node_modules/(?!(.*/node_modules/)?(parse5|parse5-htmlparser2-tree-adapter|parse5-parser-stream|linkedom|cssomnom|uhyphen|css-select|css-what|boolbase|nth-check|html-escaper|htmlparser2|domhandler|domutils|domutils-upstream|domelementtype|dom-serializer|entities|file-type|marked|strtok3|token-types|@tokenizer|@borewit|uint8array-extras|uuid|web-push|https-proxy-agent|agent-base|proxy-agent-negotiate|archiver|is-stream|zip-stream|compress-commons|crc32-stream|@noble|fontkit|brotli|dfa|restructure|unicode-properties|unicode-trie|linebreak|png-js)/)",
   ],
   collectCoverageFrom: [
     "services/**/*.ts",

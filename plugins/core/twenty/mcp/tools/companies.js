@@ -11,6 +11,7 @@ const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
 const { staffOnly, depthFor, pathId } = require("../lib/access");
 const { callerIdentity } = require("@hay/plugin-sdk/identity");
+const { domainLookupValues } = require("../lib/links");
 const { ok, fail, unwrapData, pageInfo, buildLink } = require("../lib/format");
 
 function registerCompanyTools(server) {
@@ -21,11 +22,13 @@ function registerCompanyTools(server) {
     async ({ domain }, extra) => {
       try {
         staffOnly(extra);
+        const values = domainLookupValues(domain);
         const res = await twentyApi("GET", "/companies", {
-          query: { filter: `domainName.primaryLinkUrl[eq]:${domain}`, limit: 1 },
+          query: { filter: `domainName.primaryLinkUrl[in]:${JSON.stringify(values)}`, limit: 10 },
         });
-        const companies = res?.data?.companies ?? [];
-        return ok(companies.length ? companies[0] : null);
+        const rank = (company) => values.indexOf(company.domainName?.primaryLinkUrl ?? "");
+        const companies = [...(res?.data?.companies ?? [])].sort((a, b) => rank(a) - rank(b));
+        return ok(companies[0] ?? null);
       } catch (err) {
         return fail(err);
       }
