@@ -5,6 +5,7 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { createLink } = require("../lib/links");
 const { ok, fail, unwrapData, buildBlockNote } = require("../lib/format");
 
 const TASK_STATUS = ["TODO", "IN_PROGRESS", "DONE"];
@@ -32,11 +33,11 @@ function registerTaskTools(server) {
         const task = unwrapData(res);
         const attachments = [];
         if (task?.id && personId) {
-          await twentyApi("POST", "/taskTargets", { body: { taskId: task.id, personId } });
+          await createLink("taskTargets", { taskId: task.id }, "person", personId);
           attachments.push({ personId });
         }
         if (task?.id && companyId) {
-          await twentyApi("POST", "/taskTargets", { body: { taskId: task.id, companyId } });
+          await createLink("taskTargets", { taskId: task.id }, "company", companyId);
           attachments.push({ companyId });
         }
         return ok({ task, attachments });

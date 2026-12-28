@@ -9,6 +9,7 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { domainLookupValues } = require("../lib/links");
 const { ok, fail, unwrapData, pageInfo, buildLink } = require("../lib/format");
 
 function registerCompanyTools(server) {
@@ -18,11 +19,13 @@ function registerCompanyTools(server) {
     { domain: z.string().describe("Website domain or URL (e.g. example.com)") },
     async ({ domain }) => {
       try {
+        const values = domainLookupValues(domain);
         const res = await twentyApi("GET", "/companies", {
-          query: { filter: `domainName.primaryLinkUrl[eq]:${domain}`, limit: 1 },
+          query: { filter: `domainName.primaryLinkUrl[in]:${JSON.stringify(values)}`, limit: 10 },
         });
-        const companies = res?.data?.companies ?? [];
-        return ok(companies.length ? companies[0] : null);
+        const rank = (company) => values.indexOf(company.domainName?.primaryLinkUrl ?? "");
+        const companies = [...(res?.data?.companies ?? [])].sort((a, b) => rank(a) - rank(b));
+        return ok(companies[0] ?? null);
       } catch (err) {
         return fail(err);
       }
