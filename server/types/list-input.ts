@@ -35,8 +35,7 @@ export const dateRangeSchema = z
   })
   .optional();
 
-// Include and select schemas
-export const includeSchema = z.array(identifierSchema).max(20).optional();
+// Select schema
 export const selectSchema = z.array(identifierSchema).max(100).optional();
 
 // Base list input schema that combines all the above
@@ -46,7 +45,6 @@ export const baseListInputSchema = z.object({
   search: searchSchema.optional(),
   filters: filtersSchema,
   dateRange: dateRangeSchema,
-  include: includeSchema,
   select: selectSchema,
 });
 
@@ -56,9 +54,9 @@ export type SortingInput = z.infer<typeof sortingSchema>;
 export type SearchInput = z.infer<typeof searchSchema>;
 export type FiltersInput = z.infer<typeof filtersSchema>;
 export type DateRangeInput = z.infer<typeof dateRangeSchema>;
-export type IncludeInput = z.infer<typeof includeSchema>;
 export type SelectInput = z.infer<typeof selectSchema>;
-export type BaseListInput = z.infer<typeof baseListInputSchema>;
+/** `include` exists only on list schemas that name the relations they allow. */
+export type BaseListInput = z.infer<typeof baseListInputSchema> & { include?: string[] };
 
 // Pagination metadata type
 export interface PaginationMetadata {

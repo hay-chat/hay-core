@@ -96,7 +96,7 @@ const isTwiml = (out: { statusCode: number; body: unknown; headers: Record<strin
   out.statusCode === 200 && out.body === EMPTY_TWIML && out.headers["Content-Type"] === "text/xml";
 
 describe("Twilio inbound webhook: authentication", () => {
-  it("forwards a correctly signed SMS with the sender's number as verified phone", async () => {
+  it("forwards a correctly signed SMS without claiming the number as a verified identity", async () => {
     const { out, receiver } = await post(inbound());
     expect(isTwiml(out)).toBe(true);
     expect(receiver.receive).toHaveBeenCalledWith({
@@ -106,7 +106,8 @@ describe("Twilio inbound webhook: authentication", () => {
       senderType: "customer",
       metadata: expect.objectContaining({
         mid: "SM0123456789abcdef0123456789abcdef",
-        phone: CUSTOMER,
+        phone: null,
+        smsFrom: CUSTOMER,
         twilioMessageSid: "SM0123456789abcdef0123456789abcdef",
         to: OUR_NUMBER,
         fromCountry: "BR",

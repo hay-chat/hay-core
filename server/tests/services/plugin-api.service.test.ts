@@ -26,6 +26,11 @@ jest.mock("@server/services/email-domains.service", () => ({
   },
 }));
 
+const findByPluginId = jest.fn<(id: string) => Promise<{ sourceType: string } | null>>();
+jest.mock("@server/repositories/plugin-registry.repository", () => ({
+  pluginRegistryRepository: { findByPluginId },
+}));
+
 import {
   PluginAPIService,
   allowedCustomHeaders,
@@ -81,6 +86,43 @@ describe("PluginAPIService.sendEmail", () => {
     jest.clearAllMocks();
     sendEmail.mockResolvedValue({ success: true, messageId: "<id@relay>" });
     verifiedDomain.mockResolvedValue(null);
+    findByPluginId.mockResolvedValue({ sourceType: "core" });
+  });
+
+  const fromPlatform = {
+    to: "ana@shopper.com",
+    subject: "Re: order",
+    text: "hi",
+    from: { email: "security@updates.hay.chat", name: "Acme" },
+  };
+
+  it.each([["custom"], ["git"], [null]])(
+    "refuses a platform-domain From address to a non-core plugin (%s)",
+    async (sourceType) => {
+      findByPluginId.mockResolvedValue(sourceType ? { sourceType } : null);
+
+      const result = await service.sendEmail(token, fromPlatform);
+
+      expect(result.success).toBe(false);
+      expect(sendEmail).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lets a core plugin use any local part on the platform domain", async () => {
+    expect((await service.sendEmail(token, fromPlatform)).success).toBe(true);
+    expect(findByPluginId).toHaveBeenCalledWith(token.pluginId);
+  });
+
+  it("lets a non-core plugin use the organization's verified sending domain", async () => {
+    findByPluginId.mockResolvedValue({ sourceType: "custom" });
+    verifiedDomain.mockResolvedValue("acme.com");
+
+    const result = await service.sendEmail(token, {
+      ...fromPlatform,
+      from: { email: "support@acme.com", name: "Acme" },
+    });
+
+    expect(result.success).toBe(true);
   });
 
   it("allows a From address on the organization's verified sending domain (D13-9)", async () => {

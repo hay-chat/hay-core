@@ -456,7 +456,14 @@
       "pageActionsOrigins": "Websites, die Seitenaktionen anbieten dürfen",
       "pageActionsOriginsHint": "Eine pro Zeile. Leer lassen, um die erlaubten Websites oben zu verwenden; ein * dort zählt nicht.",
       "allowedWebsitesHint": "Websites, auf denen dein Chat Konversationen starten darf. Gib eine Domain pro Zeile ein, z. B. shop.com oder *.shop.com für alle Subdomains (www.shop.com braucht eine eigene Zeile oder die Wildcard). * erlaubt jede Website: Jeder, der deine Organisations-ID kopiert, könnte deinen Chat samt KI-Nutzung auf seiner eigenen Website betreiben. Ersetze * vor dem Livegang durch deine Domains.",
-      "signedInHint": "Um einen Chat mit einem angemeldeten Kunden zu verknüpfen, signiert der Server deiner Website dessen Kunden-ID mit diesem Secret und übergibt customerExternalId und customerExternalIdSignature an das Widget. Die Signatur ist der hexadezimale HMAC-SHA256 der Kunden-ID. Ohne gültige Signatur wird der Besucher als neuer anonymer Kunde behandelt.",
+      "signedInHint": "Um einen Chat mit einem angemeldeten Kunden zu verknüpfen, signiert der Server deiner Website dessen Kunden-ID zusammen mit einer Ablaufzeit mit diesem Secret und übergibt customerExternalId, customerExternalIdExpiresAt und customerExternalIdSignature an das Widget. Die Funktion signCustomerIdentity in {'@'}hay-chat/server-sdk liefert alle drei. Ohne gültige, nicht abgelaufene Signatur wird der Besucher als neuer anonymer Kunde behandelt.",
+      "requireExpiring": "Ablaufende Signaturen verlangen",
+      "requireExpiringHint": "Lehnt Signaturen ohne Ablaufzeit ab, die für immer gültig bleiben, wenn jemand sie kopiert. Schalte das ein, sobald deine Website customerExternalIdExpiresAt sendet. Gilt sofort, ohne Speichern.",
+      "requireExpiringTitle": "Ablaufende Signaturen verlangen?",
+      "requireExpiringDescription": "Signaturen ohne Ablaufzeit funktionieren sofort nicht mehr. Wenn deine Website sie noch sendet, erscheinen angemeldete Kunden als anonym, bis sie aktualisiert ist.",
+      "requireExpiringConfirm": "Verlangen",
+      "requireExpiringOn": "Signaturen ohne Ablaufzeit werden jetzt abgelehnt",
+      "requireExpiringOff": "Signaturen ohne Ablaufzeit werden wieder akzeptiert",
       "secretHidden": "Das Secret ist verborgen. Nur Admins können es sehen.",
       "showSecret": "Secret anzeigen",
       "replaceSecret": "Secret ersetzen",
@@ -1129,7 +1136,8 @@
       "expiredTitle": "Diese Anfrage ist abgelaufen",
       "expired": "Geh zurück zur App und starte die Verbindung erneut.",
       "goToDashboard": "Zum Dashboard",
-      "failed": "Die Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut."
+      "failed": "Die Verbindung konnte nicht hergestellt werden. Bitte versuche es erneut.",
+      "unverified": "Den Namen „{client}“ gibt sich die Anwendung selbst. Hay.chat hat ihn nicht überprüft. Fahre nur fort, wenn du dies von dieser Anwendung aus gestartet hast."
     }
   }
 }

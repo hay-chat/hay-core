@@ -1,20 +1,40 @@
+import { randomBytes } from "crypto";
 import type { PromptVariableType } from "../types/prompt.types";
 
 export class VariableEngine {
   /**
-   * Replace variables in prompt content
+   * Replace variables in prompt content. Substituted values are held behind
+   * placeholders until the end, so template syntax inside a value is plain text.
    */
   static render(template: string, variables: Record<string, PromptVariableType>): string {
+    const values: string[] = [];
+    // Random per call, so a value cannot spell out a placeholder.
+    const prefix = `\u0000V${randomBytes(8).toString("hex")}:`;
+    const rendered = this.renderParts(template, variables, values, prefix);
+
+    return rendered.replace(
+      new RegExp(`${prefix}(\\d+)\u0000`, "g"),
+      (_match, index) => values[Number(index)],
+    );
+  }
+
+  /** Render a template or block, leaving a placeholder for each substituted value. */
+  private static renderParts(
+    template: string,
+    variables: Record<string, PromptVariableType>,
+    values: string[],
+    prefix: string,
+  ): string {
     let result = template;
 
     // Process conditionals first
-    result = this.processConditionals(result, variables);
+    result = this.processConditionals(result, variables, values, prefix);
 
     // Process loops
-    result = this.processLoops(result, variables);
+    result = this.processLoops(result, variables, values, prefix);
 
     // Replace simple variables with default values support
-    result = this.replaceVariables(result, variables);
+    result = this.replaceVariables(result, variables, values, prefix);
 
     // Clean up any remaining unmatched variables
     result = this.cleanUnmatchedVariables(result);
@@ -28,6 +48,8 @@ export class VariableEngine {
   private static processConditionals(
     template: string,
     variables: Record<string, PromptVariableType>,
+    values: string[],
+    prefix: string,
   ): string {
     const conditionalPattern =
       /\{\{#if\s+([^}]+?)\}\}([\s\S]*?)(?:\{\{else\}\}([\s\S]*?))?\{\{\/if\}\}/g;
@@ -38,9 +60,9 @@ export class VariableEngine {
         const conditionValue = this.evaluateCondition(condition.trim(), variables);
 
         if (conditionValue) {
-          return this.render(truthyBlock, variables);
+          return this.renderParts(truthyBlock, variables, values, prefix);
         } else if (falsyBlock) {
-          return this.render(falsyBlock, variables);
+          return this.renderParts(falsyBlock, variables, values, prefix);
         }
 
         return "";
@@ -54,6 +76,8 @@ export class VariableEngine {
   private static processLoops(
     template: string,
     variables: Record<string, PromptVariableType>,
+    values: string[],
+    prefix: string,
   ): string {
     const loopPattern = /\{\{#each\s+([^}]+?)\}\}([\s\S]*?)\{\{\/each\}\}/g;
 
@@ -70,7 +94,7 @@ export class VariableEngine {
               first: index === 0,
               last: index === array.length - 1,
             };
-            return this.render(block, itemVariables);
+            return this.renderParts(block, itemVariables, values, prefix);
           })
           .join("");
       }
@@ -85,6 +109,8 @@ export class VariableEngine {
   private static replaceVariables(
     template: string,
     variables: Record<string, PromptVariableType>,
+    values: string[],
+    prefix: string,
   ): string {
     // Match {{variable}}, {{variable|default:"value"}}, or {{object.property}}
     const variablePattern = /\{\{([^}#/]+?)\}\}/g;
@@ -108,12 +134,9 @@ export class VariableEngine {
       }
 
       const value = this.getNestedValue(variables, varPath);
+      const text = value !== undefined && value !== null ? this.formatValue(value) : defaultValue;
 
-      if (value !== undefined && value !== null) {
-        return this.formatValue(value);
-      }
-
-      return defaultValue;
+      return `${prefix}${values.push(text) - 1}\u0000`;
     });
   }
 
@@ -131,7 +154,7 @@ export class VariableEngine {
     }
 
     // Handle equality ({{#if variable eq "value"}})
-    const eqMatch = condition.match(/^(.+?)\s+eq\s+"([^"]*)"$/);
+    const eqMatch = condition.trim().match(/^(\S+)\s+eq\s+"([^"]*)"$/);
     if (eqMatch) {
       const [, varPath, compareValue] = eqMatch;
       const value = this.getNestedValue(variables, varPath.trim());

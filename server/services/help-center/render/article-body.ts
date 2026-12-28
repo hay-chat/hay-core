@@ -8,9 +8,11 @@
 import path from "path";
 import { ImportMethod } from "@server/entities/document.entity";
 import { createLogger } from "@server/lib/logger";
+import { DocumentRejectedError } from "@server/processors/base.processor";
 import { runWorker } from "@server/processors/run-worker";
 import { signDocumentImageUrls } from "@server/services/media-url.service";
 import { sanitizeEditorHtml } from "@server/utils/sanitize-html";
+import { ARTICLE_MAX_LENGTH } from "../public-content";
 import { escapeHtml, raw, type SafeHtml } from "./html";
 
 const logger = createLogger("help-center-article");
@@ -30,7 +32,25 @@ const MARKDOWN_MAX_LENGTH = 300_000;
 
 /** Rendered bodies by document version, so a page view rarely parses anything. */
 const RENDER_CACHE_MAX_ENTRIES = 300;
-const renderCache = new Map<string, string>();
+const RENDER_CACHE_MAX_CHARS = 50_000_000;
+/** Larger bodies are rendered for each view rather than crowding out the others. */
+const RENDER_CACHE_MAX_ENTRY_CHARS = 2_000_000;
+/**
+ * How long the plain-text fallback for a failed parse is served before trying
+ * again: the failure may be passing load, or the document may always fail.
+ */
+const FALLBACK_HOLD_MS = 30_000;
+
+interface CachedBody {
+  html: string;
+  /** Set on a fallback, which is only good for a while. */
+  expiresAt?: number;
+}
+
+const renderCache = new Map<string, CachedBody>();
+let cachedChars = 0;
+/** Renders under way, so concurrent views of one article share one. */
+const rendering = new Map<string, Promise<string>>();
 
 /** Links the editor writes to another document of the organization. Group 1 is its id8. */
 const DOCUMENT_LINK =
@@ -68,19 +88,35 @@ function plainTextHtml(content: string): string {
     .join("");
 }
 
-async function markdownToHtml(content: string): Promise<string> {
-  if (!content) return "";
-  if (content.length > MARKDOWN_MAX_LENGTH) return plainTextHtml(content);
+/** `transient` marks a fallback that a later attempt might improve on. */
+async function markdownToHtml(content: string): Promise<{ html: string; transient: boolean }> {
+  if (!content) return { html: "", transient: false };
+  if (content.length > MARKDOWN_MAX_LENGTH) {
+    return { html: plainTextHtml(content), transient: false };
+  }
   try {
-    return await runWorker<string>(
+    const parsed = await runWorker<string>(
       MARKDOWN_WORKER,
       { content },
       { timeoutMs: MARKDOWN_TIMEOUT_MS, maxOldGenerationSizeMb: MARKDOWN_MAX_HEAP_MB },
     );
+    return { html: parsed, transient: false };
   } catch (error) {
     logger.warn({ err: error }, "Could not render an article as markdown; showing it as text");
-    return plainTextHtml(content);
+    // A refused or stopped job: the pool was full, or time or memory ran out.
+    return { html: plainTextHtml(content), transient: error instanceof DocumentRejectedError };
   }
+}
+
+async function renderSource(
+  content: string,
+  importMethod: string,
+): Promise<{ html: string; transient: boolean }> {
+  const source =
+    importMethod === ImportMethod.EDITOR
+      ? { html: content, transient: false }
+      : await markdownToHtml(content);
+  return { html: sanitizeEditorHtml(source.html), transient: source.transient };
 }
 
 /**
@@ -88,8 +124,32 @@ async function markdownToHtml(content: string): Promise<string> {
  * import method holds markdown or plain text.
  */
 export async function sanitizedArticleHtml(content: string, importMethod: string): Promise<string> {
-  const source = importMethod === ImportMethod.EDITOR ? content : await markdownToHtml(content);
-  return sanitizeEditorHtml(source);
+  return (await renderSource(content, importMethod)).html;
+}
+
+/** Total length of the cached bodies. */
+export function renderCacheSize(): number {
+  return cachedChars;
+}
+
+function forget(key: string): void {
+  cachedChars -= renderCache.get(key)?.html.length ?? 0;
+  renderCache.delete(key);
+}
+
+/** Store a body, dropping the oldest ones until it fits both budgets. */
+function remember(key: string, body: CachedBody): void {
+  forget(key);
+  if (body.html.length > RENDER_CACHE_MAX_ENTRY_CHARS) return;
+  for (const oldest of renderCache.keys()) {
+    const fits =
+      renderCache.size < RENDER_CACHE_MAX_ENTRIES &&
+      cachedChars + body.html.length <= RENDER_CACHE_MAX_CHARS;
+    if (fits) break;
+    forget(oldest);
+  }
+  renderCache.set(key, body);
+  cachedChars += body.html.length;
 }
 
 async function cachedArticleHtml(article: {
@@ -100,15 +160,23 @@ async function cachedArticleHtml(article: {
 }): Promise<string> {
   const key = `${article.id}:${new Date(article.updatedAt).getTime()}`;
   const cached = renderCache.get(key);
-  if (cached !== undefined) return cached;
-  const rendered = prepareForPage(
-    await sanitizedArticleHtml(article.content, article.importMethod),
-  );
-  if (renderCache.size >= RENDER_CACHE_MAX_ENTRIES) {
-    renderCache.delete(renderCache.keys().next().value as string);
+  if (cached && (cached.expiresAt === undefined || cached.expiresAt > Date.now())) {
+    return cached.html;
   }
-  renderCache.set(key, rendered);
-  return rendered;
+  let pending = rendering.get(key);
+  if (!pending) {
+    // Cut before any work on this thread; the page says that the article is cut.
+    pending = renderSource(article.content.slice(0, ARTICLE_MAX_LENGTH), article.importMethod)
+      .then(({ html, transient }) => {
+        const body = prepareForPage(html);
+        const expiresAt = transient ? Date.now() + FALLBACK_HOLD_MS : undefined;
+        remember(key, { html: body, expiresAt });
+        return body;
+      })
+      .finally(() => rendering.delete(key));
+    rendering.set(key, pending);
+  }
+  return pending;
 }
 
 /**

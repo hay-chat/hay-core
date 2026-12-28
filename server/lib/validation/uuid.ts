@@ -98,3 +98,11 @@ export function isValidUuid(value: string, strict: boolean = false): boolean {
   const regex = strict ? UUID_V4_REGEX : UUID_REGEX;
   return regex.test(value);
 }
+
+/**
+ * Whether a string is a UUID exactly as the database returns it (lower case,
+ * hyphenated). Use it where a caller's id is kept and compared or used as a key.
+ */
+export function isCanonicalUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
+}

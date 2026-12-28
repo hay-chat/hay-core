@@ -173,6 +173,7 @@ const { formatDate } = useOrgDateTime();
 const userStore = useUserStore();
 const settingsOpen = ref(false);
 const backfillRunning = ref(false);
+const backfillNeverRequested = ref(false);
 const loading = ref(false);
 const items = ref<ListOutput["items"]>([]);
 const counts = ref<ListOutput["counts"]>({
@@ -249,6 +250,7 @@ const load = async () => {
     counts.value = result.counts;
     minClusterSize.value = result.minClusterSize;
     backfillRunning.value = result.backfill.running;
+    backfillNeverRequested.value = !result.backfill.requestedAt;
   } catch (error) {
     console.error("Failed to load insights:", error);
     toast.error(t("insights.page.list.loadError"));
@@ -259,7 +261,19 @@ const load = async () => {
 
 const open = (id: string) => router.push(`/insights/${id}`);
 
-onMounted(load);
+// The first visit enables Insights for the organization.
+const enableOnFirstVisit = async () => {
+  await load();
+  if (!backfillNeverRequested.value) return;
+  try {
+    const status = await HayApi.insights.enable.mutate();
+    backfillRunning.value = status.running;
+  } catch (error) {
+    console.error("Failed to enable insights:", error);
+  }
+};
+
+onMounted(enableOnFirstVisit);
 
 definePageMeta({ layout: "default" });
 

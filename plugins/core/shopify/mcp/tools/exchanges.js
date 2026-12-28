@@ -13,6 +13,7 @@
 // Both tools are "exchange" writes, so Hay.chat core holds them for approval.
 
 const { z } = require("zod");
+const { callerIdentity } = require("@hay/plugin-sdk/identity");
 const { shopifyGql } = require("../lib/client");
 const { requireScopes } = require("../lib/scopes");
 const {
@@ -213,7 +214,7 @@ function registerExchangeTools(server) {
 
         const ctx = await shopifyGql(SWAP_CONTEXT, { orderId, variantId });
         const order = ctx.order;
-        if (!order) throw await orderNotFound(args.order_id);
+        if (!order) throw await orderNotFound(args.order_id, callerIdentity(extra));
 
         const blocker = cancelBlocker(order);
         if (blocker) {
@@ -407,7 +408,7 @@ function registerExchangeTools(server) {
           orderId,
           variantIds: exchangeItems.map((e) => e.variantId),
         });
-        if (!ctx.order) throw await orderNotFound(args.order_id);
+        if (!ctx.order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         if (ctx.order.cancelledAt) {
           throw refuse(`Order ${ctx.order.name} is cancelled, so it can't be exchanged.`, {
             reason: "ALREADY_CANCELLED",

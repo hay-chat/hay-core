@@ -36,6 +36,7 @@ import {
 import { config } from "@server/config/env";
 import { AppDataSource } from "@server/database/data-source";
 import { createLogger } from "@server/lib/logger";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 import { pluginManagerService } from "@server/services/plugin-manager.service";
 import { pluginInstanceRepository } from "@server/repositories/plugin-instance.repository";
 import { documentSourceRepository } from "@server/repositories/document-source.repository";
@@ -66,6 +67,10 @@ async function auditDocument(
     userAgent: ctx.userAgent,
   });
 }
+
+/** Text sent inline; uploaded files have their own size limit. */
+const MAX_TITLE_LENGTH = 500;
+const MAX_CONTENT_LENGTH = 2_000_000;
 
 export const documentsRouter = t.router({
   list: createListProcedure(RESOURCES.DOCUMENTS, documentListInputSchema, documentRepository),
@@ -230,10 +235,10 @@ export const documentsRouter = t.router({
     .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
-        title: z.string(),
-        content: z.string(),
+        title: z.string().max(MAX_TITLE_LENGTH),
+        content: z.string().max(MAX_CONTENT_LENGTH),
         contentJson: z.record(z.string(), z.unknown()).optional(),
-        contentHtml: z.string().optional(),
+        contentHtml: z.string().max(MAX_CONTENT_LENGTH).optional(),
         fileBuffer: z.string().optional(), // Base64 encoded file
         mimeType: z.string().optional(),
         fileName: z.string().max(255).optional(),
@@ -367,10 +372,10 @@ export const documentsRouter = t.router({
     .input(
       z.object({
         id: z.string(),
-        title: z.string().optional(),
-        content: z.string().optional(),
+        title: z.string().max(MAX_TITLE_LENGTH).optional(),
+        content: z.string().max(MAX_CONTENT_LENGTH).optional(),
         contentJson: z.record(z.string(), z.unknown()).optional(),
-        contentHtml: z.string().optional(),
+        contentHtml: z.string().max(MAX_CONTENT_LENGTH).optional(),
         status: z.nativeEnum(DocumentationStatus).optional(),
         visibility: z.nativeEnum(DocumentVisibility).optional(),
         regenerateEmbeddings: z.boolean().optional().default(false),
@@ -505,6 +510,7 @@ export const documentsRouter = t.router({
         }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       try {
         return await new KnowledgeSuggestionService().suggest({
           organizationId: ctx.organizationId!,

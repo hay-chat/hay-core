@@ -76,6 +76,9 @@ describe("wc-auth URLs", () => {
     expect(() => normalizeSiteUrl(undefined)).toThrow(
       expect.objectContaining({ code: "SITE_URL_MISSING" }),
     );
+    expect(() => normalizeSiteUrl("http://shop.example.com")).toThrow(
+      expect.objectContaining({ code: "SITE_URL_INVALID" }),
+    );
     expect(() => normalizeSiteUrl("ftp://x")).toThrow(
       expect.objectContaining({ code: "SITE_URL_INVALID" }),
     );
@@ -134,7 +137,10 @@ describe("WcAuthSessions", () => {
     await expect(
       sessions.receive({ ...KEYS, key_permissions: "read", user_id: nonce }, okFetch()),
     ).rejects.toMatchObject({ code: "WRONG_PERMISSIONS" });
-    expect(await sessions.status(nonce)).toMatchObject({ state: "error", code: "WRONG_PERMISSIONS" });
+    expect(await sessions.status(nonce)).toMatchObject({
+      state: "error",
+      code: "WRONG_PERMISSIONS",
+    });
   });
 
   it("records keys the store rejects as an error", async () => {

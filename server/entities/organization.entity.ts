@@ -235,11 +235,24 @@ export class Organization extends BaseEntity {
   toJSON() {
     const {
       users: _users,
+      userOrganizations: _userOrganizations,
       documents: _documents,
       apiKeys: _apiKeys,
       jobs: _jobs,
       ...organizationData
     } = this;
-    return organizationData;
+
+    const chat = organizationData.settings?.llm?.chat;
+    if (!chat?.apiKeyEncrypted) return organizationData;
+
+    // New objects throughout: the LLM provider reads the key from the live entity
+    const { apiKeyEncrypted: _apiKeyEncrypted, ...publicChat } = chat;
+    return {
+      ...organizationData,
+      settings: {
+        ...organizationData.settings,
+        llm: { ...organizationData.settings?.llm, chat: { ...publicChat, hasApiKey: true } },
+      },
+    };
   }
 }

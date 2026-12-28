@@ -189,7 +189,8 @@
       "created": "Créée le :",
       "updated": "Mise à jour le :",
       "legalHold": "Conservation légale :",
-      "legalHoldNotice": "Cette conversation est exclue de l'anonymisation automatique liée à la durée de conservation des données."
+      "legalHoldNotice": "Cette conversation est exclue de l'anonymisation automatique liée à la durée de conservation des données.",
+      "legalHoldAdminOnly": "Seul un administrateur ou un propriétaire peut lever une conservation légale."
     },
     "previousConversations": {
       "title": "Conversations précédentes",

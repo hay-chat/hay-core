@@ -1,10 +1,8 @@
 import { pluginInstanceRepository } from "../repositories/plugin-instance.repository";
 import type { MCPToolDefinition } from "../types/plugin.types";
-import { getPluginRunnerService } from "./plugin-runner.service";
 import { getCachedToolDescriptors } from "./plugin-tools.service";
 import { createLogger } from "@server/lib/logger";
 import { classifyTool, type ToolRisk } from "./core/tool-risk";
-import { workerFetch } from "@server/lib/worker-client";
 
 const logger = createLogger("mcp-registry");
 
@@ -29,12 +27,10 @@ export interface MCPTool extends MCPToolDefinition {
  * MCP Registry Service
  *
  * Central registry for managing MCP tools across all plugin instances.
- * Tools are fetched dynamically from worker /mcp/list-tools endpoint.
- * Handles tool discovery and routing to appropriate MCP servers via worker HTTP API.
+ * Tools are discovered from the worker /mcp/list-tools endpoint and cached per
+ * plugin instance.
  */
 export class MCPRegistryService {
-  private runnerService = getPluginRunnerService();
-
   /**
    * Register tools from a plugin's MCP server
    * Note: Tools are discovered dynamically via /mcp/list-tools endpoint,
@@ -113,14 +109,6 @@ export class MCPRegistryService {
   }
 
   /**
-   * Get specific tool definition
-   */
-  async getTool(organizationId: string, toolName: string): Promise<MCPTool | null> {
-    const tools = await this.getToolsForOrg(organizationId);
-    return tools.find((t) => t.name === toolName) || null;
-  }
-
-  /**
    * Risk class of one plugin tool. A tool missing from the cache is an
    * unclassified write: it is never assumed to be safe.
    */
@@ -128,59 +116,6 @@ export class MCPRegistryService {
     const tools = await this.getToolsForOrg(organizationId);
     const tool = tools.find((t) => t.pluginId === pluginId && t.name === toolName);
     return tool?.risk ?? classifyTool(null);
-  }
-
-  /**
-   * Execute a tool
-   * Routes the tool call to the appropriate plugin worker via /mcp/call-tool endpoint.
-   */
-  async executeTool(
-    organizationId: string,
-    toolName: string,
-    args: Record<string, unknown>,
-  ): Promise<unknown> {
-    const tool = await this.getTool(organizationId, toolName);
-
-    if (!tool) {
-      throw new Error(`Tool ${toolName} not found for organization ${organizationId}`);
-    }
-
-    // Get worker for this plugin
-    const worker = this.runnerService.getWorker(organizationId, tool.pluginId);
-
-    if (!worker) {
-      throw new Error(`Plugin worker not running for ${tool.pluginId} (org: ${organizationId})`);
-    }
-
-    logger.debug(
-      { toolName, pluginId: tool.pluginId, port: worker.port },
-      "Executing tool via worker",
-    );
-
-    try {
-      const response = await workerFetch(worker.port, "/mcp/call-tool", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          toolName,
-          arguments: args,
-        }),
-        signal: AbortSignal.timeout(30000), // 30 second timeout for tool execution
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`MCP tool call failed: HTTP ${response.status} - ${errorText}`);
-      }
-
-      const result = await response.json();
-      logger.debug({ toolName }, "Tool executed successfully");
-      return result;
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      logger.error({ toolName, error: message }, "Tool execution failed");
-      throw new Error(`Tool execution failed: ${message}`);
-    }
   }
 }
 

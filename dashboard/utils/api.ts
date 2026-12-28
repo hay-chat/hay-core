@@ -283,6 +283,9 @@ function createHayApi() {
         errorLink, // Handle errors including expired tokens
         httpLink({
           url: getApiBaseUrl(),
+          // Lets the browser keep the cookie that ties a plugin connect to the
+          // browser that started it when the API is on another origin.
+          fetch: (url, options) => fetch(url, { ...options, credentials: "include" }),
           // You can pass any HTTP headers you wish here
           async headers() {
             return {

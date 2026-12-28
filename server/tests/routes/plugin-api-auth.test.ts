@@ -293,11 +293,11 @@ describe("plugin API REST authentication", () => {
     expect((await health(token)).status).toBe(401);
   });
 
-  const sendEmail = (token: string) =>
+  const sendEmail = (token: string, body: unknown = { subject: "Hello", body: "Hi" }) =>
     fetch(`${baseUrl}/send-email`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ subject: "Hello", body: "Hi" }),
+      body: JSON.stringify(body),
     });
 
   it("refuses send-email to a token without the email capability", async () => {
@@ -314,6 +314,51 @@ describe("plugin API REST authentication", () => {
   it("rejects a suspended organization", async () => {
     mockFindOrg.mockResolvedValue({ isActive: true, suspendedAt: new Date() });
     expect((await health(pluginToken())).status).toBe(403);
+  });
+
+  describe("send-email body", () => {
+    let send: ReturnType<typeof jest.spyOn>;
+    beforeEach(() => {
+      send = jest
+        .spyOn(PluginAPIService.prototype, "sendEmail")
+        .mockImplementation(async () => ({ success: true, messageId: "<id@relay>" }));
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const valid = { to: ["a@b.co"], subject: "x", body: "y" };
+
+    it.each([
+      ["an object as html", { html: { path: "/etc/hostname" }, body: undefined }],
+      ["an object as body", { body: { href: "https://example.com/" } }],
+      ["a recipient that is not an address", { to: ["not-an-address"] }],
+      ["recipients that are not a list", { to: "a@b.co" }],
+      ["too many recipients", { bcc: Array.from({ length: 51 }, (_, i) => `u${i}@b.co`) }],
+      ["an attachment without content", { attachments: [{ filename: "a", path: "/etc/x" }] }],
+      ["no body or html", { body: undefined }],
+      ["no subject", { subject: undefined }],
+    ])("answers 400 to %s and sends nothing", async (_label, change) => {
+      const response = await sendEmail(pluginToken(["email"]), { ...valid, ...change });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ success: false });
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("forwards a well-formed request", async () => {
+      const response = await sendEmail(pluginToken(["email"]), {
+        ...valid,
+        html: "<p>y</p>",
+        from: { email: "support@hay.test", name: "Acme" },
+        replyTo: "in-acme+c42@inbound.hay.test",
+        headers: { "Auto-Submitted": "auto-generated" },
+        attachments: [{ filename: "a.txt", contentBase64: "aGk=", contentType: "text/plain" }],
+        retry: false,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ data: { recipients: ["a@b.co"] } });
+      expect(send.mock.calls[0][1]).toMatchObject({ text: "y", html: "<p>y</p>", retry: false });
+    });
   });
 
   describe("database context", () => {

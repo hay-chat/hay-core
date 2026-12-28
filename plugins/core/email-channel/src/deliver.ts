@@ -1,5 +1,5 @@
 import type { ChannelContext } from "./context.js";
-import { normalizeMessageId, textToHtml } from "./mime.js";
+import { normalizeMessageId, parseAddress, textToHtml } from "./mime.js";
 import { outboundMessageId, replySubject, splitAddress, tokenAddress } from "./thread.js";
 
 /**
@@ -94,7 +94,8 @@ function parsePayload(payload: unknown): DeliverPayload | null {
   const to = optionalString(payload.to)?.trim();
   const messageId = optionalString(payload.messageId);
   const conversationId = optionalString(payload.conversationId);
-  if (!to || !messageId || !conversationId) {
+  // A reply goes to one bare address, never a list.
+  if (!to || parseAddress(to)?.address !== to.toLowerCase() || !messageId || !conversationId) {
     return null;
   }
   const rawAttachments = payload.attachments ?? [];

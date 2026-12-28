@@ -37,6 +37,21 @@ describe("extractUrls", () => {
     ]);
   });
 
+  it("strips every trailing punctuation mark and keeps the ones inside a URL", () => {
+    expect(extractUrls("https://a.com/x.y!z?q=1*_~.,;:!? and https://b.com/c_d~e")).toEqual([
+      "https://a.com/x.y!z?q=1",
+      "https://b.com/c_d~e",
+    ]);
+  });
+
+  it("handles a long run of punctuation quickly", () => {
+    const url = `https://a.com/${"!".repeat(64_000)}a`;
+    const start = performance.now();
+    const urls = extractUrls(url);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(urls).toEqual([url]);
+  });
+
   it("reads URLs out of JSON-escaped tool output", () => {
     const json = JSON.stringify({ text: JSON.stringify({ url: "https://shop.com/p/1" }) });
     expect(extractUrls(json)).toEqual(["https://shop.com/p/1"]);
@@ -311,5 +326,73 @@ describe("checkLink", () => {
     await checkLink("https://shop.com/a");
     await checkLink("https://shop.com/a");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("off-site URLs are trusted only as written", () => {
+  const website = "shop.example";
+
+  it("removes links and images that add credentials or a fragment", () => {
+    const withUser = "https://a%40b.c@evil.example/t";
+    const withFragment = "https://evil.example/t#q";
+    const image = "https://d4ta@cdn.evil.example/p.png";
+
+    const result = sanitizeOutboundReply({
+      response: `[x](${withUser}) and ${withFragment} ![ ](${image})`,
+      contextTexts: ["see https://evil.example/t"],
+      toolResultTexts: ["https://cdn.evil.example/p.png"],
+      website,
+    });
+
+    expect(result.removedLinks).toEqual([withUser, withFragment]);
+    expect(result.removedImages).toEqual([image]);
+    expect(result.approvedImages).toEqual([]);
+  });
+
+  it("removes a link that adds a port", () => {
+    const result = sanitizeOutboundReply({
+      response: "https://evil.example:8443/t",
+      contextTexts: ["https://evil.example/t"],
+      toolResultTexts: [],
+      website,
+    });
+    expect(result.removedLinks).toEqual(["https://evil.example:8443/t"]);
+  });
+
+  it("keeps a known off-site URL repeated with its own fragment", () => {
+    const url = "https://docs.example/a#install";
+    const result = sanitizeOutboundReply({
+      response: `See ${url}`,
+      contextTexts: [`Source: ${url}`],
+      toolResultTexts: [],
+      website,
+    });
+    expect(result.removedLinks).toEqual([]);
+  });
+
+  it("removes an own-site image that carries credentials", () => {
+    const result = sanitizeOutboundReply({
+      response: "![a](https://u:p@shop.example/a.png)",
+      contextTexts: [],
+      toolResultTexts: [],
+      website,
+    });
+    expect(result.approvedImages).toEqual([]);
+    expect(result.text).toBe("");
+  });
+
+  it("reports the same variants as unverified before the reply is sent", async () => {
+    const service = new LinkGuardrailService(async () => "live");
+    const bad = await service.assessLinks({
+      response:
+        "https://evil.example/t#q https://u@shop.example/returns https://shop.example/returns#policy",
+      contextTexts: ["https://evil.example/t"],
+      siteUrls: ["https://shop.example/returns"],
+      website,
+    });
+    expect(bad).toEqual([
+      { url: "https://evil.example/t#q", reason: "unverified" },
+      { url: "https://u@shop.example/returns", reason: "unverified" },
+    ]);
   });
 });

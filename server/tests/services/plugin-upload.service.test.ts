@@ -40,7 +40,11 @@ jest.mock("@server/services/audit-log.service", () => ({
 }));
 jest.mock("@server/lib/client-ip", () => ({ getClientIp: () => "203.0.113.7" }));
 jest.mock("@server/services/plugin-runner.service", () => ({
-  getPluginRunnerService: () => ({ isRunning: () => false, stopWorker: jest.fn() }),
+  getPluginRunnerService: () => ({
+    isRunning: () => false,
+    stopWorker: jest.fn(),
+    stopWorkersForPlugin: jest.fn(),
+  }),
 }));
 
 import {

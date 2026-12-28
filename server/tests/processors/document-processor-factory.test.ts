@@ -8,8 +8,10 @@ jest.mock("@server/lib/logger", () => ({
 import {
   DocumentProcessorFactory,
   DocumentRejectedError,
+  MAX_OOXML_ENTRIES,
   MAX_OOXML_UNCOMPRESSED_BYTES,
   detectDocumentType,
+  processHtml,
 } from "@server/processors";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -81,5 +83,39 @@ describe("DocumentProcessorFactory.processDocument", () => {
     });
     expect(buffer.length).toBeLessThan(1024 * 1024);
     await expect(factory.processDocument(buffer, PPTX)).rejects.toThrow(/too large/);
+  });
+
+  it("measures what a package inflates to, not what its headers declare", async () => {
+    const size = 150 * 1024 * 1024;
+    const buffer = await pptx({ "ppt/media/big.bin": Buffer.alloc(size, 1) });
+    const real = Buffer.alloc(4);
+    real.writeUInt32LE(size);
+    let patched = 0;
+    for (let at = buffer.indexOf(real); at !== -1; at = buffer.indexOf(real, at + 4)) {
+      buffer.writeUInt32LE(1000, at);
+      patched++;
+    }
+    expect(patched).toBe(2);
+
+    const result = factory.processDocument(buffer, PPTX);
+    await expect(result).rejects.toBeInstanceOf(DocumentRejectedError);
+    await expect(factory.processDocument(buffer, PPTX)).rejects.toThrow(
+      /too large once uncompressed/,
+    );
+  }, 60_000);
+
+  it("refuses packages with too many entries", async () => {
+    const extra: Record<string, string> = {};
+    for (let i = 0; i <= MAX_OOXML_ENTRIES; i++) extra[`ppt/media/${i}`] = "";
+    await expect(factory.processDocument(await pptx(extra), PPTX)).rejects.toThrow(/too many/);
+  }, 60_000);
+});
+
+describe("processHtml", () => {
+  it("extracts a page in the parse worker, including one with an XML prolog", async () => {
+    const result = await processHtml(
+      `<?xml version="1.0"?><html><body><article><p>${"Reset it from Settings. ".repeat(20)}</p></article></body></html>`,
+    );
+    expect(result.content).toContain("Reset it from Settings.");
   });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { authenticatedProcedure } from "@server/trpc";
+import { scopedProcedure } from "@server/trpc";
+import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import {
   readPluginSetupStatus,
   type SetupStatus,
@@ -10,7 +11,7 @@ import {
  * status handler, is not enabled, or does not answer in time. The dashboard
  * then judges the status from what core knows.
  */
-export const getSetupStatus = authenticatedProcedure
+export const getSetupStatus = scopedProcedure(RESOURCES.PLUGINS, ACTIONS.READ)
   .input(z.object({ pluginId: z.string() }))
   .query(
     ({ ctx, input }): Promise<SetupStatus | null> =>

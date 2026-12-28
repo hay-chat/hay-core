@@ -8,6 +8,7 @@ import { emailDomainService, addressDomain } from "../email-domains.service";
 import { createLogger } from "../../lib/logger";
 import { config } from "../../config/env";
 import { mintPluginApiToken, verifyPluginApiToken } from "@server/lib/plugin-api-token";
+import { pluginRegistryRepository } from "@server/repositories/plugin-registry.repository";
 
 const logger = createLogger("plugin-api");
 
@@ -16,7 +17,6 @@ function platformSenderDomain(): string {
   return config.smtp.from.email.split("@").pop()?.toLowerCase() ?? "";
 }
 
-/** Whether `address` may be used as a From address by a plugin. */
 /**
  * Custom headers a plugin may set on outbound email: threading, our own
  * tracking headers and auto-responder hints. Anything else (From, To, Subject,
@@ -48,9 +48,17 @@ async function isVerifiedOrganizationAddress(
   return (await emailDomainService.verifiedDomain(organizationId)) === domain;
 }
 
+/** Whether `address` is on the platform's sending domain. */
 export function isPlatformSenderAddress(address: string): boolean {
   const domain = address.trim().toLowerCase().split("@");
   return domain.length === 2 && domain[1] !== "" && domain[1] === platformSenderDomain();
+}
+
+/** Only core plugins send under the platform's own domain. */
+async function mayUsePlatformSender(pluginId: string, address: string): Promise<boolean> {
+  if (!isPlatformSenderAddress(address)) return false;
+  const plugin = await pluginRegistryRepository.findByPluginId(pluginId);
+  return plugin?.sourceType === "core";
 }
 
 /**
@@ -63,7 +71,6 @@ export function isPlatformSenderAddress(address: string): boolean {
  * - JWT tokens scoped to specific plugin + organization
  * - Capability-based permissions (only declared capabilities allowed)
  * - Organization-scoped access control
- * - Rate limiting per plugin
  */
 export class PluginAPIService {
   private static instance: PluginAPIService;
@@ -155,7 +162,6 @@ export class PluginAPIService {
         {
           pluginId: tokenPayload.pluginId,
           organizationId: tokenPayload.organizationId,
-          subject: options.subject,
           hasTo: !!options.to,
           hasText: !!options.text,
           hasHtml: !!options.html,
@@ -172,12 +178,12 @@ export class PluginAPIService {
       }
 
       // Plugins may pick the display name freely but can only send from the
-      // platform's own domain or the organization's verified custom sending
-      // domain (D13-9): anything else would let a plugin spoof a merchant's
-      // or a third party's address through our relay.
+      // organization's verified custom sending domain (D13-9) or, for core
+      // plugins, the platform's own domain: anything else would let a plugin
+      // spoof a merchant's or a third party's address through our relay.
       if (
         options.from &&
-        !isPlatformSenderAddress(options.from.email) &&
+        !(await mayUsePlatformSender(tokenPayload.pluginId, options.from.email)) &&
         !(await isVerifiedOrganizationAddress(tokenPayload.organizationId, options.from.email))
       ) {
         return {

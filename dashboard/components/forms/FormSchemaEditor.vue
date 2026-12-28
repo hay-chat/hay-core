@@ -180,6 +180,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { X } from "lucide-vue-next";
+import { FORM_FIELD_NAME_MAX_LENGTH } from "@hay/form-schema";
 import type { FormField, FormFieldType, FormSchema } from "@hay/form-schema";
 
 const props = defineProps<{
@@ -292,6 +293,7 @@ const slugify = (s: string): string =>
   s
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
+    .slice(0, FORM_FIELD_NAME_MAX_LENGTH)
     .replace(/^_+|_+$/g, "");
 
 function maybeAutoSlug(field: FormField, label: string): string {

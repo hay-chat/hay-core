@@ -70,8 +70,9 @@ function isFormEncoded(req: RouteRequest): boolean {
  * 3. Opt-out keywords (STOP…) record the number and are not forwarded; opt-in
  *    (START…) removes it; HELP is left to Twilio's own reply. Messages from a
  *    number that opted out are dropped: nobody could answer them.
- * 4. Forward to core with `metadata.mid = MessageSid` (core dedupes it) and the
- *    sender's number as the customer's verified phone.
+ * 4. Forward to core with `metadata.mid = MessageSid` (core dedupes it). An SMS
+ *    sender number is not proof of identity, so `metadata.phone` is null and
+ *    the number travels as `smsFrom`.
  * Handled requests answer an empty TwiML `<Response/>`; a core failure answers
  * 500 (Twilio logs error 11200 for the merchant).
  */
@@ -168,8 +169,9 @@ export async function webhookHandler(
       senderType: "customer",
       metadata: {
         mid: messageSid,
-        // The number Twilio delivered from: the customer's verified identity.
-        phone: from,
+        // Explicit null, so it replaces a phone stored on the customer earlier.
+        phone: null,
+        smsFrom: from,
         twilioMessageSid: messageSid,
         to: formValue(params, "To"),
         fromCountry: formValue(params, "FromCountry"),

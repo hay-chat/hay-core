@@ -3,6 +3,7 @@ import { AuthUser } from "@server/lib/auth/AuthUser";
 import { extractTokenFromHeader, verifyToken, isTokenExpired } from "@server/lib/auth/utils/jwt";
 import type { JWTPayload } from "@server/types/auth.types";
 import { AppDataSource } from "@server/database/data-source";
+import { authSessionService } from "@server/services/auth-session.service";
 
 /**
  * Authenticate a user using Bearer Token (JWT)
@@ -66,6 +67,11 @@ export async function authenticateBearerAuth(authHeader?: string): Promise<AuthU
 
   // A password change/reset bumps tokenVersion: reject access tokens issued before it.
   if (payload.tokenVersion !== undefined && payload.tokenVersion !== (user.tokenVersion ?? 0)) {
+    throw new Error("Token has been revoked");
+  }
+
+  // Signing out or revoking a session cuts off its access token at once.
+  if (payload.sid && !(await authSessionService.findLive(payload.sid, user.id))) {
     throw new Error("Token has been revoked");
   }
 

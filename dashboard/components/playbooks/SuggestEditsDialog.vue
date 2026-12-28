@@ -137,6 +137,7 @@ import { ref, watch } from "vue";
 import { Sparkles, Check, RefreshCw, Loader2 } from "lucide-vue-next";
 import type { JSONContent } from "@tiptap/vue-3";
 import { HayApi } from "@/utils/api";
+import { feedbackWithEvidence } from "@/utils/feedbackWithEvidence";
 import { markdownToTiptapJSON, type MentionReferences } from "@/utils/markdownToTiptap";
 import { useToast } from "@/composables/useToast";
 import { useI18n } from "vue-i18n";
@@ -162,6 +163,8 @@ const props = defineProps<{
   initialSelection?: string;
   /** Prefilled brief (an approved insight); generates the suggestion right away. */
   initialFeedback?: string;
+  /** Supporting examples sent with the feedback but not shown for editing. */
+  initialEvidence?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -208,7 +211,7 @@ async function generate() {
     result.value = (await HayApi.playbooks.suggestEdits.mutate({
       playbookId: props.playbookId,
       conversationId: props.conversationId,
-      feedback: feedback.value.trim() || undefined,
+      feedback: feedbackWithEvidence(feedback.value, props.initialEvidence),
       selection: props.initialSelection || undefined,
     })) as SuggestEditsResult;
     phase.value = "review";

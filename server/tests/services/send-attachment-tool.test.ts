@@ -113,6 +113,19 @@ describe("send_attachment core tool", () => {
     expect(addMessage).not.toHaveBeenCalled();
   });
 
+  it("does not count a result from the shopper's own page as a tool result", async () => {
+    const { conversation, addMessage } = makeConversation([
+      { ...toolResult, metadata: { ...toolResult.metadata, source: "page" } },
+    ]);
+    const result = await sendAttachmentTool.execute(conversation, { url: LABEL_URL });
+    expect(result).toEqual({
+      sent: false,
+      error: "url did not come from a tool result in this conversation",
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
   it("refuses files that are not images or PDFs", async () => {
     mockFetch.mockResolvedValue(
       new Response("zip", { headers: { "content-type": "application/zip" } }),

@@ -41,9 +41,8 @@ jest.mock("../../services/rate-limit.service", () => ({
     resetRateLimit: async () => undefined,
   },
 }));
-const mockRedisClient: { value: Record<string, () => Promise<number>> | null } = { value: null };
 jest.mock("../../services/redis.service", () => ({
-  redisService: { isConnected: () => false, getClient: () => mockRedisClient.value },
+  redisService: { isConnected: () => false, getClient: () => null },
 }));
 jest.mock("../../config/env", () => {
   const actual = jest.requireActual("../../config/env") as { config: { internal: object } };
@@ -67,11 +66,12 @@ import { organizationsRouter } from "../../routes/v1/organizations";
 import { invitationsRouter } from "../../routes/v1/invitations";
 import { internalRouter } from "../../routes/v1/internal";
 import { INTERNAL_SECRET_HEADER } from "../../trpc/middleware/internal";
-import type { Context } from "../../trpc/context";
+import { createContext, type Context } from "../../trpc/context";
 
 const DOMAIN = "account-access.test";
 const ORG_ID = "ac0e0000-0000-4000-8000-000000000001";
 const PASSWORD = "CorrectHorse9!";
+const SECOND_PASSWORD = "AnotherHorse7?";
 
 const publicCtx = (headers: Record<string, string> = {}): Context =>
   ({
@@ -216,7 +216,7 @@ describe("account access", () => {
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
       await authRouter
         .createCaller(publicCtx())
-        .verifyEmail({ token: await lastVerificationToken() });
+        .verifyEmail({ token: await lastVerificationToken(), password: PASSWORD });
       const login = await authRouter.createCaller(publicCtx()).login({ email, password: PASSWORD });
       expect(login).toMatchObject({ mfaRequired: false, accessToken: expect.any(String) });
     });
@@ -244,6 +244,56 @@ describe("account access", () => {
         await AppDataSource.getRepository(UserOrganization).count({ where: { userId: owner.id } }),
       ).toBe(orgsBefore);
       expect(mockSendTemplateEmail).not.toHaveBeenCalled();
+    });
+
+    it("lets the latest signup for an unverified address replace the pending one", async () => {
+      const email = `pending-signup@${DOMAIN}`;
+      const signUp = (password: string, organizationName: string) =>
+        authRouter
+          .createCaller(publicCtx())
+          .register({ email, password, confirmPassword: password, organizationName });
+
+      await signUp(PASSWORD, "First Pending Org");
+      await lastVerificationToken();
+      mockSendTemplateEmail.mockClear();
+      await signUp(SECOND_PASSWORD, "Second Pending Org");
+      const token = await lastVerificationToken();
+
+      // The link alone is not enough: it takes the password of the pending signup.
+      await expect(
+        authRouter.createCaller(publicCtx()).verifyEmail({ token, password: PASSWORD }),
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await authRouter.createCaller(publicCtx()).verifyEmail({ token, password: SECOND_PASSWORD });
+
+      await expect(
+        authRouter.createCaller(publicCtx()).login({ email, password: PASSWORD }),
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await expect(
+        authRouter.createCaller(publicCtx()).login({ email, password: SECOND_PASSWORD }),
+      ).resolves.toMatchObject({ accessToken: expect.any(String) });
+
+      const user = await AppDataSource.getRepository(User).findOneOrFail({
+        where: { email },
+        relations: { organization: true },
+      });
+      expect(user.organization?.name).toBe("Second Pending Org");
+    });
+
+    it("does not rename a workspace that has other members", async () => {
+      const user = await createMember("pending-shared", "member");
+      const users = AppDataSource.getRepository(User);
+      await users.update(user.id, { emailVerified: false, organizationId: ORG_ID });
+
+      await authRouter.createCaller(publicCtx()).register({
+        email: user.email,
+        password: SECOND_PASSWORD,
+        confirmPassword: SECOND_PASSWORD,
+        organizationName: "Renamed Org",
+      });
+      await lastVerificationToken();
+
+      const org = await AppDataSource.getRepository(Organization).findOneByOrFail({ id: ORG_ID });
+      expect(org.name).toBe("Access Org");
     });
 
     it("is rate limited", async () => {
@@ -277,7 +327,7 @@ describe("account access", () => {
       });
 
       await expect(
-        authRouter.createCaller(publicCtx()).verifyEmail({ token }),
+        authRouter.createCaller(publicCtx()).verifyEmail({ token, password: PASSWORD }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
       await AppDataSource.getRepository(User).update(member.id, {
@@ -289,7 +339,102 @@ describe("account access", () => {
   });
 
   describe("passwords", () => {
-    const NEW_PASSWORD = "AnotherHorse7?";
+    const NEW_PASSWORD = SECOND_PASSWORD;
+
+    /** Ask to move the account to a new address and return the confirmation token. */
+    async function requestEmailChange(userId: string, newEmail: string): Promise<string> {
+      mockSendTemplateEmail.mockClear();
+      await authRouter
+        .createCaller(await memberCtx(userId))
+        .updateEmail({ newEmail, currentPassword: PASSWORD });
+      const [{ variables }] = mockSendTemplateEmail.mock.calls[0] as [
+        { variables: { verificationUrl: string } },
+      ];
+      mockSendTemplateEmail.mockClear();
+      return new URL(variables.verificationUrl).searchParams.get("token")!;
+    }
+
+    async function expectEmailChangeRefused(user: User, token: string) {
+      await expect(
+        authRouter.createCaller(publicCtx()).verifyEmailChange({ token }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      const stored = await AppDataSource.getRepository(User).findOneByOrFail({ id: user.id });
+      expect(stored.email).toBe(user.email);
+      expect(stored.pendingEmail).toBeNull();
+    }
+
+    it("drops a pending email change when the password is changed", async () => {
+      const user = await createMember("pw-change-email", "member");
+      const token = await requestEmailChange(user.id, `moved-1@${DOMAIN}`);
+
+      await authRouter
+        .createCaller(await memberCtx(user.id))
+        .changePassword({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+
+      await expectEmailChangeRefused(user, token);
+    });
+
+    it("drops a pending email change when the password is reset", async () => {
+      const user = await createMember("pw-reset-email", "member");
+      const token = await requestEmailChange(user.id, `moved-2@${DOMAIN}`);
+
+      await authRouter.createCaller(publicCtx()).requestPasswordReset({ email: user.email });
+      for (let i = 0; i < 50 && mockSendTemplateEmail.mock.calls.length === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const [{ variables }] = mockSendTemplateEmail.mock.calls[0] as [
+        { variables: { resetLink: string } },
+      ];
+      await authRouter.createCaller(publicCtx()).resetPassword({
+        token: new URL(variables.resetLink).searchParams.get("token")!,
+        newPassword: NEW_PASSWORD,
+      });
+
+      await expectEmailChangeRefused(user, token);
+    });
+
+    it("drops a pending reset link when the email address changes", async () => {
+      const user = await createMember("email-change-reset", "member");
+      const token = await requestEmailChange(user.id, `moved-3@${DOMAIN}`);
+      const users = AppDataSource.getRepository(User);
+      await users.update(user.id, {
+        passwordResetTokenHash: "reset-hash-for-old-address",
+        passwordResetExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      await authRouter.createCaller(publicCtx()).verifyEmailChange({ token });
+
+      const stored = await users.findOneByOrFail({ id: user.id });
+      expect(stored.email).toBe(`moved-3@${DOMAIN}`);
+      expect(stored.passwordResetTokenHash).toBeNull();
+      expect(stored.passwordResetExpiresAt).toBeNull();
+    });
+
+    it.each(["requestPasswordReset", "resendSignupVerification"] as const)(
+      "%s answers without waiting for the email to be sent",
+      async (procedure) => {
+        const user = await createMember(`slow-mail-${procedure.toLowerCase()}`, "member");
+        if (procedure === "resendSignupVerification") {
+          await AppDataSource.getRepository(User).update(user.id, { emailVerified: false });
+        }
+        let delivered: Promise<void> | undefined;
+        mockSendTemplateEmail.mockImplementationOnce(async () => {
+          delivered = new Promise((resolve) => setTimeout(resolve, 1500));
+          await delivered;
+          return { success: true };
+        });
+
+        const startedAt = Date.now();
+        await authRouter.createCaller(publicCtx())[procedure]({ email: user.email });
+        expect(Date.now() - startedAt).toBeLessThan(500);
+
+        for (let i = 0; i < 50 && !delivered; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect(delivered).toBeDefined();
+        await delivered;
+      },
+    );
 
     it("refuses a signup password that misses the composition rules", async () => {
       await expect(
@@ -305,9 +450,6 @@ describe("account access", () => {
     it("refuses changing to the current password and accepts a new one", async () => {
       const user = await createMember("pw-change", "member");
       const caller = authRouter.createCaller(await memberCtx(user.id));
-      const allow = async () => 0;
-      mockRedisClient.value = { zremrangebyscore: allow, zcard: allow, zadd: allow, expire: allow };
-
       await expect(
         caller.changePassword({ currentPassword: PASSWORD, newPassword: PASSWORD }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -315,7 +457,6 @@ describe("account access", () => {
       await expect(
         caller.changePassword({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD }),
       ).resolves.toBeTruthy();
-      mockRedisClient.value = null;
     });
 
     it("drops a pending reset link when the password is changed", async () => {
@@ -325,13 +466,9 @@ describe("account access", () => {
         passwordResetTokenHash: "pending-reset-hash",
         passwordResetExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
       });
-      const allow = async () => 0;
-      mockRedisClient.value = { zremrangebyscore: allow, zcard: allow, zadd: allow, expire: allow };
-
       await authRouter
         .createCaller(await memberCtx(user.id))
         .changePassword({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
-      mockRedisClient.value = null;
 
       const stored = await users.findOneOrFail({ where: { id: user.id } });
       expect(stored.passwordResetTokenHash).toBeNull();
@@ -389,7 +526,7 @@ describe("account access", () => {
       const { token } = await internalCaller().users.createEmailVerificationToken({
         userId: result.user.id,
       });
-      await authRouter.createCaller(publicCtx()).verifyEmail({ token: token! });
+      await authRouter.createCaller(publicCtx()).verifyEmail({ token: token!, password: PASSWORD });
       const user = await AppDataSource.getRepository(User).findOneOrFail({
         where: { id: result.user.id },
       });
@@ -533,6 +670,59 @@ describe("account access", () => {
           .createCaller(publicCtx())
           .exchangeAuthCode({ code, redirectUri: "https://billing.example.com/callback" }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("ended sessions", () => {
+    /** The request context a real access token gets. */
+    const tokenCtx = (accessToken: string) =>
+      createContext({
+        req: { headers: { authorization: `Bearer ${accessToken}` }, socket: {} },
+        res: {},
+      } as unknown as Parameters<typeof createContext>[0]);
+
+    async function twoSessions(local: string) {
+      const user = await createMember(local, "member");
+      // auth.me's output schema needs a join date.
+      await AppDataSource.getRepository(UserOrganization).update(
+        { userId: user.id },
+        { joinedAt: new Date() },
+      );
+      const signIn = async () => {
+        const result = await authRouter
+          .createCaller(publicCtx())
+          .login({ email: user.email, password: PASSWORD });
+        if (result.mfaRequired) throw new Error("unexpected MFA challenge");
+        return result.accessToken;
+      };
+      return { user, first: await signIn(), second: await signIn() };
+    }
+
+    async function expectRefused(accessToken: string) {
+      const caller = authRouter.createCaller(await tokenCtx(accessToken));
+      await expect(caller.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await expect(
+        caller.generateAuthCode({ redirectUri: "https://billing.example.com/portal" }),
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    }
+
+    it("refuses the access token of a session ended from another device", async () => {
+      const { first, second } = await twoSessions("revoke-others");
+      await expect(authRouter.createCaller(await tokenCtx(second)).me()).resolves.toBeTruthy();
+
+      await authRouter.createCaller(await tokenCtx(first)).revokeAllOtherSessions();
+
+      await expectRefused(second);
+      await expect(authRouter.createCaller(await tokenCtx(first)).me()).resolves.toBeTruthy();
+    });
+
+    it("refuses the access token of an expired session", async () => {
+      const { user, first } = await twoSessions("expired-session");
+      await AppDataSource.getRepository(Session).update(
+        { userId: user.id },
+        { expiresAt: new Date(Date.now() - 1000) },
+      );
+      await expectRefused(first);
     });
   });
 

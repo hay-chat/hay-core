@@ -1,7 +1,7 @@
 /**
  * Confluence Cloud REST v2 API client.
  *
- * Uses Node 20+ built-in fetch. Supports two auth modes:
+ * Uses Node 20+ built-in fetch unless a `fetchImpl` is given. Supports two auth modes:
  *   - basic: email + API token against a site URL (https://<site>.atlassian.net/wiki/api/v2)
  *   - oauth: 3LO access token + cloud id (https://api.atlassian.com/ex/confluence/<cloudId>/wiki/api/v2)
  *
@@ -62,8 +62,9 @@ function truncate(s: string, n = 500): string {
 
 export class ConfluenceClient {
   private readonly auth: AuthConfig;
+  private readonly fetchImpl: typeof fetch;
 
-  constructor(auth: AuthConfig) {
+  constructor(auth: AuthConfig, fetchImpl: typeof fetch = fetch) {
     if (auth.mode === "basic") {
       if (!auth.email || !auth.apiToken || !auth.siteUrl) {
         throw new Error("ConfluenceClient: basic auth requires email, apiToken, siteUrl");
@@ -76,6 +77,7 @@ export class ConfluenceClient {
       throw new Error("ConfluenceClient: unknown auth mode");
     }
     this.auth = auth;
+    this.fetchImpl = fetchImpl;
   }
 
   /** Returns the API base URL for the configured auth mode. */
@@ -117,7 +119,7 @@ export class ConfluenceClient {
     while (true) {
       let response: Response;
       try {
-        response = await fetch(url, { method: "GET", headers });
+        response = await this.fetchImpl(url, { method: "GET", headers });
       } catch (err) {
         // Network-level failures - treat like a 5xx retry path
         if (serverErrorAttempts >= SERVER_ERROR_MAX_RETRIES) {
@@ -267,7 +269,7 @@ export class ConfluenceClient {
       const url = new URL(`${root}/rest/api/search`);
       url.searchParams.set("cql", `space="${spaceKey}" AND type="page"`);
       url.searchParams.set("limit", "0");
-      const res = await fetch(url.toString(), {
+      const res = await this.fetchImpl(url.toString(), {
         method: "GET",
         headers: {
           Authorization: this.authHeader(),

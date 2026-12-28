@@ -1,9 +1,9 @@
 import { Router, Request, Response, NextFunction } from "express";
+import { z } from "zod";
 import { PluginAPIService } from "../../../services/plugin-api/plugin-api.service";
 import type {
   PluginAPITokenPayload,
   PluginAPIHttpResponse,
-  SendEmailHttpRequest,
   SendEmailHttpResponse,
 } from "../../../types/plugin-api.types";
 import { createLogger } from "@server/lib/logger";
@@ -99,6 +99,47 @@ const requireRouteCapability =
   };
 
 /**
+ * One bare mailbox. Not `.email()`, which refuses the internationalised addresses the email
+ * channel receives mail from and has to reply to.
+ */
+const recipientAddress = z
+  .string()
+  .min(3)
+  .max(320)
+  .regex(/^[^@\s\p{Cc}<>",;:]+@[^@\s\p{Cc}<>",;:]+$/u, "Invalid email");
+
+const recipients = z.array(recipientAddress).max(50).optional();
+
+/** Plain strings only: the mail library also accepts objects naming a file or URL to load. */
+const sendEmailSchema = z
+  .object({
+    to: recipients,
+    cc: recipients,
+    bcc: recipients,
+    subject: z.string().min(1).max(998),
+    body: z.string().max(1_000_000).optional(),
+    html: z.string().max(1_000_000).optional(),
+    from: z.object({ email: z.string().email(), name: z.string().max(200).optional() }).optional(),
+    replyTo: z.string().email().optional(),
+    headers: z.record(z.string(), z.string()).optional(),
+    messageId: z.string().max(998).optional(),
+    attachments: z
+      .array(
+        z.object({
+          filename: z.string().max(255),
+          contentBase64: z.string(),
+          contentType: z.string().max(255).optional(),
+        }),
+      )
+      .max(20)
+      .optional(),
+    retry: z.boolean().optional(),
+  })
+  .refine((request) => request.body || request.html, {
+    message: "Must provide either body (text) or html",
+  });
+
+/**
  * POST /v1/plugin-api/send-email
  * Send email using platform's email service
  *
@@ -112,29 +153,22 @@ router.post(
   requireRouteCapability("/send-email"),
   async (req: AuthenticatedRequest, res: Response) => {
     const pluginAuth = req.pluginAuth!; // Safe because authenticatePlugin middleware guarantees this
-    const emailRequest = req.body as SendEmailHttpRequest;
-
-    // Validate request body
-    if (!emailRequest.subject) {
+    const parsed = sendEmailSchema.safeParse(req.body);
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        error: "Missing required field: subject",
+        error: parsed.error.issues
+          .map((issue) => [issue.path.join("."), issue.message].filter(Boolean).join(": "))
+          .join("; "),
       } as PluginAPIHttpResponse);
     }
-
-    if (!emailRequest.body && !emailRequest.html) {
-      return res.status(400).json({
-        success: false,
-        error: "Must provide either body (text) or html",
-      } as PluginAPIHttpResponse);
-    }
+    const emailRequest = parsed.data;
 
     try {
       logger.debug(
         {
           pluginId: pluginAuth.pluginId,
           organizationId: pluginAuth.organizationId,
-          subject: emailRequest.subject,
           hasTo: !!emailRequest.to,
           hasText: !!emailRequest.body,
           hasHtml: !!emailRequest.html,
@@ -169,11 +203,7 @@ router.post(
         success: true,
         data: {
           messageId: result.messageId,
-          recipients: Array.isArray(emailRequest.to)
-            ? emailRequest.to
-            : emailRequest.to
-              ? [emailRequest.to]
-              : [],
+          recipients: emailRequest.to ?? [],
         } as SendEmailHttpResponse,
       } as PluginAPIHttpResponse<SendEmailHttpResponse>);
     } catch (error) {

@@ -456,7 +456,14 @@
       "pageActionsOrigins": "Sitios que pueden ofrecer acciones de página",
       "pageActionsOriginsHint": "Uno por línea. Déjalo vacío para usar los sitios web permitidos de arriba; un * allí no cuenta.",
       "allowedWebsitesHint": "Sitios web en los que tu chat puede iniciar conversaciones. Ingresa un dominio por línea, p. ej., shop.com o *.shop.com para todos los subdominios (www.shop.com necesita su propia línea o el comodín). * permite cualquier sitio web: cualquiera que copie el ID de tu organización podría usar tu chat, y su consumo de IA, en su propio sitio. Reemplaza * con tus dominios antes de publicar.",
-      "signedInHint": "Para vincular un chat con un cliente que inició sesión, el servidor de tu sitio web firma su ID de cliente con este secreto y pasa customerExternalId y customerExternalIdSignature al widget. La firma es el HMAC-SHA256 en hexadecimal del ID de cliente. Sin una firma válida, el visitante se trata como un nuevo cliente anónimo.",
+      "signedInHint": "Para vincular un chat con un cliente que inició sesión, el servidor de tu sitio web firma su ID de cliente junto con una fecha de caducidad usando este secreto y pasa customerExternalId, customerExternalIdExpiresAt y customerExternalIdSignature al widget. La función signCustomerIdentity de {'@'}hay-chat/server-sdk devuelve los tres. Sin una firma válida y vigente, el visitante se trata como un nuevo cliente anónimo.",
+      "requireExpiring": "Exigir firmas con caducidad",
+      "requireExpiringHint": "Rechaza las firmas sin caducidad, que siguen funcionando para siempre si alguien las copia. Actívalo cuando tu sitio web envíe customerExternalIdExpiresAt. Se aplica de inmediato, sin Guardar.",
+      "requireExpiringTitle": "¿Exigir firmas con caducidad?",
+      "requireExpiringDescription": "Las firmas sin caducidad dejan de funcionar de inmediato. Si tu sitio web todavía las envía, los clientes con sesión iniciada aparecerán como anónimos hasta que lo actualices.",
+      "requireExpiringConfirm": "Exigirlas",
+      "requireExpiringOn": "Las firmas sin caducidad ahora se rechazan",
+      "requireExpiringOff": "Las firmas sin caducidad se aceptan de nuevo",
       "secretHidden": "El secreto está oculto. Solo los administradores pueden verlo.",
       "showSecret": "Mostrar secreto",
       "replaceSecret": "Reemplazar secreto",
@@ -1129,7 +1136,8 @@
       "expiredTitle": "Esta solicitud ha caducado",
       "expired": "Vuelve a la aplicación e inicia la conexión de nuevo.",
       "goToDashboard": "Ir al panel",
-      "failed": "No pudimos completar la conexión. Inténtalo de nuevo."
+      "failed": "No pudimos completar la conexión. Inténtalo de nuevo.",
+      "unverified": "El nombre «{client}» es el que la aplicación se da a sí misma. Hay.chat no lo ha verificado. Continúa solo si has iniciado esto desde esa aplicación."
     }
   }
 }

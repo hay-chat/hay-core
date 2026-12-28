@@ -4,10 +4,7 @@ import { AppDataSource } from "../database/data-source";
 import type { ListParams } from "../trpc/middleware/pagination";
 import type { PaginatedResponse } from "../types/list-input";
 import { createPaginatedResponse } from "../types/list-input";
-import { createLogger } from "@server/lib/logger";
 import { escapeLike } from "@server/lib/sql-like";
-
-const logger = createLogger("base-repo");
 
 /**
  * Validate that a string is a safe SQL identifier (column/relation name).
@@ -205,20 +202,13 @@ export abstract class BaseRepository<T extends ObjectLiteral> {
   }
 
   /**
-   * Apply includes/relations - should be overridden by child classes
+   * Apply includes/relations. A repository joins only the relations it names in an
+   * override; everything else is refused, since joined rows are returned whole.
    */
-  protected applyIncludes(queryBuilder: SelectQueryBuilder<T>, include?: string[]): void {
-    if (!include || include.length === 0) return;
-
-    // Base implementation - child classes should override for specific relations
-    include.forEach((relation) => {
+  protected applyIncludes(_queryBuilder: SelectQueryBuilder<T>, include?: string[]): void {
+    include?.forEach((relation) => {
       assertSafeIdentifier(relation, "relation name");
-      try {
-        queryBuilder.leftJoinAndSelect(`entity.${relation}`, relation);
-      } catch (error) {
-        // Silently ignore invalid relations
-        logger.warn({ relation, entity: this.entityClass.name }, "Invalid relation for entity");
-      }
+      throw new Error(`Invalid relation name: ${relation}`);
     });
   }
 

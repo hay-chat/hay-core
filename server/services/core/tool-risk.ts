@@ -26,6 +26,13 @@ export const TOOL_CAP_ENFORCED_META_KEY = "chat.hay/capEnforced";
 export const TOOL_CUSTOMER_DATA_META_KEY = "chat.hay/customerData";
 
 /**
+ * A tool served by a hosted third-party MCP server. That server is never told
+ * who the customer is, so it cannot limit records to them: its customer-data
+ * reads run only for the org's own staff.
+ */
+export const TOOL_EXTERNAL_META_KEY = "chat.hay/external";
+
+/**
  * The argument core fills with the pending action's id when it re-runs an
  * approved over-cap call. Core always overwrites it, so the model cannot set it.
  */
@@ -68,6 +75,7 @@ export type ToolRisk =
       classified: true;
       capEnforced?: undefined;
       customerData?: true;
+      external?: true;
     }
   | {
       readOnly: false;
@@ -75,6 +83,7 @@ export type ToolRisk =
       classified: boolean;
       capEnforced?: true;
       customerData?: undefined;
+      external?: true;
     };
 
 export interface ToolRiskSource {
@@ -89,6 +98,12 @@ export interface ToolRiskSource {
  *  - anything else -> unclassified write ("other_write", classified: false)
  */
 export function classifyTool(tool: ToolRiskSource | null | undefined): ToolRisk {
+  const risk = classifyRisk(tool);
+  if (tool?._meta?.[TOOL_EXTERNAL_META_KEY] === true) risk.external = true;
+  return risk;
+}
+
+function classifyRisk(tool: ToolRiskSource | null | undefined): ToolRisk {
   if (tool?.annotations?.readOnlyHint === true) {
     const risk: ToolRisk = { readOnly: true, category: null, classified: true };
     if (tool._meta?.[TOOL_CUSTOMER_DATA_META_KEY] === true) risk.customerData = true;

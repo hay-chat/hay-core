@@ -95,6 +95,17 @@ describe("supervisor worker events", () => {
     for (const event of lines) expect((event.line as string).length).toBeLessThanOrEqual(65536);
   });
 
+  it("caps the log output forwarded per worker and says so once", async () => {
+    const received = await events(
+      "setTimeout(()=>{const line='x'.repeat(999)+'\\n';process.stdout.write(line.repeat(5000),()=>process.exit(0))},300)",
+    );
+    const lines = received.filter((event) => event.type === "log").map((e) => e.line as string);
+    const notices = lines.filter((line) => line === "log output truncated");
+    expect(notices).toHaveLength(1);
+    const forwarded = lines.filter((line) => line !== "log output truncated").join("");
+    expect(forwarded.length).toBeLessThanOrEqual(1024 * 1024);
+  });
+
   it("stops the workers of a core that is gone and keeps those of one that is running", async () => {
     const controlSocket = await startWorker("setInterval(()=>{},1000)");
     const status = () => call(controlSocket, "GET", "/status").then(JSON.parse);

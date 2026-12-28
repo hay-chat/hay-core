@@ -41,6 +41,7 @@ jest.mock("../../services/llm/llm-provider.factory", () => ({
       chat: fakeChatProvider,
       embedding: fakeEmbeddingProvider,
       tiers: { easy: "m-easy", medium: "m-medium", hard: "m-hard" },
+      managed: true,
     }),
   },
 }));

@@ -19,6 +19,9 @@
         })
       }}
     </CardDescription>
+    <p v-if="status === 'ready' && request" class="text-center text-sm">
+      {{ $t("mcp.consent.unverified", { client: request.clientName }) }}
+    </p>
   </CardHeader>
 
   <CardContent v-if="status === 'loading'">
@@ -52,9 +55,11 @@
       </li>
     </ul>
 
-    <p class="text-sm text-neutral-muted">
-      {{ $t("mcp.consent.redirectNotice", { host: request.redirectHost }) }}
-    </p>
+    <i18n-t keypath="mcp.consent.redirectNotice" tag="p" class="rounded-md border p-3 text-sm">
+      <template #host>
+        <span class="font-medium">{{ request.redirectHost }}</span>
+      </template>
+    </i18n-t>
     <p v-if="errorMessage" class="text-sm text-destructive" role="alert">{{ errorMessage }}</p>
 
     <ButtonGroup class="justify-end">
@@ -94,7 +99,7 @@ const userStore = useUserStore();
 
 const status = ref<"loading" | "ready" | "expired">("loading");
 const request = ref<RouterOutputs["mcpConnections"]["consentRequest"] | null>(null);
-const allowWrite = ref(true);
+const allowWrite = ref(false);
 const answering = ref<"approve" | "deny" | null>(null);
 const errorMessage = ref("");
 

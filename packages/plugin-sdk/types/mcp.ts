@@ -230,7 +230,9 @@ export interface ToolRiskSpec {
    * Read tools that return a customer's personal data (profile, order
    * history). Core runs them only when the conversation has a verified
    * customer, and the tool must return only that customer's records (see
-   * `@hay/plugin-sdk/identity`). Each must also be in `read`.
+   * `@hay/plugin-sdk/identity`). Each must also be in `read`. A hosted server
+   * (`startExternal`) cannot do that, so there core runs them only for the
+   * org's own staff.
    */
   customerData?: string[];
 }

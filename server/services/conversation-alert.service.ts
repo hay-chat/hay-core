@@ -358,7 +358,7 @@ function excerpt(text: string): string {
 
 /** A message as it reads in an email bubble: no markdown, cut at a sensible length. */
 function emailExcerpt(text: string): string {
-  const plain = stripMarkdown(text).replace(/\s+/g, " ").trim();
+  const plain = stripMarkdown(text.slice(0, 4000)).replace(/\s+/g, " ").trim();
   return plain.length > EMAIL_EXCERPT_LENGTH
     ? `${plain.slice(0, EMAIL_EXCERPT_LENGTH - 1).trimEnd()}…`
     : plain;

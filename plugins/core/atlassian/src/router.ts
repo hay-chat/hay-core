@@ -17,7 +17,8 @@
  *
  * Error handling:
  *   - Confluence 401/403 → tRPC UNAUTHORIZED
- *   - Anything else      → tRPC INTERNAL_SERVER_ERROR with the underlying message
+ *   - Anything else      → tRPC INTERNAL_SERVER_ERROR
+ * Messages are fixed; the underlying error goes to the server log only.
  */
 
 import { TRPCError } from "@trpc/server";
@@ -26,6 +27,9 @@ import { z } from "zod";
 import { pluginRouterProcedure, router } from "@server/trpc";
 import { pluginInstanceRepository } from "@server/repositories/plugin-instance.repository";
 import { decryptConfig } from "@server/lib/auth/utils/encryption";
+import { createLogger } from "@server/lib/logger";
+import { hostFromConfigValue } from "@server/plugin-host/egress-policy";
+import { ssrfPinnedFetch } from "@server/utils/ssrf";
 import type {
   DocumentImporterExternalPage,
   DocumentImporterFetchedPage,
@@ -42,17 +46,38 @@ import { adfToMarkdown, type AdfDocument } from "./adf-to-markdown";
 
 const CONFLUENCE_PLUGIN_ID = "confluence";
 
+const logger = createLogger("confluence-router");
+
+/**
+ * This router runs inside the server, so the configured site must be an
+ * Atlassian Cloud host: returns `https://<site>.atlassian.net`, or null.
+ */
+export function atlassianSiteOrigin(raw: string): string | null {
+  const target = hostFromConfigValue(raw, ".atlassian.net");
+  return target && target.port === 443 ? `https://${target.host}` : null;
+}
+
 /** Map a Confluence client error to an appropriate tRPC error. */
-function toTrpcError(err: unknown): TRPCError {
+export function toTrpcError(err: unknown): TRPCError {
   const message = err instanceof Error ? err.message : String(err);
+
+  logger.error({ err }, "Confluence request failed");
 
   // ConfluenceClient throws Error with a "Confluence <status> ..." message for HTTP failures.
   // Detect 401/403 so we can surface UNAUTHORIZED to the sync engine.
   if (/Confluence 401\b/.test(message) || /Confluence 403\b/.test(message)) {
-    return new TRPCError({ code: "UNAUTHORIZED", message, cause: err });
+    return new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Confluence rejected the credentials",
+      cause: err,
+    });
   }
 
-  return new TRPCError({ code: "INTERNAL_SERVER_ERROR", message, cause: err });
+  return new TRPCError({
+    code: "INTERNAL_SERVER_ERROR",
+    message: "Confluence request failed",
+    cause: err,
+  });
 }
 
 /**
@@ -102,7 +127,15 @@ function getAuthConfigFromInstance(instance: {
     });
   }
 
-  return { mode: "basic", email, apiToken, siteUrl };
+  const origin = atlassianSiteOrigin(siteUrl);
+  if (!origin) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Confluence site URL must be https://<your-site>.atlassian.net",
+    });
+  }
+
+  return { mode: "basic", email, apiToken, siteUrl: origin };
 }
 
 /**
@@ -129,7 +162,7 @@ async function loadClient(instanceId: string, organizationId: string): Promise<C
   }
 
   try {
-    return new ConfluenceClient(auth);
+    return new ConfluenceClient(auth, ssrfPinnedFetch);
   } catch (err) {
     throw toTrpcError(err);
   }
@@ -157,7 +190,7 @@ async function getSiteUrl(instanceId: string, organizationId: string): Promise<s
   if (!instance?.config) return undefined;
   const config = decryptConfig(instance.config);
   const siteUrl = config.siteUrl as string | undefined;
-  return siteUrl && siteUrl.length > 0 ? siteUrl : undefined;
+  return (siteUrl && atlassianSiteOrigin(siteUrl)) || undefined;
 }
 
 function pageUpdatedAt(page: ConfluencePage): string {

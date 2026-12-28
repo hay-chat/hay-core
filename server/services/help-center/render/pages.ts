@@ -5,7 +5,7 @@
  */
 import type { HelpCenterTheme } from "@server/database/entities/help-center.entity";
 import type { PublicArticle, PublicArticleSummary, PublicCollection } from "../public-content";
-import { SEARCH_QUERY_MAX_LENGTH } from "../public-content";
+import { ARTICLE_MAX_LENGTH, SEARCH_QUERY_MAX_LENGTH } from "../public-content";
 import {
   html,
   jsonLd,
@@ -164,6 +164,8 @@ interface PageParts {
 
 /** Meta descriptions longer than this are cut off in search results anyway. */
 const DESCRIPTION_MAX_LENGTH = 160;
+/** How much of a body is read to describe it. */
+const EXCERPT_SOURCE_LENGTH = 20_000;
 /** Google shows at most this much of an Article's headline. */
 const HEADLINE_MAX_LENGTH = 110;
 const SCHEMA_CONTEXT = "https://schema.org";
@@ -443,7 +445,9 @@ export function renderCollectionPage(view: SiteView, collection: PublicCollectio
 export function renderArticlePage(view: SiteView, article: PublicArticle, body: SafeHtml): string {
   const strings = siteStrings(view.language);
   const path = articlePath(article);
-  const description = article.description ?? textExcerpt(body.value, DESCRIPTION_MAX_LENGTH);
+  const description =
+    article.description ??
+    textExcerpt(body.value.slice(0, EXCERPT_SOURCE_LENGTH), DESCRIPTION_MAX_LENGTH);
   return page(view, strings, {
     title: article.title,
     description,
@@ -465,6 +469,11 @@ export function renderArticlePage(view: SiteView, article: PublicArticle, body: 
       <article>
         <h1>${article.title}</h1>
         <div class="hc-prose">${body}</div>
+        ${
+          article.content.length > ARTICLE_MAX_LENGTH
+            ? html`<p>${strings.articleTooLong}</p>`
+            : null
+        }
       </article>
       <section
         class="hc-panel"

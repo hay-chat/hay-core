@@ -11,7 +11,7 @@ import {
   publicContextRecord,
 } from "@server/lib/validation/json-record";
 import { serverToServerProcedure } from "@server/trpc/middleware/auth";
-import { identifierSchema, includeSchema, selectSchema } from "@server/types/list-input";
+import { identifierSchema, selectSchema } from "@server/types/list-input";
 import { createLogger } from "@server/lib/logger";
 import { auditLogService } from "@server/services/audit-log.service";
 
@@ -77,7 +77,6 @@ const customerListInputSchema = z.object({
       to: z.string().datetime().optional(),
     })
     .optional(),
-  include: includeSchema,
   select: selectSchema,
 });
 
@@ -216,7 +215,11 @@ export const customersRouter = t.router({
   delete: scopedProcedure(RESOURCES.CUSTOMERS, ACTIONS.DELETE)
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const deleted = await customerService.deleteCustomer(input.id, ctx.organizationId!);
+      const deleted = await customerService.deleteCustomer(input.id, ctx.organizationId!, {
+        userId: ctx.user?.id,
+        ipAddress: ctx.ipAddress,
+        userAgent: ctx.userAgent,
+      });
 
       if (!deleted) {
         throw new TRPCError({

@@ -31,3 +31,18 @@ export const PROVIDER_TIER_DEFAULTS: Record<ChatProviderId, TierModelMap> = {
   anthropic: DEFAULT_TIER_MAP.anthropic,
   gemini: DEFAULT_TIER_MAP.gemini,
 };
+
+/** Models an organization without its own key may put on a tier: the ones the operator already runs. */
+export const MANAGED_CHAT_MODELS: ReadonlySet<string> = new Set(
+  Object.values(PROVIDER_TIER_DEFAULTS["openai-compatible"]),
+);
+
+/** Tiers for an organization on the managed key: its own choice where allowed, the default otherwise. */
+export function managedTiers(tiers?: Partial<TierModelMap>): TierModelMap {
+  const defaults = PROVIDER_TIER_DEFAULTS["openai-compatible"];
+  const pick = (tier: keyof TierModelMap): string => {
+    const chosen = tiers?.[tier];
+    return chosen && MANAGED_CHAT_MODELS.has(chosen) ? chosen : defaults[tier];
+  };
+  return { hard: pick("hard"), medium: pick("medium"), easy: pick("easy") };
+}

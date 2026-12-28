@@ -4,11 +4,23 @@ import type { FormField, FormSchema, FormResponse } from "./types";
 // size budget has no room for zod. The server and dashboard parse schemas
 // with zod (schema.ts); responses are checked here on every side.
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Longest text accepted for any answer, in characters. */
+export const FORM_ANSWER_MAX_LENGTH = 2000;
+const EMAIL_MAX_LENGTH = 254;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isBlank(value: unknown): boolean {
   return value === undefined || value === null || value === "";
+}
+
+/** One "@" with a name before it and a dotted domain after it, no spaces. */
+function isEmail(value: string): boolean {
+  if (value.length > EMAIL_MAX_LENGTH || /\s/.test(value)) return false;
+  const at = value.indexOf("@");
+  if (at <= 0 || at !== value.lastIndexOf("@")) return false;
+  const domain = value.slice(at + 1);
+  const dot = domain.indexOf(".", 1);
+  return dot !== -1 && dot < domain.length - 1;
 }
 
 /** The error for one field's value, or null when it passes. */
@@ -40,10 +52,13 @@ function fieldError(field: FormField, value: unknown): string | null {
   if (typeof value !== "string") {
     return "Expected string, received " + typeof value;
   }
+  if (value.length > FORM_ANSWER_MAX_LENGTH) {
+    return `String must contain at most ${FORM_ANSWER_MAX_LENGTH} character(s)`;
+  }
 
   switch (field.type) {
     case "email":
-      if (!EMAIL_PATTERN.test(value)) return "Must be a valid email";
+      if (!isEmail(value)) return "Must be a valid email";
       break;
     case "date":
       if (!DATE_PATTERN.test(value)) return "Date must be in YYYY-MM-DD format";
@@ -68,9 +83,6 @@ function fieldError(field: FormField, value: unknown): string | null {
       break;
   }
 
-  if (validation?.pattern && !new RegExp(validation.pattern).test(value)) {
-    return "Invalid";
-  }
   return null;
 }
 

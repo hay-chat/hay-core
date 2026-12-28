@@ -87,7 +87,12 @@ async function applyErasure(erasure: PendingErasure): Promise<void> {
       await privacyService.eraseUser(erasure.subjectId);
       return;
     case "customer":
-      await privacyService.eraseCustomer(erasure.subjectId, erasure.organizationId!);
+      await privacyService.eraseCustomer(
+        erasure.subjectId,
+        erasure.organizationId!,
+        undefined,
+        "erasure_replay",
+      );
       return;
   }
 }

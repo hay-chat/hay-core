@@ -40,6 +40,21 @@ const DEFAULT_MAX_WORKERS_PER_PLUGIN = 10;
  */
 const WORKER_MAX_OLD_SPACE_MB = 1024;
 
+/** Longest line of worker output that is logged; the rest of the line is dropped. */
+const MAX_WORKER_LOG_LINE = 8192;
+
+/**
+ * Split a chunk of worker output into loggable lines. Embedded JSON fields are
+ * redacted before a line is cut, so a cut cannot leave a field value behind.
+ */
+export function workerOutputLines(data: Buffer): string[] {
+  return data
+    .toString()
+    .split("\n")
+    .map((line) => redactEmbeddedJsonFields(line.trim()).slice(0, MAX_WORKER_LOG_LINE))
+    .filter((line) => line !== "");
+}
+
 /**
  * Manifest as persisted in the plugin registry: identical to
  * {@link HayPluginManifest} except `capabilities` is stored as the flat
@@ -134,6 +149,9 @@ export class PluginRunnerService {
     const plugin = await pluginRepo.findOne({ where: { pluginId } });
     if (!plugin) {
       throw new Error(`Plugin not found: ${pluginId}`);
+    }
+    if (plugin.sourceType !== "core" && plugin.organizationId !== orgId) {
+      throw new Error(`Plugin not available for this organization: ${pluginId}`);
     }
 
     // Get plugin instance
@@ -337,13 +355,13 @@ export class PluginRunnerService {
       });
 
       // Log worker output through the redacting logger (string patterns are
-      // redacted by the logger itself; embedded JSON fields here).
+      // redacted by the logger itself; embedded JSON fields per line).
       workerProcess.stdout?.on("data", (data) => {
-        logger.info({ pluginId, orgId }, redactEmbeddedJsonFields(data.toString().trim()));
+        for (const line of workerOutputLines(data)) logger.info({ pluginId, orgId }, line);
       });
 
       workerProcess.stderr?.on("data", (data) => {
-        logger.error({ pluginId, orgId }, redactEmbeddedJsonFields(data.toString().trim()));
+        for (const line of workerOutputLines(data)) logger.error({ pluginId, orgId }, line);
       });
 
       // Handle process exit

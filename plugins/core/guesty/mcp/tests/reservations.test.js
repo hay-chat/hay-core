@@ -93,6 +93,23 @@ describe("the reservation gate", () => {
     }
   });
 
+  it("matches the whole last name or its final word, never a particle", async () => {
+    mockFetch(guestyRoutes({ guest: { ...GUEST, lastName: "da Silva", fullName: "Ana da Silva" } }));
+    const find = (lastName) =>
+      server.call("guesty_find_reservation", { confirmationCode: CODE, lastName });
+    expect((await find("da")).error?.code).toBe("NOT_FOUND");
+    expect((await find("Silva")).isError).toBe(false);
+    expect((await find("da silva")).isError).toBe(false);
+  });
+
+  it("matches a two-letter last name", async () => {
+    mockFetch(guestyRoutes({ guest: { ...GUEST, lastName: "Li", fullName: "Ana Li" } }));
+    const find = (lastName) =>
+      server.call("guesty_find_reservation", { confirmationCode: CODE, lastName });
+    expect((await find("Li")).isError).toBe(false);
+    expect((await find("L")).error?.code).toBe("NOT_FOUND");
+  });
+
   it("finds a code typed in lower case or with a leading #", async () => {
     const { calls } = mockFetch(guestyRoutes());
     const res = await server.call("guesty_find_reservation", { confirmationCode: "#hmabcd1234", lastName: "Lima" });

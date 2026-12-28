@@ -123,17 +123,16 @@ async function publishStatusChange(
     } else {
       // Fallback to direct WebSocket if Redis not available
       const { websocketService } = await import("@server/services/websocket.service");
-      const statusPayload = {
-        type: "conversation_status_changed",
-        payload: {
-          conversationId,
-          status,
-          title,
-          processingPhase,
-        },
-      };
-      websocketService.sendToConversation(conversationId, statusPayload);
-      websocketService.sendToOrganization(organizationId, statusPayload);
+      const type = "conversation_status_changed";
+      // The widget gets only the fields it uses.
+      websocketService.sendToConversation(conversationId, {
+        type,
+        payload: { conversationId, status, processingPhase },
+      });
+      websocketService.sendToOrganization(organizationId, {
+        type,
+        payload: { conversationId, status, title, processingPhase },
+      });
     }
   } catch (error) {
     logger.error({ err: error, organizationId, conversationId }, "Failed to publish status change");

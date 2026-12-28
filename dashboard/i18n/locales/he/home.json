@@ -130,6 +130,7 @@
       "notSpamReengaged": "הוצאה מהספאם. ה-AI של Hay.chat עונה עכשיו.",
       "markSpam": "סימון כספאם",
       "markSpamDone": "סומנה כספאם. ה-AI של Hay.chat לא יענה עליה.",
+      "markSpamChargeKept": "סומנה כספאם. ה-AI של Hay.chat לא יענה עליה. היא כבר חויבה וההחרגות בשירות עצמי לתקופה הזו נוצלו, ולכן היא ממשיכה להיספר עד ש-Hay.chat יבדוק אותה.",
       "actionFailed": "לא הצלחנו לעדכן את השיחה",
       "sources": {
         "detector": "מזהה הספאם",

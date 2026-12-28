@@ -14,7 +14,7 @@
  */
 
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
-const { phoneKey } = require("@hay/plugin-sdk/identity");
+const { digits, phoneKey, samePhone } = require("@hay/plugin-sdk/identity");
 const { gcal } = require("./client");
 const { computeSlots } = require("./slots");
 const {
@@ -33,6 +33,8 @@ const TAG = "hayBooking";
 const TAG_VALUE = "1";
 const EMAIL_KEY = "hayAttendeeEmail";
 const PHONE_KEY = "hayAttendeePhone";
+/** Last digits only: Google matches tags exactly, so this narrows the search. */
+const PHONE_SEARCH_KEY = "hayAttendeePhoneKey";
 
 function norm(value) {
   return String(value ?? "")
@@ -285,7 +287,10 @@ function shapeBooking(event, calendar, customerTimeZone) {
 function bookingTags(email, phone) {
   const tags = { [TAG]: TAG_VALUE, [EMAIL_KEY]: email };
   const key = phone ? phoneKey(phone) : "";
-  if (key.length === 8) tags[PHONE_KEY] = key;
+  if (key.length === 8) {
+    tags[PHONE_KEY] = digits(phone);
+    tags[PHONE_SEARCH_KEY] = key;
+  }
   return tags;
 }
 
@@ -299,9 +304,14 @@ async function findBookings(
   { when = "upcoming", now = new Date() } = {},
 ) {
   const filters = [];
-  if (email) filters.push(`${EMAIL_KEY}=${String(email).trim().toLowerCase()}`);
+  if (email) filters.push({ term: `${EMAIL_KEY}=${String(email).trim().toLowerCase()}` });
   const key = phone ? phoneKey(phone) : "";
-  if (key.length === 8) filters.push(`${PHONE_KEY}=${key}`);
+  if (key.length === 8) {
+    filters.push({
+      term: `${PHONE_SEARCH_KEY}=${key}`,
+      matches: (event) => samePhone(event.extendedProperties?.private?.[PHONE_KEY], phone),
+    });
+  }
   const window =
     when === "past"
       ? {
@@ -312,10 +322,10 @@ async function findBookings(
   const found = new Map();
   await Promise.all(
     calendars.flatMap((calendar) =>
-      filters.map(async (filter) => {
+      filters.map(async ({ term, matches = () => true }) => {
         const res = await gcal("GET", `/calendars/${enc(calendar.ref)}/events`, {
           query: {
-            privateExtendedProperty: [`${TAG}=${TAG_VALUE}`, filter],
+            privateExtendedProperty: [`${TAG}=${TAG_VALUE}`, term],
             singleEvents: true,
             orderBy: "startTime",
             maxResults: 50,
@@ -323,7 +333,7 @@ async function findBookings(
           },
         });
         for (const ev of res?.items || []) {
-          if (isOurs(ev) && ev.status !== "cancelled")
+          if (isOurs(ev) && ev.status !== "cancelled" && matches(ev))
             found.set(`${calendar.ref}\u0000${ev.id}`, { event: ev, calendar });
         }
       }),

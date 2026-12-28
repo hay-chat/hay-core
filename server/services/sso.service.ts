@@ -2,6 +2,7 @@ import * as crypto from "crypto";
 import dns from "dns/promises";
 import { TRPCError } from "@trpc/server";
 import { QueryFailedError } from "typeorm";
+import { revokeApiTokensIfNotAllowed } from "@server/lib/auth/membership-grants";
 import { AppDataSource } from "@server/database/data-source";
 import { runAsSystem, runInOrganization } from "@server/database/organization-context";
 import {
@@ -1071,6 +1072,7 @@ export class SsoService {
       if (connection.roleClaim && membership.role !== "owner" && membership.role !== role) {
         membership.role = role;
         await memberships.save(membership);
+        await revokeApiTokensIfNotAllowed(manager, membership);
       }
 
       if (!identity) {

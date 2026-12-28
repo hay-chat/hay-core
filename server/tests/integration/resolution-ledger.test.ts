@@ -11,6 +11,7 @@ import type { ConversationOutcomeKind } from "../../services/close-classificatio
 import { AnalyticsService } from "../../services/analytics.service";
 import {
   ResolutionLedgerService,
+  SPAM_EXCLUSION_REASON,
   billingPeriodFor,
   exclusionAllowance,
 } from "../../services/resolution-ledger.service";
@@ -95,7 +96,11 @@ describe("resolution ledger and exclusions (D1-5, D1-6)", () => {
     if (AppDataSource.isInitialized) await AppDataSource.destroy();
   });
 
-  it("marking a classified conversation as spam stops billing it; Not spam re-classifies", async () => {
+  const outcomes = () => AppDataSource.getRepository(ConversationOutcome);
+
+  async function conversationWithCloses(
+    ...closes: Array<Partial<ConversationOutcome> & { outcome?: ConversationOutcomeKind }>
+  ) {
     const conversation = await AppDataSource.getRepository(Conversation).save(
       AppDataSource.getRepository(Conversation).create({
         title: "closed",
@@ -104,55 +109,204 @@ describe("resolution ledger and exclusions (D1-5, D1-6)", () => {
         metadata: {},
       }),
     );
-    const [billed] = await seed(1, { conversation_id: conversation.id });
+    const rows: ConversationOutcome[] = [];
+    for (const [i, close] of closes.entries()) {
+      rows.push(
+        ...(await seed(1, {
+          conversation_id: conversation.id,
+          closed_at: new Date(inPeriod.getTime() + i * 1000),
+          ...close,
+        })),
+      );
+    }
+    return { conversationId: conversation.id, rows };
+  }
+
+  const markSpam = (conversationId: string) =>
+    service.markConversationSpam({ organizationId: orgId, conversationId, userId });
+  const clearSpam = (conversationId: string) =>
+    service.clearConversationSpam({ organizationId: orgId, conversationId, userId });
+
+  it("marking a billed conversation as spam uses the exclusion allowance; Not spam bills it again", async () => {
     // A close from two periods back has been billed and is left alone.
     const old = new Date(
       Date.UTC(period.start.getUTCFullYear(), period.start.getUTCMonth() - 2, 5),
     );
-    const [closedPeriod] = await seed(1, { conversation_id: conversation.id, closed_at: old });
+    const {
+      conversationId,
+      rows: [billed, closedPeriod],
+    } = await conversationWithCloses({}, { closed_at: old });
     expect(await billableCount()).toBe(1);
 
-    const marked = await service.markConversationSpam({
-      organizationId: orgId,
-      conversationId: conversation.id,
-      userId,
-    });
-    expect(marked).toBe(1);
+    expect(await markSpam(conversationId)).toEqual({ rewritten: 0, excluded: 1, keptBilled: 0 });
     expect(await billableCount()).toBe(0);
-    const repo = AppDataSource.getRepository(ConversationOutcome);
-    expect(await repo.findOneByOrFail({ id: billed.id })).toMatchObject({
-      outcome: "spam",
-      billable: false,
-      classified_by: "staff",
-    });
-    expect(await repo.findOneByOrFail({ id: closedPeriod.id })).toMatchObject({
+    expect(await outcomes().findOneByOrFail({ id: billed.id })).toMatchObject({
       outcome: "assumed",
       billable: true,
+      exclusion_status: "excluded",
+      exclusion_reason: SPAM_EXCLUSION_REASON,
+      exclusion_requested_by: userId,
+      excluded_at: expect.any(Date),
     });
+    expect(await outcomes().findOneByOrFail({ id: closedPeriod.id })).toMatchObject({
+      outcome: "assumed",
+      billable: true,
+      exclusion_status: null,
+    });
+    expect((await service.getUsage(orgId)).exclusions).toMatchObject({ used: 1, allowance: 1 });
     const audit = await AppDataSource.getRepository(AuditLog).findOneByOrFail({
       organizationId: orgId,
       action: "conversation.spam.marked",
     });
     expect(audit.changes).toMatchObject({
-      outcomes: [{ outcomeId: billed.id, outcome: { from: "assumed", to: "spam" } }],
-    });
-
-    await service.clearConversationSpam({
-      organizationId: orgId,
-      conversationId: conversation.id,
-      userId,
-    });
-    expect(await repo.findOneByOrFail({ id: billed.id })).toMatchObject({
-      classified_at: null,
-      classified_by: "rule",
-      attempts: 0,
+      exclusions: [{ outcomeId: billed.id, status: "excluded" }],
     });
     expect(
       await AppDataSource.getRepository(AuditLog).countBy({
         organizationId: orgId,
-        action: "conversation.spam.cleared",
+        action: "billing.resolution.exclude",
       }),
     ).toBe(1);
+
+    expect(await clearSpam(conversationId)).toBe(1);
+    expect(await billableCount()).toBe(1);
+    expect(await outcomes().findOneByOrFail({ id: billed.id })).toMatchObject({
+      outcome: "assumed",
+      billable: true,
+      exclusion_status: null,
+      exclusion_reason: null,
+      exclusion_requested_by: null,
+      excluded_at: null,
+    });
+    expect((await service.getUsage(orgId)).exclusions).toMatchObject({ used: 0, allowance: 1 });
+    const cleared = await AppDataSource.getRepository(AuditLog).findOneByOrFail({
+      organizationId: orgId,
+      action: "conversation.spam.cleared",
+    });
+    expect(cleared.changes).toMatchObject({ restoredOutcomes: [billed.id] });
+  });
+
+  it("spam marks on billed conversations stop removing charges once the allowance is used", async () => {
+    const conversations = [];
+    for (let i = 0; i < 40; i++) {
+      conversations.push(
+        await conversationWithCloses({ closed_at: new Date(inPeriod.getTime() + i * 1000) }),
+      );
+    }
+    const allowance = exclusionAllowance(40);
+
+    const results = [];
+    for (const { conversationId } of conversations) results.push(await markSpam(conversationId));
+
+    expect(results.filter((r) => r.excluded === 1)).toHaveLength(allowance);
+    expect(results.slice(allowance).every((r) => r.keptBilled === 1 && r.excluded === 0)).toBe(
+      true,
+    );
+    expect(await billableCount()).toBe(40 - allowance);
+    expect(
+      await outcomes().countBy({
+        organization_id: orgId,
+        exclusion_status: "pending_review",
+        exclusion_reason: SPAM_EXCLUSION_REASON,
+        billable: true,
+      }),
+    ).toBe(40 - allowance);
+    const usage = await service.getUsage(orgId);
+    expect(usage.exclusions).toMatchObject({ used: allowance, allowance });
+    expect(usage.breakdown.pendingReview).toBe(40 - allowance);
+
+    // The allowance is shared with the usage page's own exclusions.
+    const [other] = await seed(1);
+    expect(
+      await service.exclude({
+        organizationId: orgId,
+        outcomeId: other.id,
+        userId,
+        reason: "Owner testing",
+      }),
+    ).toMatchObject({ status: "pending_review" });
+
+    // Not spam withdraws a request that was waiting and the charge stays.
+    const kept = conversations[allowance];
+    const billedBefore = await billableCount();
+    expect(await clearSpam(kept.conversationId)).toBe(1);
+    expect(await outcomes().findOneByOrFail({ id: kept.rows[0].id })).toMatchObject({
+      billable: true,
+      exclusion_status: null,
+      excluded_at: null,
+    });
+    expect(await billableCount()).toBe(billedBefore);
+  });
+
+  it("closes that are not billed yet stop billing without using the allowance", async () => {
+    // Use up the allowance first.
+    const [first] = await seed(3);
+    await service.exclude({
+      organizationId: orgId,
+      outcomeId: first.id,
+      userId,
+      reason: "Owner testing",
+    });
+    const {
+      conversationId,
+      rows: [pending, unhappy, reversed],
+    } = await conversationWithCloses(
+      { classified_at: null },
+      { outcome: "unhappy", billable: false, ai_resolved: false },
+      { reversed_at: inPeriod, reversal_reason: "returned" },
+    );
+
+    expect(await markSpam(conversationId)).toEqual({ rewritten: 3, excluded: 0, keptBilled: 0 });
+    for (const row of [pending, unhappy, reversed]) {
+      expect(await outcomes().findOneByOrFail({ id: row.id })).toMatchObject({
+        outcome: "spam",
+        billable: false,
+        classified_by: "staff",
+        exclusion_status: null,
+      });
+    }
+    const audit = await AppDataSource.getRepository(AuditLog).findOneByOrFail({
+      organizationId: orgId,
+      action: "conversation.spam.marked",
+    });
+    expect(audit.changes).toMatchObject({
+      outcomes: expect.arrayContaining([
+        expect.objectContaining({
+          outcomeId: pending.id,
+          outcome: { from: "assumed", to: "spam" },
+        }),
+      ]),
+    });
+
+    // Not spam sends them back to the close classifier, as before.
+    expect(await clearSpam(conversationId)).toBe(3);
+    expect(await outcomes().findOneByOrFail({ id: pending.id })).toMatchObject({
+      classified_at: null,
+      classified_by: "rule",
+      attempts: 0,
+    });
+  });
+
+  it("a spam mark leaves an exclusion the team already asked for as it is", async () => {
+    const {
+      conversationId,
+      rows: [asked],
+    } = await conversationWithCloses({});
+    await service.exclude({
+      organizationId: orgId,
+      outcomeId: asked.id,
+      userId,
+      reason: "Customer came back by email",
+    });
+
+    expect(await markSpam(conversationId)).toEqual({ rewritten: 0, excluded: 0, keptBilled: 0 });
+    expect(await clearSpam(conversationId)).toBe(0);
+    expect(await outcomes().findOneByOrFail({ id: asked.id })).toMatchObject({
+      billable: true,
+      exclusion_status: "excluded",
+      exclusion_reason: "Customer came back by email",
+    });
+    expect((await service.getUsage(orgId)).exclusions).toMatchObject({ used: 1, allowance: 1 });
   });
 
   it("allowance is 5 % of the period, at least one", () => {

@@ -7,7 +7,12 @@
  *   await hay.conversations.addSecrets(conversationId, { auth: "user-token" });
  *   await hay.conversations.addContext(conversationId, { plan: "pro" });
  *   await hay.customers.addContext("ext_user_123", { name: "Alice", plan: "enterprise" });
+ *
+ *   import { signCustomerIdentity } from "@hay-chat/server-sdk";
+ *   const identity = signCustomerIdentity(process.env.HAY_IDENTITY_SECRET, user.id);
  */
+
+import { createHmac } from "node:crypto";
 
 export interface HayConfig {
   apiKey: string;
@@ -121,4 +126,77 @@ export class Hay {
       });
     },
   };
+}
+
+/** The three widget config fields that say who the signed-in customer is. */
+export interface CustomerIdentity {
+  customerExternalId: string;
+  /** Unix seconds. The widget treats the visitor as anonymous after this. */
+  customerExternalIdExpiresAt: number;
+  customerExternalIdSignature: string;
+}
+
+export interface SignCustomerIdentityOptions {
+  /** How long the signature works, in seconds. Default 1 hour, at most 24 hours. */
+  expiresInSeconds?: number;
+}
+
+export const DEFAULT_IDENTITY_LIFETIME_SECONDS = 60 * 60;
+export const MAX_IDENTITY_LIFETIME_SECONDS = 24 * 60 * 60;
+
+/**
+ * Sign a customer id for the webchat widget, on your server. Spread the result
+ * into the widget config for a signed-in customer. The signature expires, so
+ * compute it on every page load (or when the widget asks for a fresh one).
+ *
+ * `identitySecret` is under Channels > Webchat > Install in the dashboard.
+ * Never send it to the browser or put it in an app.
+ */
+export function signCustomerIdentity(
+  identitySecret: string,
+  customerExternalId: string,
+  { expiresInSeconds = DEFAULT_IDENTITY_LIFETIME_SECONDS }: SignCustomerIdentityOptions = {},
+): CustomerIdentity {
+  if (!identitySecret || !customerExternalId) {
+    throw new Error("[Hay SDK] identitySecret and customerExternalId are required");
+  }
+  if (
+    !Number.isInteger(expiresInSeconds) ||
+    expiresInSeconds <= 0 ||
+    expiresInSeconds > MAX_IDENTITY_LIFETIME_SECONDS
+  ) {
+    throw new Error(
+      `[Hay SDK] expiresInSeconds must be a whole number from 1 to ${MAX_IDENTITY_LIFETIME_SECONDS}`,
+    );
+  }
+  const customerExternalIdExpiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  return {
+    customerExternalId,
+    customerExternalIdExpiresAt,
+    customerExternalIdSignature: customerIdentitySignature(
+      identitySecret,
+      customerExternalId,
+      customerExternalIdExpiresAt,
+    ),
+  };
+}
+
+/**
+ * The signature for a given expiry (Unix seconds), for servers that set the
+ * expiry themselves. Most callers want {@link signCustomerIdentity}.
+ *
+ *   key       = HMAC-SHA256(key: "hay-webchat-identity-v2", message: identitySecret)
+ *   signature = hex(HMAC-SHA256(key, `${expiresAt}\n${customerExternalId}`))
+ */
+export function customerIdentitySignature(
+  identitySecret: string,
+  customerExternalId: string,
+  expiresAt: number,
+): string {
+  const key = createHmac("sha256", "hay-webchat-identity-v2")
+    .update(identitySecret, "utf8")
+    .digest();
+  return createHmac("sha256", key)
+    .update(`${expiresAt}\n${customerExternalId}`, "utf8")
+    .digest("hex");
 }

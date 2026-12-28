@@ -26,12 +26,32 @@ const sameEmail = (a, b) =>
 
 const digits = (s) => String(s || "").replace(/\D/g, "");
 
-/** The part of a phone number that survives formatting differences (+55, spaces, area code). */
+/** The last 8 digits of a phone number, for building search queries (not for matching). */
 const phoneKey = (phone) => digits(phone).slice(-8);
 
+/**
+ * A Brazilian mobile as area code + the 8 digits it had before the ninth digit
+ * was added, so both forms give the same value; null for anything else. Country
+ * code 55 is optional, except after a "+", which must be followed by it.
+ */
+const brazilianMobile = (phone) => {
+  const match = /^(55)?([1-9]{2})9?([6-9]\d{7})$/.exec(digits(phone));
+  if (!match) return null;
+  const [, country, area, line] = match;
+  if (!country && String(phone).trim().startsWith("+")) return null;
+  return area + line;
+};
+
+/**
+ * Same number, ignoring formatting. The shorter one (at least 8 digits, e.g.
+ * stored without country or area code) must be the end of the longer one, or
+ * both must be the same Brazilian mobile with and without its ninth digit.
+ */
 const samePhone = (a, b) => {
-  const ka = phoneKey(a);
-  return ka.length === 8 && ka === phoneKey(b);
+  const [short, long] = [digits(a), digits(b)].sort((x, y) => x.length - y.length);
+  if (short.length >= 8 && long.endsWith(short)) return true;
+  const mobile = brazilianMobile(a);
+  return mobile !== null && mobile === brazilianMobile(b);
 };
 
 /**

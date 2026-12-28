@@ -358,7 +358,9 @@ export class DisputeEvidenceService {
     uploadId: string,
   ): Promise<{ buffer: Buffer; mimeType: string } | "other_org" | null> {
     try {
-      const { buffer, upload } = await storageService.download(uploadId);
+      const { buffer, upload } = await storageService.download(uploadId, {
+        requireScanCleared: true,
+      });
       if (upload.organizationId !== organizationId) return "other_org";
       return { buffer, mimeType: upload.mimeType };
     } catch (err) {

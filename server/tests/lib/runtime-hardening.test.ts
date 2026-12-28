@@ -15,7 +15,12 @@ jest.mock("@server/services/rate-limit.service", () => ({
 }));
 
 import { bodyLimitForPath, DEFAULT_BODY_LIMIT, isPublicWidgetPath } from "@server/lib/body-limits";
-import { httpIpRateLimit, trpcRetryAfterMeta } from "@server/lib/http-rate-limit";
+import {
+  httpIpRateLimit,
+  limitsForPath,
+  rejectNonCanonicalTrpcPath,
+  trpcRetryAfterMeta,
+} from "@server/lib/http-rate-limit";
 import { rateLimitKey } from "@server/services/rate-limit.service";
 import { redisRetryDelay } from "@server/services/redis.service";
 
@@ -46,6 +51,69 @@ describe("bodyLimitForPath", () => {
   });
 });
 
+describe("attachment uploads from the public widget", () => {
+  it("gives the larger body limit only to an unbatched upload", () => {
+    for (const path of [
+      "/v1/publicConversations.create,publicConversations.sendAttachment",
+      "/v1/publicConversations.sendAttachment,publicConversations.sendAttachment",
+    ]) {
+      expect(bodyLimitForPath(path)).toBe(DEFAULT_BODY_LIMIT);
+    }
+  });
+
+  it("counts uploads against their own, lower ceiling", () => {
+    expect(limitsForPath("/v1/publicConversations.sendAttachment")).toEqual([
+      expect.objectContaining({ bucket: "public-attachments", max: 60 }),
+    ]);
+  });
+});
+
+describe("limitsForPath", () => {
+  it.each([
+    ["/V1/mcp", "/v1/mcp"],
+    ["/OAuth/callback", "/oauth/callback"],
+    ["/V1/Webchat.getPublicConfig", "/v1/webchat.getPublicConfig"],
+  ])("counts %s like %s", (path, canonical) => {
+    expect(limitsForPath(canonical)).toHaveLength(1);
+    expect(limitsForPath(path)).toEqual(limitsForPath(canonical));
+  });
+});
+
+describe("rejectNonCanonicalTrpcPath", () => {
+  /** As mounted on "/v1": `path` is the rest of `originalUrl`, without the query. */
+  function run(originalUrl: string) {
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+    const next = jest.fn();
+    const path = originalUrl.slice("/v1".length).split("?")[0];
+    rejectNonCanonicalTrpcPath({ originalUrl, path } as never, res as never, next);
+    return { res, next };
+  }
+
+  it.each([
+    "/v1/webchat.getPublicConfig",
+    "/v1/a.b,c.d?batch=1&input=%7B%7D",
+    "/v1/organizations.assistant.uploadAvatar",
+  ])("lets %s through", (url) => {
+    const { res, next } = run(url);
+    expect(next).toHaveBeenCalled();
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "/v1/x/webchat.getPublicConfig",
+    "/v1/%77ebchat.getPublicConfig",
+    "/v1/publicConversations.x%2Cauth.me",
+    "/V1/webchat.getPublicConfig",
+    "/v1/webchat.getPublicConfig/",
+    "/v1/a.b,",
+    "/v1/",
+  ])("answers 404 for %s", (url) => {
+    const { res, next } = run(url);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(next).not.toHaveBeenCalled();
+  });
+});
+
 describe("isPublicWidgetPath", () => {
   it("opens only paths where every procedure is public", () => {
     expect(isPublicWidgetPath("/v1/publicConversations.sendMessage")).toBe(true);
@@ -69,7 +137,7 @@ describe("trpcRetryAfterMeta", () => {
 });
 
 describe("httpIpRateLimit", () => {
-  function run(path: string, method = "POST") {
+  function run(path: string, method = "POST", ip = "203.0.113.7") {
     const res = {
       statusCode: 200,
       headers: {} as Record<string, string>,
@@ -83,9 +151,10 @@ describe("httpIpRateLimit", () => {
       json: jest.fn(),
     };
     const next = jest.fn();
-    return httpIpRateLimit({ path, method, ip: "203.0.113.7" } as never, res as never, next).then(
-      () => ({ res, next }),
-    );
+    return httpIpRateLimit({ path, method, ip } as never, res as never, next).then(() => ({
+      res,
+      next,
+    }));
   }
 
   beforeEach(() => {
@@ -109,6 +178,14 @@ describe("httpIpRateLimit", () => {
     const { next } = await run("/v1/publicConversations.create");
     expect(next).toHaveBeenCalled();
     expect(checkKeyRateLimit.mock.calls[0][0]).toBe("http:public-conversations:ip:203.0.113.7");
+  });
+
+  it("counts IPv6 clients by their /64", async () => {
+    checkKeyRateLimit.mockResolvedValue({ limited: false, resetAt: new Date() });
+    await run("/v1/publicConversations.create", "POST", "2001:db8:1:2:aaaa::1");
+    expect(checkKeyRateLimit.mock.calls[0][0]).toBe(
+      "http:public-conversations:ip:2001:db8:1:2::/64",
+    );
   });
 
   it("counts token-link procedures and OAuth callbacks per client IP", async () => {

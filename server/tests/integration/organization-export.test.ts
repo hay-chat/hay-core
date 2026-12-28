@@ -77,6 +77,7 @@ describe("organization export", () => {
   const referencedUpload = "e0e0e0e0-0000-4000-8000-0000000000b2";
   const missingUpload = "e0e0e0e0-0000-4000-8000-0000000000b3";
   const otherOrgUpload = "e0e0e0e0-0000-4000-8000-0000000000b4";
+  const heldUpload = "e0e0e0e0-0000-4000-8000-0000000000b5";
 
   async function saveUpload(id: string, organizationId: string, name: string, extra = {}) {
     await AppDataSource.getRepository(Upload).save(
@@ -115,7 +116,19 @@ describe("organization export", () => {
     await AppDataSource.runMigrations();
     await cleanup();
     const orgs = AppDataSource.getRepository(Organization);
-    await orgs.save(orgs.create({ id: orgId, name: "Export Org", slug: "export-org-test" }));
+    await orgs.save(
+      orgs.create({
+        id: orgId,
+        name: "Export Org",
+        slug: "export-org-test",
+        settings: {
+          llm: {
+            chat: { provider: "openai-compatible", apiKeyEncrypted: "sealed-value", tiers: {} },
+            embedding: { provider: "openai-compatible", model: "text-embedding-3-small" },
+          },
+        },
+      }),
+    );
     await orgs.save(orgs.create({ id: otherOrgId, name: "Other Org", slug: "export-other-test" }));
 
     for (const [org, name] of [
@@ -158,6 +171,10 @@ describe("organization export", () => {
         });
         await saveUpload(referencedUpload, orgId, "receipt.pdf");
         await saveUpload(missingUpload, orgId, "gone.png", { conversationId: conversation.id });
+        await saveUpload(heldUpload, orgId, "held.pdf", {
+          conversationId: conversation.id,
+          scanStatus: "infected",
+        });
       } else {
         await saveUpload(otherOrgUpload, otherOrgId, "secret.png", {
           conversationId: conversation.id,
@@ -167,6 +184,7 @@ describe("organization export", () => {
     stored.set(linkedUpload, Buffer.from("PHOTO"));
     stored.set(referencedUpload, Buffer.from("PDF!!"));
     stored.set(otherOrgUpload, Buffer.from("NOPE!"));
+    stored.set(heldUpload, Buffer.from("HELD!"));
   });
 
   afterAll(async () => {
@@ -231,7 +249,9 @@ describe("organization export", () => {
       [linkedUpload, true, null],
       [referencedUpload, true, null],
       [missingUpload, false, "file_not_found"],
+      [heldUpload, false, "held_by_virus_scan"],
     ]);
+    expect(listing.some((file) => file.startsWith(`attachments/${heldUpload}`))).toBe(false);
     const messages = execFileSync("unzip", ["-p", zip, "messages.jsonl"]).toString();
     expect(messages).toContain("says Ana");
     expect(messages).not.toContain("Not mine");
@@ -240,6 +260,11 @@ describe("organization export", () => {
     expect(customersCsv).toContain("Ana");
     const org = JSON.parse(execFileSync("unzip", ["-p", zip, "organization.json"]).toString());
     expect(org.name).toBe("Export Org");
+    expect(org.settings.llm.chat).toEqual({
+      provider: "openai-compatible",
+      tiers: {},
+      hasApiKey: true,
+    });
 
     await AppDataSource.getRepository(Job).update(job.id, {
       status: JobStatus.COMPLETED,

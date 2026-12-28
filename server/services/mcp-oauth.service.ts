@@ -18,6 +18,7 @@ import {
   InvalidTargetError,
   InvalidTokenError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
+import { IsNull } from "typeorm";
 import { AppDataSource } from "@server/database/data-source";
 import { runAsSystem } from "@server/database/organization-context";
 import {
@@ -36,7 +37,8 @@ import { getApiUrl, getDashboardUrl } from "@server/config/env";
  * `/v1/oauth/authorize`, and the person approves the connection on the
  * dashboard's consent page for the organization they are working in. The client
  * then trades the code for an access token (1 hour) and a rotating refresh
- * token. Tokens are random strings stored as SHA-256 only, and work on the MCP
+ * token. A connection ends a fixed time after it was approved, however often it
+ * is refreshed; the client then has to be approved again. Tokens are random strings stored as SHA-256 only, and work on the MCP
  * endpoint alone: nothing else in the API accepts them.
  */
 
@@ -49,7 +51,8 @@ export const MCP_OAUTH_PATH = "/v1/oauth";
 export const MCP_CONSENT_PATH = "/connect/mcp";
 
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
-const REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+/** Counted from the grant's `createdAt`, which rotation never changes. */
+const GRANT_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 const CONSENT_TTL_MS = 10 * 60 * 1000;
 const AUTHORIZATION_CODE_TTL_MS = 2 * 60 * 1000;
 const LAST_USED_WRITE_INTERVAL_MS = 60_000;
@@ -92,7 +95,7 @@ function newToken(prefix = ""): string {
   return `${prefix}${crypto.randomBytes(32).toString("base64url")}`;
 }
 
-function sameResource(a: string, b: string): boolean {
+export function sameResource(a: string, b: string): boolean {
   return a.replace(/\/$/, "") === b.replace(/\/$/, "");
 }
 
@@ -149,26 +152,25 @@ const clientsStore: OAuthRegisteredClientsStore = {
       );
     }
 
-    // Every client is public: no secret is issued or kept, PKCE is the proof.
-    const {
-      client_secret: _secret,
-      client_secret_expires_at: _secretExpiry,
-      ...rest
-    } = metadata as OAuthClientInformationFull;
+    // Only known fields of bounded size are kept. Every client is public: no
+    // secret is issued or stored, PKCE is the proof.
+    const clientName = metadata.client_name?.slice(0, 255);
+    const bounded = (uri: string | undefined) =>
+      uri && uri.length <= MAX_URI_LENGTH ? uri : undefined;
     const registration: McpOAuthClientRegistration = {
-      ...rest,
+      client_name: clientName,
+      client_uri: bounded(metadata.client_uri),
+      logo_uri: bounded(metadata.logo_uri),
       redirect_uris: redirectUris,
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
     };
-    delete registration.client_id;
-    delete registration.client_id_issued_at;
 
     const repository = AppDataSource.getRepository(McpOAuthClient);
     const client = await repository.save(
       repository.create({
-        clientName: metadata.client_name?.slice(0, 255) ?? null,
+        clientName: clientName ?? null,
         redirectUris,
         registration,
       }),
@@ -185,22 +187,30 @@ interface IssuedTokens {
   refreshExpiresAt: Date;
 }
 
-function issueTokens(scopes: string[]): IssuedTokens {
+function grantEndsAt(approvedAt: Date): Date {
+  return new Date(approvedAt.getTime() + GRANT_LIFETIME_MS);
+}
+
+/** New tokens for a grant; neither lasts past `endsAt`. */
+function issueTokens(scopes: string[], endsAt: Date): IssuedTokens {
   const accessToken = newToken(ACCESS_TOKEN_PREFIX);
   const refreshToken = newToken(REFRESH_TOKEN_PREFIX);
   const now = Date.now();
+  const accessExpiresAt = new Date(
+    Math.min(now + ACCESS_TOKEN_TTL_SECONDS * 1000, endsAt.getTime()),
+  );
   return {
     tokens: {
       access_token: accessToken,
       token_type: "Bearer",
-      expires_in: ACCESS_TOKEN_TTL_SECONDS,
+      expires_in: Math.floor((accessExpiresAt.getTime() - now) / 1000),
       refresh_token: refreshToken,
       scope: scopes.join(" "),
     },
     accessTokenHash: sha256(accessToken),
-    accessExpiresAt: new Date(now + ACCESS_TOKEN_TTL_SECONDS * 1000),
+    accessExpiresAt,
     refreshTokenHash: sha256(refreshToken),
-    refreshExpiresAt: new Date(now + REFRESH_TOKEN_TTL_MS),
+    refreshExpiresAt: endsAt,
   };
 }
 
@@ -324,12 +334,14 @@ export const mcpOAuthProvider: OAuthServerProvider = {
     });
     if (!user?.isActive) throw new InvalidGrantError("Invalid or expired authorization code");
 
-    const issued = issueTokens(authorization.scopes);
+    const approvedAt = new Date();
+    const issued = issueTokens(authorization.scopes, grantEndsAt(approvedAt));
     const organizationId = authorization.organization_id;
     await runAsSystem("mcp oauth grant created from an authorization code", () => {
       const repository = AppDataSource.getRepository(McpOAuthGrant);
       return repository.save(
         repository.create({
+          createdAt: approvedAt,
           organizationId,
           userId: user.id,
           clientId: client.client_id,
@@ -370,7 +382,13 @@ export const mcpOAuthProvider: OAuthServerProvider = {
         throw new InvalidGrantError("Invalid refresh token");
       }
 
-      const issued = issueTokens(grant.scopes);
+      const endsAt = grantEndsAt(grant.createdAt);
+      if (endsAt.getTime() <= Date.now()) {
+        await repository.update({ id: grant.id, revokedAt: IsNull() }, { revokedAt: new Date() });
+        throw new InvalidGrantError("This connection has expired; approve it again");
+      }
+
+      const issued = issueTokens(grant.scopes, endsAt);
       // The old hash is in the WHERE, so of two concurrent refreshes only one rotates.
       const rotated = await repository
         .createQueryBuilder()
@@ -402,7 +420,10 @@ export const mcpOAuthProvider: OAuthServerProvider = {
         relations: { client: true },
       });
       if (!grant || grant.revokedAt) throw new InvalidTokenError("Invalid access token");
-      if (grant.accessExpiresAt.getTime() <= Date.now()) {
+      if (
+        grant.accessExpiresAt.getTime() <= Date.now() ||
+        grantEndsAt(grant.createdAt).getTime() <= Date.now()
+      ) {
         throw new InvalidTokenError("Access token has expired");
       }
 
@@ -573,6 +594,9 @@ export async function listConnections(
       organizationId,
     })
     .andWhere("grant.revoked_at IS NULL AND grant.refresh_expires_at > now()")
+    .andWhere("grant.created_at > :oldestLive", {
+      oldestLive: new Date(Date.now() - GRANT_LIFETIME_MS),
+    })
     .orderBy("grant.created_at", "DESC")
     .getMany();
   return grants.map((grant) => ({

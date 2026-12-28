@@ -21,6 +21,7 @@ import { fetchPublicFile } from "@server/utils/fetch-public-file";
 import { recheckAiReply } from "@server/orchestrator/reply-guard";
 import { CONVERSATION_MEDIA_FOLDER, storageService } from "@server/services/storage.service";
 import { cleanFilename } from "@server/services/webchat/widget-attachments";
+import { isPageToolResult } from "@server/services/webchat/page-tools.service";
 import type { CoreToolDefinition } from "./index";
 import { CORE_WRITE_RISK } from "../tool-risk";
 
@@ -39,7 +40,7 @@ const DOWNLOAD_TIMEOUT_MS = 15_000;
 
 type SendResult = { sent: true; name: string; type: string } | { sent: false; error: string };
 
-/** True when `url` appears in a tool result of this conversation. */
+/** True when `url` appears in a tool result of this conversation (not one from the visitor's page). */
 function cameFromToolResult(
   messages: Awaited<ReturnType<Conversation["getMessages"]>>,
   url: string,
@@ -47,6 +48,7 @@ function cameFromToolResult(
   return messages.some(
     (message) =>
       message.type === MessageType.TOOL &&
+      !isPageToolResult(message) &&
       JSON.stringify(message.metadata?.toolOutput ?? null).includes(
         JSON.stringify(url).slice(1, -1),
       ),

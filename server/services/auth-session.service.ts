@@ -15,6 +15,7 @@ import {
   LessThan,
   MoreThan,
   Not,
+  In,
   QueryFailedError,
   type EntityManager,
   type Repository,
@@ -273,29 +274,65 @@ export class AuthSessionService {
     return session.userId;
   }
 
-  /** The user's sessions still able to refresh, most recently used first. */
-  async listActive(userId: string): Promise<Session[]> {
+  /** The session, if it is this user's and neither revoked nor past its end. */
+  async findLive(sessionId: string, userId: string): Promise<Session | null> {
+    const now = Date.now();
+    const session = await AppDataSource.getRepository(Session).findOne({
+      where: { id: sessionId, userId, revokedAt: IsNull(), expiresAt: MoreThan(new Date(now)) },
+    });
+    return session && session.createdAt.getTime() + SESSION_ABSOLUTE_LIFETIME_MS > now
+      ? session
+      : null;
+  }
+
+  /**
+   * The user's sessions still able to refresh, most recently used first.
+   * With `ssoOrganizationId` (the caller signed in through that organization's
+   * single sign-on), only that organization's sessions; the same applies to the
+   * two revoke methods below.
+   */
+  async listActive(userId: string, ssoOrganizationId?: string): Promise<Session[]> {
     const now = Date.now();
     const sessions = await AppDataSource.getRepository(Session).find({
       where: { userId, revokedAt: IsNull(), expiresAt: MoreThan(new Date(now)) },
       order: { lastActivity: "DESC" },
     });
-    return sessions.filter((s) => s.createdAt.getTime() + SESSION_ABSOLUTE_LIFETIME_MS > now);
+    return sessions.filter(
+      (s) =>
+        s.createdAt.getTime() + SESSION_ABSOLUTE_LIFETIME_MS > now &&
+        (!ssoOrganizationId || ssoOrganizationOf(s) === ssoOrganizationId),
+    );
   }
 
   /** End one of the user's sessions. Returns false when the user has no such session. */
-  async revokeForUser(userId: string, sessionId: string): Promise<boolean> {
+  async revokeForUser(
+    userId: string,
+    sessionId: string,
+    ssoOrganizationId?: string,
+  ): Promise<boolean> {
     const repo = AppDataSource.getRepository(Session);
     const session = await repo.findOne({ where: { id: sessionId, userId } });
     if (!session) return false;
+    if (ssoOrganizationId && ssoOrganizationOf(session) !== ssoOrganizationId) return false;
     if (!session.revokedAt) await this.markRevoked(repo, session, "user_revoked", new Date());
     return true;
   }
 
   /** End every session of the user except `keepSessionId`. Returns how many ended. */
-  async revokeOthers(userId: string, keepSessionId: string): Promise<number> {
+  async revokeOthers(
+    userId: string,
+    keepSessionId: string,
+    ssoOrganizationId?: string,
+  ): Promise<number> {
+    let id = Not(keepSessionId);
+    if (ssoOrganizationId) {
+      const scoped = await this.listActive(userId, ssoOrganizationId);
+      const others = scoped.map((s) => s.id).filter((sessionId) => sessionId !== keepSessionId);
+      if (others.length === 0) return 0;
+      id = In(others);
+    }
     const result = await AppDataSource.getRepository(Session).update(
-      { userId, revokedAt: IsNull(), id: Not(keepSessionId) },
+      { userId, revokedAt: IsNull(), id },
       { revokedAt: new Date(), revokedReason: "user_revoked" },
     );
     return result.affected ?? 0;

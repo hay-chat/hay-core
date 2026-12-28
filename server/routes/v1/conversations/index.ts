@@ -24,6 +24,10 @@ import { createListProcedure } from "@server/trpc/procedures/list";
 import { ConversationRepository } from "@server/repositories/conversation.repository";
 import { messageApprovalService } from "../../../services/message-approval.service";
 import { createLogger } from "@server/lib/logger";
+import {
+  assertOrgWithinBudget,
+  LlmBudgetExceededError,
+} from "@server/services/llm/org-usage-budget";
 import { agentAvatarUrl, agentFirstName } from "../../../services/webchat/public-message";
 import { announceAgentRead } from "../../../services/widget-events.service";
 import { decodeBase64 } from "../../../services/webchat/widget-attachments";
@@ -312,13 +316,20 @@ export const conversationsRouter = t.router({
       return listSpam(ctx.organizationId!, input?.limit ?? 100);
     }),
 
-  /** Flag a conversation as spam: never billed, held from the AI. */
+  /**
+   * Flag a conversation as spam: held from the AI and not billed. `chargeKept`
+   * says a resolution that was already billed stays billed (allowance used up).
+   */
   markSpam: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.UPDATE)
     .input(z.object({ conversationId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const { markSpam } = await import("@server/services/spam/spam-review.service");
-      await markSpam(ctx.organizationId!, input.conversationId, ctx.user!.id);
-      return { success: true };
+      const { chargeKept } = await markSpam(
+        ctx.organizationId!,
+        input.conversationId,
+        ctx.user!.id,
+      );
+      return { success: true, chargeKept };
     }),
 
   /** Clear a spam flag; the AI answers again if the shopper is still waiting. */
@@ -594,7 +605,14 @@ export const conversationsRouter = t.router({
         .where("conversation.organization_id = :organizationId", { organizationId })
         .andWhere("conversation.deleted_at IS NULL")
         .andWhere("conversation.id IN (:...ids)", { ids })
-        .leftJoinAndSelect("conversation.assignedUser", "assignedUser")
+        .leftJoin("conversation.assignedUser", "assignedUser")
+        .addSelect([
+          "assignedUser.id",
+          "assignedUser.firstName",
+          "assignedUser.lastName",
+          "assignedUser.email",
+          "assignedUser.avatarUrl",
+        ])
         .leftJoinAndSelect("conversation.customer", "customer")
         .leftJoinAndSelect("conversation.messages", "messages")
         .orderBy("conversation.updated_at", "DESC")
@@ -704,6 +722,27 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Only the assigned person or an admin may change the status of a taken-over conversation.
+      if (input.data.status !== undefined) {
+        const current = await conversationRepository.findByIdAndOrganization(
+          input.id,
+          ctx.organizationId!,
+        );
+        if (!current) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+        }
+        if (
+          current.status === "human-took-over" &&
+          current.assigned_user_id !== ctx.user!.id &&
+          !ctx.user!.hasScope("*", "*")
+        ) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "This conversation is assigned to someone else",
+          });
+        }
+      }
+
       const conversation = await conversationService.updateConversation(
         input.id,
         ctx.organizationId!,
@@ -787,6 +826,7 @@ export const conversationsRouter = t.router({
    * limits the work to those messages (e.g. new arrivals).
    */
   translateMessages: scopedProcedure(RESOURCES.MESSAGES, ACTIONS.READ)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         conversationId: z.string().uuid(),
@@ -817,6 +857,8 @@ export const conversationsRouter = t.router({
 
       let translated = new Map<string, TranslatedText>();
       if (untranslated.length) {
+        // Stored translations cost nothing; only new ones count against the budget.
+        await assertOrgWithinBudget(conversation.organization_id);
         try {
           translated = await translationService.translateTexts({
             organizationId: conversation.organization_id,
@@ -848,8 +890,10 @@ export const conversationsRouter = t.router({
         // conversation, so the newest customer message sets its language here.
         const newestCustomer = untranslated.filter((m) => m.type === MessageType.CUSTOMER).pop();
         const detected = newestCustomer && translated.get(newestCustomer.id)?.sourceLanguage;
+        // Changing the conversation takes more than the right to read it.
         if (
           newestCustomer &&
+          ctx.user!.hasScope(RESOURCES.MESSAGES, ACTIONS.CREATE) &&
           shouldAdoptLanguage(newestCustomer.content, detected, conversation.language)
         ) {
           try {
@@ -881,6 +925,7 @@ export const conversationsRouter = t.router({
    * reader's language, translated in one batch and cached per conversation.
    */
   translateTexts: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.READ)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         conversationIds: z.array(z.string().uuid()).min(1).max(100),
@@ -897,6 +942,7 @@ export const conversationsRouter = t.router({
           fields: [...new Set(input.fields)],
         });
       } catch (error) {
+        if (error instanceof LlmBudgetExceededError) throw error;
         logger.error(
           { err: error, language: input.language },
           "Conversation title/summary translation failed",
@@ -1537,6 +1583,8 @@ export const conversationsRouter = t.router({
   /**
    * Set or remove legal hold on a conversation
    * Conversations with legal hold are exempt from automatic data retention anonymization
+   * Anyone who can manage conversations may apply a hold; only a signed-in
+   * admin or owner may remove one.
    */
   setLegalHold: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.MANAGE)
     .input(
@@ -1546,6 +1594,16 @@ export const conversationsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (!input.legalHold) {
+        const role = ctx.user?.getRole();
+        if (ctx.user?.authMethod !== "jwt" || (role !== "admin" && role !== "owner")) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only an organization admin or owner can remove a legal hold",
+          });
+        }
+      }
+
       const { dataRetentionService } = await import("../../../services/data-retention.service");
 
       const conversation = await dataRetentionService.setLegalHold(
@@ -1560,6 +1618,15 @@ export const conversationsRouter = t.router({
           message: "Conversation not found",
         });
       }
+      await auditLogService.record({
+        userId: ctx.user?.id,
+        organizationId: ctx.organizationId,
+        action: "conversation.legal_hold",
+        resource: "conversation",
+        changes: { conversationId: input.conversationId, legalHold: input.legalHold },
+        ipAddress: ctx.ipAddress,
+        userAgent: ctx.userAgent,
+      });
 
       return {
         success: true,

@@ -250,7 +250,8 @@ export const privacyRouter = t.router({
 
   /**
    * Get status of a privacy request
-   * Returns current status and job information
+   * Returns the current status
+   * Rate limited: 60 lookups per hour per IP
    */
   getStatus: publicProcedure
     .input(
@@ -258,8 +259,23 @@ export const privacyRouter = t.router({
         requestId: z.string().uuid("Invalid request ID"),
       }),
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       try {
+        const rateLimitResult = await rateLimitService.checkIpRateLimit(
+          ctx.ipAddress || "unknown",
+          60, // max 60 lookups
+          3600, // per hour
+          { scope: "privacy-status" },
+        );
+
+        if (rateLimitResult.limited) {
+          const timeRemaining = formatTimeRemaining(rateLimitResult.resetAt);
+          throw new TRPCError({
+            code: "TOO_MANY_REQUESTS",
+            message: `Too many status checks. Please try again in ${timeRemaining}.`,
+          });
+        }
+
         const status = await privacyService.getStatus(input.requestId);
 
         return {

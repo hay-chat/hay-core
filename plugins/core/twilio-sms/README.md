@@ -22,11 +22,11 @@ Docs used (checked 2026-12):
 
 ## Configuration
 
-| Field | Notes |
-| --- | --- |
-| `accountSid` | `AC` + 32 hex |
-| `authToken` | encrypted; always required, it is the HMAC key of every webhook |
-| `sender` | E.164 number (typed leniently, normalised) or Messaging Service SID `MG…` |
+| Field                        | Notes                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| `accountSid`                 | `AC` + 32 hex                                                                  |
+| `authToken`                  | encrypted; always required, it is the HMAC key of every webhook                |
+| `sender`                     | E.164 number (typed leniently, normalised) or Messaging Service SID `MG…`      |
 | `apiKeySid` / `apiKeySecret` | advanced, optional pair; when set, REST calls use the key instead of the token |
 
 `onValidateAuth` checks the token with `GET /Accounts/{sid}.json` (account must be
@@ -62,8 +62,9 @@ The URL is core's per-org proxy route:
    the number; opt-in (START, UNSTOP, YES) removes it; HELP/INFO is left to Twilio.
    None is forwarded. Messages from an opted-out number are dropped.
 4. `messages.receive` with `from: sms:<E.164>`, `metadata.mid = MessageSid`
-   (core dedupes) and `metadata.phone = From` (the verified identity core hands to
-   tools). MMS media become a line such as `[Customer sent a photo]`.
+   (core dedupes), `metadata.phone = null` and `metadata.smsFrom = From`. A sender
+   number can be spoofed, so it is not handed to tools as a verified identity.
+   MMS media become a line such as `[Customer sent a photo]`.
    Core failure or no answer from core within 12 s → 500 (Twilio logs 11200).
 
 ## Opt-out list
@@ -83,20 +84,20 @@ characters count 2; UCS-2: 70/67 code units), at paragraph, line, sentence, then
 word boundaries; each part is measured on its own. Parts are separate Twilio
 messages, 1 s apart. Each call times out after 10 s; a delivery stops after 22 s.
 
-| Twilio answer | `/deliver` reply | Core |
-| --- | --- | --- |
-| sent | 200 `{ success: true, providerMessageId: <last SM sid> }` | done |
-| number on the opt-out list, or 21610 | 200 `recipient_opted_out` | no retry |
-| opt-out list unreadable (nothing sent) | 503 `opt_out_check_failed` | retries |
-| no state API, so no opt-out list (nothing sent) | 500 `opt_out_list_unavailable` | no retry |
-| 429 on the first part, `Retry-After` ≤ 5 s (default 1 s) | waited out here | — |
-| 429 on the first part, longer | 429 `rate_limited` + `Retry-After` | retries |
-| connection refused / DNS failure, nothing sent | 503 `twilio_unreachable` | retries |
-| 5xx, timeout, dropped connection | 500 `delivery_unconfirmed` | no retry (may have been queued) |
-| 401 / 20003 | 200 `credentials_invalid` | no retry |
-| other 4xx | 200 `twilio_<code>` (e.g. `twilio_21211`) | no retry |
-| failure after some parts went out | 200 `partial_delivery` | no retry |
-| bad `to` (not `sms:+E.164`) | 400 `invalid_recipient` | no retry |
+| Twilio answer                                            | `/deliver` reply                                          | Core                            |
+| -------------------------------------------------------- | --------------------------------------------------------- | ------------------------------- |
+| sent                                                     | 200 `{ success: true, providerMessageId: <last SM sid> }` | done                            |
+| number on the opt-out list, or 21610                     | 200 `recipient_opted_out`                                 | no retry                        |
+| opt-out list unreadable (nothing sent)                   | 503 `opt_out_check_failed`                                | retries                         |
+| no state API, so no opt-out list (nothing sent)          | 500 `opt_out_list_unavailable`                            | no retry                        |
+| 429 on the first part, `Retry-After` ≤ 5 s (default 1 s) | waited out here                                           | —                               |
+| 429 on the first part, longer                            | 429 `rate_limited` + `Retry-After`                        | retries                         |
+| connection refused / DNS failure, nothing sent           | 503 `twilio_unreachable`                                  | retries                         |
+| 5xx, timeout, dropped connection                         | 500 `delivery_unconfirmed`                                | no retry (may have been queued) |
+| 401 / 20003                                              | 200 `credentials_invalid`                                 | no retry                        |
+| other 4xx                                                | 200 `twilio_<code>` (e.g. `twilio_21211`)                 | no retry                        |
+| failure after some parts went out                        | 200 `partial_delivery`                                    | no retry                        |
+| bad `to` (not `sms:+E.164`)                              | 400 `invalid_recipient`                                   | no retry                        |
 
 ## Limits
 

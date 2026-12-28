@@ -104,6 +104,18 @@ export interface PendingExclusion {
   exclusionRequestedBy: string | null;
 }
 
+/** The exclusion reason recorded when staff mark an already billed conversation as spam. */
+export const SPAM_EXCLUSION_REASON = "Marked as spam by staff";
+
+export interface SpamMarkResult {
+  /** Closes not billed yet, rewritten to spam so they never bill. */
+  rewritten: number;
+  /** Billed resolutions excluded within the period's allowance. */
+  excluded: number;
+  /** Billed resolutions that stay billed, waiting for Hay.chat's review. */
+  keptBilled: number;
+}
+
 export interface ExclusionResult {
   status: ResolutionExclusionStatus;
   used: number;
@@ -241,6 +253,66 @@ async function periodCounts(
     })
     .getRawOne<{ base: string; excluded: string }>();
   return { base: Number(raw?.base ?? 0), excluded: Number(raw?.excluded ?? 0) };
+}
+
+/** One exclusion request at a time per organization, so two cannot take the last slot. */
+async function lockExclusions(manager: EntityManager, organizationId: string): Promise<void> {
+  await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+    `resolution-exclusion:${organizationId}`,
+  ]);
+}
+
+/**
+ * Record an exclusion request for a billed row: excluded at once within the
+ * period's self-serve allowance, otherwise kept billed for Hay.chat to review.
+ * The caller holds `lockExclusions` and has checked the row can be excluded.
+ */
+async function requestExclusion(
+  manager: EntityManager,
+  row: ConversationOutcome,
+  rowPeriod: UsagePeriod,
+  request: { userId: string; reason: string; now: Date },
+): Promise<ExclusionResult> {
+  const counts = await periodCounts(manager, row.organization_id, rowPeriod);
+  const allowance = exclusionAllowance(counts.base);
+  const instant = counts.excluded < allowance;
+  const status: ResolutionExclusionStatus = instant ? "excluded" : "pending_review";
+
+  await manager.getRepository(ConversationOutcome).update(
+    { id: row.id },
+    {
+      exclusion_status: status,
+      exclusion_reason: request.reason,
+      exclusion_requested_by: request.userId,
+      exclusion_requested_at: request.now,
+      excluded_at: instant ? request.now : null,
+    },
+  );
+
+  await manager.getRepository(AuditLog).save(
+    AuditLog.createLog({
+      userId: request.userId,
+      organizationId: row.organization_id,
+      action: instant
+        ? "billing.resolution.exclude"
+        : "billing.resolution.exclusion_review_requested",
+      resource: "conversation_outcome",
+      changes: { exclusion_status: { from: null, to: status } },
+      metadata: {
+        outcomeId: row.id,
+        conversationId: row.conversation_id,
+        closedAt: row.closed_at.toISOString(),
+        periodStart: rowPeriod.start.toISOString(),
+        periodEnd: rowPeriod.end.toISOString(),
+        reason: request.reason,
+        used: counts.excluded + (instant ? 1 : 0),
+        allowance,
+      },
+      status: "success",
+    }),
+  );
+
+  return { status, used: counts.excluded + (instant ? 1 : 0), allowance };
 }
 
 export class ResolutionLedgerService {
@@ -426,9 +498,7 @@ export class ResolutionLedgerService {
     }
 
     return AppDataSource.transaction(async (manager) => {
-      await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-        `resolution-exclusion:${input.organizationId}`,
-      ]);
+      await lockExclusions(manager, input.organizationId);
 
       const row = await manager
         .getRepository(ConversationOutcome)
@@ -461,46 +531,7 @@ export class ResolutionLedgerService {
         });
       }
 
-      const counts = await periodCounts(manager, input.organizationId, rowPeriod);
-      const allowance = exclusionAllowance(counts.base);
-      const instant = counts.excluded < allowance;
-      const status: ResolutionExclusionStatus = instant ? "excluded" : "pending_review";
-
-      await manager.getRepository(ConversationOutcome).update(
-        { id: row.id },
-        {
-          exclusion_status: status,
-          exclusion_reason: reason,
-          exclusion_requested_by: input.userId,
-          exclusion_requested_at: now,
-          excluded_at: instant ? now : null,
-        },
-      );
-
-      await manager.getRepository(AuditLog).save(
-        AuditLog.createLog({
-          userId: input.userId,
-          organizationId: input.organizationId,
-          action: instant
-            ? "billing.resolution.exclude"
-            : "billing.resolution.exclusion_review_requested",
-          resource: "conversation_outcome",
-          changes: { exclusion_status: { from: null, to: status } },
-          metadata: {
-            outcomeId: row.id,
-            conversationId: row.conversation_id,
-            closedAt: row.closed_at.toISOString(),
-            periodStart: rowPeriod.start.toISOString(),
-            periodEnd: rowPeriod.end.toISOString(),
-            reason,
-            used: counts.excluded + (instant ? 1 : 0),
-            allowance,
-          },
-          status: "success",
-        }),
-      );
-
-      return { status, used: counts.excluded + (instant ? 1 : 0), allowance };
+      return requestExclusion(manager, row, rowPeriod, { userId: input.userId, reason, now });
     });
   }
 
@@ -650,19 +681,58 @@ export class ResolutionLedgerService {
   }
 
   /**
-   * Staff marked a conversation as spam: its closes stop billing. Only closes
-   * from periods that can still be excluded are rewritten; older periods have
-   * been billed. A pending close is settled here too, so the classifier never
-   * bills it afterwards. Audited in the same transaction.
+   * Staff marked a conversation as spam. Closes that are not billed yet
+   * (pending classification, a non-billable outcome, reversed) become spam and
+   * never bill. A resolution that is already billed goes through the same
+   * exclusion allowance as `exclude`: within it the charge is removed, beyond
+   * it the row stays billed and waits for Hay.chat's review. Only closes from
+   * periods that can still be excluded are touched; older periods have been
+   * billed. Audited in the same transaction.
    */
   async markConversationSpam(input: {
     organizationId: string;
     conversationId: string;
     userId: string;
     now?: Date;
-  }): Promise<number> {
+  }): Promise<SpamMarkResult> {
     const now = input.now ?? new Date();
     return AppDataSource.transaction(async (manager) => {
+      await lockExclusions(manager, input.organizationId);
+      const anchor = await loadPeriodAnchor(manager, input.organizationId);
+      const since = correctableSince(anchor, now);
+
+      const billed = await manager
+        .getRepository(ConversationOutcome)
+        .createQueryBuilder("o")
+        .setLock("pessimistic_write")
+        .where("o.organization_id = :organizationId AND o.conversation_id = :conversationId", {
+          organizationId: input.organizationId,
+          conversationId: input.conversationId,
+        })
+        .andWhere("o.billable = true AND o.reversed_at IS NULL AND o.classified_at IS NOT NULL")
+        .andWhere("o.closed_at >= :since", { since })
+        .orderBy("o.closed_at", "ASC")
+        .getMany();
+
+      const exclusions: Array<{ outcomeId: string; status: ResolutionExclusionStatus }> = [];
+      for (const row of billed) {
+        // An exclusion the team already asked for keeps its own decision.
+        if (row.exclusion_status) {
+          if (row.exclusion_status === "pending_review") {
+            exclusions.push({ outcomeId: row.id, status: row.exclusion_status });
+          }
+          continue;
+        }
+        const rowPeriod = excludablePeriodOf(anchor, row.closed_at, now);
+        if (!rowPeriod) continue;
+        const { status } = await requestExclusion(manager, row, rowPeriod, {
+          userId: input.userId,
+          reason: SPAM_EXCLUSION_REASON,
+          now,
+        });
+        exclusions.push({ outcomeId: row.id, status });
+      }
+
       const [rows]: [Array<{ id: string; outcome: string; billable: boolean }>, number] =
         await manager.query(
           `UPDATE conversation_outcomes o
@@ -679,13 +749,9 @@ export class ResolutionLedgerService {
              AND o.conversation_id = $2
              AND o.outcome NOT IN ('spam', 'test')
              AND o.closed_at >= $3
+             AND NOT (o.billable = true AND o.reversed_at IS NULL AND o.classified_at IS NOT NULL)
            RETURNING o.id, before.outcome, before.billable`,
-          [
-            input.organizationId,
-            input.conversationId,
-            correctableSince(await loadPeriodAnchor(manager, input.organizationId), now),
-            now,
-          ],
+          [input.organizationId, input.conversationId, since, now],
         );
       await manager.getRepository(AuditLog).save(
         AuditLog.createLog({
@@ -699,12 +765,17 @@ export class ResolutionLedgerService {
               outcome: { from: row.outcome, to: "spam" },
               billable: { from: row.billable, to: false },
             })),
+            exclusions,
           },
           metadata: { conversationId: input.conversationId },
           status: "success",
         }),
       );
-      return rows.length;
+      return {
+        rewritten: rows.length,
+        excluded: exclusions.filter((e) => e.status === "excluded").length,
+        keptBilled: exclusions.filter((e) => e.status === "pending_review").length,
+      };
     });
   }
 
@@ -713,6 +784,8 @@ export class ResolutionLedgerService {
    * decides their outcome afresh. That covers spam from the flag (the
    * detector, a staff mark) and spam the LLM found at close: the classifier
    * no longer accepts a spam verdict once staff cleared the conversation.
+   * An exclusion the spam mark made (or asked Hay.chat for) is withdrawn, so
+   * that resolution bills again; one Hay.chat already decided stays decided.
    * Same period limit as marking. Audited in the same transaction.
    */
   async clearConversationSpam(input: {
@@ -723,6 +796,24 @@ export class ResolutionLedgerService {
   }): Promise<number> {
     const now = input.now ?? new Date();
     return AppDataSource.transaction(async (manager) => {
+      const since = correctableSince(await loadPeriodAnchor(manager, input.organizationId), now);
+      const [restored]: [Array<{ id: string }>, number] = await manager.query(
+        `UPDATE conversation_outcomes
+         SET exclusion_status = NULL,
+             exclusion_reason = NULL,
+             exclusion_requested_by = NULL,
+             exclusion_requested_at = NULL,
+             excluded_at = NULL,
+             updated_at = now()
+         WHERE organization_id = $1
+           AND conversation_id = $2
+           AND exclusion_reason = $4
+           AND exclusion_status IN ('excluded', 'pending_review')
+           AND exclusion_reviewed_at IS NULL
+           AND closed_at >= $3
+         RETURNING id`,
+        [input.organizationId, input.conversationId, since, SPAM_EXCLUSION_REASON],
+      );
       const [rows]: [Array<{ id: string }>, number] = await manager.query(
         `UPDATE conversation_outcomes
          SET classified_at = NULL,
@@ -737,11 +828,7 @@ export class ResolutionLedgerService {
            AND classified_by IN ('rule', 'staff', 'llm')
            AND closed_at >= $3
          RETURNING id`,
-        [
-          input.organizationId,
-          input.conversationId,
-          correctableSince(await loadPeriodAnchor(manager, input.organizationId), now),
-        ],
+        [input.organizationId, input.conversationId, since],
       );
       await manager.getRepository(AuditLog).save(
         AuditLog.createLog({
@@ -749,12 +836,15 @@ export class ResolutionLedgerService {
           organizationId: input.organizationId,
           action: "conversation.spam.cleared",
           resource: "conversation",
-          changes: { reclassifyOutcomes: rows.map((row) => row.id) },
+          changes: {
+            reclassifyOutcomes: rows.map((row) => row.id),
+            restoredOutcomes: restored.map((row) => row.id),
+          },
           metadata: { conversationId: input.conversationId },
           status: "success",
         }),
       );
-      return rows.length;
+      return rows.length + restored.length;
     });
   }
 

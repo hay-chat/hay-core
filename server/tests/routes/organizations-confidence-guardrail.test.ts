@@ -11,10 +11,12 @@ jest.mock("@server/lib/logger", () => ({ createLogger: () => mockLogger }));
 
 const mockFindOne = jest.fn<(id: string) => Promise<unknown>>();
 const mockUpdate = jest.fn<(id: string, data: unknown) => Promise<unknown>>();
+const mockPatch = jest.fn<(id: string, patch: unknown) => Promise<void>>();
 jest.mock("@server/services/organization.service", () => ({
   organizationService: {
     findOne: (id: string) => mockFindOne(id),
     update: (id: string, data: unknown) => mockUpdate(id, data),
+    patchSettings: (id: string, patch: unknown) => mockPatch(id, patch),
   },
 }));
 jest.mock("@server/services/llm/llm-provider.factory", () => ({
@@ -52,7 +54,7 @@ describe("organizations.updateSettings confidence guardrail", () => {
         confidenceGuardrail: { enableEscalation: false, confirmSwitchOff: "SWITCH OFF ESCALATION" },
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it("refuses an admin lowering the threshold", async () => {
@@ -65,21 +67,21 @@ describe("organizations.updateSettings confidence guardrail", () => {
     await expect(
       callerAs("owner").updateSettings({ confidenceGuardrail: { enableEscalation: false } }),
     ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it("lets the owner switch escalation off with the confirmation, without storing it", async () => {
     await callerAs("owner").updateSettings({
       confidenceGuardrail: { enableEscalation: false, confirmSwitchOff: "SWITCH OFF ESCALATION" },
     });
-    const [, data] = mockUpdate.mock.calls[0] as [string, { settings: Record<string, object> }];
-    expect(data.settings.confidenceGuardrail).toEqual({ enableEscalation: false });
+    const [, patch] = mockPatch.mock.calls[0] as [string, Record<string, object>];
+    expect(patch.confidenceGuardrail).toEqual({ enableEscalation: false });
   });
 
   it("lets an admin save unchanged or stricter settings", async () => {
     await callerAs("admin").updateSettings({
       confidenceGuardrail: { enableEscalation: true, mediumThreshold: 0.7, enableRecheck: false },
     });
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockPatch).toHaveBeenCalledTimes(1);
   });
 });

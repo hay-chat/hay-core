@@ -1,5 +1,6 @@
 import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
 import { t, scopedProcedure } from "@server/trpc";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { jobRepository } from "@server/repositories/job.repository";
@@ -7,6 +8,7 @@ import { JobStatus, JobPriority } from "@server/entities/job.entity";
 import { docsAuditService } from "@server/services/docs-audit.service";
 import { AUDIT_LANGUAGES } from "@server/services/docs-audit.copy";
 import { createLogger } from "@server/lib/logger";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 
 const logger = createLogger("docs-audit");
 
@@ -28,6 +30,7 @@ export const docsAuditRouter = t.router({
         .optional(),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       const organizationId = ctx.organizationId!;
       const language = input?.language ?? "en";
 
@@ -65,8 +68,8 @@ export const docsAuditRouter = t.router({
       const organizationId = ctx.organizationId!;
       const job = await jobRepository.findByIdAndOrganization(input.jobId, organizationId);
 
-      if (!job) {
-        throw new Error("Audit job not found");
+      if (!job || job.data?.type !== "docs_audit") {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Audit job not found" });
       }
 
       return {

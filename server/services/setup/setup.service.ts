@@ -53,6 +53,7 @@ import { answerTextOf } from "./answer-text";
 import { retitleAnswerDocument, saveAnswerDocument } from "./answer-document";
 import { documentRepository } from "@server/repositories/document.repository";
 import { readTurn, startTurns } from "./turn";
+import { simulationHarnessService } from "@server/services/simulation/simulation-harness.service";
 import type { PendingTurn, TurnOutcome } from "./turn-classify";
 import { createLogger } from "@server/lib/logger";
 import { inferBusinessType as inferFromSite, addScheme } from "./infer";
@@ -445,6 +446,26 @@ async function settleTurns(organizationId: string, setup: SetupSettings): Promis
   }));
 }
 
+/**
+ * Stops the run behind a question's pending test turn, whose result is about to be discarded.
+ * A run holds several questions' cases, so it goes on while another question still waits on it.
+ */
+async function cancelSupersededTurn(
+  organizationId: string,
+  setup: SetupSettings,
+  questionId: string,
+): Promise<void> {
+  const turn = setup.questions.find((q) => q.id === questionId)?.check?.turn;
+  if (turn?.state !== "pending") return;
+  const shared = setup.questions.some(
+    (q) =>
+      q.id !== questionId &&
+      q.check?.turn?.state === "pending" &&
+      q.check.turn.runId === turn.runId,
+  );
+  if (!shared) await simulationHarnessService.cancelRun(organizationId, turn.runId);
+}
+
 /** One in-flight check per question, so overlapping polls don't pay for the same answer twice. */
 const inFlight = new Map<string, Promise<SetupCheckResult>>();
 
@@ -556,6 +577,7 @@ export async function removeQuestion(
   organizationId: string,
   questionId: string,
 ): Promise<SetupBoard> {
+  await cancelSupersededTurn(organizationId, await readSetup(organizationId), questionId);
   const saved = await updateSetup(organizationId, (current) => {
     const index = current.questions.findIndex((q) => q.id === questionId);
     if (index === -1) return current;
@@ -671,6 +693,8 @@ export async function updateQuestion(
     await retitleAnswerDocument(organizationId, own, text);
   }
 
+  // Read again: a check may have started a turn while the documents were being saved.
+  await cancelSupersededTurn(organizationId, await readSetup(organizationId), question.id);
   const saved = await updateSetup(organizationId, (current) => ({
     ...current,
     questions: current.questions.map((q) => {
@@ -692,6 +716,8 @@ export async function updateQuestion(
     const latest = await readSetup(organizationId);
     const target = latest.questions.find((q) => q.id === question.id);
     if (!target || target.text !== text) return boardFor(organizationId, latest);
+    // An earlier save of this question may have started a turn while this one waited.
+    await cancelSupersededTurn(organizationId, latest, target.id);
     return boardFor(organizationId, await checkAndStart(organizationId, [target]));
   });
 }

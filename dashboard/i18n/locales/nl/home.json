@@ -130,6 +130,7 @@
       "notSpamReengaged": "Uit spam gehaald. De AI van Hay.chat antwoordt nu.",
       "markSpam": "Markeren als spam",
       "markSpamDone": "Gemarkeerd als spam. De AI van Hay.chat zal het niet beantwoorden.",
+      "markSpamChargeKept": "Gemarkeerd als spam. De AI van Hay.chat zal het niet beantwoorden. Het was al gefactureerd en de zelf uitgevoerde uitsluitingen van deze periode zijn op, dus het blijft meetellen tot Hay.chat het heeft beoordeeld.",
       "actionFailed": "Kan het gesprek niet bijwerken",
       "sources": {
         "detector": "Spamdetector",

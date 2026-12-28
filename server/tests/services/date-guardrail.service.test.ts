@@ -56,6 +56,23 @@ describe("extractReplyDates", () => {
   });
 });
 
+describe("extractReplyDates: matched text", () => {
+  it("drops trailing punctuation from the quoted date", () => {
+    expect(extractReplyDates("Ships 12 November., then 2026-11-13.").map((d) => d.raw)).toEqual([
+      "12 November",
+      "2026-11-13",
+    ]);
+  });
+
+  it("handles a long run of whitespace inside a date quickly", () => {
+    const text = `12${" ".repeat(64_000)}November`;
+    const start = performance.now();
+    const dates = extractReplyDates(text);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(dates.map((d) => d.raw)).toEqual([text]);
+  });
+});
+
 describe("assessReplyDates: the replies from the investigation", () => {
   const orderTool = '{"createdAt":"2026-11-09T11:26:21Z","estimatedDeliveryAt":null}';
   const shippedTool = '{"shippedAt":"2026-11-09T11:41:49Z","estimatedDeliveryAt":null}';

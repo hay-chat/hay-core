@@ -22,7 +22,11 @@
     "linkExpired": "The verification link may have expired (valid for 24 hours)",
     "linkUsed": "The link may have already been used",
     "linkInvalid": "The link may be invalid or corrupted",
-    "requestNewLink": "Request New Link"
+    "requestNewLink": "Request New Link",
+    "confirmExportBody": "Confirm to start your data export. We'll email you a download link.",
+    "confirmDeletionBody": "Confirm to permanently delete your account and data. This cannot be undone.",
+    "confirmExportAction": "Confirm export",
+    "confirmDeletionAction": "Delete my data"
   },
   "privacyDownload": {
     "loadingTitle": "Preparing Download...",

@@ -29,6 +29,11 @@ import {
 const LOG_BACKLOG_LINES = 200;
 /** A worker that never prints a newline must not grow the supervisor's memory. */
 const MAX_LOG_LINE_CHARS = 64 * 1024;
+/** Log output forwarded per worker in one window; the rest of the window is dropped. */
+const LOG_BUDGET_BYTES = 1024 * 1024;
+const LOG_BUDGET_WINDOW_MS = 60_000;
+
+type LogEvent = Extract<WorkerEvent, { type: "log" }>;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const STOP_GRACE_MS = 5000;
 /** Loopback ports the workers' bridges use. Chosen per worker; only meaningful inside its sandbox. */
@@ -347,7 +352,26 @@ export class Supervisor {
   }
 
   private watch(worker: RunningWorker): void {
-    const push = (event: WorkerEvent): void => {
+    let windowStart = 0;
+    let windowBytes = 0;
+    let truncated = false;
+    /** The event to forward for a log line: itself, one notice per window, or nothing. */
+    const withinLogBudget = (event: LogEvent): LogEvent | null => {
+      const now = Date.now();
+      if (now - windowStart >= LOG_BUDGET_WINDOW_MS) {
+        windowStart = now;
+        windowBytes = 0;
+        truncated = false;
+      }
+      windowBytes += Buffer.byteLength(event.line);
+      if (windowBytes <= LOG_BUDGET_BYTES) return event;
+      if (truncated) return null;
+      truncated = true;
+      return { ...event, line: "log output truncated" };
+    };
+    const push = (incoming: WorkerEvent): void => {
+      const event = incoming.type === "log" ? withinLogBudget(incoming) : incoming;
+      if (!event) return;
       if (event.type === "log") {
         worker.backlog.push(event);
         if (worker.backlog.length > LOG_BACKLOG_LINES) worker.backlog.shift();

@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const { createFakeServer, mockFetch, verified, NOBODY } = require("./harness");
 const { registerConversationTools } = require("../tools/conversations");
 const { resetTokenCache } = require("../lib/client");
+const { resetHandoffCaps, MAX_PER_EMAIL, MAX_PER_PROCESS } = require("../lib/handoff-cap");
 const { conversation, mailboxes, users, conversationList } = require("./fixtures");
 
 const ID = 2391938111;
@@ -21,6 +22,7 @@ beforeEach(() => {
   process.env.HELPSCOUT_ACCESS_TOKEN = "tok";
   delete process.env.HELPSCOUT_DEFAULT_MAILBOX;
   resetTokenCache();
+  resetHandoffCaps();
   server = createFakeServer();
   registerConversationTools(server);
 });
@@ -193,6 +195,29 @@ describe("helpscout_create_conversation", () => {
     expect(res.data.summary).toBe(
       "Created Help Scout conversation #1234 in Support for Bear@Acme.test. The team will reply by email.",
     );
+  });
+
+  it(`stops after ${MAX_PER_EMAIL} hand-offs for one email in an hour`, async () => {
+    const { calls } = mockFetch(routes());
+    const open = (who) => server.call("helpscout_create_conversation", handoff, who);
+    for (let i = 0; i < MAX_PER_EMAIL; i += 1) expect((await open(NOBODY)).isError).toBe(false);
+    const res = await open(NOBODY);
+    expect(res.error).toMatchObject({ code: "PRECONDITION", details: { reason: "HANDOFF_LIMIT" } });
+    expect(calls.filter((c) => c.method === "POST" && c.path === LIST)).toHaveLength(MAX_PER_EMAIL);
+    // The team is never capped.
+    expect((await server.call("helpscout_create_conversation", handoff)).isError).toBe(false);
+  });
+
+  it(`holds unverified callers to ${MAX_PER_PROCESS} hand-offs an hour, whatever the email`, async () => {
+    mockFetch(routes());
+    const open = (email, who) =>
+      server.call("helpscout_create_conversation", { ...handoff, customer_email: email }, who);
+    for (let i = 0; i < MAX_PER_PROCESS; i += 1) {
+      expect((await open(`u${i}@acme.test`, NOBODY)).isError).toBe(false);
+    }
+    expect((await open("fresh@acme.test", NOBODY)).error?.details.reason).toBe("HANDOFF_LIMIT");
+    // A customer verified for their own email is not held by the shared ceiling.
+    expect((await open("bear@acme.test", verified({ email: "bear@acme.test" }))).isError).toBe(false);
   });
 
   it("escapes HTML the agent wrote", async () => {

@@ -15,7 +15,8 @@
  *    emailConsentSource).
  *  - other channels: the channel plugin resolved the sender from the
  *    provider (a WhatsApp number, an email sender) and stored it under the
- *    customer's `external_metadata[channel]`.
+ *    customer's `external_metadata[channel]`. A sender with neither an email
+ *    nor a phone there is not verified.
  *  - staff: the dashboard playground and simulation runs, where the org's own
  *    team is typing. Server-set metadata the public widget cannot write.
  * Anything else (an anonymous visitor, a customer record with no channel
@@ -77,13 +78,10 @@ export function identityFromCustomer(
   const fromChannel = external[channel];
   if (!fromChannel || typeof fromChannel !== "object") return NONE;
   const channelData = fromChannel as Record<string, unknown>;
-  return {
-    trust: "verified",
-    source: "channel",
-    externalId: customer.external_id,
-    email: text(channelData.email),
-    phone: text(channelData.phone),
-  };
+  const email = text(channelData.email);
+  const phone = text(channelData.phone);
+  if (!email && !phone) return NONE;
+  return { trust: "verified", source: "channel", externalId: customer.external_id, email, phone };
 }
 
 export async function resolveCustomerIdentity(

@@ -70,6 +70,17 @@ The Stripe plugin uses Stripe's Model Context Protocol (MCP) server to provide s
   `uncategorized_file`) and adds a note to `uncategorized_text` with
   `submit=false`. Hay.chat never submits; files the merchant added are kept.
 
+### A customer's own billing records (Hay.chat)
+- `stripe_customer_payments`, `stripe_customer_subscriptions` and
+  `stripe_customer_invoices` run in the plugin, not on Stripe's MCP server. They
+  take no customer id or email: the Stripe customers are found by the email
+  Hay.chat verified for the conversation (a signed-in webchat customer, or the
+  sender a channel provider named), and only their records are returned.
+  Unverified visitors are refused.
+- Stripe's own lookups (`list_customers`, `list_invoices`, `search_stripe_resources`,
+  ...) can return any customer's records, so they run only for your team in the
+  playground and test runs, never in a customer conversation.
+
 ### Search & Documentation
 - Search across all Stripe resources
 - Fetch specific resources by ID

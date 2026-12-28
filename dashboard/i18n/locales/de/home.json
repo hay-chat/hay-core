@@ -130,6 +130,7 @@
       "notSpamReengaged": "Aus Spam verschoben. Die KI von Hay.chat antwortet jetzt.",
       "markSpam": "Als Spam markieren",
       "markSpamDone": "Als Spam markiert. Die KI von Hay.chat antwortet nicht darauf.",
+      "markSpamChargeKept": "Als Spam markiert. Die KI von Hay.chat antwortet nicht darauf. Sie wurde bereits abgerechnet und die selbst vorgenommenen Ausschlüsse dieses Zeitraums sind aufgebraucht, daher zählt sie weiter, bis Hay.chat sie geprüft hat.",
       "actionFailed": "Die Konversation konnte nicht aktualisiert werden",
       "sources": {
         "detector": "Spamerkennung",

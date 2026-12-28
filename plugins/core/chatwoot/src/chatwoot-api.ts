@@ -51,8 +51,7 @@ export class ChatwootApi {
     });
 
     if (!response.ok) {
-      const text = await response.text().catch(() => "");
-      throw new ChatwootApiError(response.status, text || response.statusText);
+      throw new ChatwootApiError(response.status, response.statusText || "Request failed");
     }
 
     // Some endpoints (e.g. toggle_status) return empty body — guard against parse errors.

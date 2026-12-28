@@ -7,14 +7,18 @@ import {
   InsightClusteringService,
   assignIssues,
   mergeClusters,
+  mergeCentroids,
+  cosine,
+  signatureOf,
   passesPromotionGate,
   impactScore,
   recurrenceThreshold,
+  type Merge,
   type WorkingCluster,
 } from "../../services/insights/insight-clustering.service";
 import { resolveThresholds } from "../../services/insights/insight-settings";
 
-const mockInvoke = jest.fn<() => Promise<unknown>>();
+const mockInvoke = jest.fn<(options: unknown) => Promise<unknown>>();
 
 // The LLM is the boundary; SQL and pgvector run for real.
 jest.mock("../../services/core/llm.service", () => ({
@@ -143,6 +147,10 @@ describe("insight clustering (D3-12, D3-16)", () => {
     const negative = rows.find((c) => c.polarity === "negative" && c.size === 6)!;
     expect(negative.promoted_at).not.toBeNull();
     expect(negative.title).toBe("Shipping to Portugal is not documented");
+    // The notes reach the naming model as data.
+    const [[{ prompt }]] = mockInvoke.mock.calls as unknown as Array<[{ prompt: string }]>;
+    expect(prompt).toContain("Do you ship to Portugal?");
+    expect(prompt.replace(/<data>[\s\S]*?<\/data>/g, "")).not.toContain("Do you ship to Portugal?");
     expect(negative.snippets).toHaveLength(1); // identical snippets are deduplicated
     const positive = rows.find((c) => c.polarity === "positive")!;
     expect(positive.size).toBe(2);
@@ -256,10 +264,10 @@ describe("clustering helpers", () => {
     ...over,
   });
 
-  it("assigns to the best cluster above the join threshold, else creates one", () => {
+  it("assigns to the best cluster above the join threshold, else creates one", async () => {
     const clusters: WorkingCluster[] = [working("a", dir(1)), working("b", dir(5))];
     let n = 0;
-    const out = assignIssues(
+    const out = await assignIssues(
       [
         { id: "i1", polarity: "negative", actionType: "x", area: null, vector: dir(1, 0.1) },
         { id: "i2", polarity: "positive", actionType: "x", area: null, vector: dir(1, 0.1) },
@@ -273,13 +281,13 @@ describe("clustering helpers", () => {
     expect(clusters.find((c) => c.key === "a")!.size).toBe(2);
   });
 
-  it("merges the smaller cluster into the larger", () => {
+  it("merges the smaller cluster into the larger", async () => {
     const clusters: WorkingCluster[] = [
       working("big", dir(1), { size: 5 }),
       working("small", dir(1, 0.05), { size: 2 }),
       working("other", dir(1, 0.05), { actionType: "playbook_edit" }),
     ];
-    expect(mergeClusters(clusters, 0.91)).toEqual([
+    expect(await mergeClusters(clusters, 0.91)).toEqual([
       { fromKey: "small", intoKey: "big", similarity: expect.any(Number) },
     ]);
     expect(clusters[0].size).toBe(7);
@@ -312,5 +320,163 @@ describe("clustering helpers", () => {
     expect(resolveThresholds(undefined)).toEqual(
       expect.objectContaining({ minClusterSize: 5, joinThreshold: 0.86, mergeThreshold: 0.91 }),
     );
+  });
+});
+
+describe("clustering cost", () => {
+  /** Deterministic PRNG so a failing case can be replayed from its seed. */
+  const random = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  /** The all-pairs, restart-after-each-merge loop: the definition of the expected result. */
+  function referenceMerge(clusters: WorkingCluster[], mergeThreshold: number): Merge[] {
+    const merges: Merge[] = [];
+    let merged = true;
+    while (merged) {
+      merged = false;
+      let bestPair: [WorkingCluster, WorkingCluster, number] | null = null;
+      const live = clusters.filter((c) => !c.mergedInto);
+      for (let i = 0; i < live.length; i++) {
+        for (let j = i + 1; j < live.length; j++) {
+          const a = live[i];
+          const b = live[j];
+          if (signatureOf(a.polarity, a.actionType) !== signatureOf(b.polarity, b.actionType)) {
+            continue;
+          }
+          const sim = cosine(a.centroid, b.centroid);
+          if (sim >= mergeThreshold && (!bestPair || sim > bestPair[2])) bestPair = [a, b, sim];
+        }
+      }
+      if (bestPair) {
+        const [a, b, sim] = bestPair;
+        const keepA = a.size > b.size || (a.size === b.size && (a.id !== null || b.id === null));
+        const into = keepA ? a : b;
+        const from = keepA ? b : a;
+        into.centroid = mergeCentroids(into.centroid, into.size, from.centroid, from.size);
+        into.size += from.size;
+        from.mergedInto = into.key;
+        merges.push({ fromKey: from.key, intoKey: into.key, similarity: sim });
+        merged = true;
+      }
+    }
+    return merges;
+  }
+
+  const cluster = (
+    key: string,
+    centroid: number[],
+    over: Partial<WorkingCluster> = {},
+  ): WorkingCluster => ({
+    id: key,
+    key,
+    polarity: "negative",
+    actionType: "knowledge_add",
+    area: null,
+    centroid,
+    size: 1,
+    mergedInto: null,
+    ...over,
+  });
+
+  /**
+   * Random clusters with many ties: exact duplicate vectors and small-integer
+   * coordinates, mixed sizes, signatures, unsaved and already-merged entries.
+   */
+  function randomClusters(seed: number): WorkingCluster[] {
+    const next = random(seed);
+    const pick = (n: number) => Math.floor(next() * n);
+    const count = 40 + pick(81);
+    const integral = seed % 2 === 0;
+    const dims = integral ? 4 : 16;
+    const vectors: number[][] = [];
+    return Array.from({ length: count }, (_, i) => {
+      let vector: number[];
+      const kind = vectors.length ? pick(4) : 3;
+      if (kind === 0) {
+        vector = vectors[pick(vectors.length)].slice();
+      } else if (kind === 1) {
+        vector = vectors[pick(vectors.length)].map((v) => v + (next() - 0.5) * 0.1);
+      } else {
+        vector = Array.from({ length: dims }, () => (integral ? pick(3) : next() - 0.3));
+      }
+      vectors.push(vector);
+      return cluster(`c${i}`, vector, {
+        id: next() < 0.3 ? null : `c${i}`,
+        size: 1 + pick(3),
+        polarity: next() < 0.2 ? "positive" : "negative",
+        actionType: next() < 0.2 ? "playbook_edit" : "knowledge_add",
+        mergedInto: next() < 0.05 ? "elsewhere" : null,
+      });
+    });
+  }
+
+  it("merges exactly as the all-pairs loop does, ties included", async () => {
+    let merged = 0;
+    let tied = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const threshold = [0.8, 0.91, 0.98, 1][seed % 4];
+      const expected = randomClusters(seed);
+      const actual = randomClusters(seed);
+      const merges = referenceMerge(expected, threshold);
+      expect({ seed, merges: await mergeClusters(actual, threshold) }).toEqual({ seed, merges });
+      expect(actual).toEqual(expected);
+      merged += merges.length;
+      tied += merges.length - new Set(merges.map((m) => m.similarity)).size;
+    }
+    expect(merged).toBeGreaterThan(1000);
+    expect(tied).toBeGreaterThan(100);
+  }, 60_000);
+
+  it("does not compare every pair again after each merge", async () => {
+    const next = random(7);
+    const vectors = Array.from({ length: 300 }, () =>
+      Array.from({ length: 256 }, () => next() - 0.5),
+    );
+    const all = [...vectors, ...vectors.slice(0, 100).map((v) => v.map((x) => x + 0.001))];
+    let reads = 0;
+    const clusters = all.map((vector, i) => {
+      let centroid = vector;
+      return Object.defineProperty(cluster(`c${i}`, vector), "centroid", {
+        enumerable: true,
+        get: () => {
+          reads++;
+          return centroid;
+        },
+        set: (value: number[]) => {
+          centroid = value;
+        },
+      });
+    });
+    expect(await mergeClusters(clusters, 0.91)).toHaveLength(100);
+    // Two reads per comparison: well under one full pass per merge.
+    expect(reads / 2).toBeLessThan(400 * 400);
+  }, 60_000);
+
+  it("lets other work run while merging and while assigning", async () => {
+    const next = random(11);
+    const vector = () => Array.from({ length: 32 }, () => next() - 0.5);
+    const clusters = Array.from({ length: 200 }, (_, i) => cluster(`c${i}`, vector()));
+    let ran = false;
+
+    setImmediate(() => (ran = true));
+    await mergeClusters(clusters, 0.999);
+    expect(ran).toBe(true);
+
+    ran = false;
+    setImmediate(() => (ran = true));
+    const issues = Array.from({ length: 100 }, (_, i) => ({
+      id: `i${i}`,
+      polarity: "negative",
+      actionType: "knowledge_add",
+      area: null,
+      vector: vector(),
+    }));
+    let key = 0;
+    await assignIssues(issues, clusters, 0.999, () => `n${key++}`);
+    expect(ran).toBe(true);
   });
 });

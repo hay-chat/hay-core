@@ -1,5 +1,6 @@
 import { z } from 'zod';
     import { zendeskClient } from '../zendesk-client.js';
+    import { staffOnly } from '../lib/access.js';
 
     export const organizationsTools = [
       {
@@ -9,8 +10,9 @@ import { z } from 'zod';
           page: z.number().optional().describe("Page number for pagination"),
           per_page: z.number().optional().describe("Number of organizations per page (max 100)")
         },
-        handler: async ({ page, per_page }) => {
+        handler: async ({ page, per_page }, extra) => {
           try {
+            staffOnly(extra);
             const params = { page, per_page };
             const result = await zendeskClient.listOrganizations(params);
             return {
@@ -33,8 +35,9 @@ import { z } from 'zod';
         schema: {
           id: z.number().describe("Organization ID")
         },
-        handler: async ({ id }) => {
+        handler: async ({ id }, extra) => {
           try {
+            staffOnly(extra);
             const result = await zendeskClient.getOrganization(id);
             return {
               content: [{ 

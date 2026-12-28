@@ -1,5 +1,5 @@
 import { withSpan } from "@server/lib/tracing";
-import { LLMService } from "../services/core/llm.service";
+import { LLMService, type PromptDataMessage } from "../services/core/llm.service";
 import { Conversation } from "@server/database/entities/conversation.entity";
 import { PromptService } from "../services/prompt.service";
 import { createLogger } from "@server/lib/logger";
@@ -393,7 +393,8 @@ export class ExecutionLayer {
             content: renderPageTools(
               pageTools.map((t) => ({ ...t, name: PAGE_TOOL_PREFIX + t.name })),
             ),
-          } as Message)
+            isPromptData: true,
+          } as PromptDataMessage)
         : null;
 
       // The business's local date and hour, so "today", "tomorrow" and greetings
@@ -438,7 +439,11 @@ export class ExecutionLayer {
         (await this.buildContextPrompt(conversation)) +
         (await this.buildKnowledgePrompt(conversation));
       const referenceTurn = referenceBlocks
-        ? ({ type: MessageType.CUSTOMER, content: referenceBlocks.trim() } as Message)
+        ? ({
+            type: MessageType.CUSTOMER,
+            content: referenceBlocks.trim(),
+            isPromptData: true,
+          } as PromptDataMessage)
         : null;
 
       // A request for a person must beat the active playbook's first steps
@@ -511,7 +516,7 @@ export class ExecutionLayer {
         } catch (error) {
           log.error(
             {
-              toolArgs: result.toolArgs,
+              toolArgsLength: result.toolArgs.length,
               error: error instanceof Error ? error.message : String(error),
             },
             "Failed to parse toolArgs JSON",
@@ -647,8 +652,11 @@ export class ExecutionLayer {
         "Execution planning complete",
       );
 
-      // Apply confidence guardrails to RESPOND steps
-      if (result.step === "RESPOND" && result.userMessage) {
+      // Every step that sends the model's own text goes through the guardrails.
+      if (
+        (result.step === "RESPOND" || result.step === "ASK" || result.step === "CLOSE") &&
+        result.userMessage
+      ) {
         return await this.applyConfidenceGuardrails(
           result,
           conversation,
@@ -688,7 +696,7 @@ export class ExecutionLayer {
       organizationId: conversation.organization_id,
       conversationId: conversation.id,
     });
-    log.debug("Applying two-stage guardrails to RESPOND step");
+    log.debug({ step: result.step }, "Applying two-stage guardrails to reply");
 
     // Greetings and goodbyes skip Stages 2 and 3, unless the reply states
     // numbers, amounts or links: those get checked whatever the intent.
@@ -1800,8 +1808,15 @@ export class ExecutionLayer {
     // Conversation context (higher priority) over customer context.
     const { [VISITOR_CONTEXT_KEY]: visitorRaw, ...conversationContext } =
       conversation.context ?? {};
+    // Objects in customer metadata are channel profiles (sender-controlled) and
+    // server bookkeeping; only plain values are the business's own context.
+    const customerContext = Object.fromEntries(
+      Object.entries(conversation.customer?.external_metadata ?? {}).filter(
+        ([, value]) => value === null || typeof value !== "object" || Array.isArray(value),
+      ),
+    );
     const businessContext = boundContext(
-      { ...(conversation.customer?.external_metadata ?? {}), ...conversationContext },
+      { ...customerContext, ...conversationContext },
       BUSINESS_CONTEXT_LIMITS,
     );
     const visitorContext = boundContext(visitorRaw, VISITOR_CONTEXT_LIMITS);

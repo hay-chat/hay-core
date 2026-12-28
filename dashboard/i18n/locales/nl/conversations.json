@@ -189,7 +189,8 @@
       "created": "Aangemaakt:",
       "updated": "Bijgewerkt:",
       "legalHold": "Juridische bewaarplicht:",
-      "legalHoldNotice": "Dit gesprek is uitgezonderd van automatische anonimisering volgens de bewaartermijn."
+      "legalHoldNotice": "Dit gesprek is uitgezonderd van automatische anonimisering volgens de bewaartermijn.",
+      "legalHoldAdminOnly": "Alleen een beheerder of eigenaar kan een juridische bewaarplicht opheffen."
     },
     "previousConversations": {
       "title": "Eerdere gesprekken",

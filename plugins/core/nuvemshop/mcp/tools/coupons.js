@@ -38,7 +38,7 @@ const { APPROVAL_ARG } = require("@hay/plugin-sdk/tool-risk");
 const { toToolError } = require("@hay/plugin-sdk/tool-errors");
 const { nsApi } = require("../lib/client");
 const { ok, fail, toolError, sameEmail, WRITE } = require("../lib/format");
-const { resolveOrder } = require("../lib/orders");
+const { resolveOrder, getOrderById } = require("../lib/orders");
 const { appendOwnerNote } = require("./orders");
 
 const COUPON_MARKER = "HAY COUPON";
@@ -46,6 +46,22 @@ const COUPON_MARKER = "HAY COUPON";
 const couponPolicy = () => readCouponPolicy("NUVEMSHOP_");
 
 const ymd = (d) => d.toISOString().slice(0, 10);
+
+/**
+ * Run `fn` one at a time per key, so an existence check and the create that
+ * follows it cannot interleave. Per process: one MCP server runs per org.
+ */
+const inFlight = new Map();
+async function serialised(key, fn) {
+  const prev = inFlight.get(key) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  inFlight.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (inFlight.get(key) === run) inFlight.delete(key);
+  }
+}
 
 function registerCouponTools(server) {
   server.registerTool(
@@ -78,7 +94,9 @@ function registerCouponTools(server) {
         order_id: z
           .string()
           .optional()
-          .describe("Order the coupon compensates (internal id). This or order_number is required."),
+          .describe(
+            "Order the coupon compensates (internal id). This or order_number is required.",
+          ),
         order_number: z
           .string()
           .optional()
@@ -122,51 +140,57 @@ function registerCouponTools(server) {
             { details: { reason: "CUSTOMER_MISMATCH" } },
           );
         }
-        if (String(order.owner_note || "").includes(COUPON_MARKER)) {
-          throw toolError(
-            "PRECONDITION",
-            `Order #${order.number} already received a Hay.chat goodwill coupon. One per order; ` +
-              "hand off if the customer needs more.",
-            { details: { reason: "ALREADY_HAS_COUPON" } },
-          );
-        }
+        const { body, ownerNote, coupon } = await serialised(`order:${order.id}`, async () => {
+          // Re-read inside the lock: another call may have marked it meanwhile.
+          const current = await getOrderById(order.id);
+          if (String(current.owner_note || "").includes(COUPON_MARKER)) {
+            throw toolError(
+              "PRECONDITION",
+              `Order #${order.number} already received a Hay.chat goodwill coupon. One per order; ` +
+                "hand off if the customer needs more.",
+              { details: { reason: "ALREADY_HAS_COUPON" } },
+            );
+          }
 
-        const now = new Date();
-        const end = couponExpiry(policy, args.valid_days, now);
-        const body = {
-          code: generateCouponCode(),
-          type: args.type,
-          value: args.value.toFixed(2),
-          valid: true,
-          max_uses: 1,
-          start_date: ymd(now),
-          end_date: ymd(end),
-          includes_shipping: false,
-          combines_with_other_discounts: false,
-          first_consumer_purchase: false,
-        };
-        if (args.min_price !== undefined) body.min_price = args.min_price;
+          const now = new Date();
+          const end = couponExpiry(policy, args.valid_days, now);
+          const body = {
+            code: generateCouponCode(),
+            type: args.type,
+            value: args.value.toFixed(2),
+            valid: true,
+            max_uses: 1,
+            start_date: ymd(now),
+            end_date: ymd(end),
+            includes_shipping: false,
+            combines_with_other_discounts: false,
+            first_consumer_purchase: false,
+          };
+          if (args.min_price !== undefined) body.min_price = args.min_price;
 
-        // Mark the order first: a failed note issues nothing, and a failed coupon
-        // leaves the order marked, so it can never be re-issued by retrying.
-        const ownerNote = await appendOwnerNote(
-          order,
-          `${COUPON_MARKER} ${body.code}: ${args.value}${args.type === "percentage" ? "%" : ` ${order.currency}`} ` +
-            `off, single use, until ${body.end_date}. Reason: ${args.reason}` +
-            (args[APPROVAL_ARG] ? " (approved by a team member)" : ""),
-        );
-        let coupon;
-        try {
-          coupon = await nsApi("POST", "/coupons", { body });
-        } catch (err) {
-          const e = toToolError(err);
-          throw toolError(
-            e.code,
-            `${e.message}. Order #${order.number} is already marked as compensated, so do not ` +
-              "retry: hand off to a person.",
-            { details: { ...e.details, reason: "COUPON_CREATE_FAILED" }, retryable: false },
+          // Mark the order first: a failed note issues nothing, and a failed coupon
+          // leaves the order marked, so it can never be re-issued by retrying.
+          const ownerNote = await appendOwnerNote(
+            current,
+            `${COUPON_MARKER} ${body.code}: ${args.value}${args.type === "percentage" ? "%" : ` ${order.currency}`} ` +
+              `off, single use, until ${body.end_date}. Reason: ${args.reason}` +
+              (args[APPROVAL_ARG] ? " (approved by a team member)" : ""),
           );
-        }
+          let coupon;
+          try {
+            coupon = await nsApi("POST", "/coupons", { body });
+          } catch (err) {
+            const e = toToolError(err);
+            throw toolError(
+              e.code,
+              `${e.message}. Order #${order.number} is already marked as compensated, so do not ` +
+                "retry: hand off to a person.",
+              { details: { ...e.details, reason: "COUPON_CREATE_FAILED" }, retryable: false },
+            );
+          }
+          return { body, ownerNote, coupon };
+        });
+
         return ok({
           created: true,
           couponId: coupon?.id ?? null,

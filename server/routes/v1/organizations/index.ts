@@ -17,12 +17,13 @@ import {
   resolveActionApprovalConfig,
   APPROVAL_CATEGORIES,
   DEFAULT_NEW_ORG_RETENTION_DAYS,
+  type OrganizationSettings,
   resolveMediaSettings,
   resolveChannelAiMode,
   CHANNEL_AI_MODES,
   type ChannelAiMode,
 } from "@server/types/organization-settings.types";
-import type { DeepPartial } from "typeorm";
+import type { DeepPartial, EntityManager } from "typeorm";
 import { AppDataSource } from "@server/database/data-source";
 import { ApiKey } from "@server/entities/apikey.entity";
 import { Organization } from "@server/entities/organization.entity";
@@ -52,17 +53,21 @@ import {
   EMBEDDING_MODEL_CATALOG,
   DEFAULT_TIER_MAP,
 } from "@server/services/llm/model-catalog";
+import { MANAGED_CHAT_MODELS, PROVIDER_TIER_DEFAULTS } from "@server/services/llm/tier-maps";
 import { UserOrganization } from "@server/entities/user-organization.entity";
 import { User } from "@server/entities/user.entity";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
-import { assertCanGrantMembership } from "@server/lib/auth/membership-grants";
+import {
+  assertCanGrantMembership,
+  revokeApiTokensIfNotAllowed,
+} from "@server/lib/auth/membership-grants";
 import {
   loosensActionApproval,
   moneyApprovalSwitchedOff,
   SWITCH_OFF_CONFIRMATION,
 } from "@server/services/core/action-policy";
 import { auditLogService } from "@server/services/audit-log.service";
-import { organizationRequiresMfa } from "@server/services/mfa.service";
+import { mfaService, organizationRequiresMfa } from "@server/services/mfa.service";
 import { requireMfaStepUp } from "@server/trpc/middleware/mfa";
 import { requireSignedInUser } from "@server/trpc/middleware/signed-in-user";
 import { apiKeyIdFromUserId } from "@server/lib/auth/api-token-actor";
@@ -88,16 +93,38 @@ import {
 const logger = createLogger("organizations");
 
 /**
- * Helper function to count active owners in an organization
+ * Count the active owners and lock their rows until the transaction ends, so
+ * concurrent demotions and removals are counted one after the other.
  */
-async function getOwnerCount(organizationId: string): Promise<number> {
-  const userOrgRepository = AppDataSource.getRepository(UserOrganization);
-  return await userOrgRepository.count({
-    where: {
-      organizationId,
-      role: "owner",
-      isActive: true,
-    },
+async function countOwnersLocked(manager: EntityManager, organizationId: string): Promise<number> {
+  const owners: unknown[] = await manager.query(
+    `SELECT id FROM user_organizations
+      WHERE organization_id = $1 AND role = 'owner' AND is_active = true
+      ORDER BY id
+      FOR UPDATE`,
+    [organizationId],
+  );
+  return owners.length;
+}
+
+/** Audit row for a change to the organization's security or AI settings. */
+async function recordSettingChange(
+  ctx: {
+    user?: { id: string } | null;
+    organizationId?: string | null;
+    ipAddress?: string;
+    userAgent?: string;
+  },
+  changes: Record<string, unknown>,
+): Promise<void> {
+  await auditLogService.record({
+    userId: ctx.user?.id,
+    organizationId: ctx.organizationId!,
+    action: "security.setting.change",
+    resource: "organization",
+    changes,
+    ipAddress: ctx.ipAddress,
+    userAgent: ctx.userAgent,
   });
 }
 
@@ -117,10 +144,11 @@ const confidenceGuardrailSchema = z.object({
   confirmSwitchOff: z.literal(ESCALATION_OFF_CONFIRMATION).optional(),
 });
 
+const tierModelId = z.string().min(1).max(128);
 const tierModelSchema = z.object({
-  easy: z.string().min(1),
-  medium: z.string().min(1),
-  hard: z.string().min(1),
+  easy: tierModelId,
+  medium: tierModelId,
+  hard: tierModelId,
 });
 
 const updateLlmConfigSchema = z.object({
@@ -134,7 +162,7 @@ const updateLlmConfigSchema = z.object({
     clearApiKey: z.boolean().optional(),
     tiers: tierModelSchema,
   }),
-  embedding: z.object({ model: z.string().min(1) }),
+  embedding: z.object({ model: z.enum(EMBEDDING_MODEL_CATALOG as [string, ...string[]]) }),
 });
 
 /** D4-4 / D4-9: which AI write actions wait and who approves. Expiry stays at 48 h. */
@@ -372,18 +400,10 @@ export const organizationsRouter = t.router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
       }
 
-      await organizationService.update(ctx.organizationId!, {
-        settings: { ...(organization.settings || {}), mfaRequired: input.required },
+      await organizationService.patchSettings(ctx.organizationId!, {
+        mfaRequired: input.required,
       });
-      await auditLogService.record({
-        userId: ctx.user.id,
-        organizationId: ctx.organizationId,
-        action: "security.setting.change",
-        resource: "organization",
-        changes: { mfaRequired: input.required },
-        ipAddress: ctx.ipAddress,
-        userAgent: ctx.userAgent,
-      });
+      await recordSettingChange(ctx, { mfaRequired: input.required });
       return { success: true, mfaRequired: input.required };
     }),
 
@@ -393,6 +413,9 @@ export const organizationsRouter = t.router({
     chatModels: CHAT_MODEL_CATALOG,
     embeddingModels: EMBEDDING_MODEL_CATALOG,
     defaultTiers: DEFAULT_TIER_MAP,
+    // What an organization without its own key can choose, and its starting tiers.
+    managedChatModels: [...MANAGED_CHAT_MODELS],
+    managedTiers: PROVIDER_TIER_DEFAULTS["openai-compatible"],
   })),
 
   // Read the org's LLM provider config. The encrypted BYO key is never returned —
@@ -469,6 +492,18 @@ export const organizationsRouter = t.router({
         throw error;
       }
 
+      // The included key only serves the models the operator runs.
+      if (
+        !apiKeyEncrypted &&
+        Object.values(input.chat.tiers).some((model) => !MANAGED_CHAT_MODELS.has(model))
+      ) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message:
+            "Choose one of the included models, or add your own API key to use another model",
+        });
+      }
+
       const llm: OrgLlmConfig = {
         chat: {
           provider: input.chat.provider,
@@ -480,10 +515,20 @@ export const organizationsRouter = t.router({
         embedding: { provider: "openai-compatible", model: input.embedding.model },
       };
 
-      await organizationService.update(ctx.organizationId!, {
-        settings: { ...(organization.settings || {}), llm },
-      });
+      await organizationService.patchSettings(ctx.organizationId!, { llm });
       llmProviderFactory.invalidate(ctx.organizationId!);
+      // The key itself is never recorded, nor anything a URL may carry beside the address.
+      const endpoint = baseUrl ? new URL(baseUrl) : undefined;
+      await recordSettingChange(ctx, {
+        llm: {
+          provider: llm.chat.provider,
+          vendor: llm.chat.vendor,
+          baseUrl: endpoint && `${endpoint.origin}${endpoint.pathname}`,
+          tiers: llm.chat.tiers,
+          embeddingModel: llm.embedding.model,
+          apiKey: newApiKey ? "changed" : input.chat.clearApiKey ? "cleared" : "unchanged",
+        },
+      });
 
       return { success: true };
     }),
@@ -524,10 +569,11 @@ export const organizationsRouter = t.router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
       }
 
-      await organizationService.update(ctx.organizationId!, {
-        settings: { ...(organization.settings || {}), aiRegion: input.region },
-      });
+      await organizationService.patchSettings(ctx.organizationId!, { aiRegion: input.region });
       llmProviderFactory.invalidate(ctx.organizationId!);
+      await recordSettingChange(ctx, {
+        aiRegion: { from: regionFromSettings(organization.settings), to: input.region },
+      });
       logger.info(
         { organizationId: ctx.organizationId, userId: ctx.user?.id, region: input.region },
         "AI processing region changed",
@@ -637,13 +683,17 @@ export const organizationsRouter = t.router({
       };
       // "on" is not stored; a channel missing from the map sends automatically.
       const channelAiModes =
-        input.channelAiModes !== undefined
-          ? Object.fromEntries(
-              Object.entries(input.channelAiModes).filter(([, mode]) => mode !== "on"),
-            )
-          : organization.settings?.channelAiModes;
-      await organizationService.update(ctx.organizationId!, {
-        settings: { ...(organization.settings || {}), aiDisclosure, channelAiModes },
+        input.channelAiModes &&
+        Object.fromEntries(
+          Object.entries(input.channelAiModes).filter(([, mode]) => mode !== "on"),
+        );
+      await organizationService.patchSettings(ctx.organizationId!, {
+        aiDisclosure,
+        ...(channelAiModes && { channelAiModes }),
+      });
+      await recordSettingChange(ctx, {
+        hiddenChannels: aiDisclosure.hiddenChannels,
+        channelAiModes: channelAiModes ?? organization.settings?.channelAiModes,
       });
       return { success: true };
     }),
@@ -699,12 +749,10 @@ export const organizationsRouter = t.router({
       if (!organization) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
       }
-      await organizationService.update(ctx.organizationId!, {
-        settings: {
-          ...(organization.settings || {}),
-          conversationCloseMinutes: input.closeMinutes,
-        },
+      await organizationService.patchSettings(ctx.organizationId!, {
+        conversationCloseMinutes: input.closeMinutes,
       });
+      await recordSettingChange(ctx, { conversationCloseMinutes: input.closeMinutes });
       return { success: true };
     }),
 
@@ -749,8 +797,13 @@ export const organizationsRouter = t.router({
         media.allowIdDocuments = input.allowIdDocuments;
       }
       if (input.caseEmail !== undefined) media.caseEmail = input.caseEmail || null;
-      await organizationService.update(ctx.organizationId!, {
-        settings: { ...(organization.settings || {}), media },
+      await organizationService.patchSettings(ctx.organizationId!, { media });
+      await recordSettingChange(ctx, {
+        media: {
+          readImages: media.readImages,
+          allowIdDocuments: media.allowIdDocuments,
+          caseEmail: media.caseEmail ? "set" : null,
+        },
       });
       return resolveMediaSettings({ media });
     }),
@@ -777,6 +830,28 @@ export const organizationsRouter = t.router({
       } = input;
       const { confirmSwitchOff, ...actionApproval } = approvalInput ?? {};
       const approvalChanged = approvalInput !== undefined;
+
+      // Retention permanently removes older customer data, so shortening it (or
+      // setting it where none was set) is for the signed-in owner, with step-up.
+      const currentRetention = organization.settings?.retentionDays ?? null;
+      const shortensRetention =
+        retentionDays !== undefined &&
+        retentionDays !== null &&
+        (currentRetention === null || retentionDays < currentRetention);
+      if (shortensRetention) {
+        if (ctx.user.authMethod !== "jwt") {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "This action requires a signed-in user",
+          });
+        }
+        if (ctx.user.getRole() !== "owner") {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Only the organization owner can shorten data retention",
+          });
+        }
+      }
 
       // Only the owner may loosen approval: turn it off (master switch, a
       // category, or the shopper confirmation), raise the amount that needs
@@ -829,50 +904,63 @@ export const organizationsRouter = t.router({
         });
       }
 
-      // Prepare update payload
-      const updatePayload: DeepPartial<Organization> = {
-        ...topLevelFields,
-      };
-
-      // Handle settings JSONB field updates
-      if (
-        testModeDefault !== undefined ||
-        confidenceInput !== undefined ||
-        retentionDays !== undefined ||
-        approvalChanged
-      ) {
-        updatePayload.settings = {
-          ...(organization.settings || {}),
-        };
-
-        if (testModeDefault !== undefined) {
-          updatePayload.settings.testModeDefault = testModeDefault;
-        }
-
-        if (confidenceInput !== undefined) {
-          updatePayload.settings.confidenceGuardrail = {
-            ...(organization.settings?.confidenceGuardrail || {}),
-            ...confidenceGuardrail,
-          };
-        }
-
-        if (retentionDays !== undefined) {
-          updatePayload.settings.retentionDays = retentionDays;
-        }
-
-        if (approvalChanged) {
-          const currentApproval = organization.settings?.actionApproval || {};
-          updatePayload.settings.actionApproval = {
-            ...currentApproval,
-            ...actionApproval,
-            ...(actionApproval.categories && {
-              categories: { ...(currentApproval.categories || {}), ...actionApproval.categories },
-            }),
-          };
-        }
+      if (shortensRetention) {
+        await mfaService.assertStepUp(ctx.user);
       }
 
-      const updatedOrg = await organizationService.update(ctx.organizationId!, updatePayload);
+      // Only the settings keys this request changes.
+      const settingsPatch: DeepPartial<OrganizationSettings> = {};
+
+      if (testModeDefault !== undefined) {
+        settingsPatch.testModeDefault = testModeDefault;
+      }
+
+      if (confidenceInput !== undefined) {
+        settingsPatch.confidenceGuardrail = {
+          ...(organization.settings?.confidenceGuardrail || {}),
+          ...confidenceGuardrail,
+        };
+      }
+
+      if (retentionDays !== undefined) {
+        settingsPatch.retentionDays = retentionDays;
+      }
+
+      if (approvalChanged) {
+        const currentApproval = organization.settings?.actionApproval || {};
+        settingsPatch.actionApproval = {
+          ...currentApproval,
+          ...actionApproval,
+          ...(actionApproval.categories && {
+            categories: { ...(currentApproval.categories || {}), ...actionApproval.categories },
+          }),
+        };
+      }
+
+      if (Object.keys(topLevelFields).length > 0) {
+        await organizationService.update(ctx.organizationId!, topLevelFields);
+      }
+
+      if (Object.keys(settingsPatch).length > 0) {
+        await organizationService.patchSettings(ctx.organizationId!, settingsPatch);
+      }
+
+      const { retentionDays: _retention, ...securityChanges } = settingsPatch;
+      const auditChanges = {
+        ...securityChanges,
+        ...(retentionDays !== undefined &&
+          retentionDays !== currentRetention && {
+            retentionDays: { from: currentRetention, to: retentionDays },
+          }),
+      };
+      if (Object.keys(auditChanges).length > 0) {
+        await recordSettingChange(ctx, auditChanges);
+      }
+
+      const updatedOrg = await organizationService.findOne(ctx.organizationId!);
+      if (!updatedOrg) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Organization not found" });
+      }
 
       // A new website means a new page index for find_page_url and the link check.
       if (input.website !== undefined && input.website !== (organization.website ?? null)) {
@@ -1118,7 +1206,7 @@ export const organizationsRouter = t.router({
 
         // Prevent demoting last owner
         if (oldRole === "owner" && input.role !== "owner") {
-          const ownerCount = await getOwnerCount(ctx.organizationId!);
+          const ownerCount = await countOwnersLocked(manager, ctx.organizationId!);
           if (ownerCount <= 1) {
             throw new TRPCError({
               code: "BAD_REQUEST",
@@ -1133,6 +1221,7 @@ export const organizationsRouter = t.router({
           userOrg.permissions = input.permissions;
         }
         await userOrgRepository.save(userOrg);
+        await revokeApiTokensIfNotAllowed(manager, userOrg);
 
         // Log audit event
         await auditLogService.logMemberRoleChange(
@@ -1181,46 +1270,54 @@ export const organizationsRouter = t.router({
         });
       }
 
-      const userOrgRepository = AppDataSource.getRepository(UserOrganization);
-      const userOrg = await userOrgRepository.findOne({
-        where: {
-          userId: input.userId,
-          organizationId: ctx.organizationId,
-        },
-        relations: { user: true },
-      });
-
-      if (!userOrg) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Member not found in this organization",
-        });
-      }
-
-      // Only an owner may remove an owner
-      assertCanGrantMembership(ctx.user, { currentRole: userOrg.role });
-
-      // Prevent removing last owner
-      if (userOrg.role === "owner") {
-        const ownerCount = await getOwnerCount(ctx.organizationId!);
-        if (ownerCount <= 1) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Cannot remove the last owner of the organization",
+      const organizationId = ctx.organizationId;
+      const { removedUserEmail, removedUserRole } = await AppDataSource.transaction(
+        async (manager) => {
+          const userOrgRepository = manager.getRepository(UserOrganization);
+          const userOrg = await userOrgRepository.findOne({
+            where: {
+              userId: input.userId,
+              organizationId,
+            },
+            relations: { user: true },
           });
-        }
-      }
 
-      // Store info for audit log before removal
-      const removedUserEmail = userOrg.user.email;
-      const removedUserRole = userOrg.role;
+          if (!userOrg) {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Member not found in this organization",
+            });
+          }
 
-      await userOrgRepository.remove(userOrg);
+          // Only an owner may remove an owner
+          assertCanGrantMembership(ctx.user, { currentRole: userOrg.role });
 
-      // API tokens they created here stop working with their membership.
-      await AppDataSource.getRepository(ApiKey).update(
-        { organizationId: ctx.organizationId!, createdByUserId: input.userId, isActive: true },
-        { isActive: false },
+          // Prevent removing last owner
+          if (userOrg.role === "owner") {
+            const ownerCount = await countOwnersLocked(manager, organizationId);
+            if (ownerCount <= 1) {
+              throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "Cannot remove the last owner of the organization",
+              });
+            }
+          }
+
+          // Store info for audit log before removal
+          const removed = { removedUserEmail: userOrg.user.email, removedUserRole: userOrg.role };
+
+          await userOrgRepository.remove(userOrg);
+
+          // API tokens they created here stop working with their membership.
+          await manager
+            .getRepository(ApiKey)
+            .update(
+              { organizationId, createdByUserId: input.userId, isActive: true },
+              { isActive: false },
+            );
+
+          return removed;
+        },
       );
 
       // Their devices stop receiving this organization's alerts on their own:

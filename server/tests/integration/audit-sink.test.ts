@@ -41,15 +41,19 @@ describe("audit log external sink", () => {
        RETURNING id, chain_seq AS seq`,
       [chainKey, ageDays],
     );
+    // Other suites write audit rows to the same database; ours goes to the front of the queue.
+    await dueNow(row.id);
     return row;
   };
   const outbox = async (id: string) =>
     (await AppDataSource.query(`SELECT * FROM audit_log_outbox WHERE audit_log_id = $1`, [id]))[0];
-  const dueNow = (id: string) =>
-    AppDataSource.query(
-      `UPDATE audit_log_outbox SET next_attempt_at = now() WHERE audit_log_id = $1`,
+  /** Due, and ahead of anything another suite has queued. */
+  function dueNow(id: string) {
+    return AppDataSource.query(
+      `UPDATE audit_log_outbox SET next_attempt_at = 'epoch' WHERE audit_log_id = $1`,
       [id],
     );
+  }
 
   beforeAll(async () => {
     if (!AppDataSource.isInitialized) await AppDataSource.initialize();
@@ -168,6 +172,7 @@ describe("audit log external sink", () => {
 
     store.down = false;
     expect(await sink.requeueFailed()).toBeGreaterThanOrEqual(1);
+    await dueNow(row.id);
     await sink.shipPending();
     expect((await outbox(row.id)).shipped_at).not.toBeNull();
   });

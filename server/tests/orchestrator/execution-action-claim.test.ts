@@ -22,6 +22,13 @@ jest.mock("@server/services/core/company-interest-guardrail.service", () => ({
 jest.mock("@server/services/core/action-claim-guardrail.service", () => ({
   ActionClaimGuardrailService: class {},
 }));
+jest.mock("@server/services/llm/org-usage-budget", () => ({ isOrgOverBudget: async () => false }));
+jest.mock("@server/services/media-analysis/pipeline", () => ({
+  waitForMediaAnalysis: async () => undefined,
+}));
+jest.mock("@server/services/core/core-tools", () => ({
+  coreToolRegistry: { listFor: async () => [] },
+}));
 
 const mockLogger = {
   debug: jest.fn(),
@@ -37,6 +44,7 @@ import {
   type ExecutionResult,
   type ExecuteOptions,
 } from "../../orchestrator/execution.layer";
+import type { Conversation } from "@server/database/entities/conversation.entity";
 import type { ActionClaimAssessment } from "@server/services/core/action-claim-guardrail.service";
 
 type GuardrailInvoker = {
@@ -247,5 +255,40 @@ describe("ExecutionLayer action-claim guardrail (Stage 1)", () => {
 
     const context = assessActionClaim.mock.calls[0][0] as { toolsCalledThisTurn: unknown };
     expect(context.toolsCalledThisTurn).toBe(ledger);
+  });
+});
+
+describe("ExecutionLayer guardrails by step", () => {
+  it.each(["RESPOND", "ASK", "CLOSE"] as const)("checks the reply of a %s step", async (step) => {
+    const layer = new ExecutionLayer();
+    const userMessage = "I've refunded order #1001. Anything else?";
+    const assessActionClaim = jest.fn(async () => failingAssessment);
+    const anyLayer = layer as unknown as Record<string, unknown>;
+    anyLayer.promptService = { getPrompt: async () => "PROMPT" };
+    anyLayer.llmService = { invoke: async () => JSON.stringify({ step, userMessage }) };
+    anyLayer.actionClaimService = { assessActionClaim };
+    anyLayer.isQuickCheckEnabled = async () => false;
+    anyLayer.buildContextPrompt = async () => "";
+    anyLayer.startLateStageChecks = () => null;
+    anyLayer.getActionClaimConfig = async () => ({
+      enabled: true,
+      maxRetries: 0,
+      escalateOnFailure: true,
+    });
+    anyLayer.getConfidenceConfig = async () => ({ fallbackMessage: "A colleague will help." });
+    anyLayer.composeContextualFallbackMessage = async (_conv: unknown, message: string) => message;
+
+    const outcome = await layer.execute(
+      { ...conversation, playbook_id: null, document_ids: [] } as unknown as Conversation,
+      "en",
+      {
+        toolsCalledThisTurn: [],
+        turnGuardrailState: { actionClaimRetries: 0, companyInterestRetries: 0, linkRetries: 0 },
+      },
+    );
+
+    expect(assessActionClaim).toHaveBeenCalledTimes(1);
+    expect(outcome?.step).toBe("HANDOFF");
+    expect(outcome?.userMessage).not.toBe(userMessage);
   });
 });

@@ -212,6 +212,16 @@ describe("signAttachmentUrls", () => {
     expect(signed[2]).toEqual(attachments[2]);
   });
 
+  it.each(["organization-exports", "documents", "document-images"])(
+    "does not sign a private upload from the %s folder",
+    async (folder) => {
+      mockFind.mockResolvedValue([{ id: UPLOAD_ID, folder }]);
+      const attachments = [{ id: UPLOAD_ID, url: "https://bucket.example/file" }];
+
+      expect(await signAttachmentUrls(attachments, ORG_ID, 900)).toEqual(attachments);
+    },
+  );
+
   it("keeps direct URLs for uploads in public folders", async () => {
     mockFind.mockResolvedValue([{ id: UPLOAD_ID, folder: "avatars" }]);
     const attachments = [{ id: UPLOAD_ID, url: "https://bucket.example/img.png" }];

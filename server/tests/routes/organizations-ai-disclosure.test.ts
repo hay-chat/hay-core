@@ -10,10 +10,12 @@ jest.mock("@server/lib/logger", () => ({ createLogger: () => mockLogger }));
 
 const mockFindOne = jest.fn<(id: string) => Promise<unknown>>();
 const mockUpdate = jest.fn<(id: string, data: unknown) => Promise<unknown>>();
+const mockPatch = jest.fn<(id: string, patch: unknown) => Promise<void>>();
 jest.mock("@server/services/organization.service", () => ({
   organizationService: {
     findOne: (id: string) => mockFindOne(id),
     update: (id: string, data: unknown) => mockUpdate(id, data),
+    patchSettings: (id: string, patch: unknown) => mockPatch(id, patch),
   },
 }));
 jest.mock("@server/services/llm/llm-provider.factory", () => ({
@@ -91,13 +93,10 @@ describe("AI disclosure label", () => {
     expect(isAiLabelShown(US_ORG as never, "web")).toBe(true);
   });
 
-  it("lets a non-EU org rename it and hide it per channel, keeping other settings", async () => {
+  it("lets a non-EU org rename it and hide it per channel, writing only those settings", async () => {
     await caller().updateAiDisclosure({ label: "  Aurora bot  ", hiddenChannels: ["web", "web"] });
-    expect(mockUpdate).toHaveBeenCalledWith(ORG_ID, {
-      settings: {
-        retentionDays: 30,
-        aiDisclosure: { label: "Aurora bot", hiddenChannels: ["web"] },
-      },
+    expect(mockPatch).toHaveBeenCalledWith(ORG_ID, {
+      aiDisclosure: { label: "Aurora bot", hiddenChannels: ["web"] },
     });
   });
 
@@ -132,11 +131,9 @@ describe("AI disclosure label", () => {
     await caller().updateAiDisclosure({
       channelAiModes: { whatsapp: "drafts", email: "off", web: "on" },
     });
-    expect(mockUpdate).toHaveBeenLastCalledWith(ORG_ID, {
-      settings: expect.objectContaining({
-        retentionDays: 30,
-        channelAiModes: { whatsapp: "drafts", email: "off" },
-      }),
+    expect(mockPatch).toHaveBeenLastCalledWith(ORG_ID, {
+      aiDisclosure: {},
+      channelAiModes: { whatsapp: "drafts", email: "off" },
     });
 
     mockFindOne.mockResolvedValue({
@@ -149,15 +146,14 @@ describe("AI disclosure label", () => {
 
     // Saving only the label leaves the channel modes alone.
     await caller().updateAiDisclosure({ label: "Aurora bot" });
-    expect(mockUpdate).toHaveBeenLastCalledWith(ORG_ID, {
-      settings: expect.objectContaining({
-        channelAiModes: { whatsapp: "drafts", email: "off", web: "on" },
-      }),
+    expect(mockPatch).toHaveBeenLastCalledWith(ORG_ID, {
+      aiDisclosure: { label: "Aurora bot" },
     });
 
     await caller().updateAiDisclosure({ channelAiModes: {} });
-    expect(mockUpdate).toHaveBeenLastCalledWith(ORG_ID, {
-      settings: expect.objectContaining({ channelAiModes: {} }),
+    expect(mockPatch).toHaveBeenLastCalledWith(ORG_ID, {
+      aiDisclosure: {},
+      channelAiModes: {},
     });
 
     await expect(

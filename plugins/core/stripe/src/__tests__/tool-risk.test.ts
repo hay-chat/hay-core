@@ -25,6 +25,10 @@ describe("Stripe tool risk", () => {
     });
   });
 
+  it("holds creating a customer for approval", () => {
+    expect(STRIPE_TOOL_RISK.write?.create_customer).toBe("destructive");
+  });
+
   it("marks lookups of customer and billing records as customer data", () => {
     const tools = withToolRisk(
       [
@@ -59,6 +63,7 @@ describe("Stripe tool risk", () => {
       auth: { get: () => ({ methodId: "apiKey", credentials: {} }) },
       config: { get: () => "sk_test_x" },
       mcp: {
+        startLocal: async () => {},
         startExternal: async (opts: any) => {
           options = opts;
         },

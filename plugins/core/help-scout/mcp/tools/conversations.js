@@ -44,6 +44,7 @@ const {
   resolveAssignee,
   cleanEmail,
 } = require("../lib/helpscout");
+const { takeHandoffSlot } = require("../lib/handoff-cap");
 
 const MAX_TEXT = 10000;
 
@@ -195,6 +196,8 @@ function registerConversationTools(server) {
         const mailbox = await resolveMailbox(inbox);
         const name = splitName(customer_name);
 
+        // Anyone may ask for a hand-off (it runs without approval), so cap them.
+        takeHandoffSlot(identity, email, unverified);
         const created = await hsWrite("POST", "/v2/conversations", {
           subject: title,
           type: "email",

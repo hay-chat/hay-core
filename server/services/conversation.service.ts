@@ -7,6 +7,7 @@ import { getUTCNow } from "../utils/date.utils";
 import { hookManager } from "./hooks/hook-manager";
 import { normalizeLanguage } from "../types/language.types";
 import { createLogger } from "@server/lib/logger";
+import { TRPCError } from "@trpc/server";
 import { StorageService } from "./storage.service";
 
 const logger = createLogger("conversation");
@@ -189,6 +190,12 @@ export class ConversationService {
     );
     if (!conversation) {
       return false;
+    }
+    if (conversation.legal_hold) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "This conversation is on legal hold. Remove the hold before deleting it.",
+      });
     }
 
     // Delete embeddings linked to this conversation and its messages (GDPR compliance)

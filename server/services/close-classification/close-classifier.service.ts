@@ -31,6 +31,7 @@ import { IsNull, type QueryDeepPartialEntity } from "typeorm";
 import { LLMService } from "@server/services/core/llm.service";
 import type { UsageRecord } from "@server/services/llm/provider.types";
 import { PromptService } from "@server/services/prompt.service";
+import { fenceData } from "@server/services/core/prompt-data";
 import { redactString } from "@server/lib/logger/redaction";
 import { createLogger } from "@server/lib/logger";
 import { reportTrialActivation } from "@server/services/trial-activation.service";
@@ -155,7 +156,10 @@ export function parseClassifierResponse(raw: string): ClassifierResponse {
   };
 }
 
-/** Customer, AI and human lines only, most recent last, capped in size. */
+/**
+ * Customer, AI and human lines only, most recent last, capped in size. One line
+ * per message, so a line's speaker label always names who wrote it.
+ */
 export function buildTranscript(messages: Message[]): string {
   const labels: Partial<Record<string, string>> = {
     [MessageType.CUSTOMER]: "Customer",
@@ -165,7 +169,9 @@ export function buildTranscript(messages: Message[]): string {
   const lines = messages
     .filter((m) => labels[m.type] && m.content?.trim())
     .slice(-MAX_TRANSCRIPT_MESSAGES)
-    .map((m) => `${labels[m.type]}: ${m.content.trim()}`);
+    .map(
+      (m) => `${labels[m.type]}: ${m.content.trim().replace(/\s*[\r\n\u2028\u2029]+\s*/g, " ⏎ ")}`,
+    );
   let transcript = lines.join("\n");
   if (transcript.length > MAX_TRANSCRIPT_CHARS) {
     transcript = transcript.slice(transcript.length - MAX_TRANSCRIPT_CHARS);
@@ -267,22 +273,37 @@ export class CloseClassifierService {
     return affected;
   }
 
-  /** Lease and classify up to `limit` pending closes. Returns how many were processed. */
+  /**
+   * Lease and classify up to `limit` pending closes. Returns how many were
+   * processed. Organizations take turns (each one's oldest first), so one
+   * backlog cannot hold up everyone else's.
+   */
   async processPending(limit = 5): Promise<number> {
     const [rows]: [Array<{ id: string; attempts: number }>, number] = await AppDataSource.query(
-      `UPDATE conversation_outcomes
-       SET claimed_until = now() + ($2 || ' milliseconds')::interval,
-           attempts = attempts + 1,
-           updated_at = now()
-       WHERE id IN (
-         SELECT id FROM conversation_outcomes
-         WHERE classified_at IS NULL
-           AND (claimed_until IS NULL OR claimed_until < now())
-         ORDER BY created_at ASC
+      // The picked rows are materialized first: as a plain subquery the planner may run
+      // the LIMIT more than once and lease more rows than asked for.
+      `WITH picked AS MATERIALIZED (
+         SELECT o.id FROM conversation_outcomes o
+         JOIN (
+           SELECT id, row_number() OVER (PARTITION BY organization_id ORDER BY created_at) AS rn
+             FROM conversation_outcomes
+            WHERE classified_at IS NULL
+              AND (claimed_until IS NULL OR claimed_until < now())
+         ) ranked ON ranked.id = o.id
+         -- Repeated on the locked row so it is re-checked if another worker just took it.
+         WHERE o.classified_at IS NULL
+           AND (o.claimed_until IS NULL OR o.claimed_until < now())
+         ORDER BY ranked.rn, o.created_at
          LIMIT $1
-         FOR UPDATE SKIP LOCKED
+         FOR UPDATE OF o SKIP LOCKED
        )
-       RETURNING id, attempts`,
+       UPDATE conversation_outcomes c
+       SET claimed_until = now() + ($2 || ' milliseconds')::interval,
+           attempts = c.attempts + 1,
+           updated_at = now()
+       FROM picked
+       WHERE c.id = picked.id
+       RETURNING c.id, c.attempts`,
       [limit, String(LEASE_MS)],
     );
     if (!rows || rows.length === 0) return 0;
@@ -340,7 +361,7 @@ export class CloseClassifierService {
       const prompt = await this.promptService.getPrompt(
         "conversation/close-classification",
         {
-          transcript: buildTranscript(messages),
+          transcript: fenceData(buildTranscript(messages)),
           closeReason: row.close_reason ?? `closed by staff (${row.close_status})`,
           handedOff: row.handed_off ? "yes" : "no",
           channel: conversation.channel,
@@ -428,7 +449,7 @@ export class CloseClassifierService {
       const prompt = await this.promptService.getPrompt(
         "conversation/close-classification",
         {
-          transcript: buildTranscript(messages),
+          transcript: fenceData(buildTranscript(messages)),
           closeReason: facts.closeReason ?? `closed (${conversation.status})`,
           handedOff: handedOff ? "yes" : "no",
           channel: conversation.channel,

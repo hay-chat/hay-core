@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 
 /**
  * Unit tests for the built-in WebsiteImporter. All I/O collaborators
- * (web scraper, HTML processor, headless browser, SSRF guard) are mocked so
+ * (web scraper, parse worker, headless browser, SSRF guard) are mocked so
  * these tests exercise only the importer's own logic: cursor pagination,
  * lastmod -> externalUpdatedAt mapping, sitemap-first vs crawl fallback, and
  * listChanges freshness filtering.
@@ -25,10 +25,10 @@ jest.mock("@server/services/web-scraper.service", () => ({
 }));
 
 const mockProcess = jest.fn();
-jest.mock("@server/processors/html.processor", () => ({
-  HtmlProcessor: jest.fn().mockImplementation(() => ({
-    process: mockProcess,
-  })),
+// HTML parsing runs in the parse worker thread.
+jest.mock("@server/processors/run-worker", () => ({
+  runWorker: (_entry: string, data: { bytes: Uint8Array; fileName?: string }) =>
+    mockProcess(Buffer.from(data.bytes), data.fileName),
 }));
 
 const mockRenderPage = jest.fn();
@@ -282,6 +282,8 @@ describe("WebsiteImporter.fetchPage", () => {
     expect(fetched.title).toBe("Page One");
     expect(fetched.externalUpdatedAt).toBe(new Date("Wed, 15 Jan 2026 10:00:00 GMT").toISOString());
     expect(mockRenderPage).not.toHaveBeenCalled();
+    // Extraction goes through the parse worker, not the main thread.
+    expect(mockProcess).toHaveBeenCalledWith(expect.any(Buffer), "Page One");
   });
 
   it("re-renders with the headless browser when static extraction is poor", async () => {

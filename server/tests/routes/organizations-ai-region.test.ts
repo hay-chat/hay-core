@@ -11,10 +11,12 @@ jest.mock("@server/lib/logger", () => ({ createLogger: () => mockLogger }));
 
 const mockFindOne = jest.fn<(id: string) => Promise<unknown>>();
 const mockUpdate = jest.fn<(id: string, data: unknown) => Promise<unknown>>();
+const mockPatch = jest.fn<(id: string, patch: unknown) => Promise<void>>();
 jest.mock("@server/services/organization.service", () => ({
   organizationService: {
     findOne: (id: string) => mockFindOne(id),
     update: (id: string, data: unknown) => mockUpdate(id, data),
+    patchSettings: (id: string, patch: unknown) => mockPatch(id, patch),
   },
 }));
 
@@ -95,7 +97,7 @@ describe("organizations AI region", () => {
       await expect(caller().updateLlmConfig(withEndpoint(chat))).rejects.toMatchObject({
         code: "PRECONDITION_FAILED",
       });
-      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockPatch).not.toHaveBeenCalled();
     });
 
     it("saves a public https base URL with a key", async () => {
@@ -114,18 +116,16 @@ describe("organizations AI region", () => {
       await expect(
         caller().updateLlmConfig(withEndpoint({ baseUrl: "https://8.8.8.8/v1" })),
       ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockPatch).not.toHaveBeenCalled();
     });
   });
 
-  it("turns EU on, keeps other settings, and drops the cached provider bundle", async () => {
+  it("turns EU on, writes only the region, and drops the cached provider bundle", async () => {
     await expect(caller().updateAiRegion({ region: "eu" })).resolves.toEqual({
       success: true,
       region: "eu",
     });
-    expect(mockUpdate).toHaveBeenCalledWith(ORG_ID, {
-      settings: { retentionDays: 30, aiRegion: "eu" },
-    });
+    expect(mockPatch).toHaveBeenCalledWith(ORG_ID, { aiRegion: "eu" });
     expect(mockInvalidate).toHaveBeenCalledWith(ORG_ID);
   });
 
@@ -134,14 +134,14 @@ describe("organizations AI region", () => {
     await expect(caller().updateAiRegion({ region: "eu" })).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
     });
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it("always allows turning EU off, even when EU is not configured", async () => {
     mockEuConfigured.mockReturnValue(false);
     mockFindOne.mockResolvedValue({ id: ORG_ID, settings: { aiRegion: "eu" } });
     await caller().updateAiRegion({ region: "default" });
-    expect(mockUpdate).toHaveBeenCalledWith(ORG_ID, { settings: { aiRegion: "default" } });
+    expect(mockPatch).toHaveBeenCalledWith(ORG_ID, { aiRegion: "default" });
   });
 
   it("rejects unknown regions", async () => {
@@ -155,11 +155,12 @@ describe("organizations AI region", () => {
     await expect(caller().updateLlmConfig(llmInput)).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
     });
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   it("still saves a custom AI provider for default-region orgs", async () => {
-    await expect(caller().updateLlmConfig(llmInput)).resolves.toEqual({ success: true });
-    expect(mockUpdate).toHaveBeenCalled();
+    const ownKey = { ...llmInput, chat: { ...llmInput.chat, apiKey: "sk-test" } };
+    await expect(caller().updateLlmConfig(ownKey)).resolves.toEqual({ success: true });
+    expect(mockPatch).toHaveBeenCalled();
   });
 });

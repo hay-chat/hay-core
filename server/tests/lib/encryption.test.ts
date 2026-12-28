@@ -10,6 +10,7 @@ import {
   CIPHERTEXT_PREFIX,
   decryptValue,
   encryptValue,
+  hasEncryptedWrapper,
   isCurrentCiphertext,
   LEGACY_CIPHERTEXT_PREFIX,
   looksLikeCiphertext,
@@ -158,5 +159,13 @@ describe("stored secret encryption", () => {
         credentials: { apiKey: null },
       });
     });
+  });
+});
+
+describe("hasEncryptedWrapper", () => {
+  it("spots any top-level object marked as encrypted", () => {
+    expect(hasEncryptedWrapper({ a: "x", b: { encrypted: true, value: "v" } })).toBe(true);
+    expect(hasEncryptedWrapper({ b: { encrypted: true } })).toBe(true);
+    expect(hasEncryptedWrapper({ a: "x", b: null, c: { encrypted: false }, d: 1 })).toBe(false);
   });
 });

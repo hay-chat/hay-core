@@ -43,6 +43,7 @@ const mockS3Send = jest.fn(async () => ({}));
 jest.mock("@aws-sdk/client-s3", () => ({
   S3Client: jest.fn(() => ({ send: mockS3Send })),
   DeleteObjectCommand: jest.fn(),
+  GetObjectCommand: jest.fn(),
   PutObjectAclCommand: jest.fn((input: Record<string, unknown>) => ({ input })),
 }));
 
@@ -60,7 +61,7 @@ jest.mock("@server/entities/upload.entity", () => ({
   },
 }));
 
-import { StorageService } from "@server/services/storage.service";
+import { nameWithStoredExtension, StorageService } from "@server/services/storage.service";
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const PNG = Buffer.from(
@@ -274,6 +275,18 @@ describe("StorageService private uploads", () => {
     await expect(upload(26 * 1024 * 1024)).rejects.toThrow(/File too large/);
   });
 
+  it("records a download name that ends in the stored type's extension", async () => {
+    const { upload } = await new StorageService().upload({
+      buffer: Buffer.from("%PDF-1.4\n<script></script>"),
+      originalName: "x.hta",
+      mimeType: "application/pdf",
+      folder: "conversation-media",
+      organizationId: ORG_ID,
+    });
+
+    expect(upload.originalName).toBe("x.hta.pdf");
+  });
+
   it("keeps organization logos publicly readable with a direct URL", async () => {
     const result = await new StorageService().upload({
       buffer: PNG,
@@ -339,4 +352,50 @@ describe("StorageService local paths", () => {
       );
     },
   );
+});
+
+describe("nameWithStoredExtension", () => {
+  it.each([
+    ["x.hta", ".pdf", "x.hta.pdf"],
+    ["run.bat", ".txt", "run.bat.txt"],
+    ["README", ".txt", "README.txt"],
+    ["photo.JPEG", ".jpg", "photo.JPEG"],
+    ["server.log", ".txt", "server.log"],
+    ["clip.m4v", ".mp4", "clip.m4v"],
+    ["voice.opus", ".ogg", "voice.opus"],
+    ["movie.qt", ".mov", "movie.qt"],
+    ["report.pdf", ".pdf", "report.pdf"],
+  ])("names %p stored as %p %p", (originalName, extension, expected) => {
+    expect(nameWithStoredExtension(originalName, extension)).toBe(expected);
+  });
+});
+
+describe("StorageService download of scanned files", () => {
+  const download = (scanStatus: string | null, options?: { requireScanCleared?: boolean }) => {
+    mockFindOne.mockResolvedValue({ storageType: "s3", path: "p", scanStatus });
+    mockS3Send.mockResolvedValue({
+      Body: { transformToByteArray: async () => new Uint8Array([1]) },
+    });
+    return new StorageService().download("upload-id", options);
+  };
+
+  it.each(["infected", "pending", "error"])(
+    "refuses a %s file when a cleared scan is required",
+    async (scanStatus) => {
+      mockS3Send.mockClear();
+      await expect(download(scanStatus, { requireScanCleared: true })).rejects.toThrow(
+        "Upload held by the virus scan",
+      );
+      expect(mockS3Send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["clean", "skipped", null])("reads a %s file", async (scanStatus) => {
+    const { buffer } = await download(scanStatus, { requireScanCleared: true });
+    expect(buffer).toEqual(Buffer.from([1]));
+  });
+
+  it("does not check the scan unless asked", async () => {
+    await expect(download("infected")).resolves.toBeDefined();
+  });
 });

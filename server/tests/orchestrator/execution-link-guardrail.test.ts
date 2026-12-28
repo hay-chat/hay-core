@@ -29,6 +29,14 @@ const mockLogger = {
 };
 jest.mock("@server/lib/logger", () => ({ createLogger: () => mockLogger }));
 
+jest.mock("@server/services/site-index.service", () => ({
+  siteIndexService: { resolveWebsite: async () => "shop.com", listUrls: async () => [] },
+}));
+
+import type pino from "pino";
+import type { Conversation } from "@server/database/entities/conversation.entity";
+import { MessageType } from "@server/database/entities/message.entity";
+import { checkReplyMedia } from "../../orchestrator/reply-media";
 import {
   ExecutionLayer,
   type ExecutionResult,
@@ -172,5 +180,29 @@ describe("ExecutionLayer link check", () => {
       turnGuardrailState: freshState(),
     });
     expect(outcome.step).toBe("RESPOND");
+  });
+});
+
+describe("reply images from tool results", () => {
+  const url = "https://cdn.vendor.example/shoe.png";
+
+  it("does not approve an image that only the customer's page returned", async () => {
+    const withPageResult = {
+      id: "conv-1",
+      organization_id: "org-1",
+      getMessages: async () => [
+        { type: MessageType.CUSTOMER, content: "show the shoe", metadata: {} },
+        { type: MessageType.TOOL, content: "result", metadata: { source: "page", output: url } },
+      ],
+    } as unknown as Conversation;
+
+    const reply = await checkReplyMedia(
+      withPageResult,
+      { content: `Here ![shoe](${url})`, type: MessageType.BOT_AGENT },
+      mockLogger as unknown as pino.Logger,
+    );
+
+    expect(reply.content).toBe("Here");
+    expect(reply.metadata?.approvedImages).toBeUndefined();
   });
 });

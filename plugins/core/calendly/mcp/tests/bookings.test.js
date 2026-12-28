@@ -230,6 +230,29 @@ describe("create_booking", () => {
     });
   });
 
+  describe("booking caps for a verified caller", () => {
+    const own = asVerified("ana@example.com");
+    const fill = async (argsFor) => {
+      mockFetch(calendlyRoutes({}));
+      for (let i = 0; i < MAX_PER_PROCESS; i += 1) {
+        expect((await server.call("create_booking", argsFor(i), own)).isError).toBe(false);
+      }
+    };
+
+    it("applies the hourly ceiling to invitations for other addresses", async () => {
+      await fill((i) => ({ ...BOOK, attendeeEmail: `u${i}@example.com` }));
+      const res = await server.call("create_booking", { ...BOOK, attendeeEmail: "fresh@example.com" }, own);
+      expect(res.data?.details?.reason).toBe("BOOKING_LIMIT");
+      expect((await server.call("create_booking", BOOK, own)).isError).toBe(false);
+    });
+
+    it("counts a booking with other guests as inviting other addresses", async () => {
+      await fill((i) => ({ ...BOOK, attendeeEmail: `u${i}@example.com` }));
+      const res = await server.call("create_booking", { ...BOOK, guests: ["g@example.com"] }, own);
+      expect(res.data?.details?.reason).toBe("BOOKING_LIMIT");
+    });
+  });
+
   it("needs an email when nobody is verified", async () => {
     mockFetch(calendlyRoutes());
     const res = await server.call("create_booking", BOOK, ANONYMOUS);

@@ -264,7 +264,7 @@ async function assertOrderCallerAccess(orderGid, args, extra) {
     }`,
     { id: orderGid },
   );
-  if (!data.order) throw await orderNotFound(args.order_id);
+  if (!data.order) throw await orderNotFound(args.order_id, identity);
   assertOrderAccess(data.order, identity, args);
 }
 
@@ -305,26 +305,29 @@ function enrichOrder(order, originCountry = null, now = Date.now()) {
 /**
  * Build an actionable not-found error for an order lookup. The most common
  * mistake is passing a Customer id where an Order id belongs (both are bare
- * numbers), so probe for that and name it explicitly — a bare "not found"
- * strands the agent with no recovery path.
+ * numbers), so for staff probe for that and name it explicitly — a bare "not
+ * found" strands the agent with no recovery path. Shoppers only get the generic
+ * message: the probe reads a customer's name.
  */
-async function orderNotFound(rawId) {
-  const probeId = toGid("Customer", String(rawId).split("/").pop());
-  try {
-    const probe = await shopifyGql(
-      `query ProbeCustomer($id: ID!) { customer(id: $id) { id displayName } }`,
-      { id: probeId },
-    );
-    if (probe.customer) {
-      return toolError(
-        "NOT_FOUND",
-        `No order with id ${rawId} — that id belongs to customer ` +
-          `"${probe.customer.displayName}". Their recent orders (with order ids) are in the ` +
-          "recentOrders field of shopify_find_customer / shopify_get_customer.",
+async function orderNotFound(rawId, identity) {
+  if (identity?.trust === "staff") {
+    const probeId = toGid("Customer", String(rawId).split("/").pop());
+    try {
+      const probe = await shopifyGql(
+        `query ProbeCustomer($id: ID!) { customer(id: $id) { id displayName } }`,
+        { id: probeId },
       );
+      if (probe.customer) {
+        return toolError(
+          "NOT_FOUND",
+          `No order with id ${rawId} — that id belongs to customer ` +
+            `"${probe.customer.displayName}". Their recent orders (with order ids) are in the ` +
+            "recentOrders field of shopify_find_customer / shopify_get_customer.",
+        );
+      }
+    } catch {
+      // Probe is best-effort; fall through to the generic message.
     }
-  } catch {
-    // Probe is best-effort; fall through to the generic message.
   }
   return orderNotFoundError(
     rawId,
@@ -379,7 +382,7 @@ function registerOrderTools(server) {
           }
         `;
         const data = await shopifyGql(QUERY, { id });
-        if (!data.order) throw await orderNotFound(args.order_id);
+        if (!data.order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         assertOrderAccess(data.order, callerIdentity(extra), args);
         return ok(enrichOrder(data.order, shopCountry(data)));
       } catch (err) {
@@ -554,7 +557,7 @@ function registerOrderTools(server) {
           }
         `;
         const check = await shopifyGql(CHECK, { id });
-        if (!check.order) throw await orderNotFound(args.order_id);
+        if (!check.order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         if (check.order.cancelledAt) {
           throw toolError(
             "PRECONDITION",
@@ -676,7 +679,7 @@ function registerOrderTools(server) {
           refundShipping: args.refund_shipping ?? null,
           suggestFullRefund: args.suggest_full_refund ?? null,
         });
-        if (!data.order) throw await orderNotFound(args.order_id);
+        if (!data.order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         return ok(data.order);
       } catch (err) {
         return fail(err);
@@ -734,7 +737,7 @@ function registerOrderTools(server) {
           }
         `;
         const check = await shopifyGql(CHECK, { id: orderId });
-        if (!check.order) throw await orderNotFound(args.order_id);
+        if (!check.order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         const blocker = cancelBlocker(check.order);
         if (blocker) {
           const { message, ...details } = blocker;
@@ -880,7 +883,7 @@ function registerOrderTools(server) {
           }
         `;
         const check = await shopifyGql(CHECK, { id: orderId });
-        if (!check.order) throw await orderNotFound(args.order_id);
+        if (!check.order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         if (!check.order.refundable) {
           throw toolError(
             "PRECONDITION",
@@ -988,7 +991,7 @@ function registerOrderTools(server) {
           }
         `;
         const current = await shopifyGql(CURRENT, { id });
-        if (!current.order) throw await orderNotFound(args.order_id);
+        if (!current.order) throw await orderNotFound(args.order_id, callerIdentity(extra));
         const existing = current.order.note || "";
         // A retried call must not add the same text twice.
         if (existing.trimEnd().endsWith(text)) {
@@ -1025,6 +1028,7 @@ module.exports = {
   cancelBlocker,
   enrichOrder,
   assertOrderCallerAccess,
+  assertOrderAccess,
   SHOPPER_EMAIL,
   SHOPPER_PHONE,
 };

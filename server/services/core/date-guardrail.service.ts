@@ -162,7 +162,7 @@ function consume(text: string, pattern: RegExp, onMatch: (m: RegExpMatchArray) =
     const groups = typeof args[args.length - 1] === "object" ? args[args.length - 1] : undefined;
     const match = args.slice(0, groups ? -3 : -2) as unknown as RegExpMatchArray;
     match.groups = groups;
-    match[0] = match[0].replace(/[\s.,]+$/, "");
+    match[0] = match[0].replace(/(?<![\s.,])[\s.,]+$/, "");
     onMatch(match);
     return " ".repeat(String(args[0]).length);
   });

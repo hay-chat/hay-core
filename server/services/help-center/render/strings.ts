@@ -14,6 +14,7 @@ export interface SiteStrings {
   stillNeedHelp: string;
   chatWithUs: string;
   noResults: string;
+  articleTooLong: string;
   pageNotFound: string;
   backToHome: string;
   poweredBy: string;
@@ -32,6 +33,7 @@ const en: SiteStrings = {
   stillNeedHelp: "Still need help?",
   chatWithUs: "Chat with us using the chat button in the corner of this page.",
   noResults: "No results",
+  articleTooLong: "This article is too long to show in full.",
   pageNotFound: "Page not found",
   backToHome: "Back to home",
   poweredBy: "Powered by Hay",
@@ -50,6 +52,7 @@ const pt: SiteStrings = {
   stillNeedHelp: "Ainda precisa de ajuda?",
   chatWithUs: "Fale connosco através do botão de chat no canto desta página.",
   noResults: "Sem resultados",
+  articleTooLong: "Este artigo é demasiado longo para ser mostrado na íntegra.",
   pageNotFound: "Página não encontrada",
   backToHome: "Voltar ao início",
   poweredBy: "Com tecnologia Hay",
@@ -68,6 +71,7 @@ const es: SiteStrings = {
   stillNeedHelp: "¿Aún necesitas ayuda?",
   chatWithUs: "Chatea con nosotros con el botón de chat en la esquina de esta página.",
   noResults: "Sin resultados",
+  articleTooLong: "Este artículo es demasiado largo para mostrarlo completo.",
   pageNotFound: "Página no encontrada",
   backToHome: "Volver al inicio",
   poweredBy: "Con tecnología de Hay",

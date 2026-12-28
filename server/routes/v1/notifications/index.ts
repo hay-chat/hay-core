@@ -1,7 +1,16 @@
-import { t, authenticatedProcedure, publicProcedure } from "@server/trpc";
+import {
+  t,
+  authenticatedProcedure,
+  publicProcedure,
+  rateLimitMiddleware,
+  RateLimits,
+} from "@server/trpc";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { pushNotificationService } from "@server/services/push-notification.service";
+import {
+  pushNotificationService,
+  PushEndpointOwnedError,
+} from "@server/services/push-notification.service";
 import { AppDataSource } from "@server/database/data-source";
 import { User } from "@server/entities/user.entity";
 import { validateUrlForSSRF } from "@server/utils/ssrf";
@@ -46,11 +55,17 @@ export const notificationsRouter = t.router({
   })),
 
   subscribePush: authenticatedProcedure
+    .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(subscriptionInput)
     .mutation(async ({ ctx, input }) => {
       assertConfigured();
       await assertPushEndpoint(input.endpoint);
-      await pushNotificationService.subscribe(ctx.user!.id, input);
+      try {
+        await pushNotificationService.subscribe(ctx.user!.id, input);
+      } catch (error) {
+        if (!(error instanceof PushEndpointOwnedError)) throw error;
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid push subscription endpoint" });
+      }
       return { subscribed: true };
     }),
 
@@ -82,10 +97,12 @@ export const notificationsRouter = t.router({
     }),
 
   /** Sends a notification to the caller's own devices so they can confirm the setup. */
-  sendTestPush: authenticatedProcedure.mutation(async ({ ctx }) => {
-    assertConfigured();
-    return pushNotificationService.sendTest(ctx.user!.getUser(), ctx.organizationId!);
-  }),
+  sendTestPush: authenticatedProcedure
+    .use(rateLimitMiddleware({ max: 5, windowMs: 60_000, keyPrefix: "push-test" }))
+    .mutation(async ({ ctx }) => {
+      assertConfigured();
+      return pushNotificationService.sendTest(ctx.user!.getUser(), ctx.organizationId!);
+    }),
 
   /** Lock-screen privacy: alerts say only "A customer needs a human" (per person, all devices). */
   alertPrivacy: authenticatedProcedure.query(async ({ ctx }) => {

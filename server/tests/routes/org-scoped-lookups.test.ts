@@ -13,7 +13,7 @@ const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG_ID = "22222222-2222-4222-8222-222222222222";
 const RECORD_ID = "33333333-3333-4333-8333-333333333333";
 
-type Stored = { id: string; organizationId: string };
+type Stored = { id: string; organizationId: string; data: { type: string } };
 let stored: Stored;
 const scopedLookup = (id: string, organizationId: string) =>
   Promise.resolve(stored.id === id && stored.organizationId === organizationId ? stored : null);
@@ -60,7 +60,7 @@ const ctx = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  stored = { id: RECORD_ID, organizationId: ORG_ID };
+  stored = { id: RECORD_ID, organizationId: ORG_ID, data: { type: "docs_audit" } };
 });
 
 describe("docs audit results", () => {

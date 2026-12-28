@@ -1,0 +1,30 @@
+{
+  "secret": "4f1d9b6c0a7e3528d2c4b6a8907f1e3d5c7b9a1f2e4d6c8b0a3f5e7d9c1b2a4f",
+  "cases": [
+    {
+      "customerExternalId": "ana@shop.com",
+      "customerExternalIdExpiresAt": 1800003600,
+      "customerExternalIdSignature": "f0d49f9eaab7b15746a033b333e672b149652e1b286f3873f5a085022db258dc"
+    },
+    {
+      "customerExternalId": "42",
+      "customerExternalIdExpiresAt": 1800000060,
+      "customerExternalIdSignature": "fc980160bfd8d7cf432498e1e209d55b7b610ca79c0e56eaba0e2092c764007f"
+    },
+    {
+      "customerExternalId": "a\nb|c:d",
+      "customerExternalIdExpiresAt": 1800086400,
+      "customerExternalIdSignature": "c03099c18f005b2b0c2fa5e032d2e0edbaf49e75bc6990e63001f268e34adb6f"
+    },
+    {
+      "customerExternalId": "José 🚀 客户",
+      "customerExternalIdExpiresAt": 1893456000,
+      "customerExternalIdSignature": "155fa52145e25d715006f7f2ae8738a45ba6f7152741edad3acce691004517fc"
+    },
+    {
+      "customerExternalId": "1800003600\n42",
+      "customerExternalIdExpiresAt": 1800003600,
+      "customerExternalIdSignature": "d6ac48995d5f363ec64e2171e91df787762f95fdccbb127d3c8ba13dbcaa526a"
+    }
+  ]
+}

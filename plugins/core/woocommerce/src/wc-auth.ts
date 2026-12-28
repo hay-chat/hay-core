@@ -74,7 +74,7 @@ export function normalizeSiteUrl(raw: unknown): string {
   } catch {
     throw new WcAuthError("SITE_URL_INVALID", "The WordPress site URL is not a valid URL.");
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
+  if (url.protocol !== "https:") {
     throw new WcAuthError("SITE_URL_INVALID", "The WordPress site URL must start with https://.");
   }
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;

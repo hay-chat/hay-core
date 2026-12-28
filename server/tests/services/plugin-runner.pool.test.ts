@@ -13,6 +13,8 @@ jest.mock("@server/services/plugin-tools.service", () => ({ fetchAndStoreTools: 
 jest.mock("@server/services/oauth.service", () => ({ oauthService: {} }));
 
 import { PluginRunnerService } from "@server/services/plugin-runner.service";
+import { AppDataSource } from "@server/database/data-source";
+import { PluginRegistry } from "@server/entities/plugin-registry.entity";
 import type { WorkerInfo } from "@server/types/plugin-sdk.types";
 
 type PoolInternals = {
@@ -73,5 +75,21 @@ describe("PluginRunnerService worker pool", () => {
 
     await expect(internals.makeRoomInPool("p", 2)).rejects.toThrow(/pool .* is full/);
     expect(stopWorker).not.toHaveBeenCalled();
+  });
+});
+
+describe("PluginRunnerService plugin ownership", () => {
+  it("only starts a custom plugin for the organization that owns it", async () => {
+    const registry = { id: "row", sourceType: "custom", organizationId: "org-A" };
+    (AppDataSource.getRepository as jest.Mock).mockImplementation((entity) => ({
+      findOne: async () => (entity === PluginRegistry ? registry : { enabled: true }),
+    }));
+    const runner = new PluginRunnerService();
+    const spawnWorker = jest
+      .spyOn(runner as unknown as { spawnWorker(): Promise<WorkerInfo> }, "spawnWorker")
+      .mockResolvedValue(fakeWorker("org-B", "p", 1));
+
+    await expect(runner.startWorker("org-B", "p")).rejects.toThrow(/not available/);
+    expect(spawnWorker).not.toHaveBeenCalled();
   });
 });

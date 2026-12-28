@@ -1,4 +1,27 @@
-import posthog, { type PostHogConfig } from "posthog-js";
+import posthog, { type CaptureResult, type PostHogConfig } from "posthog-js";
+
+/** Event and person properties that PostHog fills with page URLs. */
+const URL_PROPERTIES = [
+  "$current_url",
+  "$session_entry_url",
+  "$initial_current_url",
+  "$referrer",
+  "$initial_referrer",
+  "$session_entry_referrer",
+  "$prev_pageview_pathname",
+];
+
+/** Removes query strings and hashes (they can carry tokens) from URL properties. */
+export function stripUrlSecrets(event: CaptureResult | null): CaptureResult | null {
+  for (const properties of [event?.properties, event?.$set, event?.$set_once]) {
+    if (!properties) continue;
+    for (const key of URL_PROPERTIES) {
+      const value: unknown = properties[key];
+      if (typeof value === "string") properties[key] = value.split(/[?#]/)[0];
+    }
+  }
+  return event;
+}
 
 /**
  * Product analytics only: autocapture keeps click/interaction events but with
@@ -17,6 +40,7 @@ export const posthogOptions: Partial<PostHogConfig> = {
   mask_all_text: true,
   mask_all_element_attributes: true,
   session_recording: { maskAllInputs: true, maskTextSelector: "*" },
+  before_send: stripUrlSecrets,
 };
 
 /** Pageview URL without query string or hash (they can carry tokens). */

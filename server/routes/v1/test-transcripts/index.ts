@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { t, scopedProcedure } from "@server/trpc";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
+import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
 import {
   TRANSCRIPT_FILE_FORMATS,
   TranscriptImportError,
@@ -51,6 +52,7 @@ async function store(
 export const testTranscriptsRouter = t.router({
   /** Import a file's text (CSV, export) or pasted conversations. */
   importText: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.UPDATE)
+    .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(
       z.object({
         format: z.enum(fileFormats),
@@ -70,6 +72,7 @@ export const testTranscriptsRouter = t.router({
    * API key are used for this import only; they are not stored.
    */
   importGorgias: scopedProcedure(RESOURCES.PLAYBOOKS, ACTIONS.UPDATE)
+    .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(
       z.object({
         subdomain: z.string().trim().min(1).max(255),

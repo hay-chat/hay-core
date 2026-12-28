@@ -7,11 +7,21 @@
  *   - Jira tools exposed to the chat agent over MCP (this file)
  *
  * The same credentials (Basic API token OR OAuth 3LO) authorize both.
+ *
+ * The Jira tools are reachable from customer chats, so anyone but the business's
+ * own team (staff) only reaches the projects listed in `customerProjects`.
  */
 
+import { createRequire } from "node:module";
 import { defineHayPlugin, type ToolRiskSpec } from "@hay/plugin-sdk";
 import { JiraClient } from "./jira-client.js";
 import type { AuthConfig } from "./confluence-client.js";
+import { takeIssueSlot } from "./issue-cap.js";
+
+const { callerIdentity } = createRequire(import.meta.url)("@hay/plugin-sdk/identity");
+
+const TEAM_ONLY = "Jira is only available to the team here.";
+const ISSUE_NOT_FOUND = "Jira issue not found.";
 
 interface MCPTool {
   name: string;
@@ -34,8 +44,7 @@ function authConfigFromCtx(ctx: {
 
   if (authMode === "oauth") {
     const authState = ctx.auth?.get() as
-      | { credentials?: { accessToken?: string; cloudId?: string } }
-      | undefined;
+      { credentials?: { accessToken?: string; cloudId?: string } } | undefined;
     const accessToken = authState?.credentials?.accessToken;
     const cloudId = authState?.credentials?.cloudId ?? ctx.config.getOptional<string>("cloudId");
     if (!accessToken || !cloudId) return null;
@@ -125,6 +134,14 @@ export default defineHayPlugin((globalCtx) => ({
         encrypted: true,
         env: "ATLASSIAN_CLIENT_SECRET",
         showWhen: { field: "authMode", equals: "oauth" },
+      },
+      customerProjects: {
+        type: "string",
+        label: "Projects customers may see",
+        description:
+          "Comma-separated Jira project keys the assistant may show to, or file issues in for, customers. Empty: Jira tools work only for your team in the playground.",
+        required: false,
+        encrypted: false,
       },
     });
 
@@ -301,20 +318,43 @@ export default defineHayPlugin((globalCtx) => ({
             ];
           },
 
-          async callTool(toolName: string, args: Record<string, any>): Promise<any> {
+          async callTool(
+            toolName: string,
+            args: Record<string, any>,
+            meta?: Record<string, unknown>,
+          ): Promise<any> {
             mcpCtx.logger.info(`Atlassian/Jira tool call: ${toolName}`, { args });
+
+            const staff = callerIdentity({ _meta: meta }).trust === "staff";
+            const allowed = new Set(
+              (ctx.config.getOptional<string>("customerProjects") ?? "")
+                .split(",")
+                .map((key) => key.trim().toUpperCase())
+                .filter(Boolean),
+            );
+            // Results are filtered here, never through the caller-written JQL.
+            const visible = (projectKey?: string): boolean =>
+              staff || allowed.has(projectKey?.toUpperCase() ?? "");
+            if (!staff && (allowed.size === 0 || toolName === "jira_get_my_issues")) {
+              throw new Error(TEAM_ONLY);
+            }
+
             const client = getClient();
 
             if (toolName === "jira_list_projects") {
-              const result = await client.listProjects({ limit: args.limit ?? 50 });
+              // Customers get the listed projects out of a full page, not the first few.
+              const limit = staff ? (args.limit ?? 50) : 100;
+              const result = await client.listProjects({ limit });
               return {
-                total: result.total,
-                projects: result.values.map((p) => ({
-                  id: p.id,
-                  key: p.key,
-                  name: p.name,
-                  type: p.projectTypeKey,
-                })),
+                total: staff ? result.total : undefined,
+                projects: result.values
+                  .filter((p) => visible(p.key))
+                  .map((p) => ({
+                    id: p.id,
+                    key: p.key,
+                    name: p.name,
+                    type: p.projectTypeKey,
+                  })),
               };
             }
 
@@ -327,22 +367,24 @@ export default defineHayPlugin((globalCtx) => ({
                 maxResults: Math.min(args.maxResults ?? 25, 100),
               });
               return {
-                total: result.total,
-                issues: result.issues.map((iss) => ({
-                  key: iss.key,
-                  summary: iss.fields.summary,
-                  status: iss.fields.status?.name,
-                  statusCategory: iss.fields.status?.statusCategory?.key,
-                  type: iss.fields.issuetype?.name,
-                  priority: iss.fields.priority?.name,
-                  assignee: iss.fields.assignee?.displayName,
-                  reporter: iss.fields.reporter?.displayName,
-                  project: iss.fields.project?.key,
-                  created: iss.fields.created,
-                  updated: iss.fields.updated,
-                  duedate: iss.fields.duedate ?? null,
-                  labels: iss.fields.labels ?? [],
-                })),
+                total: staff ? result.total : undefined,
+                issues: result.issues
+                  .filter((iss) => visible(iss.fields.project?.key))
+                  .map((iss) => ({
+                    key: iss.key,
+                    summary: iss.fields.summary,
+                    status: iss.fields.status?.name,
+                    statusCategory: iss.fields.status?.statusCategory?.key,
+                    type: iss.fields.issuetype?.name,
+                    priority: iss.fields.priority?.name,
+                    assignee: staff ? iss.fields.assignee?.displayName : undefined,
+                    reporter: staff ? iss.fields.reporter?.displayName : undefined,
+                    project: iss.fields.project?.key,
+                    created: iss.fields.created,
+                    updated: iss.fields.updated,
+                    duedate: iss.fields.duedate ?? null,
+                    labels: iss.fields.labels ?? [],
+                  })),
               };
             }
 
@@ -350,7 +392,13 @@ export default defineHayPlugin((globalCtx) => ({
               if (!args.idOrKey || typeof args.idOrKey !== "string") {
                 throw new Error("idOrKey is required and must be a string");
               }
-              const issue = await client.getIssue(args.idOrKey);
+              // An unknown issue and one outside the listed projects read the same.
+              const issue = await client.getIssue(args.idOrKey).catch((err: Error) => {
+                throw !staff && /^Jira 404\b/.test(err.message) ? new Error(ISSUE_NOT_FOUND) : err;
+              });
+              if (!visible(issue.fields.project?.key)) {
+                throw new Error(ISSUE_NOT_FOUND);
+              }
               return {
                 key: issue.key,
                 id: issue.id,
@@ -358,14 +406,14 @@ export default defineHayPlugin((globalCtx) => ({
                 status: issue.fields.status?.name,
                 type: issue.fields.issuetype?.name,
                 priority: issue.fields.priority?.name,
-                assignee: issue.fields.assignee?.displayName,
-                reporter: issue.fields.reporter?.displayName,
+                assignee: staff ? issue.fields.assignee?.displayName : undefined,
+                reporter: staff ? issue.fields.reporter?.displayName : undefined,
                 project: issue.fields.project?.key,
                 created: issue.fields.created,
                 updated: issue.fields.updated,
                 duedate: issue.fields.duedate ?? null,
                 labels: issue.fields.labels ?? [],
-                description: issue.fields.description ?? null,
+                description: staff ? (issue.fields.description ?? null) : undefined,
               };
             }
 
@@ -396,15 +444,22 @@ export default defineHayPlugin((globalCtx) => ({
               if (!args.summary || typeof args.summary !== "string") {
                 throw new Error("summary is required and must be a string");
               }
+              if (args.description !== undefined && typeof args.description !== "string") {
+                throw new Error("description must be plain text");
+              }
+              if (!visible(args.projectKey)) {
+                throw new Error("Issues can only be filed for customers in the listed projects.");
+              }
+              if (!staff) takeIssueSlot();
               const created = await client.createIssue({
                 projectKey: args.projectKey,
                 summary: args.summary,
                 issueType: args.issueType,
                 description: args.description,
-                priority: args.priority,
+                priority: staff ? args.priority : undefined,
                 labels: Array.isArray(args.labels) ? args.labels : undefined,
-                assigneeAccountId: args.assigneeAccountId,
-                duedate: args.duedate,
+                assigneeAccountId: staff ? args.assigneeAccountId : undefined,
+                duedate: staff ? args.duedate : undefined,
               });
               return {
                 key: created.key,

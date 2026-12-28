@@ -269,6 +269,7 @@
       v-model:open="playbookDialogOpen"
       :playbook-id="approval.playbookId"
       :initial-feedback="approval.feedback"
+      :initial-evidence="approval.evidence"
       @applied="onPlaybookDraftSaved"
     />
 
@@ -277,6 +278,7 @@
     <SuggestKnowledgeDialog
       v-model:open="knowledgeDialogOpen"
       :initial-feedback="approval?.kind === 'knowledge' ? approval.feedback : undefined"
+      :initial-evidence="approval?.kind === 'knowledge' ? approval.evidence : undefined"
       @applied="onKnowledgeSaved"
     />
 

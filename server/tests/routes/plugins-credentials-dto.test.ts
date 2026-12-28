@@ -39,7 +39,6 @@ jest.mock("@server/services/plugin-manager.service", () => ({
 jest.mock("@server/repositories/plugin-registry.repository", () => ({
   pluginRegistryRepository: {},
 }));
-jest.mock("@server/services/plugin-ui.service", () => ({ pluginUIService: {} }));
 jest.mock("@server/services/plugin-runner.service", () => ({ getPluginRunnerService: jest.fn() }));
 jest.mock("@server/services/plugin-cron.service", () => ({ pluginCronService: {} }));
 jest.mock("@server/services/oauth.service", () => ({ oauthService: {} }));

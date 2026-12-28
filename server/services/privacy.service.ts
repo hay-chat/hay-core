@@ -30,7 +30,7 @@ import * as os from "os";
 import * as path from "path";
 import { ZipArchive } from "archiver";
 import { config, getDashboardUrl } from "@server/config/env";
-import { IsNull } from "typeorm";
+import { In, IsNull } from "typeorm";
 import type { ExportPackageData } from "@server/types/privacy.types";
 import { PRIVACY_DELETION_JOB_TYPE, PRIVACY_EXPORT_JOB_TYPE } from "@server/types/privacy.types";
 import { NO_RECIPIENT_ERROR, organizationAdminEmails } from "./provider-privacy.service";
@@ -102,8 +102,6 @@ interface PrivacyRequestStatus {
   status: string;
   createdAt: Date;
   completedAt?: Date;
-  jobId?: string;
-  jobStatus?: string;
   downloadAvailable: boolean;
 }
 
@@ -282,6 +280,19 @@ export class PrivacyService {
         return { error: "Invalid or expired verification token" };
       }
 
+      if (
+        type === "deletion" &&
+        !request.isCustomerRequest() &&
+        (await this.isOnlyOwner(manager, subjectId))
+      ) {
+        // The request stays pending so it can be confirmed once ownership has moved.
+        return {
+          error:
+            "You are the only owner of an organization. Transfer ownership or delete " +
+            "the organization, then request deletion again.",
+        };
+      }
+
       request.markVerified();
       const job = await manager.getRepository(Job).save(
         manager.getRepository(Job).create({
@@ -313,6 +324,22 @@ export class PrivacyService {
 
     logger.debug({ requestId: request.id, jobId }, "Privacy request confirmed");
     return { requestId: request.id, jobId };
+  }
+
+  /** Whether erasing this user would leave an organization without an active owner. */
+  private async isOnlyOwner(manager: EntityManager, userId: string): Promise<boolean> {
+    const rows: unknown[] = await manager.query(
+      `SELECT 1 FROM user_organizations uo
+       WHERE uo.user_id = $1 AND uo.role = 'owner' AND uo.is_active = true
+         AND NOT EXISTS (
+           SELECT 1 FROM user_organizations o
+           WHERE o.organization_id = uo.organization_id AND o.role = 'owner'
+             AND o.is_active = true AND o.user_id <> $1
+         )
+       LIMIT 1`,
+      [userId],
+    );
+    return rows.length > 0;
   }
 
   /** The organization a staff user's job is filed under: their current one, else any membership. */
@@ -472,10 +499,7 @@ export class PrivacyService {
 
   private async findStatus(requestId: string): Promise<PrivacyRequestStatus> {
     const requestRepository = AppDataSource.getRepository(PrivacyRequest);
-    const request = await requestRepository.findOne({
-      where: { id: requestId },
-      relations: { job: true },
-    });
+    const request = await requestRepository.findOne({ where: { id: requestId } });
 
     if (!request) {
       throw new PrivacyRequestError("Privacy request not found");
@@ -487,8 +511,6 @@ export class PrivacyService {
       status: request.status,
       createdAt: request.createdAt,
       completedAt: request.completedAt,
-      jobId: request.jobId,
-      jobStatus: request.job?.status,
       downloadAvailable: this.isDownloadAvailable(request),
     };
   }
@@ -666,7 +688,8 @@ export class PrivacyService {
   }
 
   /**
-   * Collect all user data for export, across every organization they belong to
+   * Collect all user data for export, across every organization they belong to.
+   * Documents and uploads are limited to organizations they are still active in.
    */
   private async collectUserData(userId: string): Promise<ExportPackageData> {
     const userRepository = AppDataSource.getRepository(User);
@@ -691,8 +714,13 @@ export class PrivacyService {
       take: 1000, // Limit to last 1000 events
     });
 
+    const organizationId = In(memberships.filter((m) => m.isActive).map((m) => m.organizationId));
+
     const documents = await documentRepository.find({
-      where: [{ createdBy: userId }, { updatedBy: userId }],
+      where: [
+        { createdBy: userId, organizationId },
+        { updatedBy: userId, organizationId },
+      ],
       select: {
         id: true,
         title: true,
@@ -704,7 +732,7 @@ export class PrivacyService {
     });
 
     const uploads = await uploadRepository.find({
-      where: { uploadedById: userId },
+      where: { uploadedById: userId, organizationId },
       order: { createdAt: "DESC" },
     });
 
@@ -818,6 +846,30 @@ export class PrivacyService {
       await manager.query(`DELETE FROM push_subscriptions WHERE user_id = $1`, [userId]);
       await manager.query(`DELETE FROM auth_codes WHERE user_id = $1`, [userId]);
       await manager.query(`DELETE FROM notification_deliveries WHERE user_id = $1`, [userId]);
+      // Second factors, single sign-on and provisioning identities, MCP
+      // connections. An explicit list: their cascade never fires because the
+      // user row is kept, and other cascading tables hold organization data.
+      for (const table of [
+        "user_mfa",
+        "user_webauthn_credentials",
+        "sso_identities",
+        "scim_group_members",
+        "scim_users",
+        "mcp_oauth_grants",
+      ]) {
+        await manager.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
+      }
+      await manager.query(`UPDATE mcp_oauth_authorizations SET user_id = NULL WHERE user_id = $1`, [
+        userId,
+      ]);
+      // The rating stays with the organization.
+      await manager.query(`UPDATE message_feedback SET reviewer_id = NULL WHERE reviewer_id = $1`, [
+        userId,
+      ]);
+      // API tokens they created stop working with their memberships.
+      await manager.query(`UPDATE api_keys SET is_active = false WHERE created_by_user_id = $1`, [
+        userId,
+      ]);
       await manager.query(`DELETE FROM user_organizations WHERE user_id = $1`, [userId]);
       await manager.query(
         `DELETE FROM organization_invitations WHERE invited_user_id = $1 OR lower(email) = $2`,
@@ -872,7 +924,13 @@ export class PrivacyService {
       user.firstName = null as unknown as undefined;
       user.lastName = null as unknown as undefined;
       user.avatarUrl = null as unknown as undefined;
-      user.pendingEmail = null;
+      user.interfaceLanguage = null;
+      user.translationLanguage = null;
+      user.lastLoginAt = null as unknown as undefined;
+      user.lastSeenAt = null as unknown as undefined;
+      user.permissions = [];
+      user.clearEmailVerification();
+      user.clearPasswordReset();
       user.metadata = null as unknown as undefined;
       user.organizationId = null as unknown as undefined;
       user.password = "deleted";
@@ -1179,11 +1237,17 @@ export class PrivacyService {
   }
 
   /**
-   * Erase a customer from the dashboard (Customers → Delete): the same erasure
-   * a verified customer deletion request runs. Returns false when the customer
-   * is not in the organization.
+   * Erase a customer outside a privacy request (Customers → Delete, or a replay
+   * after a restore): the same erasure a verified customer deletion request
+   * runs. Returns false when the customer is not in the organization. `actor`
+   * is who asked and `source` where from, for the audit log.
    */
-  async eraseCustomer(customerId: string, organizationId: string): Promise<boolean> {
+  async eraseCustomer(
+    customerId: string,
+    organizationId: string,
+    actor?: { userId?: string; ipAddress?: string; userAgent?: string },
+    source: "dashboard" | "erasure_replay" = "dashboard",
+  ): Promise<boolean> {
     const customer = await AppDataSource.getRepository(Customer).findOne({
       where: { id: customerId, organization_id: organizationId },
     });
@@ -1193,7 +1257,13 @@ export class PrivacyService {
     if (email) {
       await this.anonymizeRequests(AppDataSource.manager, { customerId, email });
     }
-    // TODO: audit event for dashboard-initiated customer erasure (audit-log coverage work).
+    await auditLogService.record({
+      ...actor,
+      organizationId,
+      action: "privacy.deletion.complete",
+      resource: "customer",
+      metadata: { customerId, source },
+    });
     return true;
   }
 
@@ -1459,6 +1529,8 @@ export class PrivacyService {
 
     const userUploads = exportData.personalData?.uploads ?? [];
     for (const upload of userUploads) {
+      // Only avatar files are the subject's own; other uploads are listed in data.json.
+      if (upload.folder !== "avatars") continue;
       const stored = await this.readStoredFile(upload.id, organizationId, true);
       if (stored) {
         add({
@@ -1550,7 +1622,9 @@ export class PrivacyService {
     anyOrganization = false,
   ): Promise<Buffer | null> {
     try {
-      const { buffer, upload } = await storageService.download(uploadId);
+      const { buffer, upload } = await storageService.download(uploadId, {
+        requireScanCleared: true,
+      });
       if (!anyOrganization && upload.organizationId !== organizationId) return null;
       return buffer;
     } catch (err) {

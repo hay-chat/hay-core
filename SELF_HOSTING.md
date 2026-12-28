@@ -380,7 +380,10 @@ failure can be found with `docker compose logs server | grep <id>`.
   `compose.yml` and set `DB_HOST`, `DB_PORT`, `DB_SSL=true`, `REDIS_HOST`,
   `REDIS_PASSWORD`, `REDIS_TLS` or `RABBITMQ_URL` in the `environment` block of
   the `x-hay` anchor. PostgreSQL needs pgvector 0.8+, and the database user must
-  be allowed to `CREATE EXTENSION vector` and `pgcrypto`.
+  be allowed to `CREATE EXTENSION` for `vector`, `pgcrypto`, `pg_trgm` and
+  `btree_gin` (the last two ship with PostgreSQL and serve the conversation and
+  help center searches). If your provider only lets an administrator do that,
+  create the four extensions once by hand before the first start.
 - **Proxy hops (`TRUST_PROXY`):** the number of reverse proxies between the
   internet and the server. The default of 1 is right for the bundled Caddy. Add
   one for each extra layer (for example 2 with Cloudflare in front of Caddy). Too

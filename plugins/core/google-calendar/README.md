@@ -43,46 +43,47 @@ the MCP server restarts with the fresh token after core refreshes it (same as th
 
 Scopes, the narrowest that work (all "sensitive", none "restricted"):
 
-| Scope | Why |
-| --- | --- |
-| `calendar.events.owned` | Create, move and delete appointments, only on calendars the account owns (narrower than `calendar.events`) |
-| `calendar.events.freebusy` | Busy times without event details, including shared calendars listed under "Also check these calendars" |
-| `calendar.calendarlist.readonly` | Calendar names, time zones and the account's role, to check the settings |
+| Scope                            | Why                                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `calendar.events.owned`          | Create, move and delete appointments, only on calendars the account owns (narrower than `calendar.events`) |
+| `calendar.events.freebusy`       | Busy times without event details, including shared calendars listed under "Also check these calendars"     |
+| `calendar.calendarlist.readonly` | Calendar names, time zones and the account's role, to check the settings                                   |
 
 The connection test checks that every configured calendar is in the account and owned by it.
 
 ### Settings
 
-| Field | Default | Meaning |
-| --- | --- | --- |
-| `calendars` | `primary` | Bookable calendar IDs, comma-separated. Several = one per person/room; the agent asks which |
-| `timeZone` | the calendar's | IANA zone of the working hours |
-| `workingHours` | `Mon-Fri 09:00-17:00` | e.g. `Mon-Fri 9:00-12:00, 13:00-18:00; Sat 9-13`, English/Portuguese/Spanish day names |
-| `slotMinutes` | `30` | Appointment length and slot grid |
-| `bufferMinutes` | `0` | Kept free around every other event |
-| `minNoticeHours` | `2` | Earliest booking from now |
-| `maxDaysAhead` | `30` | Latest booking from now |
-| `eventTitle` | `Appointment` | Event title prefix ("Appointment with Ana Silva") |
-| `addMeetLink` | off | Adds a Google Meet link (`conferenceData.createRequest`, `hangoutsMeet`) |
-| `conflictCalendars` | — | Advanced. Extra calendars whose busy time blocks bookings (free/busy only) |
+| Field               | Default               | Meaning                                                                                     |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
+| `calendars`         | `primary`             | Bookable calendar IDs, comma-separated. Several = one per person/room; the agent asks which |
+| `timeZone`          | the calendar's        | IANA zone of the working hours                                                              |
+| `workingHours`      | `Mon-Fri 09:00-17:00` | e.g. `Mon-Fri 9:00-12:00, 13:00-18:00; Sat 9-13`, English/Portuguese/Spanish day names      |
+| `slotMinutes`       | `30`                  | Appointment length and slot grid                                                            |
+| `bufferMinutes`     | `0`                   | Kept free around every other event                                                          |
+| `minNoticeHours`    | `2`                   | Earliest booking from now                                                                   |
+| `maxDaysAhead`      | `30`                  | Latest booking from now                                                                     |
+| `eventTitle`        | `Appointment`         | Event title prefix ("Appointment with Ana Silva")                                           |
+| `addMeetLink`       | off                   | Adds a Google Meet link (`conferenceData.createRequest`, `hangoutsMeet`)                    |
+| `conflictCalendars` | —                     | Advanced. Extra calendars whose busy time blocks bookings (free/busy only)                  |
 
 ## Tools
 
-| Tool | Risk | What it does |
-| --- | --- | --- |
-| `list_event_types` | read | Bookable calendars with length, working hours, zone and rules |
-| `get_available_slots` | read | Working hours − freeBusy (own + conflict calendars) with buffer, notice and window; grouped by day, max 40, DST-safe; optional customer zone |
-| `create_booking` | write `other_write` | Re-checks freeBusy for that day, then inserts with the customer as attendee, `sendUpdates=all`, private tags, optional Meet |
-| `list_bookings` | read (customer data) | The verified customer's tagged appointments (by email, and by phone when given at booking), upcoming or past 90 days |
-| `get_booking` | read (customer data) | One tagged appointment the customer owns |
-| `reschedule_booking` | write `other_write` | Re-checks the new time against the calendar's events minus the appointment itself, then patches start/end, `sendUpdates=all` |
-| `cancel_booking` | write `destructive` | Deletes the customer's upcoming appointment, `sendUpdates=all`; held for approval |
+| Tool                  | Risk                 | What it does                                                                                                                                 |
+| --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_event_types`    | read                 | Bookable calendars with length, working hours, zone and rules                                                                                |
+| `get_available_slots` | read                 | Working hours − freeBusy (own + conflict calendars) with buffer, notice and window; grouped by day, max 40, DST-safe; optional customer zone |
+| `create_booking`      | write `other_write`  | Re-checks freeBusy for that day, then inserts with the customer as attendee, `sendUpdates=all`, private tags, optional Meet                  |
+| `list_bookings`       | read (customer data) | The verified customer's tagged appointments (by email, and by phone when given at booking), upcoming or past 90 days                         |
+| `get_booking`         | read (customer data) | One tagged appointment the customer owns                                                                                                     |
+| `reschedule_booking`  | write `other_write`  | Re-checks the new time against the calendar's events minus the appointment itself, then patches start/end, `sendUpdates=all`                 |
+| `cancel_booking`      | write `destructive`  | Deletes the customer's upcoming appointment, `sendUpdates=all`; held for approval                                                            |
 
 Privacy rules, enforced in the tools:
 
 - Free time comes from freeBusy (start/end only). Event lists request only time fields.
 - Every appointment gets `extendedProperties.private` `hayBooking=1`, `hayAttendeeEmail` and
-  (if given) `hayAttendeePhone` (last 8 digits). Only events carrying the tag are ever read, moved or
+  (if given) `hayAttendeePhone` (all digits) and `hayAttendeePhoneKey` (last 8 digits, used only to
+  narrow the search). Only events carrying the tag are ever read, moved or
   cancelled; any other event id answers the same NOT_FOUND, with no details.
 - Listing, reading, moving and cancelling need the verified customer (or staff in the playground),
   and only their own appointments (`@hay/plugin-sdk/identity`). Booking does not need verification.

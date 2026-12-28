@@ -5,9 +5,9 @@
  * create_booking runs without a person's approval, and anyone in the chat may
  * book. So, for every caller but the business's own team (staff):
  *  - at most MAX_PER_EMAIL bookings per invited email per hour;
- *  - at most MAX_PER_PROCESS bookings per hour in total from callers core did
- *    not verify (an email can be made up, so the per-email cap alone does not
- *    bound a flood).
+ *  - at most MAX_PER_PROCESS bookings per hour in total for bookings that
+ *    invite anyone but the caller's own verified email (other addresses can be
+ *    made up, so the per-email cap alone does not bound a flood).
  * Counts live in memory and reset when the plugin process restarts; that is
  * enough to stop a runaway or abusive chat, not a quota.
  */
@@ -36,8 +36,14 @@ function countFor(key, now) {
  * @param {{ trust: string }} identity  callerIdentity(extra)
  * @param {string[]} emails  every address the booking invites (lower-cased)
  * @param {number} [now]
+ * @param {boolean} [ownInvite]  only the caller's own verified email is invited
  */
-function takeBookingSlot(identity, emails, now = Date.now()) {
+function takeBookingSlot(
+  identity,
+  emails,
+  now = Date.now(),
+  ownInvite = identity.trust === "verified",
+) {
   if (identity.trust === "staff") return;
   const keys = [...new Set(emails.map((e) => `email:${String(e).trim().toLowerCase()}`))];
   if (keys.some((key) => countFor(key, now) >= MAX_PER_EMAIL)) {
@@ -49,7 +55,7 @@ function takeBookingSlot(identity, emails, now = Date.now()) {
       { details: { reason: "BOOKING_LIMIT" } },
     );
   }
-  const unverified = identity.trust !== "verified";
+  const unverified = !ownInvite;
   if (unverified && countFor(UNVERIFIED, now) >= MAX_PER_PROCESS) {
     throw toolError(
       "PRECONDITION",

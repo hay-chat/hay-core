@@ -22,7 +22,11 @@
     "linkExpired": "Der Bestätigungslink ist möglicherweise abgelaufen (24 Stunden gültig)",
     "linkUsed": "Der Link wurde möglicherweise bereits verwendet",
     "linkInvalid": "Der Link ist möglicherweise ungültig oder beschädigt",
-    "requestNewLink": "Neuen Link anfordern"
+    "requestNewLink": "Neuen Link anfordern",
+    "confirmExportBody": "Bestätige, um deinen Datenexport zu starten. Wir senden dir einen Download-Link per E-Mail.",
+    "confirmDeletionBody": "Bestätige, um dein Konto und deine Daten dauerhaft zu löschen. Dies kann nicht rückgängig gemacht werden.",
+    "confirmExportAction": "Export bestätigen",
+    "confirmDeletionAction": "Meine Daten löschen"
   },
   "privacyDownload": {
     "loadingTitle": "Download wird vorbereitet...",

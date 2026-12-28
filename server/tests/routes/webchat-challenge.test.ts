@@ -25,8 +25,9 @@ const mockResolveChallenges = jest.fn<(...args: unknown[]) => Promise<unknown[]>
 jest.mock("@server/services/webchat/webchat-extensions.service", () => ({
   webchatExtensionsService: { resolveChallenges: mockResolveChallenges },
 }));
+const mockRateLimited = jest.fn(async (_checks: unknown) => false);
 jest.mock("@server/services/public-widget-limits", () => ({
-  isPublicWidgetRateLimited: async () => false,
+  isPublicWidgetRateLimited: mockRateLimited,
 }));
 
 jest.mock("@server/services/webchat/under-attack.service", () => ({
@@ -67,10 +68,10 @@ function fakeRes() {
   return res;
 }
 
-async function load(query: Record<string, string>) {
+async function load(query: Record<string, string>, remoteAddress = "203.0.113.7") {
   const res = fakeRes();
   await webchatChallengeHandler(
-    { query, headers: {}, socket: { remoteAddress: "203.0.113.7" } } as never,
+    { query, headers: {}, socket: { remoteAddress } } as never,
     res as never,
   );
   return res;
@@ -109,6 +110,16 @@ describe("GET /v1/webchat/challenge", () => {
     expect(res.body).toContain('"appearance":"interaction-only"');
     expect(res.body).toContain("challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
     expect(res.body).not.toContain('postMessage(msg, "*")');
+  });
+
+  it("counts an IPv6 visitor by /64", async () => {
+    await load(
+      { org: ORG, c: challenge.id, origin: "https://shop.example.com" },
+      "2001:db8:1:2::9",
+    );
+    expect(mockRateLimited).toHaveBeenCalledWith([
+      { rule: "challengePerIp", id: "2001:db8:1:2::/64" },
+    ]);
   });
 
   it("shows the widget to everyone in challenge_all mode", async () => {

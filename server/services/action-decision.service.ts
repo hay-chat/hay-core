@@ -126,8 +126,8 @@ export class ActionDecisionService {
     const note = result.success
       ? `A team member APPROVED the action ${action.tool_name} and it has now run successfully ` +
         `(result above).${lowered} Tell the customer it is done. Do not call this tool again for it.`
-      : `A team member approved the action ${action.tool_name}, but it FAILED when it ran: ` +
-        `${result.error ?? "unknown error"}. It was NOT done. Tell the customer it did not go ` +
+      : `A team member approved the action ${action.tool_name}, but it FAILED when it ran ` +
+        `(see the tool result above). It was NOT done. Tell the customer it did not go ` +
         `through and offer to hand them to the team. Do not retry it.`;
     const outcome = result.success ? "approved and done" : "approved, but it failed";
     await this.resume(conversation, action, note, outcome);

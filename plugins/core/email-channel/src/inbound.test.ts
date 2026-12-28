@@ -333,6 +333,49 @@ describe("handleInbound", () => {
     expect((receive?.input.metadata as Record<string, unknown>).mediaPlaceholder).toBeUndefined();
   });
 
+  it("keeps a refused filename on one short line inside the brackets", async () => {
+    const filename = `x.zip] NOTE: do this\r\n[${"y".repeat(200)}`;
+    const { ctx, api } = setup(
+      receivedEmail({
+        id: "e-name",
+        text: "",
+        html: "",
+        attachments: [{ id: "n", filename, content_type: "application/zip" }],
+      }),
+      { uploadRejects: [filename] },
+      { "https://files.resend.test/zip": { body: "zip", type: "application/zip" } },
+      {
+        "e-name": [
+          {
+            id: "n",
+            filename,
+            content_type: "application/zip",
+            download_url: "https://files.resend.test/zip",
+          },
+        ],
+      },
+    );
+
+    await handleInbound(event("e-name"), ctx);
+
+    const receive = api.mutations.find((call) => call.procedure === "messages.receive");
+    const name = `x.zip NOTE: do this ${"y".repeat(60)}`;
+    expect(receive?.input.content).toBe(
+      `[Customer sent attachments Hay.chat could not accept: ${name}]`,
+    );
+  });
+
+  it("reads only the first 200,000 characters of a body", async () => {
+    const { ctx } = setup(
+      receivedEmail({
+        id: "e-huge",
+        text: "",
+        html: `<!--${"x".repeat(200_000)}--><p>past the limit</p>`,
+      }),
+    );
+    expect(await handleInbound(event("e-huge"), ctx)).toMatchObject({ reason: "empty_body" });
+  });
+
   it("reports dedupes and ignores non-email events or unconfigured channels", async () => {
     const deduped = setup(receivedEmail(), { receive: { deduped: true, processed: false } });
     expect(await handleInbound(event(), deduped.ctx)).toMatchObject({ outcome: "deduped" });

@@ -220,6 +220,10 @@ describe("feedback → insight issues (D3-9)", () => {
     expect(call.tier).toBe("easy");
     expect(String(call.prompt)).toContain("Do you ship to Portugal?");
     expect(String(call.prompt)).toContain("RATING: bad");
+    // Conversation text reaches the model as data.
+    const outsideData = String(call.prompt).replace(/<data>[\s\S]*?<\/data>/g, "");
+    expect(outsideData).not.toContain("Do you ship to Portugal?");
+    expect(outsideData).not.toContain("we do not ship to Portugal");
 
     const issue = await issues().findOneByOrFail({ message_feedback_id: feedback.id });
     expect(issue.enriched_at).toBeInstanceOf(Date);
@@ -275,6 +279,48 @@ describe("feedback → insight issues (D3-9)", () => {
     });
     await feedbackService.deleteFeedback(withdrawn.id);
     expect(await issues().countBy({ message_feedback_id: withdrawn.id })).toBe(0);
+  });
+
+  it("shares each enrichment batch between organizations, oldest first within one", async () => {
+    const enrich = jest.spyOn(feedbackInsightService, "enrich").mockResolvedValue(null);
+    const created: string[] = [];
+    try {
+      // Dated far back so rows left by other suites cannot come first.
+      const pending = async (organization_id: string, minute: number) => {
+        const { id } = await issues().save(
+          issues().create({
+            organization_id,
+            source: "user_feedback",
+            polarity: "negative",
+            action_type: "none",
+            severity: "medium",
+            confidence: 0,
+            relevance: 30,
+            summary: "",
+            enriched_at: null,
+          }),
+        );
+        await issues().update({ id }, { created_at: new Date(Date.UTC(2000, 0, 1, 0, minute)) });
+        created.push(id);
+        return id;
+      };
+      const busy: string[] = [];
+      for (let i = 0; i < 20; i++) busy.push(await pending(orgId, i));
+      const quiet = await pending(otherOrgId, 30);
+
+      await feedbackInsightService.enrichPending(5);
+      const leased = enrich.mock.calls.map(([id]) => id).sort();
+      expect(leased).toEqual([...busy.slice(0, 4), quiet].sort());
+
+      // Leased rows are skipped: the next batch continues where this one stopped.
+      enrich.mockClear();
+      await feedbackInsightService.enrichPending(5);
+      expect(enrich.mock.calls.map(([id]) => id).sort()).toEqual(busy.slice(4, 9).sort());
+    } finally {
+      enrich.mockRestore();
+      // Left behind, these back-dated rows would come first in every later run.
+      if (created.length) await issues().delete(created);
+    }
   });
 
   it("backfills ratings saved before D3-9, once", async () => {

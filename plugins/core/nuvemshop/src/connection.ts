@@ -51,13 +51,20 @@ export function oauthStoreId(config: ConfigReader): string | undefined {
   );
 }
 
+/**
+ * The store a fresh OAuth connection was issued for, from the token response
+ * only. `onConnected` routes the store's webhooks by it, so a `storeId` typed
+ * into the settings does not count.
+ */
+export function tokenStoreId(credentials: Record<string, unknown> | undefined): string | undefined {
+  return text(credentials?.user_id) ?? text(credentials?.store_id);
+}
+
 /** Credentials for the active mode, or null when the store is not connected yet. */
 export function readCredentials(config: ConfigReader): NuvemshopCredentials | null {
   const accessToken = text(config.getOptional("accessToken"));
   const storeId =
-    getAuthMode(config) === "oauth"
-      ? oauthStoreId(config)
-      : text(config.getOptional("storeId"));
+    getAuthMode(config) === "oauth" ? oauthStoreId(config) : text(config.getOptional("storeId"));
   if (!storeId || !accessToken) return null;
   return { storeId, accessToken };
 }

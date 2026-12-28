@@ -110,10 +110,12 @@ export const REDACT_CENSOR = "[REDACTED]";
 
 // --- Layer 2: Regex-based string sanitization ---
 
-const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+// Email and JWT patterns are bounded so that matching stays fast on long input.
+const EMAIL_REGEX = /[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,255}\.[a-zA-Z]{2,24}/g;
 const US_PHONE_REGEX = /(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/g;
 const INTL_PHONE_REGEX = /\+\d{1,3}[-.\s]?(?:\d[-.\s]?){4,14}\d/g;
-const JWT_REGEX = /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g;
+const JWT_REGEX =
+  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g;
 const BEARER_REGEX = /Bearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const BASIC_AUTH_REGEX = /Basic\s+[A-Za-z0-9+/=]+/gi;
 const IPV4_REGEX = /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g;
@@ -156,4 +158,43 @@ export function redactEmbeddedJsonFields(input: string): string {
   return input.replace(JSON_SENSITIVE_FIELD_REGEX, (_match, field: string) => {
     return `"${field}":"${REDACT_CENSOR}"`;
   });
+}
+
+// --- Error serialization ---
+
+const MAX_CAUSE_DEPTH = 3;
+
+interface ErrorFields {
+  cause?: unknown;
+  code?: unknown;
+  status?: unknown;
+  statusCode?: unknown;
+  response?: { status?: unknown };
+  driverError?: { code?: unknown; constraint?: unknown; table?: unknown };
+}
+
+/**
+ * pino serializer for error values. Errors carry query parameters, request
+ * config and response bodies as own properties, so only the fields listed here
+ * are logged. Anything that is not an Error is returned unchanged.
+ */
+export function serializeError(value: unknown, depth = 0): unknown {
+  if (!(value instanceof Error)) return value;
+  const error = value as Error & ErrorFields;
+  const code = error.code ?? error.driverError?.code;
+  const status = error.status ?? error.statusCode ?? error.response?.status;
+  const constraint = error.driverError?.constraint;
+  const table = error.driverError?.table;
+  return {
+    type: error.constructor?.name ?? error.name,
+    message: redactString(String(error.message)),
+    stack: redactString(error.stack ?? ""),
+    ...(typeof code === "string" || typeof code === "number" ? { code } : {}),
+    ...(typeof constraint === "string" ? { constraint } : {}),
+    ...(typeof table === "string" ? { table } : {}),
+    ...(typeof status === "number" ? { status } : {}),
+    ...(error.cause instanceof Error && depth < MAX_CAUSE_DEPTH
+      ? { cause: serializeError(error.cause, depth + 1) }
+      : {}),
+  };
 }

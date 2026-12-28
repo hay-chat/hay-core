@@ -14,6 +14,7 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { staffOnly, pathId, objectNamePlural } = require("../lib/access");
 const { ok, fail, unwrapData, pageInfo } = require("../lib/format");
 
 function registerRecordTools(server) {
@@ -22,7 +23,7 @@ function registerRecordTools(server) {
     "List records of any object with optional Twenty filter, ordering, and cursor pagination. " +
       "Use `list_objects` to find the object's `namePlural` and filterable fields.",
     {
-      objectNamePlural: z.string().describe("Object plural REST name (e.g. 'opportunities')"),
+      objectNamePlural,
       filter: z.string().optional().describe("Twenty filter expression (e.g. 'stage[eq]:NEW')"),
       limit: z.number().optional().describe("Max results per page (default 50)"),
       cursor: z.string().optional().describe("Cursor from a previous response for the next page"),
@@ -35,8 +36,9 @@ function registerRecordTools(server) {
         .optional()
         .describe("Relation depth to include (0–2). Higher values embed related records."),
     },
-    async ({ objectNamePlural, filter, limit, cursor, orderBy, depth }) => {
+    async ({ objectNamePlural, filter, limit, cursor, orderBy, depth }, extra) => {
       try {
+        staffOnly(extra);
         const res = await twentyApi("GET", `/${objectNamePlural}`, {
           query: { filter, limit: limit ?? 50, starting_after: cursor, order_by: orderBy, depth },
         });
@@ -52,13 +54,14 @@ function registerRecordTools(server) {
     "get_record",
     "Get a single record of any object by its ID.",
     {
-      objectNamePlural: z.string().describe("Object plural REST name (e.g. 'opportunities')"),
+      objectNamePlural,
       recordId: z.string().describe("Record ID"),
       depth: z.number().optional().describe("Relation depth to include (0–2)"),
     },
-    async ({ objectNamePlural, recordId, depth }) => {
+    async ({ objectNamePlural, recordId, depth }, extra) => {
       try {
-        const res = await twentyApi("GET", `/${objectNamePlural}/${recordId}`, {
+        staffOnly(extra);
+        const res = await twentyApi("GET", `/${objectNamePlural}/${pathId(recordId)}`, {
           query: { depth },
         });
         return ok(unwrapData(res));
@@ -75,7 +78,7 @@ function registerRecordTools(server) {
       "composite fields use the nested shape, e.g. emails: { primaryEmail }, " +
       "domainName: { primaryLinkUrl }.",
     {
-      objectNamePlural: z.string().describe("Object plural REST name (e.g. 'opportunities')"),
+      objectNamePlural,
       data: z.record(z.any()).describe("Field values as a JSON object"),
     },
     async ({ objectNamePlural, data }) => {
@@ -93,13 +96,15 @@ function registerRecordTools(server) {
     "Update a record of any object. `data` contains only the fields to change. Note: Twenty " +
       "replaces composite fields wholesale, so pass the full nested object for those.",
     {
-      objectNamePlural: z.string().describe("Object plural REST name (e.g. 'opportunities')"),
+      objectNamePlural,
       recordId: z.string().describe("Record ID"),
       data: z.record(z.any()).describe("Field values to update as a JSON object"),
     },
     async ({ objectNamePlural, recordId, data }) => {
       try {
-        const res = await twentyApi("PATCH", `/${objectNamePlural}/${recordId}`, { body: data });
+        const res = await twentyApi("PATCH", `/${objectNamePlural}/${pathId(recordId)}`, {
+          body: data,
+        });
         return ok(unwrapData(res));
       } catch (err) {
         return fail(err);
@@ -111,12 +116,12 @@ function registerRecordTools(server) {
     "delete_record",
     "Delete a record of any object by its ID. This is destructive — confirm the ID first.",
     {
-      objectNamePlural: z.string().describe("Object plural REST name (e.g. 'opportunities')"),
+      objectNamePlural,
       recordId: z.string().describe("Record ID to delete"),
     },
     async ({ objectNamePlural, recordId }) => {
       try {
-        await twentyApi("DELETE", `/${objectNamePlural}/${recordId}`);
+        await twentyApi("DELETE", `/${objectNamePlural}/${pathId(recordId)}`);
         return ok({ deleted: true, id: recordId });
       } catch (err) {
         return fail(err);

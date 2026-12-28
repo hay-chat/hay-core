@@ -7,12 +7,18 @@ import { MERGED_EXTERNAL_IDS_KEY } from "@server/repositories/customer.repositor
 import { pluginRegistryRepository } from "@server/repositories/plugin-registry.repository";
 import { pluginInstanceRepository } from "@server/repositories/plugin-instance.repository";
 import { createLogger } from "@server/lib/logger";
+import { redisService } from "@server/services/redis.service";
 import { PRIVACY_DELETION_JOB_TYPE, PRIVACY_EXPORT_JOB_TYPE } from "@server/types/privacy.types";
 
 const logger = createLogger("provider-privacy");
 
 /** Shortest phone (digits only) matched, so a fragment never matches many customers. */
 const MIN_PHONE_DIGITS = 8;
+
+/** How long a repeated deletion callback for one person reuses the first one's code. */
+const DELETION_DEDUPE_SECONDS = 60 * 60;
+/** How long the claim holds while the first callback is still being filed. */
+const DELETION_CLAIM_SECONDS = 5 * 60;
 
 /**
  * How a provider names a data subject. Every identifier is matched within one
@@ -243,9 +249,59 @@ export class ProviderPrivacyService {
    * that channel identity and each match is erased. The returned confirmation
    * code is persisted with the requests (or, when nothing matched, with a
    * completed record) so its status page can report on it.
+   *
+   * A provider may repeat the callback, so repeats for one identity get the
+   * first one's code without searching again. Without Redis every callback is
+   * processed: a deletion request is never dropped.
    */
   async eraseProviderIdentity(pluginId: string, identity: string): Promise<string> {
     const confirmationCode = crypto.randomUUID();
+    const identityHash = crypto.createHash("sha256").update(identity).digest("hex");
+    const key = `provider-deletion:${pluginId}:${identityHash}`;
+
+    const earlierCode = await this.claimDeletion(key, confirmationCode);
+    if (earlierCode) return earlierCode;
+
+    try {
+      await this.fileDeletion(pluginId, identity, confirmationCode);
+    } catch (error) {
+      // The provider's retry must do the work again.
+      await this.updateClaim(key, 0);
+      throw error;
+    }
+    await this.updateClaim(key, DELETION_DEDUPE_SECONDS);
+    return confirmationCode;
+  }
+
+  /** The code of an earlier callback holding `key`, or null if this one should proceed. */
+  private async claimDeletion(key: string, confirmationCode: string): Promise<string | null> {
+    const client = redisService.isConnected() ? redisService.getClient() : null;
+    if (!client) return null;
+    try {
+      const claimed = await client.set(key, confirmationCode, "EX", DELETION_CLAIM_SECONDS, "NX");
+      return claimed ? null : await client.get(key);
+    } catch (error) {
+      logger.warn({ err: error }, "Could not check for a repeated deletion request");
+      return null;
+    }
+  }
+
+  /** Set the claim's remaining lifetime; 0 releases it. */
+  private async updateClaim(key: string, seconds: number): Promise<void> {
+    const client = redisService.isConnected() ? redisService.getClient() : null;
+    if (!client) return;
+    try {
+      await client.expire(key, seconds);
+    } catch (error) {
+      logger.warn({ err: error }, "Could not update the deletion request claim");
+    }
+  }
+
+  private async fileDeletion(
+    pluginId: string,
+    identity: string,
+    confirmationCode: string,
+  ): Promise<void> {
     const plugin = await pluginRegistryRepository.findByPluginId(pluginId);
     const instances = plugin ? await pluginInstanceRepository.findByPlugin(plugin.id) : [];
     const organizationIds = [...new Set(instances.map((instance) => instance.organizationId))];
@@ -289,7 +345,6 @@ export class ProviderPrivacyService {
     }
 
     logger.info({ pluginId, confirmationCode, queued }, "Provider data deletion recorded");
-    return confirmationCode;
   }
 
   /** Status of a confirmation code issued by {@link eraseProviderIdentity}, or null if unknown. */

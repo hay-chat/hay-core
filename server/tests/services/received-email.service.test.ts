@@ -14,6 +14,11 @@ jest.mock("@server/repositories/plugin-webhook-route.repository", () => ({
   pluginWebhookRouteRepository: { findByKey: mockFindByKey },
 }));
 
+const mockFindByPluginId = jest.fn<(pluginId: string) => Promise<{ sourceType: string } | null>>();
+jest.mock("@server/repositories/plugin-registry.repository", () => ({
+  pluginRegistryRepository: { findByPluginId: mockFindByPluginId },
+}));
+
 import { ReceivedEmailError, receivedEmailService } from "@server/services/received-email.service";
 
 const PLUGIN = "email-plugin";
@@ -39,6 +44,7 @@ function respond(status: number, body: unknown = {}): Response {
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.RESEND_API_KEY = "re_platform";
+  mockFindByPluginId.mockResolvedValue({ sourceType: "core" });
   mockFindByKey.mockImplementation(async (pluginId, key) =>
     pluginId === PLUGIN && key === KEY_B
       ? { organizationId: ORG_B, pluginInstanceId: "instance-b" }
@@ -117,6 +123,20 @@ describe("receivedEmailService org scope", () => {
       "not_found",
     );
   });
+
+  it.each([["custom"], ["git"], [null]])(
+    "does not serve received mail to a non-core plugin (%s)",
+    async (sourceType) => {
+      mockFindByPluginId.mockResolvedValue(sourceType ? { sourceType } : null);
+      fetchMock.mockResolvedValue(respond(200, emailForB));
+
+      expect(await kindOf(receivedEmailService.get("email-1", PLUGIN, ORG_B))).toBe("not_found");
+      expect(await kindOf(receivedEmailService.listAttachments("email-1", PLUGIN, ORG_B))).toBe(
+        "not_found",
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("lists attachment metadata for the owning organization", async () => {
     fetchMock.mockResolvedValueOnce(respond(200, emailForB)).mockResolvedValueOnce(

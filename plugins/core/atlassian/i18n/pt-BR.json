@@ -23,6 +23,10 @@
       "label": "Token de API",
       "description": "Funciona para o Confluence e para o Jira. Crie um em id.atlassian.com/manage-profile/security/api-tokens"
     },
+    "customerProjects": {
+      "label": "Projetos que os clientes podem ver",
+      "description": "Chaves de projetos do Jira, separadas por vírgula, que o assistente pode mostrar aos clientes ou nos quais pode abrir tickets para eles. Vazio: as ferramentas do Jira funcionam apenas para a sua equipe no playground."
+    },
     "clientId": {
       "label": "Client ID do OAuth",
       "description": "Configurado para você pelo Hay.chat. Altere apenas se você roda seu próprio servidor do Hay.chat com seu próprio app."

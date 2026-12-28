@@ -103,11 +103,14 @@ export const assistantRouter = t.router({
         });
       }
 
-      const organization = await loadOrganization(organizationId);
+      await loadOrganization(organizationId);
+      if (input.avatarPreset) {
+        await organizationService.patchSettings(organizationId, {
+          assistantAvatarPreset: input.avatarPreset,
+        });
+      }
+      // Last, because its result is the response.
       const updated = await organizationService.update(organizationId, {
-        ...(input.avatarPreset && {
-          settings: { ...(organization.settings || {}), assistantAvatarPreset: input.avatarPreset },
-        }),
         assistantName: textOrNull(input.name),
         assistantDescription: textOrNull(input.description),
         assistantInstructions: input.instructions,

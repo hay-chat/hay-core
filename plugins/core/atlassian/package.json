@@ -80,6 +80,12 @@
         "encrypted": true,
         "required": false,
         "helpText": "Required when Auth method is 'API Token'. Works for both Confluence and Jira. Create one at id.atlassian.com/manage-profile/security/api-tokens"
+      },
+      "customerProjects": {
+        "type": "string",
+        "label": "Projects customers may see",
+        "required": false,
+        "helpText": "Comma-separated Jira project keys the assistant may show to, or file issues in for, customers. Empty: Jira tools work only for your team in the playground."
       }
     },
     "credentials": [

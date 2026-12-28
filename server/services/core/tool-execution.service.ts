@@ -316,17 +316,12 @@ export class ToolExecutionService {
     return resolveCustomerIdentity(conversation);
   }
 
-  private async isRemotePluginTool(target: ToolTarget): Promise<boolean> {
-    if (!target.pluginId) return false;
-    const { MCPClientFactory } = await import("@server/services/mcp-client-factory.service");
-    return MCPClientFactory.isRemote(target.pluginId);
-  }
-
   /**
    * A tool the conversation's playbook does not enable, or args that do not
    * match the tool's schema, are refused before anything else. Reads run,
-   * except a customer-data read with no verified customer, or on a remote
-   * server, which is never told who the customer is and so can't scope records.
+   * except a customer-data read with no verified customer, or on an external
+   * server, which is never told who the customer is and so can't scope
+   * records: that one runs only for the org's own staff, who may see any record.
    * Core writes act only inside Hay.chat: simulated in a dry-run, else run. A
    * plugin write first needs the shopper's go-ahead (D4-10); then it is
    * simulated in a dry-run conversation, held when the org's approval policy
@@ -363,7 +358,11 @@ export class ToolExecutionService {
             "again, or you can hand the conversation to the team.",
         });
       }
-      if (call.target.risk.customerData && (await this.isRemotePluginTool(call.target))) {
+      if (
+        call.target.risk.customerData &&
+        call.target.risk.external &&
+        call.identity.trust !== "staff"
+      ) {
         return this.refuse(call, "IDENTITY_REQUIRED", {
           status: "identity_required",
           message:

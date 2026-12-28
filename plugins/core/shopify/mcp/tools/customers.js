@@ -215,7 +215,8 @@ function registerCustomerTools(server) {
   // 3. Update a customer (WRITE)
   server.tool(
     "shopify_update_customer",
-    "Update a customer's basic fields (WRITE).",
+    "Update a customer's basic fields (WRITE). Only the store team can change the email, tags " +
+      "or internal note; for a customer asking, hand the conversation to the team.",
     {
       customerId: z.string().describe("Customer GID or bare numeric id."),
       firstName: z.string().optional().describe("Customer first name."),
@@ -227,6 +228,15 @@ function registerCustomerTools(server) {
     },
     async (args, extra) => {
       try {
+        const staffOnly = [args.email, args.tags, args.note].some((value) => value !== undefined);
+        if (staffOnly && callerIdentity(extra).trust !== "staff") {
+          throw toolError(
+            "PRECONDITION",
+            "Only the store team can change a customer's email, tags or internal note. Hand " +
+              "the conversation to the team.",
+            { details: { reason: "STAFF_ONLY_FIELD" } },
+          );
+        }
         await assertCustomerCallerAccess(toGid("Customer", args.customerId), extra);
         const mutation = `
           mutation UpdateCustomer($input: CustomerInput!) {

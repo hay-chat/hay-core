@@ -21,6 +21,7 @@
 const { randomUUID } = require("node:crypto");
 const { z } = require("zod");
 const { toolError } = require("@hay/plugin-sdk/tool-errors");
+const { sameEmail } = require("@hay/plugin-sdk/identity");
 const { gcal } = require("../lib/client");
 const {
   handle,
@@ -46,6 +47,10 @@ const { parseInstant, validTimeZone } = require("../lib/time");
 const { takeBookingSlot } = require("../lib/booking-cap");
 
 const MAX_LISTED = 20;
+const MAX_NAME = 80;
+const MAX_NOTES = 500;
+const LINK_OR_BREAK = /https?:\/\/|www\.|[\r\n]/i;
+const LINKS = /\b(?:https?:\/\/|www\.)\S+/gi;
 
 const CALENDAR = z
   .string()
@@ -162,6 +167,14 @@ function registerBookingTools(server) {
           details: { field: "attendeeName" },
         });
       }
+      // The name goes into the invitation Google sends.
+      if (identity.trust !== "staff" && (name.length > MAX_NAME || LINK_OR_BREAK.test(name))) {
+        throw toolError(
+          "BAD_INPUT",
+          `Pass only the customer's name, up to ${MAX_NAME} characters, without links or line breaks.`,
+          { details: { field: "attendeeName" } },
+        );
+      }
       const rawEmail =
         args.attendeeEmail || (identity.trust === "verified" ? identity.email : null);
       if (!rawEmail) {
@@ -174,6 +187,9 @@ function registerBookingTools(server) {
         );
       }
       const email = cleanEmail(rawEmail);
+      const ownInvite =
+        identity.trust === "staff" ||
+        (identity.trust === "verified" && sameEmail(identity.email, email));
       const phone = (
         args.attendeePhoneNumber ||
         (identity.trust === "verified" ? identity.phone : "") ||
@@ -187,7 +203,8 @@ function registerBookingTools(server) {
       // Fresh freeBusy right before the insert: the slot may have gone since it was offered.
       const slot = await assertBookable(calendar, settings, start);
 
-      const notes = String(args.notes ?? "").trim();
+      let notes = String(args.notes ?? "").trim().slice(0, MAX_NOTES);
+      if (!ownInvite) notes = notes.replace(LINKS, "[link removed]");
       const body = {
         summary: `${settings.eventTitle} with ${name}`,
         description: [
@@ -208,7 +225,7 @@ function registerBookingTools(server) {
         };
       }
       // Anyone may book (it runs without approval), so cap bookings per email and per hour.
-      takeBookingSlot(identity, [email]);
+      takeBookingSlot(identity, [email], undefined, ownInvite);
       const event = await gcal("POST", `/calendars/${enc(calendar.ref)}/events`, {
         query: { sendUpdates: "all", conferenceDataVersion: settings.addMeet ? 1 : undefined },
         body,

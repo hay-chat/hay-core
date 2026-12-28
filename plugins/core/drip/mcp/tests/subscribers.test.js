@@ -274,17 +274,32 @@ describe("drip_capture_lead", () => {
 });
 
 describe("drip_save_subscriber", () => {
-  it("updates the verified customer's details and email", async () => {
+  it("lets only the team change the email address", async () => {
+    const { calls } = mockFetch([getAna(), echoUpsert]);
+    const res = await server.call(
+      "drip_save_subscriber",
+      { new_email: "other@example.com" },
+      ANA,
+    );
+    expect(error(res)).toMatchObject({
+      code: "PRECONDITION",
+      message: expect.stringMatching(/^NOT DONE/),
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("updates the details and email when the team asks", async () => {
     const { calls } = mockFetch([FIELDS_ROUTE, getAna(), echoUpsert]);
     const res = await server.call(
       "drip_save_subscriber",
       {
+        email: "ana@example.com",
         first_name: "Ana",
         phone: "+1 612 555 1212",
         custom_fields: { favorite_color: "blue" },
         new_email: "Ana.New@Example.com",
       },
-      ANA,
+      STAFF,
     );
     expect(res.isError).toBe(false);
     expect(writes(calls)[0].body.subscribers[0]).toEqual({

@@ -16,12 +16,14 @@ import {
 } from "./composables/useConsent";
 import { registerTool, unregisterTool, provideContext } from "./composables/usePageTools";
 import { highlight } from "./utils/agentActivity";
+import { setCustomer } from "./utils/customerIdentity";
 import { loadTranslations, type Translations } from "./i18n";
 import { setDebug, debugLog } from "./utils/debug";
 import type { ChatHandle, ChatMountOptions, HayChatConfig, HostCall } from "./types";
 
 const hostApi = {
   addContext,
+  setCustomer,
   grantConsent,
   revokeConsent,
   registerTool,
@@ -33,6 +35,8 @@ function replay(call: HostCall): void {
   switch (call.name) {
     case "addContext":
       return addContext(...call.args);
+    case "setCustomer":
+      return setCustomer(...call.args);
     case "registerTool":
       return registerTool(...call.args);
     case "unregisterTool":

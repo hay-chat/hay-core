@@ -7,6 +7,7 @@ import { TRPCError } from "@trpc/server";
 import type { AuditAction } from "@server/entities/audit-log.entity";
 import { auditLogService } from "@server/services/audit-log.service";
 import type { Context } from "@server/trpc/context";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { APPROVAL_CATEGORIES } from "@server/types/organization-settings.types";
 import { LLMService } from "../../../services/core/llm.service";
@@ -470,6 +471,7 @@ export const playbooksRouter = t.router({
         }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       const suggestionService = new PlaybookSuggestionService();
       try {
         return await suggestionService.suggestEdits({
@@ -505,7 +507,7 @@ export const playbooksRouter = t.router({
     .use(rateLimitMiddleware(RateLimits.MODERATE))
     .input(
       z.object({
-        purpose: z.string().min(1),
+        purpose: z.string().min(1).max(4000),
         actions: z
           .array(
             z.object({
@@ -523,6 +525,7 @@ export const playbooksRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       const promptService = PromptService.getInstance();
       const llmService = new LLMService();
 

@@ -7,7 +7,9 @@
  */
 
 const { z } = require("zod");
+const { callerIdentity, lookupFor } = require("@hay/plugin-sdk/identity");
 const { twentyApi } = require("../lib/client");
+const { staffOnly, depthFor, loadOwnPerson, pathId } = require("../lib/access");
 const { ok, fail, unwrapData, pageInfo, buildLink, andFilter } = require("../lib/format");
 
 function registerPeopleTools(server) {
@@ -15,10 +17,16 @@ function registerPeopleTools(server) {
     "find_person_by_email",
     "Find a person in Twenty CRM by exact email address. Returns the first match or null.",
     { email: z.string().describe("Email address to look up") },
-    async ({ email }) => {
+    async (args, extra) => {
       try {
+        const identity = callerIdentity(extra);
+        const { email } = lookupFor(identity, { email: args.email });
         const res = await twentyApi("GET", "/people", {
-          query: { filter: `emails.primaryEmail[eq]:${email}`, limit: 1 },
+          query: {
+            filter: `emails.primaryEmail[eq]:${email}`,
+            limit: 1,
+            depth: depthFor(identity),
+          },
         });
         const people = res?.data?.people ?? [];
         return ok(people.length ? people[0] : null);
@@ -32,10 +40,9 @@ function registerPeopleTools(server) {
     "get_person",
     "Get a single person by their Twenty CRM ID.",
     { personId: z.string().describe("Twenty CRM person ID") },
-    async ({ personId }) => {
+    async ({ personId }, extra) => {
       try {
-        const res = await twentyApi("GET", `/people/${personId}`);
-        return ok(unwrapData(res));
+        return ok(await loadOwnPerson(callerIdentity(extra), personId));
       } catch (err) {
         return fail(err);
       }
@@ -62,8 +69,9 @@ function registerPeopleTools(server) {
         ),
       limit: z.number().optional().describe("Max results to return (default 20)"),
     },
-    async ({ query, companyId, jobTitle, city, filter, limit }) => {
+    async ({ query, companyId, jobTitle, city, filter, limit }, extra) => {
       try {
+        staffOnly(extra);
         const combined = andFilter([
           query
             ? `or(name.firstName[ilike]:%${query}%,name.lastName[ilike]:%${query}%)`
@@ -98,8 +106,9 @@ function registerPeopleTools(server) {
       city: z.string().optional().describe("City"),
       avatarUrl: z.string().optional().describe("Avatar image URL"),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
+        const identity = callerIdentity(extra);
         if (!args.firstName && !args.lastName && !args.primaryEmail && !args.linkedinUrl) {
           throw new Error(
             "Provide at least one of: firstName, lastName, primaryEmail, linkedinUrl",
@@ -113,11 +122,14 @@ function registerPeopleTools(server) {
         if (args.primaryPhone) payload.phones = { primaryPhoneNumber: args.primaryPhone };
         if (args.linkedinUrl) payload.linkedinLink = buildLink(args.linkedinUrl);
         if (args.jobTitle) payload.jobTitle = args.jobTitle;
-        if (args.companyId) payload.companyId = args.companyId;
+        if (args.companyId && identity.trust !== "none") payload.companyId = args.companyId;
         if (args.city) payload.city = args.city;
         if (args.avatarUrl) payload.avatarUrl = args.avatarUrl;
 
-        const res = await twentyApi("POST", "/people", { body: payload });
+        const res = await twentyApi("POST", "/people", {
+          query: { depth: depthFor(identity) },
+          body: payload,
+        });
         return ok(unwrapData(res));
       } catch (err) {
         return fail(err);
@@ -141,8 +153,12 @@ function registerPeopleTools(server) {
       linkedinUrl: z.string().optional().describe("LinkedIn profile URL"),
       city: z.string().optional().describe("City"),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
+        const identity = callerIdentity(extra);
+        // A customer may change only their own record.
+        const own =
+          identity.trust === "staff" ? null : await loadOwnPerson(identity, args.personId);
         const update = {};
         if (args.jobTitle !== undefined) update.jobTitle = args.jobTitle;
         if (args.companyId !== undefined) update.companyId = args.companyId;
@@ -160,8 +176,8 @@ function registerPeopleTools(server) {
             update.name = { firstName: args.firstName, lastName: args.lastName };
           } else {
             // Twenty PATCH replaces the whole `name` object; merge to avoid wiping a half.
-            const existing = await twentyApi("GET", `/people/${args.personId}`);
-            const current = existing?.data?.person?.name ?? {};
+            const existing = own ?? (await loadOwnPerson(identity, args.personId));
+            const current = existing?.name ?? {};
             update.name = {
               firstName: args.firstName ?? current.firstName ?? "",
               lastName: args.lastName ?? current.lastName ?? "",
@@ -173,7 +189,10 @@ function registerPeopleTools(server) {
           throw new Error("No fields to update were provided");
         }
 
-        const res = await twentyApi("PATCH", `/people/${args.personId}`, { body: update });
+        const res = await twentyApi("PATCH", `/people/${pathId(args.personId)}`, {
+          query: { depth: depthFor(identity) },
+          body: update,
+        });
         return ok(unwrapData(res));
       } catch (err) {
         return fail(err);
@@ -192,8 +211,9 @@ function registerPeopleTools(server) {
         .optional()
         .describe("Cursor from a previous response to fetch the next page"),
     },
-    async ({ companyId, limit, cursor }) => {
+    async ({ companyId, limit, cursor }, extra) => {
       try {
+        staffOnly(extra);
         const res = await twentyApi("GET", "/people", {
           query: {
             filter: `companyId[eq]:${companyId}`,

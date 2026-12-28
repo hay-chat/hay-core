@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { createFakeServer, mockShopify, verified, STAFF } = require("./harness");
+const { createFakeServer, mockShopify, verified, STAFF, NOBODY } = require("./harness");
 const { registerOrderTools, cancelBlocker, enrichOrder } = require("../tools/orders");
 const { registerFulfillmentTools } = require("../tools/fulfillments");
 
@@ -663,5 +663,53 @@ describe("order lookups as customers phrase them (haychat-2, 2026-10-29)", () =>
     expect(res.isError).toBe(false);
     expect(calls[0].variables.query).toBe('email:"russel.winfield@example.com"');
     expect(calls[1].variables.id).toBe("gid://shopify/Customer/9");
+  });
+});
+
+describe("shopify_get_order_tracking answers only for the order's owner", () => {
+  const order = () => ({
+    order: {
+      id: ORDER_GID,
+      name: "#1001",
+      email: "ana@example.com",
+      displayFulfillmentStatus: "FULFILLED",
+      fulfillments: [
+        { status: "SUCCESS", trackingInfo: [{ number: "1Z999", url: null, company: "UPS" }] },
+      ],
+    },
+  });
+
+  it("asks an unverified shopper for the email or phone on the order", async () => {
+    mockShopify({ GetOrderTracking: order });
+    const res = await server.call("shopify_get_order_tracking", { order_id: "1001" }, NOBODY);
+    expect(res.isError).toBe(true);
+    expect(res.data.details.reason).toBe("IDENTITY_REQUIRED");
+    expect(res.text).not.toMatch(/1Z999|ana@/);
+  });
+
+  it("answers for the matching email without returning the order's contacts", async () => {
+    mockShopify({ GetOrderTracking: order });
+    const res = await server.call(
+      "shopify_get_order_tracking",
+      { order_id: "1001", email: "ANA@example.com" },
+      NOBODY,
+    );
+    expect(res.data.trackingState).toBe("HAS_TRACKING");
+    expect(res.text).not.toMatch(/ana@/i);
+  });
+});
+
+describe("shopify order not-found", () => {
+  const probe = () => ({ customer: { id: "gid://shopify/Customer/7", displayName: "Ana Silva" } });
+
+  it.each([
+    ["shopify_get_order", "GetOrder"],
+    ["shopify_get_order_tracking", "GetOrderTracking"],
+  ])("%s looks up no customer for a shopper", async (tool, op) => {
+    const { calls } = mockShopify({ [op]: () => ({ order: null }), ProbeCustomer: probe });
+    const res = await server.call(tool, { order_id: "7" }, NOBODY);
+    expect(res.data).toMatchObject({ code: "NOT_FOUND" });
+    expect(res.text).not.toMatch(/Ana Silva/);
+    expect(calls.map((c) => c.op)).not.toContain("ProbeCustomer");
   });
 });

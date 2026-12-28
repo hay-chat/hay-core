@@ -219,7 +219,7 @@ export class GitConnectionService {
     if (removePlugins) {
       const plugins = await pluginRegistryRepository.findByGitConnection(connectionId);
       for (const plugin of plugins) {
-        await this.removeGitPlugin(plugin, organizationId);
+        await this.removeGitPlugin(plugin);
       }
     }
 
@@ -430,10 +430,10 @@ export class GitConnectionService {
     const { getPluginRunnerService } = await import("./plugin-runner.service");
     const runner = getPluginRunnerService();
     try {
-      if (plugin.organizationId && runner.isRunning(plugin.organizationId, plugin.pluginId)) {
-        wasRunning = true;
-        await runner.stopWorker(plugin.organizationId, plugin.pluginId);
-      }
+      wasRunning = Boolean(
+        plugin.organizationId && runner.isRunning(plugin.organizationId, plugin.pluginId),
+      );
+      await runner.stopWorkersForPlugin(plugin.pluginId);
     } catch {
       // Runner may not be available, continue
     }
@@ -593,14 +593,11 @@ export class GitConnectionService {
     return { plugin, connection };
   }
 
-  private async removeGitPlugin(plugin: PluginRegistry, organizationId: string): Promise<void> {
+  private async removeGitPlugin(plugin: PluginRegistry): Promise<void> {
     try {
       // Stop running workers
       const { getPluginRunnerService } = await import("./plugin-runner.service");
-      const runner = getPluginRunnerService();
-      if (runner.isRunning(organizationId, plugin.pluginId)) {
-        await runner.stopWorker(organizationId, plugin.pluginId);
-      }
+      await getPluginRunnerService().stopWorkersForPlugin(plugin.pluginId);
     } catch {
       // Continue even if runner cleanup fails
     }

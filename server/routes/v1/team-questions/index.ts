@@ -5,6 +5,7 @@ import { AppDataSource } from "@server/database/data-source";
 import { TeamQuestion } from "@server/database/entities/team-question.entity";
 import { RESOURCES, ACTIONS } from "@server/types/scopes";
 import { organizationRepository } from "@server/repositories/organization.repository";
+import { organizationService } from "@server/services/organization.service";
 import {
   QUICK_CHECK_MINUTES_LIMITS,
   resolveQuickCheckSettings,
@@ -18,6 +19,8 @@ import { verifyAnswerToken } from "@server/services/team-questions/answer-token"
 import { LANGUAGE_CODES, isLanguageCode } from "@server/types/language.types";
 import { userRepository } from "@server/repositories/user.repository";
 import { createLogger } from "@server/lib/logger";
+import { rateLimitMiddleware, RateLimits } from "@server/trpc/middleware/rate-limit";
+import { assertOrgWithinBudget } from "@server/services/llm/org-usage-budget";
 
 const logger = createLogger("team-questions-route");
 
@@ -105,6 +108,7 @@ export const teamQuestionsRouter = t.router({
 
   /** The listed questions in the reader's translation language (translated once, cached). */
   translate: scopedProcedure(RESOURCES.CONVERSATIONS, ACTIONS.READ)
+    .use(rateLimitMiddleware(RateLimits.LENIENT))
     .input(
       z.object({
         questionIds: z.array(z.string().uuid()).min(1).max(100),
@@ -116,6 +120,7 @@ export const teamQuestionsRouter = t.router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await assertOrgWithinBudget(ctx.organizationId!);
       try {
         return await teamQuestionService.translateForReader({
           organizationId: ctx.organizationId!,
@@ -172,9 +177,7 @@ export const teamQuestionsRouter = t.router({
     .mutation(async ({ ctx, input }) => {
       const organization = await organizationRepository.findById(ctx.organizationId!);
       if (!organization) throw new TRPCError({ code: "NOT_FOUND" });
-      await organizationRepository.update(organization.id, {
-        settings: { ...(organization.settings || {}), quickCheck: input },
-      });
+      await organizationService.patchSettings(organization.id, { quickCheck: input });
       return resolveQuickCheckSettings({ quickCheck: input });
     }),
 

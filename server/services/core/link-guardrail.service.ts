@@ -51,7 +51,7 @@ const CACHE_MAX_ENTRIES = 2000;
 const MARKDOWN_LINK = /\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*\)/gi;
 // Backslash too: tool outputs are matched as JSON text, where quotes are escaped.
 const BARE_URL = /https?:\/\/[^\s<>"'`)\]\\]+/gi;
-const TRAILING_PUNCTUATION = /[.,;:!?*_~]+$/;
+const TRAILING_PUNCTUATION = /(?<![.,;:!?*_~])[.,;:!?*_~]+$/;
 
 /** Every http(s) URL in the text, in order, without duplicates. */
 export function extractUrls(text: string): string[] {
@@ -210,14 +210,41 @@ async function checkLinkUncached(url: string): Promise<LinkStatus> {
   return "unknown";
 }
 
-function knownUrls(contextTexts: string[], website?: string | null): Set<string> {
-  const known = new Set<string>();
-  for (const text of contextTexts) {
-    for (const url of extractUrls(text)) known.add(normalizeUrl(url));
-  }
-  const site = websiteUrl(website);
-  if (site) known.add(normalizeUrl(site.href));
-  return known;
+function hasCredentials(url: string): boolean {
+  const { username, password } = new URL(url);
+  return username !== "" || password !== "";
+}
+
+/** Strict comparison key: unlike `normalizeUrl`, keeps the port and fragment. */
+function exactKey(url: string): string {
+  const { hostname, port, pathname, search, hash } = new URL(url);
+  const path = pathname.replace(/\/+$/, "");
+  return `${hostKey(hostname)}${port ? `:${port}` : ""}${path}${search}${hash}`;
+}
+
+/**
+ * Whether the context or site index vouches for a URL. Another host's URL must
+ * appear in the context as written; own-site pages match loosely. A URL with
+ * credentials is never vouched for.
+ */
+function urlVouching(
+  input: Pick<LinkAssessmentInput, "contextTexts" | "siteUrls" | "website">,
+): (url: string) => boolean {
+  const contextUrls = input.contextTexts.flatMap(extractUrls);
+  const inContext = new Set(contextUrls.map(normalizeUrl));
+  const asWritten = new Set(contextUrls.map(exactKey));
+  const site = websiteUrl(input.website);
+  const ownHost = site ? hostKey(site.hostname) : null;
+  const listed = new Set((input.siteUrls ?? []).map(normalizeUrl));
+  if (site) listed.add(normalizeUrl(site.href));
+
+  return (url) => {
+    if (hasCredentials(url)) return false;
+    if (listed.has(normalizeUrl(url))) return true;
+    return ownHost !== null && isOwnHost(new URL(url).hostname, ownHost)
+      ? inContext.has(normalizeUrl(url))
+      : asWritten.has(exactKey(url));
+  };
 }
 
 function escapeRegExp(text: string): string {
@@ -291,7 +318,7 @@ export function hasLinksOrImages(text: string): boolean {
 export function sanitizeOutboundReply(input: OutboundReplyInput): OutboundReply {
   const website = websiteUrl(input.website);
   const ownHost = website ? hostKey(website.hostname) : null;
-  const toolUrls = new Set(input.toolResultTexts.flatMap(extractUrls).map(normalizeUrl));
+  const toolUrls = new Set(input.toolResultTexts.flatMap(extractUrls).map(exactKey));
 
   const imageAllowed = (url: string): boolean => {
     let parsed: URL;
@@ -301,8 +328,9 @@ export function sanitizeOutboundReply(input: OutboundReplyInput): OutboundReply 
       return false;
     }
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    if (hasCredentials(url)) return false;
     if (ownHost !== null && isOwnHost(parsed.hostname, ownHost)) return true;
-    return toolUrls.has(normalizeUrl(url));
+    return toolUrls.has(exactKey(url));
   };
 
   const approvedImages: string[] = [];
@@ -332,12 +360,11 @@ export function sanitizeOutboundReply(input: OutboundReplyInput): OutboundReply 
     text = text.replace(shortcut, "").replace(definition, "");
   }
 
-  const known = knownUrls(input.contextTexts, input.website);
-  for (const url of input.siteUrls ?? []) known.add(normalizeUrl(url));
-  const keptImages = new Set(approvedImages.map(normalizeUrl));
+  const vouched = urlVouching(input);
+  const keptImages = new Set(approvedImages.map(exactKey));
   const removedLinks = extractUrls(text).filter((url) => {
-    const key = normalizeUrl(url);
-    if (known.has(key) || keptImages.has(key)) return false;
+    if (hasCredentials(url)) return true;
+    if (vouched(url) || keptImages.has(exactKey(url))) return false;
     return ownHost === null || !isOwnHost(new URL(url).hostname, ownHost);
   });
   text = removeLinks(text, removedLinks);
@@ -357,17 +384,14 @@ export class LinkGuardrailService {
     const urls = extractUrls(input.response);
     if (urls.length === 0) return [];
 
-    const known = knownUrls(input.contextTexts, input.website);
-    const siteIndex = new Set((input.siteUrls ?? []).map(normalizeUrl));
+    const vouched = urlVouching(input);
+    const siteIndex = input.siteUrls ?? [];
     const website = websiteUrl(input.website);
     const ownHost = website ? hostKey(website.hostname) : null;
 
-    const unknown = urls.filter((url) => {
-      const key = normalizeUrl(url);
-      return !known.has(key) && !siteIndex.has(key);
-    });
+    const unknown = urls.filter((url) => !vouched(url));
     const onOwnSite = (url: string) =>
-      ownHost !== null && isOwnHost(new URL(url).hostname, ownHost);
+      !hasCredentials(url) && ownHost !== null && isOwnHost(new URL(url).hostname, ownHost);
     const unverified = unknown
       .filter((url) => !onOwnSite(url))
       .map((url): BadLink => ({ url, reason: "unverified" }));
@@ -377,7 +401,7 @@ export class LinkGuardrailService {
       ownSiteUrls.map(async (url): Promise<BadLink | null> => {
         const status = await this.check(url).catch(() => "unknown" as const);
         if (status === "dead") return { url, reason: "dead" };
-        if (siteIndex.size > 0) return { url, reason: "unlisted" };
+        if (siteIndex.length > 0) return { url, reason: "unlisted" };
         return null;
       }),
     );

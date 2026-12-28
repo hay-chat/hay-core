@@ -5,6 +5,7 @@ import {
   fetchStoreInfo,
   isTrayHosted,
   normalizeApiAddress,
+  refreshTokens,
   startTokenKeeper,
   tokenFingerprint,
   TrayAuthError,
@@ -102,6 +103,29 @@ describe("trayDateToIso", () => {
 });
 
 describe("exchangeCode", () => {
+  it("does not follow a redirect from the auth endpoint", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(null, { status: 307, headers: { location: "https://other.example/auth" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(exchangeCode(API, "ck", "cs", "code-1")).rejects.toBeInstanceOf(TrayAuthError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("manual");
+  });
+
+  it("does not follow a redirect when renewing tokens", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(null, { status: 302, headers: { location: "https://other.example/auth" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(refreshTokens(stored())).rejects.toBeInstanceOf(TrayAuthError);
+    expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("manual");
+  });
+
   it("never sends the partner secret to a host Tray does not run", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(200, CREATED));
     vi.stubGlobal("fetch", fetchMock);

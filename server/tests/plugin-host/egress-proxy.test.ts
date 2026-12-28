@@ -155,6 +155,11 @@ describe("egress proxy", () => {
     expect(dialed).toEqual([]);
   });
 
+  it("does not tell the worker which address a refused name resolved to", async () => {
+    const response = await get("http://internal.allowed.test:443/");
+    expect(response).toEqual({ status: 403, body: "resolves to a non-public address" });
+  });
+
   it("refuses names that do not resolve", async () => {
     expect(await connect("nothing.wild.test:443")).toBe(403);
   });
@@ -241,5 +246,89 @@ describe("egress proxy connection reuse", () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe("egress proxy resilience", () => {
+  const token = "4".repeat(32);
+  const authorization = `Basic ${Buffer.from(`hay:${token}`).toString("base64")}`;
+
+  async function listen(server: net.Server): Promise<number> {
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return (server.address() as AddressInfo).port;
+  }
+
+  const fetchStatus = (port: number, url: string): Promise<number> =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: "127.0.0.1",
+          port,
+          path: url,
+          headers: { "proxy-authorization": authorization },
+        },
+        (res) => {
+          res.resume();
+          res.on("end", () => resolve(res.statusCode ?? 0));
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+
+  it("answers 502 to an upstream status it cannot relay, and keeps serving", async () => {
+    const upstream = net.createServer((socket) => {
+      socket.once("data", () =>
+        socket.end("HTTP/1.1 099 x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+      );
+    });
+    const upstreamPort = await listen(upstream);
+    const proxy = new EgressProxy(
+      { maxConnectionsPerWorker: 1, idleTimeoutMs: 5000, maxDurationMs: 10_000 },
+      async () => [PUBLIC_IP],
+      () => net.connect({ host: "127.0.0.1", port: upstreamPort }),
+    );
+    proxy.grant(token, { pluginId: "p4", orgId: "o4", allow: ["one.test:80"] });
+    const server = proxy.createServer();
+    const port = await listen(server);
+    try {
+      expect(await fetchStatus(port, "http://one.test/")).toBe(502);
+      // The only connection slot was released.
+      expect(await fetchStatus(port, "http://one.test/")).toBe(502);
+    } finally {
+      server.close();
+      upstream.close();
+    }
+  });
+
+  it("counts pending name lookups against the worker's connection limit", async () => {
+    const pending: Array<(error: Error) => void> = [];
+    const proxy = new EgressProxy(
+      { maxConnectionsPerWorker: 2, idleTimeoutMs: 5000, maxDurationMs: 10_000 },
+      () => new Promise<string[]>((_resolve, reject) => pending.push(reject)),
+    );
+    proxy.grant(token, { pluginId: "p4", orgId: "o4", allow: ["one.test:80"] });
+    const server = proxy.createServer();
+    const port = await listen(server);
+    try {
+      const waiting = [1, 2].map(() => fetchStatus(port, "http://one.test/"));
+      while (pending.length < 2) await new Promise((resolve) => setTimeout(resolve, 10));
+      const extra = fetchStatus(port, "http://one.test/").catch(() => 0);
+      const timeout = new Promise<string>((resolve) => setTimeout(() => resolve("waiting"), 1000));
+      expect(await Promise.race([extra, timeout])).toBe(403);
+      expect(pending).toHaveLength(2);
+      for (const reject of pending) reject(new Error("ENOTFOUND"));
+      await Promise.all(waiting);
+    } finally {
+      for (const reject of pending) reject(new Error("ENOTFOUND"));
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+
+  it("bounds the listener's connections and header time", () => {
+    const server = new EgressProxy().createServer();
+    expect(server.maxConnections).toBe(1024);
+    expect(server.headersTimeout).toBe(10_000);
   });
 });

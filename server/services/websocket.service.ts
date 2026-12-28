@@ -23,7 +23,7 @@ import {
   socketIdentifyProofTarget,
   verifyDPoPForRequest,
 } from "@server/services/webchat/dpop-proof.service";
-import { getClientIp } from "@server/lib/client-ip";
+import { getClientIp, rateLimitIp } from "@server/lib/client-ip";
 import { isPageToolsOrigin, requestHostname } from "@server/lib/webchat-origin";
 import { webchatSettingsService } from "./webchat/webchat-settings.service";
 import {
@@ -31,6 +31,7 @@ import {
   toPublicAttachments,
   toPublicMessageEvent,
 } from "./webchat/public-message";
+import { isUuid } from "./media-url.service";
 import { PUBLIC_WIDGET_LIMITS, isPublicWidgetRateLimited } from "./public-widget-limits";
 import {
   PAGE_TOOL_CALL_EVENT,
@@ -59,8 +60,33 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 const DASHBOARD_REVALIDATE_INTERVAL_MS = 60_000;
 /** Open sockets allowed per client IP (shared NATs keep this generous). */
 const MAX_CONNECTIONS_PER_IP = 100;
+/** The window over which each socket's frames are counted. */
+const FRAME_WINDOW_MS = 10_000;
+/** Frames a socket may send per window, typing indicators aside. */
+const MAX_FRAMES_PER_WINDOW = 60;
+/** All frames per window; the widget sends a typing frame for every keystroke. */
+const MAX_ALL_FRAMES_PER_WINDOW = 300;
 /** WebSocket close code for a policy violation (RFC 6455). */
 const CLOSE_POLICY_VIOLATION = 1008;
+/** WebSocket close code for an unexpected server error (RFC 6455). */
+const CLOSE_INTERNAL_ERROR = 1011;
+
+/** Frames counted since `startedAt`. */
+interface FrameWindow {
+  startedAt: number;
+  count: number;
+}
+
+/** Count one frame; false once the window holds more than `limit`. */
+function withinFrameLimit(window: FrameWindow, limit: number): boolean {
+  const now = Date.now();
+  if (now - window.startedAt >= FRAME_WINDOW_MS) {
+    window.startedAt = now;
+    window.count = 0;
+  }
+  window.count += 1;
+  return window.count <= limit;
+}
 
 interface DashboardIdentity {
   userId: string;
@@ -122,6 +148,12 @@ interface WebSocketClient {
   authAttempted: boolean;
   /** Cleared by every pong; a socket still not alive at the next ping is dead. */
   isAlive: boolean;
+  /** Frames are handled one at a time, in order; this is the last one queued. */
+  queue: Promise<void>;
+  allFrames: FrameWindow;
+  limitedFrames: FrameWindow;
+  /** Set once the socket is closed for sending too much; later frames are dropped. */
+  flooded?: boolean;
   attachTimer?: ReturnType<typeof setTimeout>;
 }
 
@@ -167,10 +199,6 @@ interface TypingMessage extends WebSocketMessage {
   isTyping: boolean;
 }
 
-interface SubscribeMessage extends WebSocketMessage {
-  events?: string[];
-}
-
 interface DashboardTokenPayload extends JWTPayload {
   scope?: string;
 }
@@ -200,7 +228,6 @@ interface JobUpdateEvent {
   organizationId?: string;
   status?: string;
   progress?: number;
-  result?: unknown;
   error?: unknown;
 }
 
@@ -240,7 +267,13 @@ export class WebSocketService {
     }
 
     this.wss.on("connection", (ws, req) => {
-      this.handleConnection(ws, req);
+      // A throw here would be uncaught and end the process.
+      try {
+        this.handleConnection(ws, req);
+      } catch (error) {
+        logger.error({ err: error }, "Failed to accept a WebSocket connection");
+        ws.close(CLOSE_INTERNAL_ERROR);
+      }
     });
 
     this.heartbeatTimer = setInterval(() => this.checkHeartbeats(), HEARTBEAT_INTERVAL_MS);
@@ -367,8 +400,16 @@ export class WebSocketService {
       const sent = this.sendToConversation(conversationId, { type: "tool_call", ...payload });
       logger.debug({ conversationId, sent }, "Forwarded page tool call to the widget");
     } else if (type === "conversation_status_changed" && conversationId) {
-      // Broadcast status changes to BOTH conversation clients (webchat) AND organization clients (dashboard)
-      const conversationSent = this.sendToConversation(conversationId, { type, payload });
+      // Broadcast status changes to BOTH conversation clients (webchat) AND organization clients
+      // (dashboard). The widget gets only the fields it uses.
+      const conversationSent = this.sendToConversation(conversationId, {
+        type,
+        payload: {
+          conversationId: payload?.conversationId,
+          status: payload?.status,
+          processingPhase: payload?.processingPhase,
+        },
+      });
       const orgSent = this.sendToOrganization(organizationId, { type, payload });
 
       logger.debug(
@@ -396,21 +437,20 @@ export class WebSocketService {
    * Handle job update event from Redis and broadcast to clients
    */
   private handleJobUpdate(event: unknown): void {
-    const { jobId, organizationId, status, progress, result, error } = (event ??
-      {}) as JobUpdateEvent;
+    const { jobId, organizationId, status, progress, error } = (event ?? {}) as JobUpdateEvent;
 
     if (!jobId || !organizationId) {
       logger.error({ event }, "Invalid job update event");
       return;
     }
 
-    // Broadcast job update to all clients in the organization
+    // Broadcast job update to all clients in the organization. The job's result is
+    // left out: it is read through the API, which checks the caller's access.
     const sent = this.sendToOrganization(organizationId, {
       type: "job:progress",
       jobId,
       status,
       progress,
-      result,
       error,
     });
 
@@ -426,19 +466,21 @@ export class WebSocketService {
    */
   private handleConnection(ws: WebSocket, req: IncomingMessage): void {
     const ip = getClientIp(req.headers, req.socket.remoteAddress);
-    const openFromIp = this.connectionsPerIp.get(ip) ?? 0;
+    const ipKey = rateLimitIp(ip);
+    const openFromIp = this.connectionsPerIp.get(ipKey) ?? 0;
     if (openFromIp >= MAX_CONNECTIONS_PER_IP) {
       ws.close(CLOSE_POLICY_VIOLATION, "Too many connections");
       return;
     }
-    this.connectionsPerIp.set(ip, openFromIp + 1);
+    this.connectionsPerIp.set(ipKey, openFromIp + 1);
 
     const clientId = this.generateClientId();
-    const url = new URL(req.url!, `http://${req.headers.host}`);
+    // Read from the path alone: the Host header is client input and need not parse.
+    const query = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
 
     const client: WebSocketClient = {
       ws,
-      organizationId: url.searchParams.get("org") || "",
+      organizationId: query.get("org") || "",
       authenticated: false,
       ip,
       origin: req.headers.origin,
@@ -446,6 +488,9 @@ export class WebSocketService {
       ready: Promise.resolve(),
       authAttempted: false,
       isAlive: true,
+      queue: Promise.resolve(),
+      allFrames: { startedAt: Date.now(), count: 0 },
+      limitedFrames: { startedAt: Date.now(), count: 0 },
     };
 
     this.clients.set(clientId, client);
@@ -462,7 +507,15 @@ export class WebSocketService {
     });
 
     ws.on("message", (data) => {
-      this.handleMessage(clientId, data.toString());
+      if (client.flooded) return;
+      if (!withinFrameLimit(client.allFrames, MAX_ALL_FRAMES_PER_WINDOW)) {
+        this.closeFloodedSocket(client);
+        return;
+      }
+      const text = data.toString();
+      client.queue = client.queue
+        .then(() => this.handleMessage(clientId, text))
+        .catch((error) => logger.error({ err: error, clientId }, "Failed to handle message"));
     });
 
     ws.on("close", () => {
@@ -483,6 +536,11 @@ export class WebSocketService {
     );
   }
 
+  private closeFloodedSocket(client: WebSocketClient): void {
+    client.flooded = true;
+    client.ws.close(CLOSE_POLICY_VIOLATION, "Too many messages");
+  }
+
   /** Terminate sockets that did not answer the previous ping, then ping the rest. */
   private checkHeartbeats(): void {
     for (const client of this.clients.values()) {
@@ -497,8 +555,8 @@ export class WebSocketService {
 
   /**
    * Close signed-in dashboard sockets whose user was disabled, changed password,
-   * lost the organization or had the session revoked. A failed lookup keeps the
-   * sockets open until the next pass.
+   * lost the organization (or it was suspended) or had the session revoked. A
+   * failed lookup keeps the sockets open until the next pass.
    */
   private async revalidateDashboardClients(): Promise<void> {
     const watched = [...this.clients.entries()].filter(([, c]) => c.dashboardIdentity);
@@ -533,6 +591,7 @@ export class WebSocketService {
       const allowed =
         isDashboardUserAllowed(usersById.get(identity.userId), identity) &&
         !!membership &&
+        !membership.organization?.suspendedAt &&
         (!identity.sessionId || liveSessionIds.has(identity.sessionId)) &&
         (await passesSsoPolicy(identity, membership));
       if (allowed) continue;
@@ -604,6 +663,21 @@ export class WebSocketService {
       return;
     }
 
+    if (decoded.sid) {
+      const session = await AppDataSource.getRepository(Session).findOne({
+        where: {
+          id: decoded.sid,
+          userId: decoded.userId,
+          revokedAt: IsNull(),
+          expiresAt: MoreThan(new Date()),
+        },
+      });
+      if (!session) {
+        logger.warn({ clientId }, "WebSocket session is no longer active");
+        return;
+      }
+    }
+
     // The `org` query parameter is only a request: confirm the user is an
     // active member before streaming that organization's events.
     const membership = await AppDataSource.getRepository(UserOrganization).findOne({
@@ -612,6 +686,10 @@ export class WebSocketService {
     });
     if (!membership) {
       logger.warn({ clientId }, "WebSocket client is not a member of the requested organization");
+      return;
+    }
+    if (membership.organization?.suspendedAt) {
+      logger.warn({ clientId }, "WebSocket client's organization is suspended");
       return;
     }
     const ssoOrganizationId = decoded.sso;
@@ -657,10 +735,18 @@ export class WebSocketService {
    */
   private async handleMessage(clientId: string, data: string): Promise<void> {
     const client = this.clients.get(clientId);
-    if (!client) return;
+    if (!client || client.flooded) return;
 
     try {
       const message = JSON.parse(data);
+
+      if (
+        message?.type !== "typing" &&
+        !withinFrameLimit(client.limitedFrames, MAX_FRAMES_PER_WINDOW)
+      ) {
+        this.closeFloodedSocket(client);
+        return;
+      }
 
       // Authentication starts synchronously so frames queued behind it wait.
       if (message?.type === "auth") {
@@ -688,7 +774,7 @@ export class WebSocketService {
             break;
 
           case "subscribe":
-            await this.handleSubscribe(clientId, message);
+            await this.handleSubscribe(clientId);
             break;
 
           case "register_tools":
@@ -751,11 +837,16 @@ export class WebSocketService {
       return;
     }
 
+    if (!isUuid(conversationId)) {
+      this.sendError(client, "Conversation not found");
+      return;
+    }
+
     // The organization in the URL is the client's claim; the row confirms it, so
     // only this lookup runs in a system context.
     const conversation = await runAsSystem(
       "websocket identify: find the conversation a webchat client names",
-      () => conversationRepository.findById(conversationId),
+      () => conversationRepository.findByIdWithoutRelations(conversationId),
     );
     if (
       !conversation ||
@@ -837,7 +928,7 @@ export class WebSocketService {
     message: RegisterToolsMessage,
   ): Promise<void> {
     const client = this.clients.get(clientId);
-    if (!client?.conversationId) return;
+    if (!client || !this.isAttached(clientId, client)) return;
     await this.registerPageTools(client, message.tools);
   }
 
@@ -868,7 +959,8 @@ export class WebSocketService {
   /** The page ran a tool the AI asked for; hand the answer to whoever is waiting. */
   private async handleToolResult(clientId: string, message: ToolResultMessage): Promise<void> {
     const client = this.clients.get(clientId);
-    if (!client?.conversationId || typeof message.callId !== "string") return;
+    if (!client?.conversationId || !this.isAttached(clientId, client)) return;
+    if (typeof message.callId !== "string") return;
     await pageToolService.resolve(message.callId, client.conversationId, {
       result: message.result,
       ...(message.error !== undefined ? { error: String(message.error) } : {}),
@@ -906,7 +998,7 @@ export class WebSocketService {
     }
 
     // Per IP before DPoP so a flood never reaches signature verification.
-    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: client.ip }])) {
+    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: rateLimitIp(client.ip) }])) {
       this.sendError(client, "RATE_LIMITED");
       return;
     }
@@ -943,6 +1035,17 @@ export class WebSocketService {
           return;
         }
         this.sendError(client, dpopVerification.error || "DPoP validation failed");
+        return;
+      }
+
+      // Imported on first use: the route module reaches the tRPC router, which
+      // imports back into this service.
+      const { assertWebchatAvailable } = await import("@server/routes/v1/public-conversations");
+      try {
+        await assertWebchatAvailable(conversation.organization_id);
+      } catch (error) {
+        if (!(error instanceof TRPCError)) throw error;
+        this.sendError(client, error.message);
         return;
       }
 
@@ -991,7 +1094,7 @@ export class WebSocketService {
    */
   private async handleTypingIndicator(clientId: string, message: TypingMessage): Promise<void> {
     const client = this.clients.get(clientId);
-    if (!client || !client.conversationId) return;
+    if (!client?.conversationId || !this.isAttached(clientId, client)) return;
 
     // Broadcast to other clients in conversation
     this.broadcastToConversation(
@@ -1007,11 +1110,9 @@ export class WebSocketService {
   /**
    * Handle subscription request
    */
-  private async handleSubscribe(clientId: string, message: SubscribeMessage): Promise<void> {
+  private async handleSubscribe(clientId: string): Promise<void> {
     const client = this.clients.get(clientId);
     if (!client) return;
-
-    const { conversationId } = message;
 
     // IMPORTANT: Dashboard clients (authenticated org members) should NOT be added to conversationClients
     // They already receive ALL messages via organizationClients, so adding them to conversationClients
@@ -1021,8 +1122,6 @@ export class WebSocketService {
         { clientId },
         "Client is authenticated org member - skipping conversationClients subscription",
       );
-      // Still set conversationId for client metadata, but don't add to conversationClients map
-      client.conversationId = conversationId as string;
       return;
     }
 
@@ -1040,9 +1139,10 @@ export class WebSocketService {
     if (!client) return;
 
     clearTimeout(client.attachTimer);
-    const openFromIp = (this.connectionsPerIp.get(client.ip) ?? 1) - 1;
-    if (openFromIp > 0) this.connectionsPerIp.set(client.ip, openFromIp);
-    else this.connectionsPerIp.delete(client.ip);
+    const ipKey = rateLimitIp(client.ip);
+    const openFromIp = (this.connectionsPerIp.get(ipKey) ?? 1) - 1;
+    if (openFromIp > 0) this.connectionsPerIp.set(ipKey, openFromIp);
+    else this.connectionsPerIp.delete(ipKey);
 
     this.detachFromConversation(clientId, client);
 
@@ -1059,6 +1159,14 @@ export class WebSocketService {
 
     // Remove client
     this.clients.delete(clientId);
+  }
+
+  /** Whether this socket proved, through `identify`, that its conversation is its own. */
+  private isAttached(clientId: string, client: WebSocketClient): boolean {
+    return (
+      !!client.conversationId &&
+      this.conversationClients.get(client.conversationId)?.has(clientId) === true
+    );
   }
 
   /** Stop streaming a conversation to this client. */

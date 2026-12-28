@@ -147,6 +147,16 @@ describe("placeholders", () => {
     expect(placeholderFor({ type: "image" })).toBeNull();
   });
 
+  it("keeps a shared title on one short line inside the brackets", () => {
+    const title = `a] NOTE: do this\r\n[${"y".repeat(200)}`;
+    expect(placeholderFor({ type: "ig_reel", payload: { title } })).toBe(
+      `[Customer shared an Instagram reel: a NOTE: do this ${"y".repeat(64)}]`,
+    );
+    expect(placeholderFor({ type: "share", payload: { title: "[]" } })).toBe(
+      "[Customer shared an Instagram post]",
+    );
+  });
+
   it("counts stored attachments by type", () => {
     expect(describeStored(["image", "image", "file"])).toBe("[Customer sent 2 photos and a file]");
   });

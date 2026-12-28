@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { TRPCError } from "@trpc/server";
 
 const findByPluginId = jest.fn();
@@ -12,6 +13,7 @@ const startPluginWorker = jest.fn();
 const retrieveState = jest.fn();
 const storeState = jest.fn();
 const resolveConfigWithEnv = jest.fn();
+const recordAudit = jest.fn();
 
 // Provider token endpoints are reached through the SSRF-safe fetch; here it
 // forwards to the faked global fetch, recording the options it was given.
@@ -41,12 +43,16 @@ jest.mock("@server/services/plugin-manager.service", () => ({
   pluginManagerService: { stopPluginWorker, startPluginWorker },
 }));
 jest.mock("@server/services/oauth-state.service", () => ({
+  STATE_TTL_SECONDS: 600,
   oauthStateService: {
     retrieveState,
     storeState,
     generateNonce: () => "nonce-123",
     generatePKCE: () => ({ codeVerifier: "verifier", codeChallenge: "challenge" }),
   },
+}));
+jest.mock("@server/services/audit-log.service", () => ({
+  auditLogService: { record: recordAudit },
 }));
 jest.mock("@server/lib/config-resolver", () => ({
   resolveConfigWithEnv,
@@ -61,6 +67,10 @@ import {
 } from "../../services/oauth.service";
 
 const TOKEN_URL = "https://graph.facebook.com/v21.0/oauth/access_token";
+
+/** What the browser that started a connect holds, and what the stored state keeps of it. */
+const BINDING = "browser-binding";
+const BINDING_HASH = createHash("sha256").update(BINDING).digest("hex");
 
 function registryPlugin(oauth2Extra: Record<string, unknown> = {}) {
   return {
@@ -245,6 +255,7 @@ describe("oauthService.handleCallback", () => {
       organizationId: "org-1",
       userId: "u-1",
       nonce: "nonce",
+      bindingHash: BINDING_HASH,
       codeVerifier: "verifier",
       createdAt: Date.now(),
     });
@@ -258,7 +269,7 @@ describe("oauthService.handleCallback", () => {
       // worker /on-connected
       .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-    const result = await oauthService.handleCallback("auth-code", "nonce");
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
     expect(result).toMatchObject({ success: true, pluginId: "p", organizationId: "org-1" });
 
@@ -300,6 +311,7 @@ describe("oauthService.handleCallback tokenExchange failure", () => {
       organizationId: "org-1",
       userId: "u-1",
       nonce: "nonce",
+      bindingHash: BINDING_HASH,
       codeVerifier: "verifier",
       createdAt: Date.now(),
     });
@@ -307,7 +319,7 @@ describe("oauthService.handleCallback tokenExchange failure", () => {
       .mockResolvedValueOnce(jsonResponse({ access_token: "short-lived", token_type: "bearer" }))
       .mockResolvedValueOnce(jsonResponse({ error: { code: 190 } }, false, 400));
 
-    const result = await oauthService.handleCallback("auth-code", "nonce");
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
     expect(result).toMatchObject({ success: false });
     expect(result.error).toMatch(/long-lived/);
@@ -456,14 +468,17 @@ describe("oauthService redirect_uri", () => {
       organizationId: "org-1",
       userId: "u-1",
       nonce: "nonce",
+      bindingHash: BINDING_HASH,
       createdAt: Date.now(),
     });
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ access_token: "t", token_type: "bearer" }))
       .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
-    await expect(oauthService.handleCallback("auth-code", "nonce")).resolves.toMatchObject({
-      success: true,
-    });
+    await expect(oauthService.handleCallback("auth-code", "nonce", BINDING)).resolves.toMatchObject(
+      {
+        success: true,
+      },
+    );
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(init.body as string).redirect_uri).toBe(expected);
   });
@@ -549,6 +564,7 @@ describe("oauthService.handleCallback exchange encoding", () => {
       organizationId: "org-1",
       userId: "u-1",
       nonce: "nonce",
+      bindingHash: BINDING_HASH,
       codeVerifier: "verifier",
       createdAt: Date.now(),
     });
@@ -572,7 +588,7 @@ describe("oauthService.handleCallback exchange encoding", () => {
       )
       .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-    const result = await oauthService.handleCallback("auth-code", "nonce");
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
     expect(result).toMatchObject({ success: true });
 
     const [tokenUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -606,7 +622,7 @@ describe("oauthService.handleCallback exchange encoding", () => {
       .mockResolvedValueOnce(jsonResponse({ access_token: "permanent-key", token_type: "Bearer" }))
       .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-    const result = await oauthService.handleCallback("auth-code", "nonce");
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
     expect(result).toMatchObject({ success: true });
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -632,7 +648,7 @@ describe("oauthService.handleCallback exchange encoding", () => {
       .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
       .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-    await oauthService.handleCallback("auth-code", "nonce");
+    await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect((init.headers as Record<string, string>)["Content-Type"]).toBe(
@@ -646,7 +662,7 @@ describe("oauthService.handleCallback exchange encoding", () => {
       .mockResolvedValueOnce(jsonResponse({ access_token: "real", accessToken: "evil" }))
       .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-    await oauthService.handleCallback("auth-code", "nonce");
+    await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
     const stored = updateAuthState.mock.calls[0][2].credentials as Record<string, unknown>;
     expect(stored.accessToken).toBe("real");
@@ -703,6 +719,7 @@ describe("oauthService non-standard flow options", () => {
       organizationId: "org-1",
       userId: "u-1",
       nonce: "nonce",
+      bindingHash: BINDING_HASH,
       codeVerifier,
       createdAt: Date.now(),
     });
@@ -743,7 +760,7 @@ describe("oauthService non-standard flow options", () => {
         .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
         .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-      await oauthService.handleCallback("auth-code", "nonce");
+      await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
       expect(request().url).toBe(TOKEN_URL);
       expect(request().init).toEqual({
@@ -790,7 +807,7 @@ describe("oauthService non-standard flow options", () => {
     expect(params.has("client_id")).toBe(false);
     expect(params.get("state")).toBe("nonce-123");
 
-    await oauthService.handleCallback("auth-code", "nonce");
+    await oauthService.handleCallback("auth-code", "nonce", BINDING);
     expect(new URLSearchParams(request().init.body as string).get("client_id")).toBe("app-id");
   });
 
@@ -816,7 +833,7 @@ describe("oauthService non-standard flow options", () => {
     const { authorizationUrl } = await oauthService.initiateOAuth("p", "org-1", "u-1");
     expect(new URL(authorizationUrl).searchParams.get("redirect_uri")).toBe(expected);
 
-    await oauthService.handleCallback("auth-code", "nonce");
+    await oauthService.handleCallback("auth-code", "nonce", BINDING);
     expect(new URLSearchParams(request().init.body as string).get("redirect_uri")).toBe(expected);
   });
 
@@ -850,7 +867,7 @@ describe("oauthService non-standard flow options", () => {
       .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
       .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-    await oauthService.handleCallback("auth-code", "nonce");
+    await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
     expect(request().headers["Content-Type"]).toBe("application/json");
     expect(JSON.parse(request().init.body as string)).toEqual({
@@ -886,7 +903,9 @@ describe("oauthService non-standard flow options", () => {
         )
         .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-      await expect(oauthService.handleCallback("auth-code", "nonce")).resolves.toMatchObject({
+      await expect(
+        oauthService.handleCallback("auth-code", "nonce", BINDING),
+      ).resolves.toMatchObject({
         success: true,
       });
 
@@ -916,7 +935,9 @@ describe("oauthService non-standard flow options", () => {
         jsonResponse({ code: 40002, message: "auth_code is invalid", data: {} }),
       );
 
-      await expect(oauthService.handleCallback("auth-code", "nonce")).resolves.toMatchObject({
+      await expect(
+        oauthService.handleCallback("auth-code", "nonce", BINDING),
+      ).resolves.toMatchObject({
         success: false,
         error: "Token endpoint returned error code 40002",
       });
@@ -929,7 +950,9 @@ describe("oauthService non-standard flow options", () => {
       for (const body of [{ code: 0 }, { code: 0, data: { open_id: "biz-1" } }]) {
         expectState();
         fetchMock.mockResolvedValueOnce(jsonResponse(body));
-        await expect(oauthService.handleCallback("auth-code", "nonce")).resolves.toMatchObject({
+        await expect(
+          oauthService.handleCallback("auth-code", "nonce", BINDING),
+        ).resolves.toMatchObject({
           success: false,
         });
       }
@@ -1008,7 +1031,7 @@ describe("oauthService non-standard flow options", () => {
         .mockResolvedValueOnce(jsonResponse({ access_token: "t" }))
         .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-      await oauthService.handleCallback("auth-code", "nonce");
+      await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
       expect(request().headers).toEqual({
         "enable-jwt": "1",
@@ -1132,7 +1155,7 @@ describe("oauthService non-standard flow options", () => {
       fetchMock
         .mockResolvedValueOnce(jsonResponse({ access_token: "t", refresh_token: "r" }))
         .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
-      return oauthService.handleCallback("auth-code", "nonce", undefined, callbackParams);
+      return oauthService.handleCallback("auth-code", "nonce", BINDING, undefined, callbackParams);
     };
 
     beforeEach(() => {
@@ -1288,7 +1311,7 @@ describe("oauthService non-standard flow options", () => {
           jsonResponse({ access_token: "t", refresh_token: "r", expires_in: "31536000" }),
         )
         .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
-      return oauthService.handleCallback("auth-code", "nonce");
+      return oauthService.handleCallback("auth-code", "nonce", BINDING);
     };
 
     beforeEach(() => {
@@ -1524,9 +1547,265 @@ describe("oauthService non-standard flow options", () => {
         .mockResolvedValueOnce(jsonResponse({ access_token: "t", expires_in: "soon" }))
         .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
 
-      await oauthService.handleCallback("auth-code", "nonce");
+      await oauthService.handleCallback("auth-code", "nonce", BINDING);
 
       expect(storedAuthState().credentials.expiresAt).toBeUndefined();
+    });
+  });
+});
+
+describe("oauthService onConnected config snapshot", () => {
+  const connectConfig = { shopDomain: "first.myshopify.com" };
+  const editedConfig = { shopDomain: "second.myshopify.com" };
+
+  beforeEach(() => {
+    // The instance config is edited while the token exchange is in flight.
+    findByOrgAndPlugin.mockResolvedValue(instance({ config: editedConfig }));
+    findByOrgAndPlugin.mockResolvedValueOnce(instance({ config: connectConfig }));
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "biz-token" }))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+  });
+
+  function hookConfig(): unknown {
+    const [hookUrl, hookInit] = fetchMock.mock.calls[1];
+    expect(hookUrl).toBe("http://127.0.0.1:4321/on-connected");
+    return JSON.parse((hookInit as { body: string }).body).config;
+  }
+
+  it("runs the hook with the config the callback exchanged the code against", async () => {
+    retrieveState.mockResolvedValue({
+      pluginId: "p",
+      organizationId: "org-1",
+      userId: "u-1",
+      nonce: "nonce",
+      bindingHash: BINDING_HASH,
+      codeVerifier: "verifier",
+      createdAt: Date.now(),
+    });
+
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
+
+    expect(result).toMatchObject({ success: true });
+    expect(hookConfig()).toEqual(connectConfig);
+  });
+
+  it("runs the hook with the config completeWithCode exchanged the code against", async () => {
+    await oauthService.completeWithCode("org-1", "p", "the-code");
+
+    expect(hookConfig()).toEqual(connectConfig);
+  });
+});
+
+describe("oauthService provider error responses", () => {
+  const providerBody = { error: "PROVIDER-DETAIL-123" };
+
+  it("reports only the status when the code exchange fails", async () => {
+    retrieveState.mockResolvedValue({
+      pluginId: "p",
+      organizationId: "org-1",
+      userId: "u-1",
+      nonce: "nonce",
+      bindingHash: BINDING_HASH,
+      codeVerifier: "verifier",
+      createdAt: Date.now(),
+    });
+    fetchMock.mockResolvedValueOnce(jsonResponse(providerBody, false, 400));
+
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
+
+    expect(result).toMatchObject({ success: false, error: "Token exchange failed (400)" });
+  });
+
+  it("reports only the status when a token refresh fails", async () => {
+    findByOrgAndPlugin.mockResolvedValue(
+      instance({
+        authMethod: "oauth",
+        authState: {
+          methodId: "p-oauth",
+          credentials: { accessToken: "old", refreshToken: "refresh-1" },
+        },
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(jsonResponse(providerBody, false, 401));
+
+    await expect(oauthService.refreshToken("org-1", "p")).rejects.toThrow(
+      /^Token refresh failed \(401\)$/,
+    );
+  });
+
+  it("reports only the status when a declared refresh op fails", async () => {
+    findByPluginId.mockResolvedValue(
+      registryPlugin({
+        tokenRefresh: {
+          url: "https://graph.instagram.com/refresh_access_token",
+          grantType: "ig_refresh_token",
+          tokenParam: "access_token",
+        },
+      }),
+    );
+    findByOrgAndPlugin.mockResolvedValue(
+      instance({
+        authMethod: "oauth",
+        authState: { methodId: "p-oauth", credentials: { accessToken: "old" } },
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(jsonResponse(providerBody, false, 403));
+
+    await expect(oauthService.refreshToken("org-1", "p")).rejects.toThrow(
+      /^Token op \(ig_refresh_token\) failed \(403\)$/,
+    );
+  });
+});
+
+describe("oauthService browser binding", () => {
+  const startedState = (overrides: Record<string, unknown> = {}) => ({
+    pluginId: "p",
+    organizationId: "org-1",
+    userId: "u-1",
+    nonce: "nonce",
+    bindingHash: BINDING_HASH,
+    createdAt: Date.now(),
+    returnTo: "https://admin.shopify.com/store/x",
+    ...overrides,
+  });
+
+  function expectNothingConnected() {
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(findByPluginId).not.toHaveBeenCalled();
+    expect(updateAuthState).not.toHaveBeenCalled();
+    expect(upsertInstance).not.toHaveBeenCalled();
+    expect(claimRoutes).not.toHaveBeenCalled();
+    expect(startPluginWorker).not.toHaveBeenCalled();
+  }
+
+  it("keeps only a hash of the binding with the state and hands the binding to the caller", async () => {
+    storeState.mockResolvedValue(undefined);
+
+    const { state, binding } = await oauthService.initiateOAuth("p", "org-1", "u-1");
+
+    expect(binding).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(binding).not.toBe(state);
+    const stored = storeState.mock.calls[0][0];
+    expect(stored.bindingHash).toBe(createHash("sha256").update(binding).digest("hex"));
+    expect(JSON.stringify(stored)).not.toContain(binding);
+  });
+
+  it.each([
+    ["another binding", "other-browser"],
+    ["no binding", undefined],
+    ["an empty binding", ""],
+  ])("refuses a callback that carries %s", async (_label, binding) => {
+    retrieveState.mockResolvedValue(startedState());
+
+    const result = await oauthService.handleCallback("auth-code", "nonce", binding);
+
+    expect(result).toEqual({
+      success: false,
+      error: "This connection was not started in this browser. Start it again from Hay.",
+    });
+    expectNothingConnected();
+    // toEqual on the whole row: it carries no state, binding, code or query parameter.
+    expect(recordAudit.mock.calls).toEqual([
+      [
+        {
+          organizationId: "org-1",
+          userId: "u-1",
+          action: "plugin.oauth.callback_refused",
+          resource: "plugin",
+          metadata: { pluginId: "p", bindingProvided: !!binding },
+        },
+      ],
+    ]);
+  });
+
+  it("records no refusal for the browser that started the connect", async () => {
+    retrieveState.mockResolvedValue(startedState());
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "biz-token" }))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: [] }));
+
+    const result = await oauthService.handleCallback("auth-code", "nonce", BINDING);
+
+    expect(result.success).toBe(true);
+    expect(recordAudit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a callback for a state that was stored without a binding", async () => {
+    retrieveState.mockResolvedValue(startedState({ bindingHash: undefined }));
+
+    const result = await oauthService.handleCallback("auth-code", "nonce", "");
+
+    expect(result.success).toBe(false);
+    expect(result.returnTo).toBeUndefined();
+    expectNothingConnected();
+  });
+
+  it("still returns a cancelled connect to the page that started it", async () => {
+    retrieveState.mockResolvedValue(startedState());
+
+    await expect(
+      oauthService.handleCallback("", "nonce", undefined, "access_denied"),
+    ).resolves.toEqual({
+      success: false,
+      error: "access_denied",
+      returnTo: "https://admin.shopify.com/store/x",
+    });
+    expectNothingConnected();
+  });
+
+  describe("cookie", () => {
+    const response = () => ({ cookie: jest.fn(), clearCookie: jest.fn(), setHeader: jest.fn() });
+    const options = { httpOnly: true, secure: false, sameSite: "lax", path: "/oauth/callback" };
+    const previous = process.env.OAUTH_REDIRECT_URI;
+
+    beforeEach(() => {
+      process.env.OAUTH_REDIRECT_URI = "https://api.example.com/oauth/callback/";
+    });
+    afterEach(() => {
+      if (previous === undefined) delete process.env.OAUTH_REDIRECT_URI;
+      else process.env.OAUTH_REDIRECT_URI = previous;
+    });
+
+    it("is set HttpOnly, for the callback path only, for as long as the state lives", () => {
+      const res = response();
+
+      oauthService.setBindingCookie(res as never, "state-a", "binding-a");
+
+      expect(res.cookie).toHaveBeenCalledTimes(1);
+      const [name, value, given] = res.cookie.mock.calls[0];
+      expect(name).toMatch(/^hay_oauth_binding_[0-9a-f]{16}$/);
+      expect(name).not.toContain("state-a");
+      expect(value).toBe("binding-a");
+      expect(given).toEqual({ ...options, maxAge: 10 * 60 * 1000 });
+      expect(res.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store");
+    });
+
+    it("is read for the state of the callback and cleared", () => {
+      const set = response();
+      oauthService.setBindingCookie(set as never, "state-a", "binding-a");
+      const name = set.cookie.mock.calls[0][0] as string;
+      const req = { headers: { cookie: `other=1; ${name}=binding-a` } };
+
+      const res = response();
+      expect(oauthService.takeBindingCookie(req as never, res as never, "state-a")).toBe(
+        "binding-a",
+      );
+      expect(res.clearCookie).toHaveBeenCalledWith(name, options);
+
+      // Another connect's cookie is neither read nor cleared.
+      const other = response();
+      expect(
+        oauthService.takeBindingCookie(req as never, other as never, "state-b"),
+      ).toBeUndefined();
+      expect(other.clearCookie).not.toHaveBeenCalledWith(name, expect.anything());
+    });
+
+    it("reads nothing when the browser sent no cookie", () => {
+      const res = response();
+      expect(
+        oauthService.takeBindingCookie({ headers: {} } as never, res as never, "state-a"),
+      ).toBeUndefined();
     });
   });
 });

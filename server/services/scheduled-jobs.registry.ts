@@ -67,10 +67,12 @@ const jobRegistry: CronJobConfig[] = [
 
   {
     name: "help-center-domain-recheck",
-    description: "Confirm verified help center custom domains still point at this server",
+    description:
+      "Confirm verified help center custom domains still point at this server, and forget released addresses whose hold is over",
     schedule: "45 4 * * *", // Daily at 4:45 AM
     handler: async () => {
       const { helpCenterService } = await import("./help-center/help-center.service");
+      await helpCenterService.deleteExpiredReleasedSubdomains();
       await helpCenterService.recheckCustomDomains();
     },
     singleton: true,

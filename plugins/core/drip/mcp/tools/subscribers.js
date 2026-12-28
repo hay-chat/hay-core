@@ -211,17 +211,18 @@ function registerSubscriberTools(server) {
   server.tool(
     "drip_save_subscriber",
     "Update the customer's details on their Drip subscriber: name, phone, city, state, postal " +
-      "code, country, time zone, custom fields, or a new email address. Never changes tags " +
+      "code, country, time zone, custom fields, or a new email address (team members only). " +
+      "Never changes tags " +
       "(drip_tag_subscriber) or their subscription status. The subscriber must exist; capture a " +
       "new one with drip_capture_lead. Works only for the verified customer of the conversation.",
     {
       email: emailArg,
       ...profileShape,
       custom_fields: customFieldsArg,
-      new_email: z.string().optional().describe("The customer's new email address, if it changed."),
+      new_email: z.string().optional().describe("The customer's new email address. Team members only."),
     },
     handle(async (args, extra) => {
-      const { email } = ownEmail(args, extra, {
+      const { email, identity } = ownEmail(args, extra, {
         unverifiedHint: "Use drip_capture_lead to save what a new visitor told you.",
       });
       const newEmail = args.new_email ? normalizeEmail(args.new_email) : undefined;
@@ -229,6 +230,15 @@ function registerSubscriberTools(server) {
         throw toolError(
           "BAD_INPUT",
           `"${args.new_email}" is not a valid email. Ask the customer to check it.`,
+        );
+      }
+      // The subscription and its consent move with the address, and nobody has
+      // verified that the customer owns the new one.
+      if (args.new_email && identity.trust !== "staff") {
+        throw toolError(
+          "PRECONDITION",
+          "NOT DONE. A new email address has to be confirmed by its owner, so it cannot be " +
+            "changed from chat. Hand the conversation to the team.",
         );
       }
       const customFields = await api.resolveCustomFields(args.custom_fields);

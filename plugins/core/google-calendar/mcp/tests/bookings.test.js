@@ -84,7 +84,8 @@ describe("create_booking", () => {
         private: {
           hayBooking: "1",
           hayAttendeeEmail: "ana@example.com",
-          hayAttendeePhone: "12345678",
+          hayAttendeePhone: "351912345678",
+          hayAttendeePhoneKey: "12345678",
         },
       },
     });
@@ -211,6 +212,48 @@ describe("create_booking", () => {
     expect((await server.call("create_booking", args, AS_STAFF)).isError).toBe(false);
   });
 
+  it("refuses a link, a line break or a very long name from anyone but the team", async () => {
+    const calls = mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    for (const attendeeName of ["Ana http://x.example", "Ana www.x.example", "Ana\nSilva", "a".repeat(81)]) {
+      const res = await server.call("create_booking", { ...args, attendeeName }, ANONYMOUS);
+      expect(res.data).toMatchObject({ code: "BAD_INPUT", details: { field: "attendeeName" } });
+    }
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("removes links from notes unless the invite goes to the caller's own verified email", async () => {
+    const calls = mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    const notes = "see https://x.example now";
+    const description = async (extra) => {
+      await server.call("create_booking", { ...args, notes }, extra);
+      return calls.filter((c) => c.method === "POST" && c.path === EVENTS).at(-1).body.description;
+    };
+    const anonymous = await description(ANONYMOUS);
+    expect(anonymous).toContain("see [link removed] now");
+    expect(anonymous).not.toContain("x.example");
+    expect(await description(AS_ANA)).toContain(notes);
+  });
+
+  it("cuts long notes", async () => {
+    const calls = mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    await server.call("create_booking", { ...args, notes: "n".repeat(600) }, ANONYMOUS);
+    const { description } = calls.find((c) => c.method === "POST" && c.path === EVENTS).body;
+    expect(description).toContain("n".repeat(500));
+    expect(description).not.toContain("n".repeat(501));
+  });
+
+  it(`holds a verified caller inviting other addresses to ${MAX_PER_PROCESS} an hour`, async () => {
+    mockFetch([calendarRoute, freeRoute(), insertRoute()]);
+    const book = (attendeeEmail) =>
+      server.call("create_booking", { ...args, attendeeEmail }, asVerified("a@x.example"));
+    for (let i = 0; i < MAX_PER_PROCESS; i += 1) {
+      expect((await book(`u${i}@example.com`)).isError).toBe(false);
+    }
+    expect((await book("fresh@example.com")).data.details.reason).toBe("BOOKING_LIMIT");
+    // Their own address is still bookable.
+    expect((await book("a@x.example")).isError).toBe(false);
+  });
+
   it("reports an unconfirmed insert as OUTCOME_UNKNOWN and does not retry it", async () => {
     const calls = mockFetch([
       calendarRoute,
@@ -277,8 +320,46 @@ describe("list_bookings", () => {
       .map((c) => c.query.getAll("privateExtendedProperty")[1]);
     expect(filters.sort()).toEqual([
       "hayAttendeeEmail=ana@example.com",
-      "hayAttendeePhone=12345678",
+      "hayAttendeePhoneKey=12345678",
     ]);
+  });
+
+  const phoneBooking = (stored) =>
+    ourEvent({
+      attendees: [],
+      extendedProperties: {
+        private: { hayBooking: "1", hayAttendeePhone: stored, hayAttendeePhoneKey: "12345678" },
+      },
+    });
+  const byPhone = (phone) => asVerified(null, { phone });
+
+  it.each([
+    ["351912345678", "+351 912 345 678"],
+    ["351912345678", "912 345 678"],
+    ["912345678", "+351 912 345 678"],
+  ])("matches a booking tagged %s for the verified phone %s", async (stored, phone) => {
+    mockFetch([calendarRoute, listRoute([phoneBooking(stored)])]);
+    const { data } = await server.call("list_bookings", {}, byPhone(phone));
+    expect(data.bookings).toHaveLength(1);
+  });
+
+  it("does not match another number that only shares its last 8 digits", async () => {
+    mockFetch([calendarRoute, listRoute([phoneBooking("351912345678")])]);
+    const { data } = await server.call("list_bookings", {}, byPhone("+44 7712 345 678"));
+    expect(data.bookings).toEqual([]);
+  });
+
+  it("refuses that other number the appointment by id too", async () => {
+    mockFetch([
+      calendarRoute,
+      { path: `${EVENTS}/evt12345`, reply: () => phoneBooking("351912345678") },
+    ]);
+    const { data } = await server.call(
+      "get_booking",
+      { bookingUid: "evt12345" },
+      byPhone("+44 7712 345 678"),
+    );
+    expect(data.code).toBe("PRECONDITION");
   });
 
   it("drops events without this plugin's tag even if Google returned them", async () => {

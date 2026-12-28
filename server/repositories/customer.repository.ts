@@ -4,10 +4,7 @@ import { Customer } from "../database/entities/customer.entity";
 import { AppDataSource } from "../database/data-source";
 import { BaseRepository, assertSafeIdentifier } from "./base.repository";
 import type { ListParams } from "../trpc/middleware/pagination";
-import { createLogger } from "@server/lib/logger";
 import { escapeLike } from "@server/lib/sql-like";
-
-const logger = createLogger("customer-repo");
 
 /** external_metadata key listing the channel identities a customer took over in merges. */
 export const MERGED_EXTERNAL_IDS_KEY = "_mergedExternalIds";
@@ -271,35 +268,6 @@ export class CustomerRepository extends BaseRepository<Customer> {
         ),
       );
     }
-  }
-
-  /**
-   * Apply customer-specific includes/relations
-   */
-  protected override applyIncludes(
-    queryBuilder: SelectQueryBuilder<Customer>,
-    include?: string[],
-  ): void {
-    if (!include || include.length === 0) return;
-
-    include.forEach((relation) => {
-      switch (relation) {
-        case "conversations":
-          queryBuilder.leftJoinAndSelect("entity.conversations", "conversations");
-          break;
-        case "organization":
-          queryBuilder.leftJoinAndSelect("entity.organization", "organization");
-          break;
-        default:
-          // Try to apply generic relation
-          assertSafeIdentifier(relation, "relation name");
-          try {
-            queryBuilder.leftJoinAndSelect(`entity.${relation}`, relation);
-          } catch (error) {
-            logger.warn({ relation }, "Invalid relation for Customer entity");
-          }
-      }
-    });
   }
 
   /**

@@ -19,6 +19,7 @@ import {
   mcpIssuerUrl,
   mcpOAuthProvider,
   mcpResourceUrl,
+  sameResource,
   type McpGrantContext,
 } from "@server/services/mcp-oauth.service";
 
@@ -39,8 +40,11 @@ import {
 
 const logger = createLogger("mcp");
 
-/** Requests one connection may make per minute, on top of the per-address cap in lib/http-rate-limit.ts. */
-const GRANT_REQUESTS_PER_MINUTE = 300;
+// Limits per person and organization, however many connections they made, on
+// top of the per-address cap in lib/http-rate-limit.ts.
+const REQUESTS_PER_MINUTE = 300;
+/** Each test message runs the AI, so it has a lower limit of its own. */
+const TEST_MESSAGES_PER_MINUTE = 20;
 const router = Router();
 
 const PROTECTED_RESOURCE_PATH = "/.well-known/oauth-protected-resource";
@@ -85,7 +89,54 @@ router.use(PROTECTED_RESOURCE_PATH, protectedResourceMetadata);
 router.use(`${AUTHORIZATION_SERVER_PATH}${MCP_OAUTH_PATH}`, authorizationServerMetadata);
 router.use(AUTHORIZATION_SERVER_PATH, authorizationServerMetadata);
 
-router.use(`${MCP_OAUTH_PATH}/authorize`, authorizationHandler({ provider: mcpOAuthProvider }));
+/**
+ * The SDK reports most bad authorization requests by redirecting to the client,
+ * before any person has seen or approved anything. Registration is open, so
+ * those requests are answered here instead and never redirect.
+ */
+const refuseUnapprovableAuthorization: RequestHandler = (req, res, next) => {
+  const params: Record<string, unknown> = (req.method === "POST" ? req.body : req.query) ?? {};
+  const {
+    response_type: responseType,
+    code_challenge: challenge,
+    code_challenge_method: method,
+    scope,
+    state,
+    resource,
+  } = params;
+  // A NUL character cannot be stored.
+  const isText = (value: unknown, max: number): value is string =>
+    typeof value === "string" && value.length <= max && !value.includes("\0");
+
+  let problem: string | undefined;
+  if (responseType !== "code") problem = "response_type must be code";
+  else if (!challenge || !isText(challenge, 128)) problem = "code_challenge is missing or invalid";
+  else if (method !== "S256") problem = "code_challenge_method must be S256";
+  else if (scope !== undefined && typeof scope !== "string") problem = "scope is invalid";
+  else if (state !== undefined && !isText(state, 2000)) problem = "state is invalid";
+  else if (
+    resource !== undefined &&
+    !(
+      typeof resource === "string" &&
+      URL.canParse(resource) &&
+      sameResource(new URL(resource).href, mcpResourceUrl())
+    )
+  ) {
+    problem = "Unknown resource";
+  }
+  if (!problem) return next();
+
+  res
+    .status(400)
+    .set("Cache-Control", "no-store")
+    .json({ error: "invalid_request", error_description: problem });
+};
+
+router.use(
+  `${MCP_OAUTH_PATH}/authorize`,
+  refuseUnapprovableAuthorization,
+  authorizationHandler({ provider: mcpOAuthProvider }),
+);
 router.use(`${MCP_OAUTH_PATH}/token`, tokenHandler({ provider: mcpOAuthProvider }));
 router.use(
   `${MCP_OAUTH_PATH}/register`,
@@ -114,26 +165,46 @@ const bearerAuth: RequestHandler = (req, res, next) =>
     resourceMetadataUrl: resourceMetadataUrl(),
   })(req, res, next);
 
+function tooManyRequests(res: Response): void {
+  res.setHeader("Retry-After", "60");
+  res.status(429).json({
+    jsonrpc: "2.0",
+    error: { code: -32000, message: "Too many requests" },
+    id: null,
+  });
+}
+
 router.post(MCP_PATH, bearerAuth, (req: Request, res: Response) => {
   void (async () => {
     const auth = (req as Request & { auth?: AuthInfo }).auth;
     const grant = auth?.extra as McpGrantContext | undefined;
     if (!auth || !grant) return unauthorized(res, "Missing access token");
 
+    // A batch would run many calls for the price of one request.
+    if (Array.isArray(req.body)) {
+      res.status(400).json({
+        jsonrpc: "2.0",
+        error: { code: -32600, message: "Batch requests are not supported" },
+        id: null,
+      });
+      return;
+    }
+
     try {
+      const person = `${grant.userId}:${grant.organizationId}`;
       const quota = await rateLimitService.checkKeyRateLimit(
-        `mcp:${grant.grantId}`,
-        GRANT_REQUESTS_PER_MINUTE,
+        `mcp:${person}`,
+        REQUESTS_PER_MINUTE,
         60,
       );
-      if (quota.limited) {
-        res.setHeader("Retry-After", "60");
-        res.status(429).json({
-          jsonrpc: "2.0",
-          error: { code: -32000, message: "Too many requests" },
-          id: null,
-        });
-        return;
+      if (quota.limited) return tooManyRequests(res);
+      if (req.body?.method === "tools/call" && req.body?.params?.name === "send_test_message") {
+        const tests = await rateLimitService.checkKeyRateLimit(
+          `mcp-test:${person}`,
+          TEST_MESSAGES_PER_MINUTE,
+          60,
+        );
+        if (tests.limited) return tooManyRequests(res);
       }
 
       const user = await resolveMcpUser(grant);

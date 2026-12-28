@@ -129,6 +129,18 @@ class OrchestratorQueueService {
     return rabbitmqService.publish(ORCHESTRATOR_QUEUES.RETRY, retryMessage);
   }
 
+  /**
+   * Put a message back for later without counting an attempt: it returns to the
+   * main queue after the retry delay. For a message that could not start yet.
+   */
+  async enqueueDeferred(message: OrchestratorMessage): Promise<boolean> {
+    if (!rabbitmqService.isConnected()) {
+      return false;
+    }
+
+    return rabbitmqService.publish(ORCHESTRATOR_QUEUES.RETRY, message);
+  }
+
   async enqueueDead(message: OrchestratorMessage, error: string): Promise<boolean> {
     if (!rabbitmqService.isConnected()) {
       return false;

@@ -67,6 +67,7 @@ import { jobQueueService } from "@server/services/job-queue.service";
 import { pluginApiTrpcRouter } from "@server/routes/v1/plugin-api/trpc";
 import { mintPluginApiToken } from "@server/lib/plugin-api-token";
 import { webhookRouterService } from "@server/services/webhook-router.service";
+import { providerPrivacyService } from "@server/services/provider-privacy.service";
 import type { PluginAuthContext } from "@server/trpc/middleware/plugin-auth";
 
 const ORG_A = "c0000001-0000-4000-8000-0000000000a1";
@@ -215,6 +216,10 @@ describe("provider-initiated privacy requests", () => {
 
   beforeEach(async () => {
     await cleanup();
+    // Repeated deletion callbacks are remembered across runs.
+    const redis = redisService.getClient()!;
+    const claims = await redis.keys(`provider-deletion:${PLUGIN_ID}:*`);
+    if (claims.length > 0) await redis.del(...claims);
     sentEmails.length = 0;
     storedFiles.clear();
     for (const [id, slug] of [
@@ -460,6 +465,41 @@ describe("provider-initiated privacy requests", () => {
       expect(await customerExists(inPluginOrg)).toBe(false);
       expect(await customerExists(elsewhere)).toBe(true);
       expect(String((await status(code)).body)).toContain("Data deletion completed");
+    });
+
+    it("files a repeated deletion request for the same person only once", async () => {
+      await installPlugin(ORG_A);
+      const identity = `psid-repeat-${crypto.randomUUID()}`;
+
+      const first = await providerPrivacyService.eraseProviderIdentity(PLUGIN_ID, identity);
+      const second = await providerPrivacyService.eraseProviderIdentity(PLUGIN_ID, identity);
+
+      expect(second).toBe(first);
+      const rows = await AppDataSource.query(
+        `SELECT id FROM privacy_requests WHERE metadata -> 'confirmationCodes' ? $1`,
+        [first],
+      );
+      expect(rows).toHaveLength(1);
+    });
+
+    it("processes a retry after a deletion request that failed", async () => {
+      await installPlugin(ORG_A);
+      const identity = `psid-retry-${crypto.randomUUID()}`;
+      const internals = providerPrivacyService as unknown as {
+        queueForSubject: () => Promise<unknown>;
+      };
+      const queue = jest
+        .spyOn(internals, "queueForSubject")
+        .mockRejectedValueOnce(new Error("database unavailable"));
+
+      await expect(
+        providerPrivacyService.eraseProviderIdentity(PLUGIN_ID, identity),
+      ).rejects.toThrow("database unavailable");
+      const code = await providerPrivacyService.eraseProviderIdentity(PLUGIN_ID, identity);
+
+      expect(queue).toHaveBeenCalledTimes(2);
+      expect(await providerPrivacyService.getConfirmationStatus(PLUGIN_ID, code)).toBe("completed");
+      queue.mockRestore();
     });
 
     it("issues a completed code when nothing is held for the person", async () => {

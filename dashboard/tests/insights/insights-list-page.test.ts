@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { mountWithStubs, router, stubNuxtGlobals } from "../component-harness";
 
-const api = vi.hoisted(() => ({ list: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), enable: vi.fn() }));
 const user = vi.hoisted(() => ({ isAdmin: true }));
-vi.mock("@/utils/api", () => ({ HayApi: { insights: { list: { query: api.list } } } }));
+vi.mock("@/utils/api", () => ({
+  HayApi: { insights: { list: { query: api.list }, enable: { mutate: api.enable } } },
+}));
 vi.mock("@/stores/user", () => ({ useUserStore: () => user }));
 
 import InsightsPage from "../../pages/insights/index.vue";
@@ -30,7 +32,7 @@ const listResult = (items: unknown[]) => ({
   items,
   counts,
   minClusterSize: 5,
-  backfill: { running: false },
+  backfill: { running: false, requestedAt: "2026-10-01" as string | null },
 });
 
 // The settings dialog has its own tests; keep this page test to the list.
@@ -67,6 +69,25 @@ describe("Insights list page", () => {
     expect(text).toContain("insights.page.list.archiveSuggested");
     expect(text).toContain("insights.page.list.docsAudit");
     expect(text).toContain('insights.page.list.count {"count":2}');
+  });
+
+  it("enables Insights once on the first visit, and not on later ones", async () => {
+    api.list.mockResolvedValue({
+      ...listResult([]),
+      backfill: { running: false, requestedAt: null },
+    });
+    api.enable.mockResolvedValue({ running: true, requestedAt: "2026-10-01" });
+    const wrapper = mountPage();
+    await flushPromises();
+    await wrapper.get('select[aria-label="insights.page.filters.window"]').setValue("90");
+    await flushPromises();
+    expect(api.enable).toHaveBeenCalledTimes(1);
+
+    api.enable.mockClear();
+    api.list.mockResolvedValue(listResult([]));
+    mountPage();
+    await flushPromises();
+    expect(api.enable).not.toHaveBeenCalled();
   });
 
   it("reloads with the chosen filters", async () => {

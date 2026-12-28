@@ -27,4 +27,30 @@ describe("telemetry privacy", () => {
       "https://app.test/reset-password",
     );
   });
+
+  it("strips query strings and hashes from every URL property before sending", () => {
+    const before = posthogOptions.before_send;
+    expect(before).toBeTypeOf("function");
+    if (typeof before !== "function") return;
+
+    const event = before({
+      uuid: "1",
+      event: "$autocapture",
+      properties: {
+        $current_url: "https://app.test/answer-question?token=abc#h",
+        $session_entry_url: "https://app.test/reset-password?token=abc",
+        $referrer: "$direct",
+        other: "kept?as-is",
+      },
+      $set_once: { $initial_current_url: "https://app.test/verify-email?token=abc" },
+    });
+
+    expect(event?.properties).toEqual({
+      $current_url: "https://app.test/answer-question",
+      $session_entry_url: "https://app.test/reset-password",
+      $referrer: "$direct",
+      other: "kept?as-is",
+    });
+    expect(event?.$set_once).toEqual({ $initial_current_url: "https://app.test/verify-email" });
+  });
 });

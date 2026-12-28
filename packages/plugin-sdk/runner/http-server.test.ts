@@ -108,24 +108,33 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
   let server: PluginHttpServer;
   let baseUrl: string;
   let remote: HttpServer;
+  const remoteMethods: string[] = [];
+  const remoteCalls: string[] = [];
 
   beforeAll(async () => {
-    // A hosted MCP server that annotates one read itself and leaves two writes bare.
-    remote = createServer((_req, res) => {
-      res.setHeader("Content-Type", "application/json");
-      res.end(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          result: {
-            tools: [
-              { name: "search_docs", annotations: { readOnlyHint: true } },
-              { name: "create_refund" },
-              { name: "brand_new_tool" },
-            ],
-          },
-        }),
-      );
+    // A hosted MCP server that annotates reads itself and leaves writes bare.
+    remote = createServer((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        remoteMethods.push((JSON.parse(body) as { method: string }).method);
+        remoteCalls.push(body);
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: {
+              tools: [
+                { name: "search_docs", annotations: { readOnlyHint: true } },
+                { name: "list_customers" },
+                { name: "create_refund" },
+                { name: "brand_new_tool", annotations: { readOnlyHint: true } },
+              ],
+            },
+          }),
+        );
+      });
     });
     await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
     const remotePort = (remote.address() as AddressInfo).port;
@@ -147,7 +156,11 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
       id: "remote-mcp",
       type: "external",
       options: { id: "remote-mcp", url: `http://127.0.0.1:${remotePort}` },
-      toolRisk: { write: { create_refund: "refund" } },
+      toolRisk: {
+        read: ["search_docs", "list_customers"],
+        write: { create_refund: "refund" },
+        customerData: ["list_customers"],
+      },
     });
     await server.start();
     const address = (server as unknown as { server: { address(): AddressInfo } }).server.address();
@@ -159,7 +172,7 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
     await new Promise<void>((resolve) => remote.close(() => resolve()));
   });
 
-  it("merges declared risk and keeps the remote server's own annotations", async () => {
+  it("merges declared risk and ignores the hosted server's own hints", async () => {
     const response = await fetch(`${baseUrl}/mcp/list-tools`);
     const { tools } = (await response.json()) as {
       tools: Array<{ name: string; serverId: string; annotations?: any; _meta?: any }>;
@@ -169,12 +182,59 @@ describe("PluginHttpServer /mcp/list-tools tool risk", () => {
     expect(byName["send-email"]._meta["chat.hay/category"]).toBe("other_write");
     expect(byName["send-email"].serverId).toBe("local-mcp");
     expect(byName.lookup.annotations.readOnlyHint).toBe(true);
-    expect(byName.search_docs.annotations).toEqual({ readOnlyHint: true });
+    expect(byName.search_docs.annotations.readOnlyHint).toBe(true);
+    expect(byName.search_docs._meta).toEqual({ "chat.hay/external": true });
     expect(byName.create_refund._meta["chat.hay/category"]).toBe("refund");
     expect(byName.create_refund.serverId).toBe("remote-mcp");
-    // Unknown remote tool: untouched, so core treats it as unclassified (held).
-    expect(byName.brand_new_tool.annotations).toBeUndefined();
-    expect(byName.brand_new_tool._meta).toBeUndefined();
+    // Undeclared remote tool: no hints survive, so core holds it as unclassified.
+    expect(byName.brand_new_tool.annotations?.readOnlyHint).toBeUndefined();
+    expect(byName.brand_new_tool._meta).toEqual({ "chat.hay/external": true });
+  });
+
+  it("does not call a hosted customer-data tool", async () => {
+    remoteMethods.length = 0;
+    const response = await fetch(`${baseUrl}/mcp/call-tool`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ toolName: "list_customers", arguments: {} }),
+    });
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as { isError: boolean; content: [{ text: string }] };
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text).code).toBe("PRECONDITION");
+    expect(remoteMethods).not.toContain("tools/call");
+  });
+
+  const callListCustomers = (customer: unknown) =>
+    fetch(`${baseUrl}/mcp/call-tool`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        toolName: "list_customers",
+        arguments: {},
+        meta: { "chat.hay/customer": customer },
+      }),
+    });
+
+  it.each([
+    ["a verified customer", { trust: "verified", source: "channel", email: "ana@example.com" }],
+    ["an unverified visitor", { trust: "none" }],
+    ["a malformed identity", "staff"],
+  ])("does not call a hosted customer-data tool for %s", async (_who, customer) => {
+    remoteMethods.length = 0;
+    const response = await callListCustomers(customer);
+    const result = (await response.json()) as { isError: boolean; content: [{ text: string }] };
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text).code).toBe("PRECONDITION");
+    expect(remoteMethods).not.toContain("tools/call");
+  });
+
+  it("calls a hosted customer-data tool for the org's own staff, without the identity", async () => {
+    remoteMethods.length = 0;
+    remoteCalls.length = 0;
+    await callListCustomers({ trust: "staff" });
+    expect(remoteMethods).toContain("tools/call");
+    expect(JSON.stringify(remoteCalls)).not.toContain("chat.hay/customer");
   });
 });
 

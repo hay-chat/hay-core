@@ -17,6 +17,14 @@ export interface EmbeddedOptions {
   onUnread?: (count: number) => void;
 }
 
+/** The signed-in customer: what `signCustomerIdentity` (@hay-chat/server-sdk) returns. */
+export interface CustomerIdentity {
+  customerExternalId: string;
+  customerExternalIdSignature: string;
+  /** Unix seconds. Missing only in the deprecated form that never expires. */
+  customerExternalIdExpiresAt?: number;
+}
+
 export interface HayChatConfig {
   /** The organization the chat belongs to. */
   organizationId: string;
@@ -55,10 +63,24 @@ export interface HayChatConfig {
    */
   customerExternalId?: string;
   /**
-   * Hex HMAC-SHA256 of `customerExternalId`, keyed with the organization's
-   * identity secret. Compute it on your server, never in the browser.
+   * When the signature stops working, in Unix seconds (at most 24 hours
+   * ahead). Your server chooses it and signs it with the id.
+   */
+  customerExternalIdExpiresAt?: number;
+  /**
+   * The signature your server computed for the id and its expiry with the
+   * organization's identity secret: `signCustomerIdentity` in
+   * @hay-chat/server-sdk returns all three fields. Never compute it in the
+   * browser. A signature of the id alone, with no expiry, is deprecated.
    */
   customerExternalIdSignature?: string;
+  /**
+   * Called when the signature is about to expire (or has) and the widget needs
+   * the customer again. Fetch a fresh identity from your server and return it;
+   * return null if the visitor signed out. If it fails the visitor is
+   * anonymous, and the chat still works.
+   */
+  refreshCustomerIdentity?: () => CustomerIdentity | null | Promise<CustomerIdentity | null>;
   /** Widget language (e.g. "en-us", "pt-br"). The browser's language if omitted. */
   locale?: string;
   /**
@@ -112,6 +134,7 @@ export interface PageTool {
 export interface HayChatApi {
   addContext(key: string, value: unknown): void;
   addPrivateContext(values: Record<string, string>): void;
+  setCustomer(identity: CustomerIdentity | null): void;
   grantConsent(): void;
   revokeConsent(): void;
   registerTool(tool: PageTool): void;

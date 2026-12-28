@@ -175,6 +175,20 @@ describe("deliver", () => {
     expect((await deliver(payload(), noHistory)).status).toBe(503);
   });
 
+  it("sends only to a single address", async () => {
+    const api = fakeApi({ messages });
+    const ctx = fakeContext({ api });
+
+    for (const to of ["a@x.com,b@y.com", "a@x.com;b@y.com", "Ana <ana@shopper.com>"]) {
+      expect(await deliver(payload({ to }), ctx)).toEqual({
+        status: 400,
+        body: { success: false, error: "invalid_payload" },
+      });
+    }
+    expect(api.sent).toHaveLength(0);
+    expect((await deliver(payload({ to: "Ana@Shopper.com" }), ctx)).body.success).toBe(true);
+  });
+
   it("rejects bad payloads and empty messages without sending", async () => {
     const api = fakeApi({ messages });
     const ctx = fakeContext({ api });

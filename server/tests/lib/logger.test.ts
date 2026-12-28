@@ -1,5 +1,12 @@
 import { describe, it, expect, jest } from "@jest/globals";
-import { redactString, REDACT_PATHS, REDACT_CENSOR } from "../../lib/logger/redaction";
+import pino from "pino";
+import { QueryFailedError } from "typeorm";
+import {
+  redactString,
+  serializeError,
+  REDACT_PATHS,
+  REDACT_CENSOR,
+} from "../../lib/logger/redaction";
 
 // Mock config before importing logger
 jest.mock("../../config/env", () => ({
@@ -81,6 +88,29 @@ describe("PII Redaction", () => {
       const input = "Authorization: Bearer abc123.def456.ghi789";
       expect(redactString(input)).toContain("Bearer [TOKEN_REDACTED]");
       expect(redactString(input)).not.toContain("abc123.def456.ghi789");
+    });
+  });
+
+  describe("redactString on long unbroken input", () => {
+    it.each([
+      ["a single repeated character", "a".repeat(65_536)],
+      ["a repeated token prefix", "eyJ".repeat(21_845)],
+    ])("stays fast for %s", (_label, input) => {
+      const start = performance.now();
+      redactString(input);
+      expect(performance.now() - start).toBeLessThan(1000);
+    });
+
+    it("still redacts an address inside a sentence", () => {
+      expect(redactString("mail bob@example.com now")).toBe("mail [EMAIL_REDACTED] now");
+    });
+
+    it.each([
+      ['"', '"'],
+      ["token=", ""],
+    ])("still redacts a JWT after %s", (before, after) => {
+      const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOiIxMjMifQ.dummysignature12345";
+      expect(redactString(`${before}${jwt}${after}`)).toBe(`${before}[TOKEN_REDACTED]${after}`);
     });
   });
 
@@ -195,5 +225,73 @@ describe("Logger", () => {
     const { logger } = await import("../../lib/logger");
     expect(logger).toBeDefined();
     expect(typeof logger.info).toBe("function");
+  });
+});
+
+describe("error serializer", () => {
+  const queryError = () =>
+    new QueryFailedError(
+      "INSERT INTO users",
+      ["a@b.co", "$argon2id$x"],
+      Object.assign(new Error("dup"), {
+        detail: "Key (email)=(a@b.co) already exists.",
+        code: "23505",
+        constraint: "UQ_x",
+        table: "users",
+      }),
+    );
+
+  it("keeps the diagnostic fields of a query error and none of its values", () => {
+    const result = serializeError(queryError());
+    const json = JSON.stringify(result);
+
+    expect(json).not.toContain("a@b.co");
+    expect(json).not.toContain("$argon2id$");
+    expect(result).toMatchObject({
+      type: "QueryFailedError",
+      message: "dup",
+      code: "23505",
+      constraint: "UQ_x",
+      table: "users",
+    });
+  });
+
+  it("drops request config and response bodies, keeping the status and cause", () => {
+    const error = Object.assign(new Error("Request failed for x@y.co"), {
+      config: { headers: { Authorization: "Bearer abc" }, data: "body-value" },
+      response: { status: 502, data: "response-value" },
+      cause: new Error("socket closed"),
+    });
+
+    const result = serializeError(error);
+    const json = JSON.stringify(result);
+
+    expect(json).not.toContain("Bearer abc");
+    expect(json).not.toContain("body-value");
+    expect(json).not.toContain("response-value");
+    expect(json).not.toContain("x@y.co");
+    expect(result).toMatchObject({ status: 502, cause: { message: "socket closed" } });
+  });
+
+  it("passes non-errors through", () => {
+    expect(serializeError("plain failure")).toBe("plain failure");
+    expect(serializeError(undefined)).toBeUndefined();
+  });
+
+  it.each(["err", "error", "cause"])("is applied to the logger's %s key", async (key) => {
+    const { logger } = await import("../../lib/logger");
+    const stream = (logger as unknown as Record<symbol, { write: (line: string) => void }>)[
+      pino.symbols.streamSym
+    ];
+    const write = jest.spyOn(stream, "write").mockImplementation(() => undefined);
+
+    logger.error({ [key]: queryError() }, "Query failed");
+
+    expect(write).toHaveBeenCalledTimes(1);
+    const line = write.mock.calls[0][0];
+    write.mockRestore();
+    expect(line).toContain("23505");
+    expect(line).not.toContain("a@b.co");
+    expect(line).not.toContain("$argon2id$");
   });
 });

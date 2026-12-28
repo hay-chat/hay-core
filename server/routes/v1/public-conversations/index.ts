@@ -13,6 +13,7 @@ import {
 import { z } from "zod";
 import { rememberPrivateContext } from "../../../services/private-context";
 import { boundedJsonRecord } from "@server/lib/validation/json-record";
+import { rateLimitIp } from "@server/lib/client-ip";
 import { ConversationService } from "../../../services/conversation.service";
 import { MessageType, MessageDirection } from "../../../database/entities/message.entity";
 import type { Conversation } from "../../../database/entities/conversation.entity";
@@ -30,7 +31,10 @@ import { SHOPPING_EVENT_TYPES } from "@server/database/entities/shopping-event.e
 import { recordProductClick } from "@server/services/shopping-events.service";
 import { webchatSettingsService } from "../../../services/webchat/webchat-settings.service";
 import { recordWebchatConsent } from "../../../services/webchat/consent-record.service";
-import { verifiedCustomerExternalId } from "../../../services/webchat/webchat-identity.service";
+import {
+  verifiedCustomerExternalId,
+  type CustomerIdentityClaim,
+} from "../../../services/webchat/webchat-identity.service";
 import { toPublicAttachments, toPublicMessage } from "../../../services/webchat/public-message";
 import {
   PUBLIC_WIDGET_LIMITS,
@@ -58,7 +62,10 @@ import {
   validateResponse,
   renderFormResponseAsText,
   extractCustomerFields,
+  FORM_ANSWER_MAX_LENGTH,
   type FormSchema,
+  FORM_FIELD_NAME_MAX_LENGTH,
+  FORM_MAX_FIELDS,
 } from "@hay/form-schema";
 
 import {
@@ -85,7 +92,37 @@ const conversationService = new ConversationService();
 // Ceiling on the JSON a widget may send as metadata or page context in one call.
 const PUBLIC_JSON_MAX_BYTES = 64 * 1024;
 
+// The answers to a form, bounded before anything reads them.
+const formResponseInput = z
+  .record(
+    z.string().max(FORM_FIELD_NAME_MAX_LENGTH),
+    z.union([z.string().max(FORM_ANSWER_MAX_LENGTH), z.number(), z.boolean(), z.null()]),
+  )
+  .refine((response) => Object.keys(response).length <= FORM_MAX_FIELDS, "Too many fields");
+
 // Schema for creating a public conversation with public JWK
+// The store's customer id, linked only when signed by the store's server with
+// the organization's identity secret (D1, webchat-identity.service). With
+// `customerExternalIdExpiresAt` (Unix seconds) the signature is the expiring
+// form; without it, the deprecated one that never expires.
+const customerIdentityInput = {
+  customerExternalId: z.string().max(255).optional(),
+  customerExternalIdSignature: z.string().max(128).optional(),
+  customerExternalIdExpiresAt: z.number().int().positive().optional(),
+};
+
+function customerIdentityClaim(input: {
+  customerExternalId?: string;
+  customerExternalIdSignature?: string;
+  customerExternalIdExpiresAt?: number;
+}): CustomerIdentityClaim {
+  return {
+    customerExternalId: input.customerExternalId,
+    signature: input.customerExternalIdSignature,
+    expiresAt: input.customerExternalIdExpiresAt,
+  };
+}
+
 const createPublicConversationSchema = z.object({
   organizationId: z.string().uuid(),
   publicJwk: z.object({
@@ -110,20 +147,13 @@ const createPublicConversationSchema = z.object({
   // HayChat.addPrivateContext: usable by plugins, never shown to the AI. Any
   // shape is accepted and sanitized (private-context.ts), so a bad value cannot fail the call.
   privateContext: z.unknown().optional(),
-  // The store's customer id, linked only when signed by the store's server
-  // with the organization's identity secret (D1, webchat-identity.service).
-  customerExternalId: z.string().max(255).optional(),
-  customerExternalIdSignature: z.string().max(128).optional(),
+  ...customerIdentityInput,
   isPlayground: z.boolean().optional().default(false),
   // Token from a rendered challenge@1 contribution, or the error code when the
   // challenge could not run. Checked by plugin gates before the conversation exists.
   challengeToken: z.string().max(4096).optional(),
   challengeError: z.string().max(64).optional(),
-  preChatForm: z
-    .object({
-      response: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
-    })
-    .optional(),
+  preChatForm: z.object({ response: formResponseInput }).optional(),
 });
 
 // The widget's own id for a message it sends, echoed in its message_ack events.
@@ -175,8 +205,7 @@ const listMineSchema = z.object({
     .max(LIST_MINE_LIMIT)
     .optional()
     .default([]),
-  customerExternalId: z.string().max(255).optional(),
-  customerExternalIdSignature: z.string().max(128).optional(),
+  ...customerIdentityInput,
 });
 
 // Schema for submitting a CSAT rating
@@ -258,13 +287,9 @@ export const publicConversationsRouter = t.router({
       const organizationId = input.organizationId;
 
       if (
-        await isPublicWidgetRateLimited(
-          [
-            { rule: "createPerIp", id: clientIp(ctx.ipAddress) },
-            { rule: "createPerOrg", id: organizationId },
-          ],
-          { failClosed: true },
-        )
+        await isPublicWidgetRateLimited([{ rule: "createPerIp", id: counterIp(ctx.ipAddress) }], {
+          failClosed: true,
+        })
       ) {
         throw tooManyRequests();
       }
@@ -313,9 +338,18 @@ export const publicConversationsRouter = t.router({
           }
         }
 
+        // Charged only here, so a request refused above leaves the org's budget alone.
+        if (
+          await isPublicWidgetRateLimited([{ rule: "createPerOrg", id: organizationId }], {
+            failClosed: true,
+          })
+        ) {
+          throw tooManyRequests();
+        }
+
         // Every address trying to create counts towards the under-attack trigger
         // (D9-10), including the ones the gates then refuse.
-        const underAttack = await recordCreateAttempt(organizationId, clientIp(ctx.ipAddress));
+        const underAttack = await recordCreateAttempt(organizationId, counterIp(ctx.ipAddress));
 
         // Plugin gates (e.g. a bot challenge) run before the conversation exists.
         const gate = await webchatExtensionsService.runGates(
@@ -336,12 +370,8 @@ export const publicConversationsRouter = t.router({
         // wrongly signed, the visitor is anonymous (a fresh customer).
         const customerExternalId = await verifiedCustomerExternalId(
           organizationId,
-          input.customerExternalId,
-          input.customerExternalIdSignature,
+          customerIdentityClaim(input),
         );
-        if (input.customerExternalId && !customerExternalId) {
-          logger.info({ organizationId }, "Ignored an unsigned or invalid customerExternalId");
-        }
         const signedCustomer = customerExternalId
           ? await customerRepository.findByExternalId(customerExternalId, organizationId)
           : null;
@@ -457,7 +487,7 @@ export const publicConversationsRouter = t.router({
   // Get messages for a conversation (requires DPoP proof)
   getMessages: publicProcedure.input(getMessagesSchema).mutation(async ({ input, ctx }) => {
     try {
-      if (await isPublicWidgetRateLimited([{ rule: "readPerIp", id: clientIp(ctx.ipAddress) }])) {
+      if (await isPublicWidgetRateLimited([{ rule: "readPerIp", id: counterIp(ctx.ipAddress) }])) {
         throw tooManyRequests();
       }
 
@@ -550,7 +580,7 @@ export const publicConversationsRouter = t.router({
     try {
       // Per IP before DPoP so a flood never reaches signature verification.
       if (
-        await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: clientIp(ctx.ipAddress) }])
+        await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: counterIp(ctx.ipAddress) }])
       ) {
         throw tooManyRequests();
       }
@@ -591,6 +621,7 @@ export const publicConversationsRouter = t.router({
 
       // The conversation instance carries the addMessage method.
       return await inConversationOrganization(input.conversationId, async (conversation) => {
+        await assertWebchatAvailable(conversation.organization_id);
         if (
           await isPublicWidgetRateLimited([
             { rule: "messagePerOrg", id: conversation.organization_id },
@@ -661,7 +692,7 @@ export const publicConversationsRouter = t.router({
   sendAttachment: publicProcedure.input(sendAttachmentSchema).mutation(async ({ input, ctx }) => {
     // Per IP before DPoP so a flood never reaches signature verification.
     if (
-      await isPublicWidgetRateLimited([{ rule: "attachmentPerIp", id: clientIp(ctx.ipAddress) }], {
+      await isPublicWidgetRateLimited([{ rule: "attachmentPerIp", id: counterIp(ctx.ipAddress) }], {
         failClosed: true,
       })
     ) {
@@ -712,15 +743,7 @@ export const publicConversationsRouter = t.router({
         throw tooManyRequests();
       }
 
-      // Same gate as starting a chat: the organization must still offer webchat.
-      const organization = await organizationRepository.findById(organizationId);
-      if (
-        !organization ||
-        organization.suspendedAt ||
-        !(await webchatSettingsService.isEnabled(organizationId))
-      ) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Webchat is not available" });
-      }
+      await assertWebchatAvailable(organizationId);
 
       const buffer = decodeBase64(input.data);
       if (!buffer) {
@@ -788,7 +811,7 @@ export const publicConversationsRouter = t.router({
     )
     .mutation(async ({ input, ctx }) => {
       if (
-        await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: clientIp(ctx.ipAddress) }])
+        await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: counterIp(ctx.ipAddress) }])
       ) {
         throw tooManyRequests();
       }
@@ -809,6 +832,7 @@ export const publicConversationsRouter = t.router({
       }
 
       return await inConversationOrganization(input.conversationId, async (conversation) => {
+        await assertWebchatAvailable(conversation.organization_id);
         const { saveHandoffEmail } = await import("@server/services/web-follow-up.service");
         await saveHandoffEmail(conversation, input.email);
 
@@ -820,15 +844,37 @@ export const publicConversationsRouter = t.router({
   // DPoP proof). One rating per conversation; a re-submit overwrites it.
   /** The host page's consent decision, kept so it can be demonstrated later. */
   recordConsent: publicProcedure.input(recordConsentSchema).mutation(async ({ input, ctx }) => {
-    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: clientIp(ctx.ipAddress) }])) {
+    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: counterIp(ctx.ipAddress) }])) {
       throw tooManyRequests();
     }
-    await runInOrganization(input.organizationId, () => recordWebchatConsent(input));
-    return { recorded: true };
+    // A refusal is an answer, not an error: the widget does not wait for it.
+    const refused = { recorded: false };
+    const { organizationId } = input;
+    const organization = await organizationRepository.findById(organizationId);
+    if (!organization || organization.suspendedAt) return refused;
+
+    return await runInOrganization(organizationId, async () => {
+      if (!(await webchatSettingsService.isEnabled(organizationId))) return refused;
+      const hostname = requestHostname(ctx.req.headers);
+      if (
+        !isDashboardHost(hostname) &&
+        !(await webchatSettingsService.isDomainAllowed(organizationId, hostname))
+      ) {
+        return refused;
+      }
+      // Its own counter, so consent traffic never uses up new conversations.
+      if (
+        await isPublicWidgetRateLimited([{ rule: "createPerOrg", id: `consent:${organizationId}` }])
+      ) {
+        throw tooManyRequests();
+      }
+      await recordWebchatConsent(input);
+      return { recorded: true };
+    });
   }),
 
   submitCsat: publicProcedure.input(submitCsatSchema).mutation(async ({ input, ctx }) => {
-    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: clientIp(ctx.ipAddress) }])) {
+    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: counterIp(ctx.ipAddress) }])) {
       throw tooManyRequests();
     }
 
@@ -869,7 +915,7 @@ export const publicConversationsRouter = t.router({
   trackProductClick: publicProcedure
     .input(trackProductClickSchema)
     .mutation(async ({ input, ctx }) => {
-      if (await isPublicWidgetRateLimited([{ rule: "clickPerIp", id: clientIp(ctx.ipAddress) }])) {
+      if (await isPublicWidgetRateLimited([{ rule: "clickPerIp", id: counterIp(ctx.ipAddress) }])) {
         throw tooManyRequests();
       }
       return { recorded: await recordProductClick(input) };
@@ -878,7 +924,7 @@ export const publicConversationsRouter = t.router({
   // The visitor's thumbs up/down on an AI answer (requires DPoP proof). Only
   // AI answers of this conversation; rating again replaces the rating.
   rateMessage: publicProcedure.input(rateMessageSchema).mutation(async ({ input, ctx }) => {
-    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: clientIp(ctx.ipAddress) }])) {
+    if (await isPublicWidgetRateLimited([{ rule: "messagePerIp", id: counterIp(ctx.ipAddress) }])) {
       throw tooManyRequests();
     }
 
@@ -922,7 +968,7 @@ export const publicConversationsRouter = t.router({
   listMine: publicProcedure
     .input(listMineSchema)
     .mutation(async ({ input, ctx }): Promise<VisitorConversationSummary[]> => {
-      if (await isPublicWidgetRateLimited([{ rule: "readPerIp", id: clientIp(ctx.ipAddress) }])) {
+      if (await isPublicWidgetRateLimited([{ rule: "readPerIp", id: counterIp(ctx.ipAddress) }])) {
         throw tooManyRequests();
       }
       const organizationId = input.organizationId;
@@ -930,8 +976,14 @@ export const publicConversationsRouter = t.router({
       // Read-only, like the socket identify: the proofs must not spend the
       // conversations' rotating nonces the widget's other calls rely on.
       const target = publicConversationProofTarget("listMine", ctx.req.headers.host);
+      // One check per conversation: each one loads it.
+      const proofs = new Map<string, (typeof input.conversations)[number]>();
+      for (const entry of input.conversations) {
+        const key = entry.conversationId.toLowerCase();
+        if (!proofs.has(key)) proofs.set(key, entry);
+      }
       const proven = await Promise.all(
-        input.conversations.map(async ({ conversationId, proof }) => {
+        [...proofs.values()].map(async ({ conversationId, proof }) => {
           const verified = await verifyDPoPForRequest(conversationId, proof, target, {
             checkNonce: false,
           });
@@ -942,8 +994,7 @@ export const publicConversationsRouter = t.router({
 
       const customerExternalId = await verifiedCustomerExternalId(
         organizationId,
-        input.customerExternalId,
-        input.customerExternalIdSignature,
+        customerIdentityClaim(input),
       );
       const customer = customerExternalId
         ? await customerRepository.findByExternalId(customerExternalId, organizationId)
@@ -984,7 +1035,7 @@ export const publicConversationsRouter = t.router({
       try {
         if (
           await isPublicWidgetRateLimited([
-            { rule: "rotateKeysPerIp", id: clientIp(ctx.ipAddress) },
+            { rule: "rotateKeysPerIp", id: counterIp(ctx.ipAddress) },
           ])
         ) {
           throw tooManyRequests();
@@ -1048,7 +1099,7 @@ export const publicConversationsRouter = t.router({
       z.object({
         conversationId: z.string().uuid(),
         messageId: z.string().uuid(),
-        response: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+        response: formResponseInput,
         proof: z.string(),
         // As on sendMessage: the form resumes the AI, which may call a tool.
         privateContext: z.unknown().optional(),
@@ -1056,7 +1107,9 @@ export const publicConversationsRouter = t.router({
     )
     .mutation(async ({ input, ctx }) => {
       try {
-        if (await isPublicWidgetRateLimited([{ rule: "formPerIp", id: clientIp(ctx.ipAddress) }])) {
+        if (
+          await isPublicWidgetRateLimited([{ rule: "formPerIp", id: counterIp(ctx.ipAddress) }])
+        ) {
           throw tooManyRequests();
         }
 
@@ -1073,6 +1126,7 @@ export const publicConversationsRouter = t.router({
         }
 
         return await inConversationOrganization(input.conversationId, async (conversation) => {
+          await assertWebchatAvailable(conversation.organization_id);
           const { MessageRepository } = await import("../../../repositories/message.repository");
           const messageRepository = new MessageRepository();
           const message = await messageRepository.findById(input.messageId);
@@ -1161,6 +1215,21 @@ export const publicConversationsRouter = t.router({
     }),
 });
 
+/**
+ * Refuse a write once the organization no longer offers webchat. Call it in
+ * the organization's database context.
+ */
+export async function assertWebchatAvailable(organizationId: string): Promise<void> {
+  const organization = await organizationRepository.findById(organizationId);
+  if (
+    !organization ||
+    organization.suspendedAt ||
+    !(await webchatSettingsService.isEnabled(organizationId))
+  ) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Webchat is not available" });
+  }
+}
+
 /** The organization's pre-chat form with the answers checked against it. */
 async function validatePreChatResponse(
   organizationId: string,
@@ -1235,6 +1304,11 @@ async function inConversationOrganization<T>(
 
 function clientIp(ipAddress: string | undefined): string {
   return ipAddress || "Unknown";
+}
+
+/** The address as a rate limit counter key. Gates and records get `clientIp`. */
+function counterIp(ipAddress: string | undefined): string {
+  return rateLimitIp(clientIp(ipAddress));
 }
 
 function tooManyRequests(): TRPCError {

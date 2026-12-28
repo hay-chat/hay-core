@@ -19,10 +19,11 @@ const { toolError } = require("@hay/plugin-sdk/tool-errors");
 const {
   callerIdentity,
   sameEmail,
+  hasIdentity,
   assertRecordAccess,
 } = require("@hay/plugin-sdk/identity");
 const { cleanEmail } = require("./format");
-const { buyerContacts } = require("./hotmart");
+const { buyerContacts, purchaseByTransaction } = require("./hotmart");
 
 const NOT_VERIFIED =
   "NOT DONE. The customer in this conversation is not verified, so their purchases cannot be " +
@@ -94,4 +95,26 @@ async function assertPurchaseAccess(extra, item, given) {
   assertAccess(extra, await buyerContacts(item, { withPhones: true }), given);
 }
 
-module.exports = { lookupEmail, assertAccess, assertPurchaseAccess, NOT_VERIFIED };
+/**
+ * The purchase with this transaction code, once the caller may see it. A shopper
+ * who gave nothing to match is refused before Hotmart is asked, and only staff
+ * learn that a code does not exist: everyone else gets the answer a purchase
+ * that does not match them gets.
+ */
+async function openPurchase(extra, transaction, given, now) {
+  const identity = callerIdentity(extra);
+  // No contacts match nobody, so this throws the same refusal a real record would.
+  const refuse = () => assertAccess(extra, { emails: [], phones: [] }, given);
+  if (identity.trust === "none" && !hasIdentity(given)) refuse();
+  let item;
+  try {
+    item = await purchaseByTransaction(transaction, now);
+  } catch (err) {
+    if (identity.trust !== "staff" && err.code === "NOT_FOUND") refuse();
+    throw err;
+  }
+  await assertPurchaseAccess(extra, item, given);
+  return item;
+}
+
+module.exports = { lookupEmail, assertAccess, openPurchase, NOT_VERIFIED };

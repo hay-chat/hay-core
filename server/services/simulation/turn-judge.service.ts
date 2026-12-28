@@ -26,6 +26,7 @@ import type {
 } from "@server/database/entities/simulation-run-item.entity";
 import { LLMService } from "@server/services/core/llm.service";
 import { PromptService } from "@server/services/prompt.service";
+import { fenceData } from "@server/services/core/prompt-data";
 import { createLogger } from "@server/lib/logger";
 import { storeDataMayHaveChanged } from "./replay.service";
 
@@ -205,6 +206,9 @@ export async function gatherTurnFacts(conversationId: string): Promise<TurnFacts
   };
 }
 
+/** Fenced as data; an empty value stays empty so the prompt omits its section. */
+const fenceIfAny = (value: string): string => (value ? fenceData(value) : "");
+
 function formatContext(seed: SimulationSeedTurn[]): string {
   return seed
     .slice(-12)
@@ -258,10 +262,10 @@ export class TurnJudgeService {
     expectations: SimulationExpectations;
   }): Promise<JudgeOpinion> {
     const prompt = await PromptService.getInstance().getPrompt("simulation/turn-judge", {
-      context: formatContext(input.seed),
-      aiReply: input.reply,
+      context: fenceIfAny(formatContext(input.seed)),
+      aiReply: fenceIfAny(input.reply),
       tools: formatTools(input.tools),
-      referenceReply: input.expectations.referenceReply?.trim() ?? "",
+      referenceReply: fenceIfAny(input.expectations.referenceReply?.trim() ?? ""),
       expectedOutcome: input.expectations.expectedOutcome?.trim() ?? "",
       avoidReply: input.expectations.avoidReply?.trim() ?? "",
     });

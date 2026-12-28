@@ -1,4 +1,4 @@
-import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import puppeteer, { type Browser, type BrowserContext } from "puppeteer-core";
 import {
   install,
   Browser as PuppeteerBrowser,
@@ -43,17 +43,21 @@ const BROWSER_LAUNCH_ARGS = [
   "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
 ];
 
+/** Largest rendered DOM that is read back (same figure as the scraper's page cap). */
+const MAX_RENDERED_HTML_CHARS = 10 * 1024 * 1024;
+
 const SKIPPED_RESOURCE_TYPES = new Set(["image", "font", "media"]);
 
 /**
- * Decide whether the rendered page may make a request: only http(s) to public
- * addresses, plus inline `data:` / `blob:` content.
+ * Decide whether the rendered page may make a request: only https to public
+ * addresses, plus inline `data:` / `blob:` content. Chromium resolves names
+ * itself, so TLS is what ties a connection to the host that was checked.
  */
 export async function allowRequest(url: string, resourceType: string): Promise<boolean> {
   if (SKIPPED_RESOURCE_TYPES.has(resourceType)) return false;
   const protocol = url.slice(0, url.indexOf(":") + 1).toLowerCase();
   if (protocol === "data:" || protocol === "blob:") return true;
-  if (protocol !== "http:" && protocol !== "https:") return false;
+  if (protocol !== "https:") return false;
   try {
     await validateUrlForSSRF(url);
     return true;
@@ -63,11 +67,18 @@ export async function allowRequest(url: string, resourceType: string): Promise<b
   }
 }
 
+function assertRenderedSize(length: number): void {
+  if (length > MAX_RENDERED_HTML_CHARS) {
+    throw new Error("Rendered page is too large");
+  }
+}
+
 /** Runs in every frame before page scripts: removes network APIs interception cannot see. */
 const DISABLE_UNINTERCEPTED_NETWORK_APIS = `(() => {
-  for (const name of ["WebSocket", "WebTransport", "RTCPeerConnection", "webkitRTCPeerConnection"]) {
+  for (const name of ["WebSocket", "WebTransport", "RTCPeerConnection", "webkitRTCPeerConnection", "Worker", "SharedWorker"]) {
     try { Object.defineProperty(globalThis, name, { value: undefined, configurable: false, writable: false }); } catch {}
   }
+  try { Object.defineProperty(Navigator.prototype, "serviceWorker", { value: undefined, configurable: false }); } catch {}
 })();`;
 
 export class HeadlessBrowserService {
@@ -166,6 +177,8 @@ export class HeadlessBrowserService {
       executablePath: await this.resolveExecutablePath(),
       headless: true,
       args: disableSandbox ? ["--no-sandbox", ...BROWSER_LAUNCH_ARGS] : BROWSER_LAUNCH_ARGS,
+      // Puppeteer turns the popup blocker off; popups would escape request interception.
+      ignoreDefaultArgs: ["--disable-popup-blocking"],
     });
   }
 
@@ -221,13 +234,18 @@ export class HeadlessBrowserService {
    * Executes JavaScript, waits for network idle, then extracts the DOM.
    */
   async renderPage(url: string): Promise<string> {
+    if (new URL(url).protocol !== "https:") {
+      throw new Error("Only https pages are rendered");
+    }
     await validateUrlForSSRF(url);
     await this.acquireSlot();
 
-    let page: Page | null = null;
+    let context: BrowserContext | null = null;
     try {
       const browser = await this.getBrowser();
-      page = await browser.newPage();
+      // A context per render: closing it takes its popups and stored workers with it.
+      context = await browser.createBrowserContext();
+      const page = await context.newPage();
 
       // Service workers would fetch outside request interception.
       await page.setBypassServiceWorker(true);
@@ -247,13 +265,18 @@ export class HeadlessBrowserService {
         timeout: this.timeout,
       });
 
-      const html = stripHiddenHtml(await page.content());
+      // Checked in the page first so an oversized DOM is not copied over, then on
+      // what arrived, which page scripts cannot misreport.
+      assertRenderedSize(await page.evaluate(() => document.documentElement.outerHTML.length));
+      const content = await page.content();
+      assertRenderedSize(content.length);
+      const html = stripHiddenHtml(content);
       logger.debug({ url, htmlLength: html.length }, "Page rendered successfully");
       return html;
     } finally {
-      if (page) {
-        await page.close().catch((err) => {
-          logger.warn({ err }, "Failed to close page");
+      if (context) {
+        await context.close().catch((err) => {
+          logger.warn({ err }, "Failed to close browser context");
         });
       }
       this.releaseSlot();

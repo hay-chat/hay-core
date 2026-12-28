@@ -34,8 +34,8 @@ import { defineHayPlugin } from "@hay/plugin-sdk";
 import { variantPricing } from "./pricing.js";
 import {
   getAuthMode,
-  oauthStoreId,
   readCredentials,
+  tokenStoreId,
   type NuvemshopCredentials,
 } from "./connection.js";
 import { handleLgpdWebhook } from "./lgpd.js";
@@ -669,8 +669,10 @@ export default defineHayPlugin((globalCtx) => {
      * `storeId`, return it as the LGPD webhook routing key, and name the store.
      */
     async onConnected(ctx) {
-      const storeId = oauthStoreId(ctx.config);
-      const accessToken = ctx.config.getOptional<string>("accessToken");
+      const credentials = ctx.auth.get()?.credentials;
+      const storeId = tokenStoreId(credentials);
+      const accessToken =
+        typeof credentials?.accessToken === "string" ? credentials.accessToken : undefined;
       if (!storeId) {
         ctx.logger.error("Nuvemshop connect: the token response had no store id (user_id)");
         return { routingKeys: [] };

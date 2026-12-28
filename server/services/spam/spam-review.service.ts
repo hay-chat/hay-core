@@ -5,8 +5,9 @@
  *    skipped while it was held and gives the conversation back to the AI
  *    when the shopper is still waiting.
  *  - "Mark as spam" flags it (never billed, D9-5) and holds it from the AI.
- *    Closes it already had stop billing (within the correctable periods);
- *    "Not spam" sends them back to the close classifier.
+ *    Closes not billed yet stop billing; a resolution already billed uses the
+ *    usage page's exclusion allowance and stays billed once that is used up.
+ *    "Not spam" undoes both (within the correctable periods).
  */
 
 import { TRPCError } from "@trpc/server";
@@ -116,9 +117,9 @@ export async function markSpam(
   organizationId: string,
   conversationId: string,
   userId: string,
-): Promise<void> {
+): Promise<{ chargeKept: boolean }> {
   const conversation = await findInOrg(organizationId, conversationId);
-  if (conversation.spam_flagged_at) return;
+  if (conversation.spam_flagged_at) return { chargeKept: false };
   const spamCheck = {
     ...((conversation.metadata?.spamCheck as object) ?? {}),
   } as Partial<SpamCheckRecord>;
@@ -130,8 +131,13 @@ export async function markSpam(
     needs_processing: false,
     metadata: { ...(conversation.metadata ?? {}), spamCheck },
   });
-  // A conversation already closed and classified must stop billing too.
-  await resolutionLedgerService.markConversationSpam({ organizationId, conversationId, userId });
+  // Closes it already had are settled too; an already billed one may stay billed.
+  const { keptBilled } = await resolutionLedgerService.markConversationSpam({
+    organizationId,
+    conversationId,
+    userId,
+  });
+  return { chargeKept: keptBilled > 0 };
 }
 
 /** Returns whether the AI was asked to answer the waiting shopper. */

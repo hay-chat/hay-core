@@ -88,6 +88,13 @@ describe("classifyInbound", () => {
 });
 
 describe("extractForwardingConfirmation", () => {
+  it("reads a very long link in linear time", () => {
+    const text = `https://mail-settings.google.com/${".".repeat(200_000)}a`;
+    const start = performance.now();
+    extractForwardingConfirmation(text);
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
   it("finds the code and the link in Google's message", () => {
     const text =
       "support@acme.com has requested to automatically forward mail to your email address.\n" +

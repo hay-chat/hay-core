@@ -121,6 +121,23 @@ describe("editor document content", () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["title", { title: "a".repeat(501) }],
+    ["content", { content: "a".repeat(2_000_001) }],
+    ["contentHtml", { contentHtml: "a".repeat(2_000_001) }],
+  ])("refuses an oversized %s on create and update", async (_field, oversized) => {
+    await expect(caller().create({ title: "T", content: "x", ...oversized })).rejects.toMatchObject(
+      {
+        code: "BAD_REQUEST",
+      },
+    );
+    await expect(caller().update({ id: "doc-1", ...oversized })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
   it("sanitizes content on create when no contentHtml is sent", async () => {
     await caller().create({ title: "T", content: PAYLOAD, contentJson: { type: "doc" } });
 

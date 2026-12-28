@@ -1,4 +1,4 @@
-import type { Attachment, HayChatConfig, ProductClickType } from "@/types";
+import type { Attachment, CustomerIdentity, HayChatConfig, ProductClickType } from "@/types";
 import type { FormResponse } from "@hay/form-schema";
 import { privateContextBody } from "./usePrivateContext";
 
@@ -101,7 +101,7 @@ export function useConversation(config: HayChatConfig) {
   const createConversation = async (
     publicJwk: JsonWebKey,
     context?: Record<string, unknown>,
-    customer?: { externalId?: string; signature?: string },
+    customer?: CustomerIdentity | Record<string, never>,
     challenge?: { token?: string; error?: string },
     preChatForm?: { response: FormResponse },
   ): Promise<CreateConversationResponse> => {
@@ -128,10 +128,7 @@ export function useConversation(config: HayChatConfig) {
         language: config.locale ?? navigator.languages?.[0] ?? navigator.language,
         ...(context && Object.keys(context).length > 0 ? { context } : {}),
         ...privateContextBody(),
-        ...(customer?.externalId ? { customerExternalId: customer.externalId } : {}),
-        ...(customer?.externalId && customer.signature
-          ? { customerExternalIdSignature: customer.signature }
-          : {}),
+        ...customer,
         ...(challenge?.token ? { challengeToken: challenge.token } : {}),
         ...(challenge?.error ? { challengeError: challenge.error } : {}),
         ...(preChatForm ? { preChatForm } : {}),

@@ -45,6 +45,7 @@ jest.mock("../../services/conversation-events.service", () => ({
   },
 }));
 
+import * as channelRendering from "../../lib/channel-rendering";
 import { conversationAlertService } from "../../services/conversation-alert.service";
 
 /**
@@ -283,7 +284,7 @@ describe("conversation alert ladder", () => {
 
   describe("the conversation in the email", () => {
     /** A waiting conversation with a short exchange, taken to the email step. */
-    async function emailedMessages(): Promise<unknown> {
+    async function emailedMessages(lastSaid = "Can I talk to a person?"): Promise<unknown> {
       mockSendToUser.mockResolvedValue({ devices: 0, sent: 0, removed: 0 });
       const conversation = await waitingConversation();
       const messages = AppDataSource.getRepository(Message);
@@ -293,7 +294,7 @@ describe("conversation alert ladder", () => {
         [MessageType.TOOL, "lookup_order"],
         [MessageType.BOT_AGENT, "Sorry! I can **refund** it today."],
         [MessageType.CUSTOMER, "I'd rather have a new one. ".repeat(20)],
-        [MessageType.CUSTOMER, "Can I talk to a person?"],
+        [MessageType.CUSTOMER, lastSaid],
       ];
       for (const [index, [type, content]] of said.entries()) {
         const saved = await messages.save(
@@ -326,6 +327,18 @@ describe("conversation alert ladder", () => {
       expect(messages[2].text).toMatch(/…$/);
       expect(messages[2].text.length).toBeLessThanOrEqual(280);
       expect(messages[3].text).toBe("Can I talk to a person?");
+    });
+
+    it("renders only the start of a very long message", async () => {
+      const stripMarkdown = jest.spyOn(channelRendering, "stripMarkdown");
+      try {
+        const messages = (await emailedMessages("word ".repeat(20_000))) as Array<{ text: string }>;
+        expect(messages[3].text).toBe(`${"word ".repeat(56).trimEnd().slice(0, 279)}…`);
+        const lengths = stripMarkdown.mock.calls.map(([text]) => text.length);
+        expect(Math.max(...lengths)).toBe(4000);
+      } finally {
+        stripMarkdown.mockRestore();
+      }
     });
 
     it("is left out for a member who hides customer details in alerts", async () => {

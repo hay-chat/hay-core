@@ -238,11 +238,13 @@ export class TranslationService {
    *
    * Returns each item's text for the reader and its cache; `changed` says the
    * cache must be saved. Errors throw (nothing is half-applied).
+   * `beforeModelCall` runs only when something is missing, and may refuse by throwing.
    */
   async translateCachedTexts(input: {
     organizationId: string;
     items: CachedTextItem[];
     targetLanguage: LanguageCode;
+    beforeModelCall?: () => Promise<void>;
   }): Promise<Map<string, CachedTextResult>> {
     const { organizationId, items, targetLanguage } = input;
     const results = new Map<string, CachedTextResult>();
@@ -260,6 +262,7 @@ export class TranslationService {
       if (known === undefined && item.text.trim()) missing.push(item);
     }
     if (!missing.length) return results;
+    await input.beforeModelCall?.();
 
     const translated = await this.translateTexts({
       organizationId,

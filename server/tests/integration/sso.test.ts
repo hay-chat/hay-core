@@ -57,6 +57,7 @@ import { AuthUser } from "../../lib/auth/AuthUser";
 import { assertSsoPolicy } from "../../lib/auth/sso/policy";
 import { hashPassword } from "../../lib/auth/utils/hashing";
 import { verifyToken } from "../../lib/auth/utils/jwt";
+import { discoverProvider } from "../../lib/auth/sso/oidc";
 import { authRouter } from "../../routes/v1/auth";
 import { ssoRouter } from "../../routes/v1/sso";
 import { mfaService } from "../../services/mfa.service";
@@ -326,6 +327,24 @@ describe("single sign-on (OpenID Connect)", () => {
       idp.discoveryIssuer = "https://evil.example";
       await expect(configure()).rejects.toMatchObject({ code: "BAD_REQUEST" });
       expect(await failureOf(signIn(`person@${DOMAIN}`, claims()))).toBe("provider_error");
+    });
+
+    it("stops reading an oversized provider response", async () => {
+      // Finite, so that a reader without a limit fails the assertion rather than running on.
+      let pulls = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (++pulls > 20) return controller.close();
+          controller.enqueue(new Uint8Array(1024 * 1024));
+        },
+      });
+      const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(new Response(body));
+
+      await expect(discoverProvider(idp.issuer)).rejects.toMatchObject({
+        code: "discovery_failed",
+      });
+      expect(pulls).toBeLessThanOrEqual(3);
+      expect(fetchSpy.mock.calls[0][1]?.headers).toMatchObject({ "accept-encoding": "identity" });
     });
 
     it("refuses a token meant for another client", async () => {

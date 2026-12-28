@@ -24,6 +24,7 @@ import {
   ssrfSafeLookup,
   safeFetch,
   ssrfPinnedFetch,
+  readBodyCapped,
   SsrfBlockedError,
 } from "../../utils/ssrf";
 
@@ -276,5 +277,40 @@ describe("ssrfPinnedFetch", () => {
     expect(init).toMatchObject({ method: "POST", redirect: "manual" });
     expect(new Headers(init.headers).get("x-a")).toBe("1");
     expect(init.dispatcher).toBeDefined();
+  });
+});
+
+describe("readBodyCapped", () => {
+  const CHUNK = 1024 * 1024;
+
+  function endless() {
+    const state = { pulls: 0, cancelled: false };
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        state.pulls++;
+        controller.enqueue(new Uint8Array(CHUNK));
+      },
+      cancel() {
+        state.cancelled = true;
+      },
+    });
+    return { response: new Response(body), state };
+  }
+
+  it("stops reading and cancels the body once over the limit", async () => {
+    const { response, state } = endless();
+    await expect(readBodyCapped(response, 1_000_000)).rejects.toThrow("Response is too large");
+    expect(state.pulls).toBeLessThanOrEqual(3);
+    expect(state.cancelled).toBe(true);
+  });
+
+  it("refuses a declared length over the limit", async () => {
+    const response = new Response("ok", { headers: { "content-length": "1000001" } });
+    await expect(readBodyCapped(response, 1_000_000)).rejects.toThrow("Response is too large");
+  });
+
+  it("returns a body within the limit, or an empty one", async () => {
+    await expect(readBodyCapped(new Response("héllo"), 6)).resolves.toEqual(Buffer.from("héllo"));
+    await expect(readBodyCapped(new Response(null), 6)).resolves.toEqual(Buffer.alloc(0));
   });
 });

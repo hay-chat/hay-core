@@ -58,10 +58,31 @@ jest.mock("@server/services/setup/turn", () => ({
   readTurn: (...args: unknown[]) => readTurn(...args),
 }));
 
+const cancelRun = jest.fn();
+jest.mock("@server/services/simulation/simulation-harness.service", () => ({
+  simulationHarnessService: { cancelRun: (...args: unknown[]) => cancelRun(...args) },
+}));
+jest.mock("@server/trpc/middleware/rate-limit", () => ({
+  rateLimitMiddleware: (config: { keyPrefix: string }) => config.keyPrefix,
+  RateLimits: { MODERATE: { keyPrefix: "moderate" } },
+}));
+// A stand-in procedure builder that records which middlewares each procedure was given.
+jest.mock("@server/trpc", () => {
+  const builder = (middlewares: unknown[]): unknown => ({
+    use: (middleware: unknown) => builder([...middlewares, middleware]),
+    input: () => builder(middlewares),
+    query: () => ({ middlewares }),
+    mutation: () => ({ middlewares }),
+  });
+  return { t: { router: (routes: unknown) => routes }, scopedProcedure: () => builder([]) };
+});
+
+import { setupRouter } from "../../routes/v1/setup";
 import {
   checkQuestions,
   getBoard,
   needsCheck,
+  removeQuestion,
   updateQuestion,
 } from "../../services/setup/setup.service";
 import { buildRow, type BoardFacts } from "../../services/setup/board";
@@ -105,6 +126,7 @@ beforeEach(() => {
   saveAnswerDocument.mockReset().mockResolvedValue(mine);
   findDocuments.mockReset().mockResolvedValue([mine]);
   findByIdAndOrganization.mockReset().mockResolvedValue(null);
+  cancelRun.mockReset().mockResolvedValue(null);
   (
     jest.requireMock("@server/database/data-source") as { AppDataSource: { query: jest.Mock } }
   ).AppDataSource.query.mockResolvedValue([]);
@@ -282,5 +304,70 @@ describe("updateQuestion with an answer", () => {
     readTurn.mockResolvedValue("handed_off");
     expect((await getBoard("org")).rows[0]).toMatchObject({ status: "missing", handedOff: true });
     expect(stored().answerDocumentId).toBe("doc1");
+  });
+});
+
+describe("superseded test turns", () => {
+  const waiting = (id: string, runId: string) =>
+    question({
+      id,
+      text: `Question ${id}?`,
+      check: { ...answered, turn: { ...pending, runId } as never },
+    });
+  const storeQuestions = (...questions: SetupQuestion[]) => {
+    store.current = { toolPluginIds: [], channels: [], questions };
+  };
+
+  it("rewording a question cancels its pending run before a new one starts", async () => {
+    storeQuestions(waiting("q1", "run-old"), waiting("q2", "run-other"));
+    await updateQuestion("org", { questionId: "q1", text: "Can I get my money back?" });
+    expect(cancelRun.mock.calls).toEqual([["org", "run-old"]]);
+    expect(cancelRun.mock.invocationCallOrder[0]).toBeLessThan(
+      startTurns.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("removing a question cancels its pending run", async () => {
+    storeQuestions(waiting("q1", "run-old"));
+    await removeQuestion("org", "q1");
+    expect(cancelRun.mock.calls).toEqual([["org", "run-old"]]);
+  });
+
+  it("keeps a run another question is still waiting on", async () => {
+    storeQuestions(waiting("q1", "run1"), waiting("q2", "run1"));
+    await updateQuestion("org", { questionId: "q1", text: "Can I get my money back?" });
+    await removeQuestion("org", "q1");
+    expect(cancelRun).not.toHaveBeenCalled();
+  });
+
+  it("two saves in a row leave only the newest run going", async () => {
+    cheap.mockResolvedValue({ outcome: "not_answered", sources: [], checkedAt });
+    let runs = 0;
+    startTurns.mockImplementation(async () => {
+      runs += 1;
+      return new Map([["q1", { ...pending, runId: `run-${runs}` }]]);
+    });
+    await Promise.all([
+      updateQuestion("org", { questionId: "q1", answer: "Yes, 30 days." }),
+      updateQuestion("org", { questionId: "q1", answer: "Yes, 60 days." }),
+    ]);
+    expect(runs).toBe(2);
+    expect(cancelRun.mock.calls).toEqual([["org", "run-1"]]);
+  });
+});
+
+describe("setup routes that call a model", () => {
+  it("are rate limited", () => {
+    const routes = setupRouter as unknown as Record<string, { middlewares: string[] }>;
+    for (const name of [
+      "inferBusinessType",
+      "checkQuestions",
+      "updateQuestion",
+      "addQuestion",
+      "draftAnswer",
+      "generatePlaybooks",
+    ]) {
+      expect([name, routes[name].middlewares]).toEqual([name, ["moderate"]]);
+    }
   });
 });

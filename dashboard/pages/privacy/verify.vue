@@ -95,14 +95,34 @@
             </Button>
           </div>
         </div>
+
+        <!-- Confirmation -->
+        <div v-else class="space-y-4 text-center">
+          <p class="text-sm">
+            {{
+              requestType === "deletion"
+                ? $t("privacyVerify.confirmDeletionBody")
+                : $t("privacyVerify.confirmExportBody")
+            }}
+          </p>
+          <Button
+            :variant="requestType === 'deletion' ? 'destructive' : 'default'"
+            @click="verifyRequest"
+          >
+            {{
+              requestType === "deletion"
+                ? $t("privacyVerify.confirmDeletionAction")
+                : $t("privacyVerify.confirmExportAction")
+            }}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { ref, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { Hay } from "@/utils/api";
 import {
@@ -125,15 +145,18 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
-const loading = ref(true);
-const success = ref(false);
-const error = ref(false);
-const successMessage = ref("");
-const errorMessage = ref("");
-const requestType = ref<"export" | "deletion" | null>(null);
-
 const token = useUrlToken();
-const type = computed(() => route.query.type as string);
+const type = route.query.type;
+const requestType = type === "export" || type === "deletion" ? type : null;
+const linkIsComplete = Boolean(token.value && requestType);
+
+const loading = ref(false);
+const success = ref(false);
+const error = ref(!linkIsComplete);
+const successMessage = ref("");
+const errorMessage = ref(
+  linkIsComplete ? "" : "Invalid verification link. Missing token or request type.",
+);
 
 const title = computed(() => {
   if (loading.value) return t("privacyVerify.loadingTitle");
@@ -145,7 +168,7 @@ const title = computed(() => {
 const description = computed(() => {
   if (loading.value) return t("privacyVerify.loadingDescription");
   if (success.value) {
-    if (requestType.value === "export") {
+    if (requestType === "export") {
       return t("privacyVerify.successDescriptionExport");
     } else {
       return t("privacyVerify.successDescriptionDeletion");
@@ -155,30 +178,16 @@ const description = computed(() => {
   return t("privacyVerify.defaultDescription");
 });
 
+// Only ever called from a click: mail scanners open every link in an email.
 const verifyRequest = async () => {
-  if (!token.value || !type.value) {
-    error.value = true;
-    errorMessage.value = "Invalid verification link. Missing token or request type.";
-    loading.value = false;
-    return;
-  }
-
-  requestType.value = type.value as "export" | "deletion";
-
   try {
     loading.value = true;
 
-    if (type.value === "export") {
-      const result = await Hay.privacy.confirmExport.mutate({ token: token.value });
-      success.value = true;
-      successMessage.value = result.message;
-    } else if (type.value === "deletion") {
-      const result = await Hay.privacy.confirmDeletion.mutate({ token: token.value });
-      success.value = true;
-      successMessage.value = result.message;
-    } else {
-      throw new Error("Invalid request type");
-    }
+    const confirm =
+      requestType === "deletion" ? Hay.privacy.confirmDeletion : Hay.privacy.confirmExport;
+    const result = await confirm.mutate({ token: token.value });
+    success.value = true;
+    successMessage.value = result.message;
   } catch (err: unknown) {
     const apiError = err as {
       data?: { code?: string };
@@ -227,8 +236,4 @@ const goToDashboard = () => {
 const requestNewLink = () => {
   router.push("/settings/privacy");
 };
-
-onMounted(() => {
-  verifyRequest();
-});
 </script>

@@ -7,7 +7,10 @@ jest.mock("@server/lib/logger", () => ({
   createLogger: () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
 }));
 jest.mock("@server/services/audit-log.service", () => ({
-  auditLogService: { logPermissionDenied: jest.fn(), log: jest.fn() },
+  auditLogService: { logPermissionDenied: jest.fn(), log: jest.fn(), record: jest.fn() },
+}));
+jest.mock("@server/services/conversation-media.service", () => ({
+  deleteConversationMedia: jest.fn(),
 }));
 
 let rateLimited = false;
@@ -26,6 +29,13 @@ import { v1Router } from "@server/routes/v1";
 import { ConversationRepository } from "@server/repositories/conversation.repository";
 import { CustomerRepository } from "@server/repositories/customer.repository";
 import { getDefaultScopesForRole, hasRequiredScope } from "@server/types/scopes";
+import { AppDataSource } from "@server/database/data-source";
+import { jobRepository } from "@server/repositories/job.repository";
+import { auditLogService } from "@server/services/audit-log.service";
+import { dataRetentionService } from "@server/services/data-retention.service";
+import { privacyService } from "@server/services/privacy.service";
+import { pluginRegistryRepository } from "@server/repositories/plugin-registry.repository";
+import { pluginInstanceRepository } from "@server/repositories/plugin-instance.repository";
 
 type Procedure = (input?: unknown) => Promise<unknown>;
 
@@ -37,7 +47,7 @@ function callerFor(user: object) {
   } as never);
 }
 
-function jwt(role: "admin" | "member" | "contributor" | "viewer" | "agent") {
+function jwt(role: "owner" | "admin" | "member" | "contributor" | "viewer" | "agent") {
   const scopes = getDefaultScopesForRole(role);
   return callerFor({
     authMethod: "jwt",
@@ -70,7 +80,6 @@ describe("viewer is refused", () => {
     "customerPrivacy.requestDeletion",
     "customerPrivacy.getStatus",
     "customerPrivacy.listRequests",
-    "plugins.getUITemplate",
     "plugins.testConnection",
     "plugins.callUiRoute",
     "conversations.addSecrets",
@@ -82,6 +91,71 @@ describe("viewer is refused", () => {
     "evidencePacks.generate",
   ])("%s", async (path) => {
     await expect(call(jwt("viewer"), path, {})).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+describe("plugin and product details", () => {
+  const callerWithoutScopes = () =>
+    callerFor({
+      authMethod: "apikey",
+      hasScope: (resource: string) => resource === "customers",
+      getRole: () => "viewer",
+    });
+
+  it.each([
+    ["products.stats", undefined],
+    ["products.sources", undefined],
+    ["plugins.getMCPTools", undefined],
+    ["plugins.oauth.status", { pluginId: "p" }],
+    ["plugins.oauth.isAvailable", { pluginId: "p" }],
+    ["plugins.getUiAssetUrls", { pluginId: "p" }],
+    ["plugins.setupStatus", { pluginId: "p" }],
+  ])("%s needs a read scope", async (path, input) => {
+    await expect(call(callerWithoutScopes(), path, input)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  describe("plugins.getAll", () => {
+    const details = [
+      "metadata",
+      "configSchema",
+      "uploadedBy",
+      "gitRepoFullName",
+      "gitBranch",
+      "gitLastCommitSha",
+      "gitLastSyncAt",
+      "gitSyncError",
+      "gitAvailableCommitSha",
+    ];
+
+    beforeEach(() => {
+      jest.spyOn(pluginRegistryRepository, "findByOrganization").mockResolvedValue([
+        {
+          id: "row-1",
+          pluginId: "private-plugin",
+          name: "Private",
+          manifest: {},
+          metadata: { configSchema: { apiKey: { type: "string" } } },
+          uploadedBy: "user-2",
+          gitRepoFullName: "acme/plugin",
+        },
+      ] as never);
+      jest.spyOn(pluginInstanceRepository, "findByOrganization").mockResolvedValue([]);
+    });
+
+    it("lists plugins without their settings and source details", async () => {
+      const [plugin] = (await call(jwt("viewer"), "plugins.getAll")) as object[];
+
+      expect(plugin).toMatchObject({ id: "private-plugin", hasConfiguration: true });
+      for (const key of details) expect(plugin).not.toHaveProperty(key);
+    });
+
+    it("includes them with plugins:read", async () => {
+      const [plugin] = (await call(jwt("member"), "plugins.getAll")) as object[];
+
+      for (const key of details) expect(plugin).toHaveProperty(key);
+    });
   });
 });
 
@@ -190,7 +264,7 @@ describe("spend limits", () => {
     "documents.suggestEdits",
     "playbooks.suggestEdits",
     "playbooks.generateInstructions",
-    "embeddings.add",
+    "embeddings.search",
     "setup.generatePlaybooks",
     "replays.start",
     "replays.startForInsight",
@@ -202,5 +276,143 @@ describe("spend limits", () => {
     await expect(call(jwt("admin"), path, {})).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
     });
+  });
+});
+
+describe("legal hold", () => {
+  const record = auditLogService.record as jest.Mock;
+
+  beforeEach(() => record.mockClear());
+
+  function heldConversations(count: number) {
+    const countHeld = jest.fn<(options: unknown) => Promise<number>>().mockResolvedValue(count);
+    jest.spyOn(AppDataSource, "getRepository").mockReturnValue({ count: countHeld } as never);
+    return countHeld;
+  }
+
+  it("blocks deleting a held conversation", async () => {
+    jest
+      .spyOn(ConversationRepository.prototype, "findByIdAndOrganization")
+      .mockResolvedValue({ id: conversationId, legal_hold: true, messages: [] } as never);
+    const remove = jest.spyOn(ConversationRepository.prototype, "delete").mockResolvedValue(true);
+
+    await expect(
+      call(jwt("member"), "conversations.delete", { id: conversationId }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("blocks deleting a customer with a held conversation", async () => {
+    const countHeld = heldConversations(1);
+    const erase = jest.spyOn(privacyService, "eraseCustomer").mockResolvedValue(true);
+
+    await expect(
+      call(jwt("member"), "customers.delete", { id: conversationId }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(countHeld).toHaveBeenCalledWith({
+      where: { customer_id: conversationId, organization_id: "org-1", legal_hold: true },
+    });
+    expect(erase).not.toHaveBeenCalled();
+  });
+
+  it("deletes a customer with no held conversation", async () => {
+    heldConversations(0);
+    const erase = jest.spyOn(privacyService, "eraseCustomer").mockResolvedValue(true);
+
+    await call(jwt("member"), "customers.delete", { id: conversationId });
+
+    expect(erase).toHaveBeenCalledWith(
+      conversationId,
+      "org-1",
+      expect.objectContaining({ userId: "user-1" }),
+    );
+  });
+
+  function holdBecomes(legalHold: boolean) {
+    return jest.spyOn(dataRetentionService, "setLegalHold").mockResolvedValue({
+      legal_hold: legalHold,
+      legal_hold_set_at: legalHold ? new Date() : null,
+    } as never);
+  }
+
+  it("lets a member apply a hold, with an audit record", async () => {
+    const setHold = holdBecomes(true);
+
+    await call(jwt("member"), "conversations.setLegalHold", { conversationId, legalHold: true });
+
+    expect(setHold).toHaveBeenCalledWith(conversationId, "org-1", true);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "conversation.legal_hold",
+        changes: { conversationId, legalHold: true },
+      }),
+    );
+  });
+
+  it("refuses a member removing a hold", async () => {
+    const setHold = holdBecomes(false);
+
+    await expect(
+      call(jwt("member"), "conversations.setLegalHold", { conversationId, legalHold: false }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(setHold).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it.each(["admin", "owner"] as const)("lets an %s remove a hold", async (role) => {
+    const setHold = holdBecomes(false);
+
+    await call(jwt(role), "conversations.setLegalHold", { conversationId, legalHold: false });
+
+    expect(setHold).toHaveBeenCalledWith(conversationId, "org-1", false);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "conversation.legal_hold",
+        changes: { conversationId, legalHold: false },
+      }),
+    );
+  });
+
+  it("an API token can apply a hold but not remove one", async () => {
+    const setHold = holdBecomes(true);
+    await call(apiKey(), "conversations.setLegalHold", { conversationId, legalHold: true });
+    expect(setHold).toHaveBeenCalledTimes(1);
+
+    await expect(
+      call(apiKey(), "conversations.setLegalHold", { conversationId, legalHold: false }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(setHold).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])("audits setting the hold to %s", async (legalHold) => {
+    jest.spyOn(dataRetentionService, "setLegalHold").mockResolvedValue({
+      legal_hold: legalHold,
+      legal_hold_set_at: new Date(),
+    } as never);
+
+    await call(jwt("admin"), "conversations.setLegalHold", { conversationId, legalHold });
+
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "conversation.legal_hold",
+        organizationId: "org-1",
+        userId: "user-1",
+        changes: { conversationId, legalHold },
+      }),
+    );
+  });
+});
+
+describe("docsAudit.getResult", () => {
+  it("does not return other kinds of job", async () => {
+    jest.spyOn(jobRepository, "findByIdAndOrganization").mockResolvedValue({
+      id: conversationId,
+      data: { type: "organization_export" },
+      result: { uploadId: "upload-1" },
+    } as never);
+
+    await expect(
+      call(jwt("viewer"), "docsAudit.getResult", { jobId: conversationId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

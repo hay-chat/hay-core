@@ -75,6 +75,31 @@ describe("createContext", () => {
     await expect(router.createCaller(ctx).me()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
+  it.each([
+    "ABCDEF12-3456-4ABC-8DEF-ABCDEF123456",
+    "{abcdef12-3456-4abc-8def-abcdef123456}",
+    "abcdef1234564abc8defabcdef123456",
+  ])("ignores an organization header that is not a canonical UUID: %s", async (header) => {
+    mockAuthenticate.mockReset().mockResolvedValue({ id: "user-1", authMethod: "jwt" });
+    const ctx = await createContext({
+      req: { headers: { "x-organization-id": header }, socket: {} },
+      res: {},
+    } as never);
+
+    expect(ctx.organizationId).toBeNull();
+  });
+
+  it("keeps a canonical organization header", async () => {
+    mockAuthenticate.mockReset().mockResolvedValue({ id: "user-1", authMethod: "jwt" });
+    const header = "abcdef12-3456-4abc-8def-abcdef123456";
+    const ctx = await createContext({
+      req: { headers: { "x-organization-id": header }, socket: {} },
+      res: {},
+    } as never);
+
+    expect(ctx.organizationId).toBe(header);
+  });
+
   it("keeps other authentication failures as UNAUTHORIZED", async () => {
     mockAuthenticate.mockRejectedValue(new Error("Invalid API key"));
     const ctx = await contextFor();

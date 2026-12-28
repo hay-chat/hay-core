@@ -197,6 +197,8 @@ export async function exchangeCode(
       consumer_secret: consumerSecret,
       code: code.trim(),
     }).toString(),
+    // A redirect would send the partner secret on to a host not checked above.
+    redirect: "manual",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const body = await readJson(res);
@@ -216,6 +218,7 @@ export async function refreshTokens(current: TrayTokens): Promise<TrayTokens> {
   const res = await fetch(url, {
     method: "GET",
     headers: { Accept: "application/json" },
+    redirect: "manual",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const body = await readJson(res);

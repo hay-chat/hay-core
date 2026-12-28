@@ -535,11 +535,11 @@ Score from 0-100 based on how well the documentation covers the product's featur
     const docStats = documents.map((doc) => {
       const content = doc.content || "";
       const wordCount = content.split(/\s+/).filter(Boolean).length;
-      const hasImages = /!\[.*?\]\(.*?\)/.test(content);
+      const hasImages = /!\[[^\]\n]{0,300}\]\([^)\n]{0,2000}\)/.test(content);
       const codeBlockCount = (content.match(/```/g) || []).length / 2;
       const headingCount = (content.match(/^#{1,6}\s/gm) || []).length;
       const hasLists = /^[\s]*[-*+]\s|^\s*\d+\.\s/m.test(content);
-      const linkCount = (content.match(/\[.*?\]\(.*?\)/g) || []).length;
+      const linkCount = (content.match(/\[[^\]\n]{0,300}\]\([^)\n]{0,2000}\)/g) || []).length;
 
       return {
         title: doc.title || copy.untitled,

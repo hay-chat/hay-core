@@ -1,11 +1,12 @@
 import { Router, type Request, type Response } from "express";
+import { extname } from "path";
 import { pipeline } from "stream/promises";
 import { TRPCError } from "@trpc/server";
 import { requireAuth } from "@server/lib/auth/middleware";
 import { createLogger } from "@server/lib/logger";
 import { runAsSystem, runInOrganization } from "@server/database/organization-context";
 import { Upload } from "@server/entities/upload.entity";
-import { storageService } from "@server/services/storage.service";
+import { nameWithStoredExtension, storageService } from "@server/services/storage.service";
 import {
   DOCUMENT_IMAGES_FOLDER,
   isUuid,
@@ -13,6 +14,7 @@ import {
 } from "@server/services/media-url.service";
 import { isScanCleared, waitForScans } from "@server/services/media-scan.service";
 import { ACTIONS, RESOURCES } from "@server/types/scopes";
+import { mfaService } from "@server/services/mfa.service";
 
 /**
  * GET /v1/media/:id — the only way to read a private upload.
@@ -87,6 +89,13 @@ async function checkAccess(req: Request, upload: Upload): Promise<AccessResult> 
   const headerOrganizationId = req.headers["x-organization-id"];
   if (headerOrganizationId !== upload.organizationId) return "denied";
   if (user.organizationId !== upload.organizationId) return "denied";
+  if (user.userOrganization?.organization?.suspendedAt) return "denied";
+  try {
+    await mfaService.assertEnrolledIfRequired(user);
+  } catch (error) {
+    if (error instanceof TRPCError && error.code === "FORBIDDEN") return "denied";
+    throw error;
+  }
 
   const scope = requiredScope(upload.folder);
   if (!scope) return "denied";
@@ -172,7 +181,10 @@ async function serveUpload(req: Request, res: Response, upload: Upload): Promise
 
   res.set({
     "Content-Type": upload.mimeType,
-    "Content-Disposition": contentDisposition(upload.mimeType, upload.originalName),
+    "Content-Disposition": contentDisposition(
+      upload.mimeType,
+      nameWithStoredExtension(upload.originalName, extname(upload.filename)),
+    ),
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy":
       "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",

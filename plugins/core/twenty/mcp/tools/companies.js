@@ -9,6 +9,8 @@
 
 const { z } = require("zod");
 const { twentyApi } = require("../lib/client");
+const { staffOnly, depthFor, pathId } = require("../lib/access");
+const { callerIdentity } = require("@hay/plugin-sdk/identity");
 const { domainLookupValues } = require("../lib/links");
 const { ok, fail, unwrapData, pageInfo, buildLink } = require("../lib/format");
 
@@ -17,8 +19,9 @@ function registerCompanyTools(server) {
     "find_company_by_domain",
     "Find a company by its website domain (exact match). Returns the first match or null.",
     { domain: z.string().describe("Website domain or URL (e.g. example.com)") },
-    async ({ domain }) => {
+    async ({ domain }, extra) => {
       try {
+        staffOnly(extra);
         const values = domainLookupValues(domain);
         const res = await twentyApi("GET", "/companies", {
           query: { filter: `domainName.primaryLinkUrl[in]:${JSON.stringify(values)}`, limit: 10 },
@@ -36,8 +39,9 @@ function registerCompanyTools(server) {
     "find_company_by_name",
     "Find a company by exact name. Returns the first match or null.",
     { name: z.string().describe("Company name (exact match)") },
-    async ({ name }) => {
+    async ({ name }, extra) => {
       try {
+        staffOnly(extra);
         // Quote so commas in names ("Foo, Lda") aren't read as filter separators.
         const quoted = `"${name.replace(/"/g, '\\"')}"`;
         const res = await twentyApi("GET", "/companies", {
@@ -55,9 +59,10 @@ function registerCompanyTools(server) {
     "get_company",
     "Get a single company by its Twenty CRM ID.",
     { companyId: z.string().describe("Twenty CRM company ID") },
-    async ({ companyId }) => {
+    async ({ companyId }, extra) => {
       try {
-        const res = await twentyApi("GET", `/companies/${companyId}`);
+        staffOnly(extra);
+        const res = await twentyApi("GET", `/companies/${pathId(companyId)}`);
         return ok(unwrapData(res));
       } catch (err) {
         return fail(err);
@@ -72,8 +77,9 @@ function registerCompanyTools(server) {
       query: z.string().describe("Company name to search for"),
       limit: z.number().optional().describe("Max results to return (default 20)"),
     },
-    async ({ query, limit }) => {
+    async ({ query, limit }, extra) => {
       try {
+        staffOnly(extra);
         const res = await twentyApi("GET", "/companies", {
           query: { filter: `name[ilike]:%${query}%`, limit: limit ?? 20 },
         });
@@ -95,7 +101,7 @@ function registerCompanyTools(server) {
       addressCity: z.string().optional().describe("City"),
       addressCountry: z.string().optional().describe("Country"),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
         const payload = { name: args.name };
         if (args.domainName) payload.domainName = buildLink(args.domainName);
@@ -106,7 +112,10 @@ function registerCompanyTools(server) {
           if (args.addressCity) payload.address.addressCity = args.addressCity;
           if (args.addressCountry) payload.address.addressCountry = args.addressCountry;
         }
-        const res = await twentyApi("POST", "/companies", { body: payload });
+        const res = await twentyApi("POST", "/companies", {
+          query: { depth: depthFor(callerIdentity(extra)) },
+          body: payload,
+        });
         return ok(unwrapData(res));
       } catch (err) {
         return fail(err);
@@ -126,8 +135,9 @@ function registerCompanyTools(server) {
       addressCity: z.string().optional().describe("City"),
       addressCountry: z.string().optional().describe("Country"),
     },
-    async (args) => {
+    async (args, extra) => {
       try {
+        staffOnly(extra);
         const update = {};
         if (args.name !== undefined) update.name = args.name;
         if (args.domainName !== undefined) update.domainName = buildLink(args.domainName);
@@ -142,7 +152,9 @@ function registerCompanyTools(server) {
         if (Object.keys(update).length === 0) {
           throw new Error("No fields to update were provided");
         }
-        const res = await twentyApi("PATCH", `/companies/${args.companyId}`, { body: update });
+        const res = await twentyApi("PATCH", `/companies/${pathId(args.companyId)}`, {
+          body: update,
+        });
         return ok(unwrapData(res));
       } catch (err) {
         return fail(err);
@@ -171,8 +183,9 @@ function registerCompanyTools(server) {
         .optional()
         .describe('Order-by expression (e.g. "createdAt[DescNullsLast]")'),
     },
-    async ({ filter, limit, cursor, orderBy }) => {
+    async ({ filter, limit, cursor, orderBy }, extra) => {
       try {
+        staffOnly(extra);
         const res = await twentyApi("GET", "/companies", {
           query: { filter, limit: limit ?? 50, starting_after: cursor, order_by: orderBy },
         });
