@@ -37,7 +37,8 @@ Set up, in this order:
 
 1. `node scripts/generate-client-assertion-key.mjs <private-key-file>`
 2. Dev Dashboard → the app → Settings → Credentials → Public keys → **Add key**:
-   paste the printed public JWK (it has `kid`, `alg`, `use: "sig"`).
+   paste the printed public JWK (it has `kid`, `alg: "RS256"`, `use: "sig"`).
+   Shopify refuses new ES256 keys, so the script generates an RSA one.
 3. Set `SHOPIFY_APP_PRIVATE_KEY` to the private file's single line, delete the
    file, and restart the server.
 
