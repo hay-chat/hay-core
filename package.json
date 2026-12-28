@@ -78,9 +78,9 @@
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "parse5-parser-stream": "^8.1.1",
     "posthtml-parser": {
-      "domutils": "^4.1.2",
       "domhandler": "^6.0.1"
-    }
+    },
+    "domutils": "$domutils"
   },
   "//overrides": {
     "vite": "Keeps every tool in the tree (nuxt, vitest, plugin builds) on one patched vite major instead of older vite 5 copies.",
@@ -91,7 +91,8 @@
     "parse5": "GHSA-wp8c-jm64-5g84 (denial of service on malformed surrogate pairs) is fixed only in parse5 8.1.1. cheerio 1.2.0, the latest, and the cheerio 1.0.0 under juice (mjml) still ask for parse5 7, so parse5 and its two cheerio adapters are lifted to their parse5 8 releases together.",
     "parse5-htmlparser2-tree-adapter": "cheerio's adapter between parse5 and its htmlparser2 tree; 8.x is the release built for parse5 8. Moves with the parse5 override.",
     "parse5-parser-stream": "cheerio's streaming wrapper around parse5; 8.x is the release built for parse5 8. Moves with the parse5 override.",
-    "posthtml-parser": "htmlnano (mjml) pins posthtml-parser 0.11, whose htmlparser2 7 asks for domutils 2; this lifts that copy past GHSA-42h4-gpjh-8xhf, GHSA-f3vc-4w2g-4762, GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp and GHSA-67qx-9g9r-35qr. posthtml-parser only uses the htmlparser2 tokenizer. Scoped on purpose: cheerio-select and css-select 5 call helpers that domutils 4 removed, so they cannot be lifted."
+    "posthtml-parser": "htmlnano (mjml) pins posthtml-parser 0.11, whose htmlparser2 7 asks for domhandler 4; this keeps that copy on the same domhandler as the domutils override. posthtml-parser only uses the htmlparser2 tokenizer.",
+    "domutils": "Every copy is packages/domutils-compat: domutils 4.1.2 (past GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr and four moderate ones) plus the six re-exports css-select 5 and cheerio-select 2 still call."
   },
   "engines": {
     "node": ">=22.12.0",
@@ -114,5 +115,8 @@
     "prettier-plugin-vue": "^1.1.6",
     "ts-jest": "^29.4.6",
     "vue-eslint-parser": "^10.5.1"
+  },
+  "dependencies": {
+    "domutils": "file:packages/domutils-compat"
   }
 }
