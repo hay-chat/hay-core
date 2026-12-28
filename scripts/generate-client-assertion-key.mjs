@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * Generate the signing key for application-only access (OAuth client assertion).
+ * RSA with RS256: Shopify no longer accepts new ES256 public keys.
  *
  *   node scripts/generate-client-assertion-key.mjs <private-key-file>
  *
@@ -18,10 +19,10 @@ if (!file) {
   process.exit(1);
 }
 
-const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 3072 });
 const identity = {
   kid: `hay-${new Date().toISOString().slice(0, 10)}-${randomBytes(4).toString("hex")}`,
-  alg: "ES256",
+  alg: "RS256",
   use: "sig",
 };
 

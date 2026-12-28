@@ -2,7 +2,7 @@
  * Application-only access (OAuth client assertion): connect, renewal, and moving
  * connections that hold a non-expiring token.
  */
-import { createPublicKey, generateKeyPairSync } from "crypto";
+import { createHash, createPublicKey, generateKeyPairSync } from "crypto";
 import jwt from "jsonwebtoken";
 
 const findByPluginId = jest.fn();
@@ -46,14 +46,17 @@ import { oauthService } from "../../services/oauth.service";
 import type { AuthState } from "../../types/plugin-sdk.types";
 
 const KEY_ENV = "TEST_APP_PRIVATE_KEY";
+/** What the connecting browser holds; the stored state keeps its hash. */
+const BINDING = "browser-binding";
 const TOKEN_URL = "https://store.example.com/admin/oauth/access_token";
 const CHECK_URL = "https://store.example.com/admin/oauth/access_scopes.json";
 
-const keys = generateKeyPairSync("ec", { namedCurve: "P-256" });
+// RS256: the key type the script generates and Shopify accepts for new keys.
+const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const PRIVATE_JWK = JSON.stringify({
   ...keys.privateKey.export({ format: "jwk" }),
   kid: "k1",
-  alg: "ES256",
+  alg: "RS256",
 });
 
 function plugin(overrides: Record<string, unknown> = {}) {
@@ -179,7 +182,7 @@ describe("moving a connection with a non-expiring token", () => {
     );
     const assertion = body.get("client_assertion")!;
     const claims = jwt.verify(assertion, createPublicKey(keys.privateKey), {
-      algorithms: ["ES256"],
+      algorithms: ["RS256"],
       audience: TOKEN_URL,
       issuer: "app-id",
       subject: "app-id",
@@ -288,14 +291,18 @@ describe("renewing an application-access connection", () => {
 describe("connect", () => {
   beforeEach(() => {
     connection({});
-    retrieveState.mockResolvedValue({ pluginId: "p", organizationId: "org-1" });
+    retrieveState.mockResolvedValue({
+      pluginId: "p",
+      organizationId: "org-1",
+      bindingHash: createHash("sha256").update(BINDING).digest("hex"),
+    });
     fetchMock.mockResolvedValue(
       response({ access_token: "short", refresh_token: "refresh", expires_in: 3600 }),
     );
   });
 
   it("asks for an expiring token, drops its refresh token and records the authorized account", async () => {
-    await expect(oauthService.handleCallback("code", "nonce")).resolves.toMatchObject({
+    await expect(oauthService.handleCallback("code", "nonce", BINDING)).resolves.toMatchObject({
       success: true,
     });
 
@@ -312,7 +319,7 @@ describe("connect", () => {
   ])("exchanges the code as before when %s", async (_case, arrange) => {
     arrange();
 
-    await oauthService.handleCallback("code", "nonce");
+    await oauthService.handleCallback("code", "nonce", BINDING);
 
     expect(bodyOf(0).get("expiring")).toBeNull();
     expect(stored.authState!.appGrant).toBeUndefined();
