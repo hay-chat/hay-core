@@ -1582,7 +1582,11 @@ export class OAuthService {
         });
       // A worker started by this connect answers 503 until its start hook has run.
       let response = await callHook();
-      for (let attempt = 0; response.status === 503 && attempt < WORKER_STARTING_RETRIES; attempt++) {
+      for (
+        let attempt = 0;
+        response.status === 503 && attempt < WORKER_STARTING_RETRIES;
+        attempt++
+      ) {
         await new Promise((resolve) => setTimeout(resolve, WORKER_STARTING_RETRY_MS));
         response = await callHook();
       }
