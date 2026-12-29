@@ -83,13 +83,17 @@ function detectMarketplace(ref) {
   return null;
 }
 
+// Guidance for the agent, not a line to repeat: most shoppers bought in the store itself,
+// and naming marketplaces to them unprompted reads as a non sequitur.
 const GENERIC_HINT =
-  "If the customer bought it on a marketplace (Mercado Livre, Shopee, Amazon, Magalu, TikTok " +
-  "Shop), the order is not in this store: send them to that marketplace's order page.";
+  "Do not bring up marketplaces yourself. Only if the customer says they bought it on a " +
+  "marketplace (Mercado Livre, Shopee, Amazon, Magalu, TikTok Shop): that order is not in " +
+  "this store, so send them to that marketplace's order page.";
 
 /**
  * NOT_FOUND ToolError for an order lookup, with marketplace routing when the
- * reference looks like a marketplace order and a short generic hint otherwise.
+ * reference looks like a marketplace order. Otherwise the agent is only told what
+ * to do if the customer brings a marketplace up; it should not mention one first.
  * @param {unknown} ref
  * @param {string} message - the store's usual not-found guidance
  */

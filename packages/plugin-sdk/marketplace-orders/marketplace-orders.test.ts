@@ -30,10 +30,10 @@ describe("marketplace order detection", () => {
     expect(err.details).toEqual({ marketplace: "mercado_livre", matchedBy: "id_pattern" });
   });
 
-  it("adds a short marketplace hint to an ordinary not-found", () => {
+  it("tells the agent not to bring up marketplaces on an ordinary not-found", () => {
     const err = orderNotFoundError("1001", "Order 1001 not found.");
-    expect(err.message).toMatch(
-      /^Order 1001 not found\. If the customer bought it on a marketplace/,
-    );
+    expect(err.message).toMatch(/^Order 1001 not found\. Do not bring up marketplaces yourself\./);
+    expect(err.message).toMatch(/Only if the customer says they bought it on a marketplace/);
+    expect(err.details).toBeUndefined();
   });
 });
