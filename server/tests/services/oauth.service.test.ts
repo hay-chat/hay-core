@@ -186,6 +186,18 @@ describe("oauthService.completeWithCode", () => {
     expect(result).toEqual({ success: true, onConnected: { ok: true, routingKeyCount: 2 } });
   });
 
+  it("asks the worker again while it is still starting, so a fresh connect keeps its routing keys", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ access_token: "biz-token" }))
+      .mockResolvedValueOnce(jsonResponse({ error: "Worker is still starting" }, false, 503))
+      .mockResolvedValueOnce(jsonResponse({ routingKeys: ["WABA1"] }));
+
+    const result = await oauthService.completeWithCode("org-1", "p", "the-code");
+
+    expect(fetchMock.mock.calls[2][0]).toBe("http://127.0.0.1:4321/on-connected");
+    expect(result).toEqual({ success: true, onConnected: { ok: true, routingKeyCount: 1 } });
+  });
+
   it("stops a running worker before running onConnected, so the next start sees the new account", async () => {
     stopPluginWorker.mockResolvedValue(undefined);
     fetchMock
