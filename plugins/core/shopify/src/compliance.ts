@@ -20,6 +20,10 @@
  * - shop/redact: disconnect the shop (core clears the token and routing keys
  *   and stops the worker).
  *
+ * The Shopify app also relays app/uninstalled here (not a compliance topic,
+ * same signed route and same `shop_domain` body), so the shop disconnects when
+ * the merchant uninstalls and not 48 hours later when shop/redact arrives.
+ *
  * @see https://shopify.dev/docs/apps/build/compliance/privacy-law-compliance
  */
 
@@ -27,12 +31,13 @@ export const COMPLIANCE_TOPICS = [
   "customers/data_request",
   "customers/redact",
   "shop/redact",
+  "app/uninstalled",
 ] as const;
 export type ComplianceTopic = (typeof COMPLIANCE_TOPICS)[number];
 
 type Headers = Record<string, string | string[] | undefined>;
 
-/** The compliance topic of a request, or null for any other webhook. */
+/** The compliance (or uninstall) topic of a request, or null for any other webhook. */
 export function complianceTopic(headers: Headers): ComplianceTopic | null {
   const raw = headers["x-shopify-topic"];
   const topic = Array.isArray(raw) ? raw[0] : raw;
@@ -97,13 +102,13 @@ export async function handleComplianceWebhook(
     return;
   }
 
-  if (topic === "shop/redact") {
+  if (topic === "shop/redact" || topic === "app/uninstalled") {
     try {
-      await deps.revokeConnection("shopify shop/redact");
-      deps.logger.info("Shopify shop/redact: shop disconnected", { shop });
+      await deps.revokeConnection(`shopify ${topic}`);
+      deps.logger.info(`Shopify ${topic}: shop disconnected`, { shop });
       res.status(200).json({ received: true, handled: true });
     } catch (error) {
-      deps.logger.error("Shopify shop/redact: disconnect failed", {
+      deps.logger.error(`Shopify ${topic}: disconnect failed`, {
         shop,
         error: error instanceof Error ? error.message : String(error),
       });
