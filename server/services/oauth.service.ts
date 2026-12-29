@@ -76,6 +76,9 @@ function bindingCookieOptions() {
 const TOKEN_REQUEST_TIMEOUT_MS = 15_000;
 /** Budget for the worker's on-connected hook. */
 const WORKER_HOOK_TIMEOUT_MS = 30_000;
+/** How long a connect waits for a worker that is still starting before it gives up on the hook. */
+const WORKER_STARTING_RETRIES = 20;
+const WORKER_STARTING_RETRY_MS = process.env.NODE_ENV === "test" ? 0 : 500;
 
 /** Fields core sets on a code exchange; a plugin's extra params cannot replace them. */
 const RESERVED_TOKEN_FIELDS = new Set([
@@ -1570,12 +1573,19 @@ export class OAuthService {
 
       const worker = await pluginManagerService.startPluginWorker(organizationId, pluginId);
 
-      const response = await workerFetch(worker.port, "/on-connected", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config, extras }),
-        signal: AbortSignal.timeout(WORKER_HOOK_TIMEOUT_MS),
-      });
+      const callHook = () =>
+        workerFetch(worker.port, "/on-connected", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ config, extras }),
+          signal: AbortSignal.timeout(WORKER_HOOK_TIMEOUT_MS),
+        });
+      // A worker started by this connect answers 503 until its start hook has run.
+      let response = await callHook();
+      for (let attempt = 0; response.status === 503 && attempt < WORKER_STARTING_RETRIES; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, WORKER_STARTING_RETRY_MS));
+        response = await callHook();
+      }
 
       if (!response.ok) {
         const errorText = await response.text();
