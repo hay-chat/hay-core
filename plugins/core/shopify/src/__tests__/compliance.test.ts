@@ -53,6 +53,7 @@ describe("complianceTopic", () => {
     expect(complianceTopic({ "x-shopify-topic": "customers/data_request" })).toBe(
       "customers/data_request",
     );
+    expect(complianceTopic({ "x-shopify-topic": "app/uninstalled" })).toBe("app/uninstalled");
     expect(complianceTopic({ "x-shopify-topic": "disputes/create" })).toBeNull();
     expect(complianceTopic({})).toBeNull();
   });
@@ -117,6 +118,20 @@ describe("handleComplianceWebhook", () => {
       d,
     );
     expect(d.revokeConnection).toHaveBeenCalledWith("shopify shop/redact");
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("app/uninstalled disconnects the shop at once", async () => {
+    const d = deps();
+    const res = response();
+    await handleComplianceWebhook(
+      "app/uninstalled",
+      { headers: headers("app/uninstalled"), body: SHOP_REDACT },
+      res,
+      d,
+    );
+    expect(d.revokeConnection).toHaveBeenCalledWith("shopify app/uninstalled");
+    expect(d.requestPrivacy).not.toHaveBeenCalled();
     expect(res.statusCode).toBe(200);
   });
 
