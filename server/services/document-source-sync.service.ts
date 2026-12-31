@@ -336,6 +336,18 @@ export class DocumentSourceSyncService {
           // This run only saw the pages after the cursor, so its "live set" would archive every
           // page imported by earlier runs. Deletions wait for a sweep that runs in a single job.
           status = "success";
+        } else if (
+          result.complete &&
+          result.liveExternalIds.size === 0 &&
+          isWebsiteSource(source) &&
+          (await documentRepository.findExternalIdsForSource(source.id)).length > 0
+        ) {
+          // A site that blocks us (403, bot challenge, outage) enumerates as empty. That is not
+          // evidence its pages were removed, so keep them.
+          status = "error";
+          errorMessage =
+            "No pages found on the site, so the existing documents were kept. The site may be blocking the importer. It will be tried again at the next scheduled sync.";
+          logger.warn({ documentSourceId }, "Full sweep found no pages; not archiving");
         } else if (result.complete) {
           // Only reconcile deletions when the discovery loop ran end-to-end;
           // otherwise the "live set" is partial and would archive valid docs.
