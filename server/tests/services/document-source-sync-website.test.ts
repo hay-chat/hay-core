@@ -149,6 +149,23 @@ describe("website source sync", () => {
     );
   });
 
+  it("keeps the stored documents when a full sweep finds no pages", async () => {
+    mockDiscover.mockResolvedValue({ pages: [], total: 0 });
+    mockFindExternalIds.mockResolvedValue(["https://docs.test/p0"]);
+    mockFindByExternalId.mockResolvedValue({
+      id: "doc-0",
+      status: DocumentationStatus.PUBLISHED,
+    });
+
+    await service().processSyncJob(job);
+
+    expect(mockUpdateDocument).not.toHaveBeenCalled();
+    expect(mockRecordSyncResult).toHaveBeenCalledWith(
+      "src-1",
+      expect.objectContaining({ status: "error", isFullSweep: false }),
+    );
+  });
+
   it("ends the pass with an error when the budget runs out and every page failed", async () => {
     mockDiscover.mockResolvedValue({ pages: pages(20), nextCursor: "20", total: 700 });
     // A site that refuses every page, slowly (a 429 and its retry): 10 s per page.
